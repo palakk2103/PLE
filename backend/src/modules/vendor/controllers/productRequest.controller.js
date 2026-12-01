@@ -63,7 +63,7 @@ export const getVendorProductRequests = asyncHandler(async (req, res) => {
     // Apply status filter
     if (status) {
         if (status === 'Pending') {
-            filter.status = { $in: ['Submitted', 'Under Review', 'Vendor Sourcing', 'Vendor Window Open', 'Vendor Accepted'] };
+            filter.status = { $in: ['Submitted', 'Under Review', 'Vendor Sourcing', 'Vendor Window Open', 'Vendor Accepted', 'Negotiation'] };
         } else {
             filter.status = status;
         }
@@ -97,7 +97,12 @@ export const getVendorProductRequests = asyncHandler(async (req, res) => {
 
     res.status(200).json(
         new ApiResponse(200, {
-            requests,
+            // A vendor only receives the counter-offers that were sent to them.
+            requests: requests.map((r) => {
+                const data = r.toObject();
+                data.changeRequests = (data.changeRequests || []).filter((c) => String(c.vendorId) === String(sellerId));
+                return data;
+            }),
             pagination: {
                 total,
                 page: pageNum,

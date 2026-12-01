@@ -59,6 +59,7 @@ export default function B2BRoutes() {
         <Route path="rfqs" element={<B2BRFQs />} />
         <Route path="rfqs/new" element={<B2BCreateRFQ />} />
         <Route path="rfqs/:id" element={<B2BRFQDetail />} />
+        <Route path="rfqs/:id/edit" element={<B2BCreateRFQ />} />
         <Route path="direct-rfqs/:id" element={<B2BRFQDetail />} />
         <Route path="quotations" element={<B2BQuotations />} />
         <Route path="discussions" element={<B2BRFQDiscussions />} />

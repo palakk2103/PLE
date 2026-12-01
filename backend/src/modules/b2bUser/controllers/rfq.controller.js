@@ -282,15 +282,16 @@ export const updateRFQ = asyncHandler(async (req, res) => {
         if (product) productName = product.name;
     }
 
-    rfq.productId = productId || rfq.productId;
-    rfq.customProductName = productId ? undefined : productName;
+    // A custom name with no product means the buyer switched away from the catalogue product.
+    rfq.productId = !productId && customProductName ? undefined : (productId || rfq.productId);
+    rfq.customProductName = rfq.productId ? undefined : productName;
     rfq.quantity = quantity || rfq.quantity;
     rfq.targetPrice = targetPrice || rfq.targetPrice;
     rfq.requirementDetails = requirementDetails || rfq.requirementDetails;
     rfq.qualityStandards = qualityStandards !== undefined ? qualityStandards : rfq.qualityStandards;
     rfq.termsConditions = termsConditions !== undefined ? termsConditions : rfq.termsConditions;
     rfq.expectedDeliveryDate = expectedDeliveryDate || rfq.expectedDeliveryDate;
-    rfq.attachment = attachment || rfq.attachment;
+    rfq.attachment = attachment !== undefined ? attachment : rfq.attachment;
     rfq.priority = priority || rfq.priority;
     if (title !== undefined) rfq.title = String(title || '').trim().slice(0, 200) || rfq.title;
     rfq.category = category || rfq.category;

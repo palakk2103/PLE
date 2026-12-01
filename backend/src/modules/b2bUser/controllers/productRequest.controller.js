@@ -630,7 +630,7 @@ export const requestChanges = asyncHandler(async (req, res) => {
     if (!message) throw new ApiError(400, 'Please provide a message describing the requested changes.');
 
     // ── Moderation Layer ──────────────────────────────────────
-    const moderationResult = moderateMessage(message);
+    const moderationResult = moderateMessage([message, desiredDelivery].filter(Boolean).join('\n'));
     if (moderationResult.action === MODERATION_ACTION.BLOCK) {
         return res.status(422).json({
             success: false,
@@ -671,7 +671,15 @@ export const requestChanges = asyncHandler(async (req, res) => {
 
     request.status = 'Negotiation';
     const now = new Date();
-    const changeDetail = `${message}${desiredPrice ? ` | Desired price: ₹${desiredPrice}` : ''}${desiredDelivery ? ` | Desired delivery: ${desiredDelivery}` : ''}`;
+    const changeDetail = `${message}${desiredPrice ? ` | Desired price: ₹${desiredPrice} per unit` : ''}${desiredDelivery ? ` | Desired delivery: ${desiredDelivery}` : ''}`;
+    request.changeRequests.push({
+        vendorId: request.acceptedVendorId,
+        message,
+        desiredPrice: desiredPrice ? Number(desiredPrice) : undefined,
+        desiredDelivery: desiredDelivery || undefined,
+        quotedUnitPrice: latestQuotation?.unitPrice,
+        requestedAt: now
+    });
     request.timeline.push({
         status: 'Negotiation',
         date: now,
@@ -693,7 +701,7 @@ export const requestChanges = asyncHandler(async (req, res) => {
         recipientType: 'vendor',
         type: 'system',
         title: 'Customer Requested Changes',
-        message: `The customer has requested changes on the quotation for "${request.productName}": ${message}`,
+        message: `The customer has requested changes on the quotation for "${request.productName}": ${changeDetail}`,
         data: { relatedId: request._id.toString(), onModel: 'ProductRequest', requestId: request.requestId }
     });
 

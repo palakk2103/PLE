@@ -22,6 +22,8 @@ const ProductRequestDetail = () => {
   const [rejectReason, setRejectReason] = useState("");
   const [showChangesModal, setShowChangesModal] = useState(false);
   const [changesMessage, setChangesMessage] = useState("");
+  const [desiredPrice, setDesiredPrice] = useState("");
+  const [desiredDelivery, setDesiredDelivery] = useState("");
   const isB2B = location.pathname.startsWith("/b2b-dashboard");
 
   const handleBack = () => {
@@ -111,15 +113,23 @@ const ProductRequestDetail = () => {
       toast.error("Please describe what changes you would like to request.");
       return;
     }
+    if (desiredPrice !== "" && !(Number(desiredPrice) > 0)) {
+      toast.error("Your new unit price must be more than zero.");
+      return;
+    }
     setIsActionLoading(true);
     try {
       const response = await api.post(`/user/product-requests/${request.requestId || id}/request-changes`, {
-        message: changesMessage
+        message: changesMessage,
+        desiredPrice: desiredPrice === "" ? undefined : Number(desiredPrice),
+        desiredDelivery: desiredDelivery.trim() || undefined
       });
       if (response.success || response.statusCode === 200) {
         toast.success("Change request sent to vendor!");
         setShowChangesModal(false);
         setChangesMessage("");
+        setDesiredPrice("");
+        setDesiredDelivery("");
         fetchRequestDetail();
       }
     } catch (err) {
@@ -811,6 +821,29 @@ const ProductRequestDetail = () => {
               <p className="text-xs text-gray-600">
                 Let the vendor know what adjustments you need (e.g. lower quantity, modified delivery date, price negotiation).
               </p>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-bold text-gray-700 mb-1">Your New Unit Price (₹)</label>
+                  <input
+                    type="number"
+                    min="0"
+                    placeholder={request.vendorQuotation?.unitPrice ? `Quoted: ${request.vendorQuotation.unitPrice}` : "Price per unit"}
+                    value={desiredPrice}
+                    onChange={(e) => setDesiredPrice(e.target.value)}
+                    className="w-full p-3 rounded-xl border border-gray-200 focus:outline-none focus:border-amber-500 text-sm"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-bold text-gray-700 mb-1">Desired Delivery</label>
+                  <input
+                    type="text"
+                    placeholder="e.g. Within 3 days"
+                    value={desiredDelivery}
+                    onChange={(e) => setDesiredDelivery(e.target.value)}
+                    className="w-full p-3 rounded-xl border border-gray-200 focus:outline-none focus:border-amber-500 text-sm"
+                  />
+                </div>
+              </div>
               <div>
                 <label className="block text-xs font-bold text-gray-700 mb-1">Feedback / Desired Changes *</label>
                 <textarea

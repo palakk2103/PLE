@@ -259,6 +259,14 @@ const ProductRequestsDashboard = () => {
     }
   };
 
+  // Index of the assigned vendor's quotation while it still needs the admin to send it to the buyer,
+  // else -1. Quotations from released vendors stay in the list, so it is not always the first one.
+  const getSelectableQuotationIndex = (r) => {
+    if (!["Quotation Submitted", "Customer Approved"].includes(r?.status)) return -1;
+    const assignedId = String(r.acceptedVendorId?._id || r.acceptedVendorId || "");
+    return (r.vendorQuotations || []).findIndex((q) => String(q.vendorId) === assignedId);
+  };
+
   const formatCountdown = (expiresAt) => {
     if (!expiresAt) return "—";
     const diff = new Date(expiresAt) - new Date();
@@ -576,9 +584,9 @@ const ProductRequestsDashboard = () => {
                         )}
 
                         {/* Quotation actions */}
-                        {req.vendorQuotations && req.vendorQuotations.length > 0 && req.status === "Quotation Submitted" && (
+                        {getSelectableQuotationIndex(req) >= 0 && (
                           <button
-                            onClick={() => handleSelectVendorQuotation(req, 0)}
+                            onClick={() => handleSelectVendorQuotation(req, getSelectableQuotationIndex(req))}
                             className="w-full px-3 py-1.5 bg-emerald-600 text-white hover:bg-emerald-700 font-extrabold text-xs rounded-lg transition-all shadow-sm"
                           >
                             ✅ Select Quotation
@@ -1010,12 +1018,12 @@ const ProductRequestsDashboard = () => {
                   </>
                 )}
 
-                {viewingDetailsReq.vendorQuotations && viewingDetailsReq.vendorQuotations.length > 0 && viewingDetailsReq.status === "Quotation Submitted" && (
+                {getSelectableQuotationIndex(viewingDetailsReq) >= 0 && (
                   <button
                     onClick={() => {
                       const r = viewingDetailsReq;
                       setViewingDetailsReq(null);
-                      handleSelectVendorQuotation(r, 0);
+                      handleSelectVendorQuotation(r, getSelectableQuotationIndex(r));
                     }}
                     className="px-4 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-xl text-xs transition-colors shadow flex items-center gap-1.5"
                   >

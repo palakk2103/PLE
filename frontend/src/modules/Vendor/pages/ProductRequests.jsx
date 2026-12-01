@@ -7,6 +7,55 @@ import api from "../../../shared/utils/api";
 import { useVendorAuthStore } from "../store/vendorAuthStore";
 import { submitUnflagAppeal } from "../services/vendorService";
 
+// The buyer's latest counter-offer while the vendor still has to answer it.
+const getPendingChangeRequest = (req, vendorId) => {
+  if (req?.status !== "Negotiation") return null;
+  if (String(req.acceptedVendorId?._id || req.acceptedVendorId) !== String(vendorId)) return null;
+  const latest = req.changeRequests?.[req.changeRequests.length - 1];
+  if (latest) return latest;
+  // Requests sent before counter-offers were saved separately only exist in the audit log.
+  const log = [...(req.auditLog || [])].reverse().find(
+    (a) => a.action === "CUSTOMER_REQUESTED_CHANGES" &&
+      (!req.vendorAcceptedAt || new Date(a.timestamp) >= new Date(req.vendorAcceptedAt))
+  );
+  return log ? { message: log.reason, requestedAt: log.timestamp } : null;
+};
+
+const ChangeRequestPanel = ({ change }) => (
+  <div className="bg-amber-50 border border-amber-300 rounded-xl p-3 text-xs space-y-2" data-testid="buyer-change-request">
+    <div className="flex items-center justify-between gap-2">
+      <span className="font-extrabold text-amber-800">🔄 Customer Requested Changes</span>
+      {change.requestedAt && (
+        <span className="text-[10px] text-amber-700">{new Date(change.requestedAt).toLocaleString()}</span>
+      )}
+    </div>
+    {(change.desiredPrice || change.quotedUnitPrice || change.desiredDelivery) && (
+      <div className="grid grid-cols-2 gap-2">
+        {change.quotedUnitPrice && (
+          <div>
+            <span className="text-gray-500 block">Your Quoted Price</span>
+            <strong className="text-gray-700">₹{change.quotedUnitPrice} / unit</strong>
+          </div>
+        )}
+        {change.desiredPrice && (
+          <div>
+            <span className="text-gray-500 block">Customer's New Price</span>
+            <strong className="text-amber-800 text-sm">₹{change.desiredPrice} / unit</strong>
+          </div>
+        )}
+        {change.desiredDelivery && (
+          <div className="col-span-2">
+            <span className="text-gray-500 block">Desired Delivery</span>
+            <strong className="text-gray-800">{change.desiredDelivery}</strong>
+          </div>
+        )}
+      </div>
+    )}
+    <p className="text-gray-800 whitespace-pre-wrap font-medium">{change.message}</p>
+    <p className="text-amber-700">Submit a revised quotation to respond.</p>
+  </div>
+);
+
 const VendorProductRequests = () => {
   const navigate = useNavigate();
   const { vendor, refreshProfile } = useVendorAuthStore();
@@ -475,6 +524,7 @@ const VendorProductRequests = () => {
             const targetStoreName = req.targetEntityId?.storeName || req.targetEntityId?.name || "Direct Store";
             const acceptedId = req.acceptedVendorId?._id ? String(req.acceptedVendorId._id) : String(req.acceptedVendorId || "");
             const isAcceptedByMe = Boolean(vendorId && acceptedId === String(vendorId));
+            const pendingChange = getPendingChangeRequest(req, vendorId);
 
             return (
               <motion.div
@@ -661,6 +711,12 @@ const VendorProductRequests = () => {
                     </div>
                   )}
 
+                {pendingChange && (
+                  <div className="mb-3">
+                    <ChangeRequestPanel change={pendingChange} />
+                  </div>
+                )}
+
                 {/* Card Action footer */}
                 <div className="pt-3 border-t border-gray-100">
                   {/* Vendor Window: OPEN — show Accept button */}
@@ -687,7 +743,7 @@ const VendorProductRequests = () => {
                         onClick={() => { setSelectedReq(req); setModalType("quotation"); }}
                         className="w-full py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white font-black rounded-xl text-sm transition-colors shadow-xs"
                       >
-                        📋 Submit Quotation
+                        {pendingChange ? "📋 Submit Revised Quotation" : "📋 Submit Quotation"}
                       </button>
                       <div className="flex gap-2">
                         <button
@@ -910,6 +966,10 @@ const VendorProductRequests = () => {
                 </div>
               )}
 
+              {getPendingChangeRequest(viewingDetailsReq, vendorId) && (
+                <ChangeRequestPanel change={getPendingChangeRequest(viewingDetailsReq, vendorId)} />
+              )}
+
               {/* Action options in modal */}
               <div className="pt-3 border-t border-gray-100 flex gap-2">
                 {Boolean(viewingDetailsReq.acceptedVendorId && (viewingDetailsReq.acceptedVendorId?._id ? String(viewingDetailsReq.acceptedVendorId._id) : String(viewingDetailsReq.acceptedVendorId)) === String(vendorId)) ? (
@@ -1005,6 +1065,10 @@ const VendorProductRequests = () => {
               <p className="text-xs text-gray-500">
                 For: <strong className="text-gray-800">{selectedReq.productName}</strong> | Qty: <span className="text-indigo-600 font-bold">{selectedReq.quantity} units</span> | Budget: ₹{selectedReq.expectedBudget || "N/A"}
               </p>
+
+              {getPendingChangeRequest(selectedReq, vendorId) && (
+                <ChangeRequestPanel change={getPendingChangeRequest(selectedReq, vendorId)} />
+              )}
 
               <div className="space-y-3 text-xs">
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">

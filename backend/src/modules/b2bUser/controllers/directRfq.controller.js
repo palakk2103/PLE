@@ -33,6 +33,11 @@ export const createDirectRFQ = asyncHandler(async (req, res) => {
 
     let { vendorId, productId, customProductName, quantity, targetPrice, requirementDetails, category, expectedDeliveryDate, attachment } = req.body;
 
+    // Creating a Direct RFQ sends it immediately, so a draft request must not go through.
+    if (req.body.status === 'Draft') {
+        throw new ApiError(400, 'A Direct RFQ cannot be saved as a draft.');
+    }
+
     // Ownership routing: a vendor-owned product goes to that vendor (never to a different one the
     // client picked); an admin-managed product goes to the Super Admin through the standard RFQ flow.
     if (productId) {
@@ -68,6 +73,17 @@ export const createDirectRFQ = asyncHandler(async (req, res) => {
         attachment,
         status: 'Pending Vendor'
     });
+
+    try {
+        await createNotification({
+            recipientId: drfq.vendorId, recipientType: 'vendor',
+            title: 'New Direct RFQ',
+            message: `${employee.name} sent you Direct RFQ ${drfq.directRfqId}.`,
+            type: 'system', data: { rfqId: drfq.directRfqId, id: String(drfq._id) },
+        });
+    } catch (nErr) {
+        console.warn('Direct RFQ notification failed:', nErr.message);
+    }
 
     res.status(201).json(new ApiResponse(201, drfq, "Direct RFQ sent to vendor"));
 });

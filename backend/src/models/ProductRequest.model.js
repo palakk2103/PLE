@@ -246,6 +246,15 @@ const productRequestSchema = new mongoose.Schema({
         submittedAt: { type: Date, default: Date.now },
         respondedAt: { type: Date }
     }],
+    // Buyer's counter-offers on a vendor quotation. vendorId = the vendor it was sent to.
+    changeRequests: [{
+        vendorId: { type: mongoose.Schema.Types.ObjectId, ref: 'Vendor', required: true },
+        message: { type: String, required: true, trim: true },
+        desiredPrice: { type: Number }, // per unit
+        desiredDelivery: { type: String, trim: true },
+        quotedUnitPrice: { type: Number }, // the vendor's price the buyer was responding to
+        requestedAt: { type: Date, default: Date.now }
+    }],
     timeline: [timelineSchema],
     sellerResponses: [sellerResponseSchema],
     auditLog: [auditLogSchema],

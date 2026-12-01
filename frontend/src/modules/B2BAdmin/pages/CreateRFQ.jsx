@@ -138,7 +138,14 @@ const CreateRFQ = () => {
     }
   };
 
+  // A Direct RFQ goes to the vendor as soon as it is created; it has no draft state.
+  const isNewDirectRfq = !id && isEmployee && !!selectedVendorId;
+
   const handleSubmit = async (status) => {
+    if (isNewDirectRfq && status === 'Draft') {
+      toast.error('A Direct RFQ cannot be saved as a draft.');
+      return;
+    }
     if (isCustomProduct && !customProductName.trim()) {
       toast.error('Please specify a product name.');
       return;
@@ -179,6 +186,10 @@ const CreateRFQ = () => {
       let res;
       if (id) {
         res = await api.put(`/b2b-user/admin/rfq/${id}`, payload);
+        // Saving never changes the status; a draft is sent through the submit endpoint.
+        if (status === 'Submitted' && res?.data?.status === 'Draft') {
+          res = await api.post(`/b2b-user/admin/rfq/${id}/submit`);
+        }
       } else if (isEmployee && selectedVendorId) {
         // Direct RFQ creation
         res = await api.post('/b2b-user/employee/direct-rfq', payload);
@@ -257,7 +268,7 @@ const CreateRFQ = () => {
               </select>
             </div>
 
-            <div className={isEmployee ? "space-y-1.5" : "md:col-span-2 space-y-1.5"}>
+            <div className={isEmployee && !id ?"space-y-1.5" : "md:col-span-2 space-y-1.5"}>
               <label className="text-xs font-bold text-gray-700">Category Selection *</label>
               <select
                 value={category}
@@ -281,7 +292,7 @@ const CreateRFQ = () => {
               </select>
             </div>
 
-            {isEmployee && (
+            {isEmployee && !id && (
               <div className="space-y-1.5">
                 <label className="text-xs font-bold text-gray-700">Target Vendor (Optional Direct RFQ)</label>
                 <select
@@ -534,14 +545,16 @@ const CreateRFQ = () => {
             Cancel
           </button>
           
-          <button
-            type="button"
-            onClick={() => handleSubmit('Draft')}
-            disabled={submitting}
-            className="px-4 py-2.5 border border-gray-250 hover:bg-gray-50 rounded-xl text-xs font-bold text-gray-650 transition-all flex items-center"
-          >
-            Save as Draft
-          </button>
+          {!isNewDirectRfq && (
+            <button
+              type="button"
+              onClick={() => handleSubmit('Draft')}
+              disabled={submitting}
+              className="px-4 py-2.5 border border-gray-250 hover:bg-gray-50 rounded-xl text-xs font-bold text-gray-650 transition-all flex items-center"
+            >
+              Save as Draft
+            </button>
+          )}
 
           <button
             type="button"

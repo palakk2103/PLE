@@ -203,21 +203,21 @@ const RFQDetail = () => {
   };
 
   const handleEmployeeAccept = async () => {
-    const defaultPrice = rfq?.finalAgreedPrice || rfq?.targetPrice || 0;
-    const priceStr = prompt("Please enter the locked unit price (in ₹) to submit for B2B Admin approval:", defaultPrice);
-    if (priceStr === null) return;
-    const price = Number(priceStr);
-    if (isNaN(price) || price <= 0) {
-      toast.error("Please enter a valid price.");
+    // Same rule as the server: only a price the vendor accepted or offered can be locked.
+    const price = rfq?.status === 'Vendor Accepted'
+      ? rfq.finalAgreedPrice
+      : [...(rfq?.negotiationMessages || [])].reverse()
+          .find((m) => m.senderType === 'Vendor' && Number.isFinite(m.priceOffer))?.priceOffer;
+    if (!Number.isFinite(price)) {
+      toast.error("The vendor has not offered a price yet. You can only lock a price the vendor has offered.");
       return;
     }
+    if (!window.confirm(`Lock the vendor's price of ${formatPrice(price)} per unit and send it for B2B Admin approval?`)) return;
 
     try {
       setSending(true);
       const res = await api.post(`/b2b-user/employee/direct-rfq/${id}/message`, {
-        action: 'accept',
-        priceOffer: price,
-        message: `I accept the quotation at ₹${price} per unit and submit it for B2B Admin approval.`
+        action: 'accept'
       });
       if (res.success || res.data) {
         toast.success("Locked price and submitted to B2B Admin!");
@@ -317,6 +317,10 @@ const RFQDetail = () => {
     return map[status] || 'default';
   };
 
+  // 'Approved' only means the Super Admin accepted the request. A standard RFQ has nothing
+  // for the company to approve until a vendor quotation has been selected.
+  const hasSelectedQuote = !!rfq?.quotations?.some((q) => q.status === 'Selected');
+
   if (loading) {
     return (
       <div className="flex justify-center items-center h-96">
@@ -390,7 +394,7 @@ const RFQDetail = () => {
         </div>
 
         <div className="flex flex-wrap gap-2.5 w-full md:w-auto">
-          {!isEmployee && ['Awaiting B2B Approval', 'Vendor Selected', 'Approved', 'Pending Admin Approval', 'Vendor Accepted'].includes(rfq.status) && (
+          {!isEmployee && (isDirectRFQ || hasSelectedQuote) && ['Awaiting B2B Approval','Vendor Selected', 'Approved', 'Pending Admin Approval', 'Vendor Accepted'].includes(rfq.status) && (
             <div className="flex flex-wrap gap-2 w-full md:w-auto">
               <button
                 onClick={handleApprove}
@@ -448,11 +452,11 @@ const RFQDetail = () => {
           { key: 'details', name: 'RFQ Specifications', icon: FiFileText },
           { 
             key: 'quotations', 
-            name: ['Awaiting B2B Approval', 'Vendor Selected', 'Approved', 'Purchase Order Generated', 'Completed'].includes(rfq.status) 
-              ? 'Recommended Vendor Bid' 
+            name: hasSelectedQuote && ['Awaiting B2B Approval', 'Vendor Selected', 'Approved', 'Purchase Order Generated', 'Completed'].includes(rfq.status)
+              ?'Recommended Vendor Bid' 
               : 'Sourcing Status', 
             icon: FiAward,
-            actionRequired: ['Awaiting B2B Approval', 'Vendor Selected', 'Approved'].includes(rfq.status)
+            actionRequired: hasSelectedQuote && ['Awaiting B2B Approval','Vendor Selected', 'Approved'].includes(rfq.status)
           },
           { key: 'discussion', name: isDirectRFQ ? 'Vendor Discussion Thread' : 'Super Admin Discussion Thread', icon: FiMessageSquare }
         ].map((tab) => {

@@ -364,7 +364,7 @@ const RFQs = () => {
           
           {row.status === 'Draft' && (
             <button
-              onClick={() => navigate(`/b2b-dashboard/rfqs/${row._id}?edit=true`)}
+              onClick={() => navigate(`/b2b-dashboard/rfqs/${row._id}/edit`)}
               className="p-1.5 text-green-600 hover:bg-green-50 rounded-lg transition-colors"
               title="Edit Draft"
             >
