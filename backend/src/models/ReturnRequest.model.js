@@ -1,3 +1,4 @@
+import { syncOrderPo } from '../services/companyPoOrder.service.js';
 import mongoose from 'mongoose';
 import { companyScopePlugin } from '../utils/companyScope.js';
 
@@ -58,6 +59,11 @@ const returnRequestSchema = new mongoose.Schema(
 );
 
 returnRequestSchema.plugin(companyScopePlugin);
+
+// A processed refund gives value back to the company PO the order used.
+returnRequestSchema.post('save', async function () {
+    if (this.refundStatus === 'processed') await syncOrderPo(this.orderId, this.$session());
+});
 
 const ReturnRequest = mongoose.models.ReturnRequest || mongoose.model('ReturnRequest', returnRequestSchema);
 export { ReturnRequest };

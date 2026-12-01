@@ -139,7 +139,8 @@ const CreateRFQ = () => {
   };
 
   // A Direct RFQ goes to the vendor as soon as it is created; it has no draft state.
-  const isNewDirectRfq = !id && isEmployee && !!selectedVendorId;
+  // Only a custom item can pick a vendor; a catalogue product always goes to its owner.
+  const isNewDirectRfq = !id && isEmployee && isCustomProduct && !!selectedVendorId;
 
   const handleSubmit = async (status) => {
     if (isNewDirectRfq && status === 'Draft') {
@@ -178,7 +179,7 @@ const CreateRFQ = () => {
       expectedDeliveryDate,
       attachment,
       status, // 'Draft' or 'Submitted'
-      vendorId: (isEmployee && selectedVendorId) ? selectedVendorId : undefined
+      vendorId: isNewDirectRfq ? selectedVendorId : undefined
     };
 
     try {
@@ -190,7 +191,7 @@ const CreateRFQ = () => {
         if (status === 'Submitted' && res?.data?.status === 'Draft') {
           res = await api.post(`/b2b-user/admin/rfq/${id}/submit`);
         }
-      } else if (isEmployee && selectedVendorId) {
+      } else if (isNewDirectRfq) {
         // Direct RFQ creation
         res = await api.post('/b2b-user/employee/direct-rfq', payload);
       } else {
@@ -198,7 +199,9 @@ const CreateRFQ = () => {
       }
 
       if (res.success || res.data) {
-        toast.success(status === 'Submitted' ? ((isEmployee && selectedVendorId) ? 'Direct RFQ Sent to Vendor!' : 'RFQ Submitted to Super Admin!') : 'RFQ Draft Saved!');
+        const sentTo = isNewDirectRfq ? 'Direct RFQ Sent to Vendor!'
+          : (!isCustomProduct ? 'RFQ sent to the product seller!' : 'RFQ Submitted to Super Admin!');
+        toast.success(status === 'Submitted' ? sentTo : 'RFQ Draft Saved!');
         navigate('/b2b-dashboard/rfqs');
       }
     } catch (error) {
@@ -292,7 +295,7 @@ const CreateRFQ = () => {
               </select>
             </div>
 
-            {isEmployee && !id && (
+            {isEmployee && isCustomProduct && !id && (
               <div className="space-y-1.5">
                 <label className="text-xs font-bold text-gray-700">Target Vendor (Optional Direct RFQ)</label>
                 <select

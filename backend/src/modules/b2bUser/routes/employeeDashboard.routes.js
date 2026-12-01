@@ -1,3 +1,4 @@
+import { listCheckoutPOs, getPoSettings, getOrderPoStatus } from '../controllers/checkoutPO.controller.js';
 import express from 'express';
 import * as walletRequest from '../controllers/walletRequest.controller.js';
 import * as directRfqController from '../controllers/directRfq.controller.js';
@@ -8,6 +9,9 @@ const router = express.Router();
 
 router.use(authenticate, authorize('b2bEmployee', 'b2bAdmin'));
 
+router.get('/checkout-pos', listCheckoutPOs);
+router.get('/po-settings', getPoSettings);
+router.get('/order-po/:orderId', getOrderPoStatus);
 router.post('/direct-rfq', directRfqController.createDirectRFQ);
 router.get('/direct-rfq', directRfqController.getEmployeeDirectRFQs);
 router.get('/direct-rfq/:id', directRfqController.getDirectRFQDetail);

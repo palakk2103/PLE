@@ -87,7 +87,7 @@ const DashboardOverview = () => {
       onClick: () => navigate('/b2b-dashboard/rfqs')
     },
     {
-      title: 'Purchase Orders',
+      title: 'Order Confirmations',
       value: data.procurement?.totalPOs ?? 0,
       sub: `${data.procurement?.thisMonthPOs ?? 0} this month`,
       icon: <FiPackage className="w-5 h-5 text-purple-600" />,
@@ -167,7 +167,7 @@ const DashboardOverview = () => {
           <div className="text-white">
             <p className="text-xs font-bold opacity-75 uppercase tracking-wider">This Month Procurement Spend</p>
             <h2 className="text-3xl font-black mt-1">{formatPrice(data.procurement.thisMonthSpend)}</h2>
-            <p className="text-xs opacity-70 mt-1">{data.procurement.thisMonthPOs} Purchase Orders issued</p>
+            <p className="text-xs opacity-70 mt-1">{data.procurement.thisMonthPOs} order confirmations issued</p>
           </div>
           <button
             onClick={() => navigate('/b2b-dashboard/purchase-orders')}
@@ -437,7 +437,7 @@ const DashboardOverview = () => {
         <div className="bg-white rounded-2xl p-6 border border-gray-100 shadow-sm space-y-4">
           <div className="flex items-center justify-between">
             <h3 className="font-extrabold text-gray-800 text-sm uppercase tracking-wider flex items-center gap-1.5">
-              <FiShoppingBag className="text-[#C07A3D]" /> Recent Purchase Orders
+              <FiShoppingBag className="text-[#C07A3D]" /> Recent Order Confirmations
             </h3>
             <button onClick={() => navigate('/b2b-dashboard/purchase-orders')}
               className="text-[11px] font-bold text-[#C07A3D] hover:underline flex items-center gap-1">
@@ -448,7 +448,7 @@ const DashboardOverview = () => {
             {(data?.recentPOs?.length || 0) === 0 ? (
               <div className="text-center py-8 text-gray-400">
                 <FiPackage className="w-8 h-8 mx-auto mb-2 opacity-40" />
-                <p className="text-xs font-medium">No Purchase Orders yet</p>
+                <p className="text-xs font-medium">No order confirmations yet</p>
                 <p className="text-[10px] mt-1">Approve an RFQ to generate your first PO</p>
               </div>
             ) : data.recentPOs.map((po) => (

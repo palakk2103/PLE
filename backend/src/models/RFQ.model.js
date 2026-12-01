@@ -19,13 +19,19 @@ const quotationMessageSchema = new mongoose.Schema({
 });
 
 const quotationSchema = new mongoose.Schema({
-    vendorId: { type: mongoose.Schema.Types.ObjectId, ref: 'Vendor', required: true },
+    // A quote from PLE admin (for a PLE-owned product) has no vendor.
+    vendorId: { type: mongoose.Schema.Types.ObjectId, ref: 'Vendor', required: function () { return !this.isPlatform; } },
+    isPlatform: { type: Boolean },
+    quotedByAdminId: { type: mongoose.Schema.Types.ObjectId, ref: 'Admin' },
     vendorName: { type: String, required: true },
     unitPrice: { type: Number, required: true },
     totalPrice: { type: Number, required: true },
     deliveryTime: { type: String, required: true },
     warranty: { type: String },
     taxDetails: { type: String },
+    paymentTerms: { type: String, trim: true, maxlength: 200 },
+    shippingTerms: { type: String, trim: true, maxlength: 200 },
+    validUntil: { type: Date },
     additionalNotes: { type: String },
     attachments: [{ type: String }],
     status: { type: String, enum: ['Submitted', 'Negotiating', 'Selected', 'Rejected'], default: 'Submitted' },
@@ -90,6 +96,7 @@ const rfqSchema = new mongoose.Schema(
         quantity: { type: Number, required: true },
         targetPrice: { type: Number, required: notConsumer },
 
+        // targetType and sellerId are also set on B2B RFQs for a catalogue product (see rfqRouting.service.js).
         // ── Consumer RFQ fields (rfqType === 'consumer') ──
         targetType: { type: String, enum: ['admin', 'vendor'], index: true }, // who owns the product
         targetAdminId: { type: mongoose.Schema.Types.ObjectId, ref: 'Admin' },

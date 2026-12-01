@@ -80,6 +80,10 @@ export const uploadPOSignatoryEvidence = (id, file) => {
   return api.post(`/b2b-user/admin/po-signatories/${id}/evidence`, formData, { headers: { 'Content-Type': 'multipart/form-data' } });
 };
 
+export const getCompanyPODocumentLink = (id, version) => api.get(`/b2b-user/admin/company-pos/${id}/documents/${version}/link`);
+export const getPOSignatoryEvidenceLink = (id) => api.get(`/b2b-user/admin/po-signatories/${id}/evidence/link`);
+export const getPoSettings = () => api.get('/b2b-user/employee/po-settings');
+export const updatePoSettings = (data) => api.put('/b2b-user/admin/po-settings', data);
 export const getCompanyPOs = (params) => api.get('/b2b-user/admin/company-pos', { params });
 export const getCompanyPOStats = () => api.get('/b2b-user/admin/company-pos/stats');
 export const getCompanyPO = (id) => api.get(`/b2b-user/admin/company-pos/${id}`);

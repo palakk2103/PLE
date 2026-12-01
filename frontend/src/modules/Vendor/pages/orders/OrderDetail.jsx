@@ -239,6 +239,13 @@ const OrderDetail = () => {
                                 return <Badge variant={b.variant}>{b.label}</Badge>;
                             })()}
                         </div>
+                        {order.companyPo?.reviewStatus && order.companyPo.reviewStatus !== 'accepted' && order.status !== 'cancelled' && (
+                            <p data-testid="vendor-po-hold" className="my-1 text-xs font-semibold text-amber-900 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2">
+                                {order.companyPo.reviewStatus === 'rejected'
+                                    ? "Do not ship: PLE rejected the buyer's Purchase Order. This order cannot be fulfilled."
+                                    : "On hold: do not process or ship this order until PLE verifies the buyer's Purchase Order."}
+                            </p>
+                        )}
                         <p className="text-xs sm:text-sm text-gray-500 dark:text-gray-400">
                             Placed on{' '}
                             {order.createdAt

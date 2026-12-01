@@ -10,6 +10,7 @@ import {
 } from '../../../services/upload.service.js';
 import { getIO } from '../../../config/socket.js';
 import { assertTextLength } from '../../../utils/chatLimits.js';
+import { sendOwnerQuoteForApproval, notifyCompanyOfOwnerQuote } from '../../../services/rfqRouting.service.js';
 import User from '../../../models/User.model.js';
 import { sendRfqResponseCustomerEmail } from '../../../services/customerNotification.service.js';
 import {
@@ -65,13 +66,19 @@ export const getVendorRFQs = asyncHandler(async (req, res) => {
 
 // POST /api/vendor/rfq/:id/quote
 export const vendorSendQuote = asyncHandler(async (req, res) => {
-    const { unitPrice, totalPrice, deliveryTime, warranty, taxDetails, additionalNotes, attachments } = req.body;
+    const { unitPrice, totalPrice, deliveryTime, warranty, taxDetails, additionalNotes, attachments, paymentTerms, shippingTerms, validUntil } = req.body;
     
     if (!unitPrice || !totalPrice || !deliveryTime) {
         throw new ApiError(400, 'Unit price, total price, and delivery time are required.');
     }
     if (!(Number(unitPrice) > 0) || !(Number(totalPrice) > 0) || !Number.isFinite(Number(unitPrice)) || !Number.isFinite(Number(totalPrice))) {
         throw new ApiError(400, 'Unit price and total price must be positive numbers.');
+    }
+    if ([paymentTerms, shippingTerms].some((t) => String(t || '').trim().length > 200)) {
+        throw new ApiError(400, 'Payment and shipping terms can be at most 200 characters.');
+    }
+    if (validUntil && !(new Date(validUntil).getTime() > Date.now())) {
+        throw new ApiError(400, 'Quote validity must be a future date.');
     }
 
     const vendor = await Vendor.findById(req.user.id);
@@ -109,6 +116,9 @@ export const vendorSendQuote = asyncHandler(async (req, res) => {
         deliveryTime,
         warranty,
         taxDetails,
+        paymentTerms,
+        shippingTerms,
+        validUntil: validUntil || undefined,
         additionalNotes,
         attachments: attachments || [],
         status: 'Submitted'
@@ -120,8 +130,12 @@ export const vendorSendQuote = asyncHandler(async (req, res) => {
         rfq.quotations.push(quoteData);
     }
 
-    // Update RFQ status to Quotations Received if it was Sent To Vendors
-    if (rfq.status === 'Sent To Vendors') {
+    // The product owner's quote goes straight to the buyer; invited vendors' quotes go to PLE admin to compare.
+    const isOwnerQuote = rfq.targetType === 'vendor' && String(rfq.sellerId) === String(req.user.id);
+    if (isOwnerQuote) {
+        rfq.quotations.find(q => String(q.vendorId) === String(req.user.id)).status = 'Selected';
+        sendOwnerQuoteForApproval(rfq);
+    } else if (rfq.status === 'Sent To Vendors') {
         rfq.status = 'Quotations Received';
     }
 
@@ -143,6 +157,10 @@ export const vendorSendQuote = asyncHandler(async (req, res) => {
         type: 'system',
         data: { rfqId: rfq.rfqId, id: String(rfq._id) }
     }).catch(() => null);
+
+    if (isOwnerQuote) {
+        await notifyCompanyOfOwnerQuote(rfq, quoteData.vendorName).catch(() => null);
+    }
 
     // Customer Notification Item 17: RFQ Response Received / Quote Available
     if (rfq.buyerId) {
@@ -192,6 +210,11 @@ export const vendorRejectRFQ = asyncHandler(async (req, res) => {
         throw new ApiError(404, 'RFQ not found or you are not assigned to it.');
     }
 
+    const isOwner = rfq.targetType === 'vendor' && String(rfq.sellerId) === String(req.user.id);
+    if (isOwner && ['Awaiting B2B Approval', 'Completed', 'Purchase Order Generated', 'Rejected'].includes(rfq.status)) {
+        throw new ApiError(409, `This RFQ cannot be declined while it is ${rfq.status}.`);
+    }
+
     // Mark the vendor's quote as Rejected if it exists, or create a rejected quotation entry
     const existingQuoteIndex = rfq.quotations.findIndex(q => String(q.vendorId) === String(req.user.id));
     
@@ -211,6 +234,9 @@ export const vendorRejectRFQ = asyncHandler(async (req, res) => {
         });
     }
 
+    // Nobody else can quote on an owner-routed RFQ, so the owner declining closes it.
+    if (isOwner) rfq.status = 'Rejected';
+
     rfq.approvalHistory.push({
         status: rfq.status,
         action: 'Vendor Declined RFQ',
@@ -229,6 +255,18 @@ export const vendorRejectRFQ = asyncHandler(async (req, res) => {
         type: 'system',
         data: { rfqId: rfq.rfqId, id: String(rfq._id) }
     });
+
+    const buyerUserId = rfq.createdByAdminId || rfq.createdByEmployeeId;
+    if (isOwner && buyerUserId) {
+        await createNotification({
+            recipientId: buyerUserId,
+            recipientType: 'user',
+            title: 'RFQ Declined by Seller',
+            message: `${storeName} declined RFQ ${rfq.rfqId}.`,
+            type: 'system',
+            data: { rfqId: rfq.rfqId, id: String(rfq._id) }
+        });
+    }
 
     res.status(200).json(new ApiResponse(200, toVendorRfqView(rfq, req.user.id), 'RFQ invitation declined successfully.'));
 });

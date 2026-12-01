@@ -44,7 +44,7 @@ await new Promise((r) => server.listen(0, '127.0.0.1', r));
 const BASE = `http://127.0.0.1:${server.address().port}/api`;
 
 const M = {};
-for (const n of ['User', 'Vendor', 'ManagedShop', 'Product', 'Order', 'Invoice', 'ProductRequest', 'Address']) M[n] = (await imp(`models/${n}.model.js`)).default;
+for (const n of ['User', 'Vendor', 'ManagedShop', 'Product', 'Order', 'Invoice', 'ProductRequest', 'Address', 'B2BCompany', 'PurchaseOrder']) M[n] = (await imp(`models/${n}.model.js`)).default;
 
 let pass = 0, fail = 0;
 const check = (name, cond, actual) => {
@@ -63,6 +63,9 @@ const sign = (orderId, paymentId) => crypto.createHmac('sha256', 'test_secret_12
 const pw = '$2a$12$abcdefghijklmnopqrstuuDummyHashNotUsedForLoginxxxxxxxx';
 const ins = async (Model, doc) => (await Model.collection.insertOne({ createdAt: new Date(), updatedAt: new Date(), ...doc })).insertedId;
 const BUYER = await ins(M.User, { name: 'Bina Buyer', email: 'bina@example.com', password: pw, role: 'b2bAdmin', isActive: true, isVerified: true, phone: '9000000003', companyName: 'Bina Traders' });
+const COMPANY = await ins(M.B2BCompany, { companyName: 'Bina Traders', businessEmail: 'accounts@bina.example.com', businessPhone: '9000000009', companyAddress: '5 Brigade Rd, Bengaluru' });
+await M.User.collection.updateOne({ _id: BUYER }, { $set: { companyId: COMPANY } });
+const EMP = await ins(M.User, { name: 'Esha Employee', email: 'esha@example.com', password: pw, role: 'b2bEmployee', companyId: COMPANY, isActive: true, isVerified: true, phone: '9000000005' });
 const OTHER = await ins(M.User, { name: 'Other Buyer', email: 'other@example.com', password: pw, role: 'customer', isActive: true, isVerified: true, phone: '9000000004' });
 const ADDR = await ins(M.Address, { userId: BUYER, name: 'Office', fullName: 'Bina Buyer', phone: '9000000003', address: '5 Brigade Rd', city: 'Bengaluru', state: 'Karnataka', zipCode: '560001', country: 'India', isDefault: true });
 const OTHER_ADDR = await ins(M.Address, { userId: OTHER, name: 'Home', fullName: 'Other', phone: '9000000004', address: 'x', city: 'Pune', state: 'Maharashtra', zipCode: '411001', country: 'India' });
@@ -115,6 +118,9 @@ let first;
     check('Stock reserved (50->40, 20->15)', (await stock(P_V)) === 40 && (await stock(P_S)) === 15, [await stock(P_V), await stock(P_S)]);
     const req = await M.ProductRequest.findOne({ requestId: 'REQ-100001' }).lean();
     check('Request: NOT confirmed until paid', req?.status === 'Final Proposal' && String(req?.associatedOrderId) === String(o?._id), [req?.status, String(req?.associatedOrderId)]);
+    check('PO: none before payment', (await M.PurchaseOrder.countDocuments({})) === 0, await M.PurchaseOrder.countDocuments({}));
+    const early = await api(T, 'GET', '/b2b-user/admin/purchase-orders');
+    check('PO: opening the PO page does not issue one for an unpaid order', early.status === 200 && early.data?.length === 0, [early.status, early.body?.message, early.data?.length]);
     check('No invoice before payment', (await M.Invoice.countDocuments({ orderId: o?._id })) === 0, await M.Invoice.countDocuments({ orderId: o?._id }));
 }
 
@@ -151,6 +157,24 @@ const orderId = first?.order?.orderId;
     req = await M.ProductRequest.findOne({ requestId: 'REQ-100001' }).lean();
     check('Request Confirmed after payment', req?.status === 'Confirmed' && req.timeline.some((t) => t.status === 'Confirmed' && /Payment received/.test(t.comment)), [req?.status, req?.timeline?.map((t) => t.status)]);
     check('Invoice generated after payment', (await M.Invoice.countDocuments({ orderId: o?._id })) === 1, await M.Invoice.countDocuments({ orderId: o?._id }));
+
+    const pos = await M.PurchaseOrder.find({ orderId: o?._id }).lean();
+    check('PO: one per line right after payment', pos.length === 2, pos.map((x) => x.poNumber));
+    check('PO: marked Paid, belongs to company', pos.every((x) => x.paymentStatus === 'Paid' && String(x.companyId) === String(COMPANY)), pos.map((x) => x.paymentStatus));
+    check('PO: totals add up to the order total', pos.reduce((a, x) => a + x.pricing.total, 0) === 8260, pos.map((x) => x.pricing.total));
+    const shopPo = pos.find((x) => x.sellerType === 'admin');
+    check('PO: PLE Shop line has no vendor', shopPo && !shopPo.vendorId && shopPo.vendorDetails.storeName === 'PLE Shop', shopPo?.vendorDetails);
+    const listed = await api(T, 'GET', '/b2b-user/admin/purchase-orders');
+    check('PO: listed for B2B admin, no duplicates', listed.status === 200 && listed.data?.length === 2, [listed.status, listed.data?.length]);
+    const TE = signAccessToken({ id: String(EMP), role: 'b2bEmployee', name: 'Esha', email: 'esha@example.com', companyId: String(COMPANY) });
+    const empList = await api(TE, 'GET', '/b2b-user/admin/purchase-orders');
+    check("PO: employee does not see the admin's POs", empList.status === 200 && empList.data?.length === 0, [empList.status, empList.body?.message, empList.data?.length]);
+    // Employee's own order from before (PO missing) is backfilled and visible to that employee
+    await ins(M.Order, { orderId: 'ORD-EMP-1', userId: EMP, companyId: COMPANY, status: 'pending', paymentStatus: 'paid', paymentMethod: 'wallet', orderType: 'b2b', total: 1180, items: [], vendorItems: [{ vendorId: SHOP, vendorName: 'PLE Shop', items: [{ productId: P_S, name: 'Cable', price: 1000, quantity: 1, gstAmount: 180, taxableAmount: 1000 }] }] });
+    const empAfter = await api(TE, 'GET', '/b2b-user/admin/purchase-orders');
+    check("PO: employee sees their own purchase's PO", empAfter.data?.length === 1 && empAfter.data[0].orderNumber === 'ORD-EMP-1', empAfter.data?.map((x) => x.orderNumber));
+    await api(T, 'GET', '/b2b-user/admin/purchase-orders');
+    check('PO: repeat sync creates no duplicates', (await M.PurchaseOrder.countDocuments({})) === 3, await M.PurchaseOrder.countDocuments({}));
 
     const dup = await api(T, 'POST', '/user/payments/verify', { orderId, razorpay_order_id: rzpId, razorpay_payment_id: pay, razorpay_signature: sign(rzpId, pay) });
     check('Verify: double submit is idempotent (200)', dup.status === 200, `${dup.status} ${dup.body?.message}`);
@@ -194,6 +218,18 @@ const orderId = first?.order?.orderId;
     const r = await api(T, 'POST', '/user/product-requests/REQ-100004/confirm', { addressId: String(ADDR) });
     check('Above ₹5,00,000 -> 400 limit message', r.status === 400 && /limit/i.test(r.body?.message), `${r.status} ${r.body?.message}`);
     check('Above limit: stock untouched', (await stock(P_V)) === 5000, await stock(P_V));
+}
+
+// 7b. A company buyer's cart checkout of a PLE Shop product issues a PO
+{
+    const r = await api(T, 'POST', '/user/orders', { items: [{ productId: String(P_S), quantity: 1 }], shippingAddress: { name: 'Bina', email: 'bina@example.com', phone: '9000000003', address: '5 Brigade Rd', city: 'Bengaluru', state: 'Karnataka', zipCode: '560001', country: 'India' }, paymentMethod: 'card' });
+    const o = await M.Order.findOne({ orderId: r.data?.orderId }).lean();
+    const po = await M.PurchaseOrder.findOne({ orderId: o?._id }).lean();
+    check('Checkout (PLE Shop): order placed with an unpaid PO', r.status < 300 && po?.paymentStatus === 'Unpaid' && po?.sellerType === 'admin', [r.status, r.body?.message, po?.paymentStatus, po?.sellerType]);
+    const rzpId = o?.paymentDetails?.razorpayOrderId;
+    await api(T, 'POST', '/user/payments/verify', { orderId: o?.orderId, razorpay_order_id: rzpId, razorpay_payment_id: 'pay_B1', razorpay_signature: sign(rzpId || '', 'pay_B1') });
+    const paidPo = await M.PurchaseOrder.find({ orderId: o?._id }).lean();
+    check('Checkout: PO turns Paid after payment, still one', paidPo.length === 1 && paidPo[0].paymentStatus === 'Paid', paidPo.map((x) => x.paymentStatus));
 }
 
 // 8. Regular checkout (non-Source-Now) online payment still works with the hardened verify

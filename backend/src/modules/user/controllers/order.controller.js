@@ -1,4 +1,6 @@
+import { companyPoForPurchase } from '../../../services/companyPoOrder.service.js';
 import { isB2BRole, resolveB2BUnitPrice } from '../../../utils/b2bPricing.js';
+import { ensurePurchaseOrdersForOrder } from '../../../services/directPurchasePo.service.js';
 import asyncHandler from '../../../utils/asyncHandler.js';
 import ApiResponse from '../../../utils/ApiResponse.js';
 import ApiError from '../../../utils/ApiError.js';
@@ -15,8 +17,6 @@ import Commission from '../../../models/Commission.model.js';
 import ReturnRequest from '../../../models/ReturnRequest.model.js';
 import Admin from '../../../models/Admin.model.js';
 import PurchaseOrder from '../../../models/PurchaseOrder.model.js';
-import B2BCompany from '../../../models/B2BCompany.model.js';
-import Vendor from '../../../models/Vendor.model.js';
 import { generateOrderId } from '../../../utils/generateOrderId.js';
 import { generateTrackingNumber } from '../../../utils/generateTrackingNumber.js';
 import mongoose from 'mongoose';
@@ -271,7 +271,7 @@ const resolveProposalCheckout = async ({ items, userId, couponCode, loyaltyPoint
 };
 
 export const placeOrder = asyncHandler(async (req, res) => {
-    const { items, shippingAddress, paymentMethod, couponCode, shippingOption, loyaltyPointsToRedeem = 0, walletAmountToUse = 0 } = req.body;
+    const { items, shippingAddress, paymentMethod, couponCode, shippingOption, loyaltyPointsToRedeem = 0, walletAmountToUse = 0, companyPoId } = req.body;
     const normalizedPaymentMethod = paymentMethod === 'cash' ? 'cod' : paymentMethod;
     const userId = req.user?.id || null;
     const rawIdempotencyKey = String(req.get('x-idempotency-key') || '').trim();
@@ -733,8 +733,21 @@ export const placeOrder = asyncHandler(async (req, res) => {
                 initialPaymentStatus = 'paid';
             }
 
+            // A company PO authorizes the purchase; it does not change how the order is paid.
+            const newOrderId = generateOrderId();
+            const scopeProducts = companyPoId
+                ? await Product.find({ _id: { $in: enrichedItems.map((i) => i.productId) } })
+                    .select('categoryId').populate('categoryId', 'name').session(session)
+                : [];
+            const lines = enrichedItems.map((i) => {
+                const category = scopeProducts.find((s) => String(s._id) === String(i.productId))?.categoryId;
+                return { vendorId: i.vendorId, categoryId: category?._id, categoryName: category?.name };
+            });
+            const companyPo = await companyPoForPurchase({ poId: companyPoId, userId, amount: total, lines, orderRef: newOrderId, session });
+
             const [createdOrder] = await Order.create([{
-                orderId: generateOrderId(),
+                orderId: newOrderId,
+                companyPo,
                 userId,
                 items: enrichedItems,
                 vendorItems,
@@ -885,72 +898,16 @@ export const placeOrder = asyncHandler(async (req, res) => {
                 }
             }
 
-            // 10. Automatically generate PurchaseOrder records for B2B Company purchases
-            const b2bUser = userId ? await User.findById(userId).session(session) : null;
-            const targetCompanyId = req.user?.companyId || b2bUser?.companyId;
-            if (targetCompanyId || isB2B) {
-                let company = targetCompanyId ? await B2BCompany.findById(targetCompanyId).session(session) : null;
-                if (!company && targetCompanyId) {
-                    company = await B2BCompany.findById(targetCompanyId);
-                }
-                if (company) {
-                    for (const group of vendorItems) {
-                        for (const itm of group.items) {
-                            const vendorDoc = await Vendor.findById(group.vendorId).session(session);
-                            const poDateStr = new Date().toISOString().slice(0, 10).replace(/-/g, '');
-                            const randomDigits = Math.floor(1000 + Math.random() * 9000);
-                            const poNumber = `PO-${poDateStr}-${randomDigits}`;
-
-                            await PurchaseOrder.create([{
-                                poNumber,
-                                companyId: company._id,
-                                orderId: order._id,
-                                orderNumber: order.orderId,
-                                sourceType: 'DirectPurchase',
-                                companyDetails: {
-                                    name: company.companyName || shippingAddress?.name || 'B2B Procurement Buyer',
-                                    email: company.businessEmail || shippingAddress?.email || '',
-                                    phone: company.businessPhone || shippingAddress?.phone || '',
-                                    address: company.companyAddress || (shippingAddress ? `${shippingAddress.address || ''}, ${shippingAddress.city || ''}, ${shippingAddress.state || ''}` : 'Address on File'),
-                                    gstin: company.gstNumber || ''
-                                },
-                                vendorId: group.vendorId,
-                                vendorDetails: {
-                                    storeName: vendorDoc?.storeName || group.vendorName || 'Vendor Store',
-                                    name: vendorDoc?.name || group.vendorName || 'Vendor Representative',
-                                    email: vendorDoc?.email || '',
-                                    phone: vendorDoc?.phone || '9876543210'
-                                },
-                                productId: itm.productId,
-                                productDetails: {
-                                    name: itm.name,
-                                    qty: itm.quantity,
-                                    unitPrice: itm.price,
-                                    totalPrice: itm.price * itm.quantity
-                                },
-                                terms: {
-                                    warranty: 'Standard Warranty',
-                                    paymentTerms: finalPaymentMethod === 'wallet' ? 'Wallet Paid' : 'Direct B2B Checkout',
-                                    deliveryTerms: 'Standard Delivery',
-                                    termsConditions: 'Direct Wholesale Order from Platform.'
-                                },
-                                pricing: {
-                                    subtotal: itm.taxableAmount || (itm.price * itm.quantity),
-                                    tax: itm.gstAmount || 0,
-                                    total: (itm.price * itm.quantity) + (itm.gstAmount || 0)
-                                },
-                                deliveryInformation: {
-                                    shippingAddress: shippingAddress ? `${shippingAddress.address || ''}, ${shippingAddress.city || ''}, ${shippingAddress.state || ''} - ${shippingAddress.zipCode || ''}` : 'Default Shipping'
-                                },
-                                status: 'Approved',
-                                paymentStatus: initialPaymentStatus === 'paid' ? 'Paid' : 'Unpaid',
-                                paymentMethod: finalPaymentMethod === 'card' ? 'Card' : (finalPaymentMethod === 'wallet' ? 'NetBanking' : 'None')
-                            }], { session });
-                        }
-                    }
-                }
-            }
+            // 10. Purchase Orders for B2B company buyers
+            await ensurePurchaseOrdersForOrder(order, { session });
         });
+        if (companyPoId && order && !idempotentReplay) {
+            createNotification({
+                recipientType: 'admin', title: 'Company PO waiting for review',
+                message: `Order ${order.orderId} was placed with a company Purchase Order and is on hold until you review it.`,
+                type: 'system', data: { orderId: order.orderId },
+            }).catch((e) => console.warn('PO review notification failed:', e.message));
+        }
     } catch (err) {
         if (idempotencyKey && err?.code === 11000) {
             const existingOrder = await Order.findOne({ idempotencyScope, idempotencyKey })
@@ -1155,7 +1112,7 @@ export const cancelOrderInSession = async (order, { reason, userId, role, sessio
 
     // Restore stock and status
     for (const item of order.items) {
-        const quantity = Number(item.quantity || 0);
+        const quantity = Number(item.stockDeducted ?? item.quantity ?? 0);
         if (quantity <= 0) continue;
 
         const productSnapshot = await Product.findById(item.productId)

@@ -20,8 +20,11 @@ import Badge from '../../../shared/components/Badge';
 import { formatPrice } from '../../../shared/utils/helpers';
 import api from '../../../shared/utils/api';
 import toast from 'react-hot-toast';
+import { useB2BAdminStore } from '../store/b2bAdminStore';
 
 const PurchaseOrders = () => {
+  const { adminProfile } = useB2BAdminStore();
+  const isEmployee = adminProfile?.isEmployee || adminProfile?.role === 'b2bEmployee';
   const [pos, setPos] = useState([]);
   const [loading, setLoading] = useState(true);
   const [searchQuery, setSearchQuery] = useState('');
@@ -69,7 +72,7 @@ const PurchaseOrders = () => {
       }
     } catch (error) {
       console.error(error);
-      toast.error('Failed to load Purchase Orders');
+      toast.error('Failed to load order confirmations');
     } finally {
       setLoading(false);
     }
@@ -199,7 +202,7 @@ const PurchaseOrders = () => {
           <button
             onClick={() => setSelectedPo(row)}
             className="p-1.5 text-primary-600 hover:bg-primary-50 rounded-lg transition-colors flex items-center gap-1 text-[11px] font-bold"
-            title="View Purchase Order Sheet"
+            title="View Order Confirmation"
           >
             <FiEye className="w-3.5 h-3.5" /> View PO
           </button>
@@ -217,7 +220,7 @@ const PurchaseOrders = () => {
       <div className="print:hidden space-y-6">
         <div>
           <h1 className="text-2xl font-black text-gray-900 tracking-tight flex items-center gap-2">
-            <FiFileText className="text-[#C07A3D]" /> Purchase Orders (PO)
+            <FiFileText className="text-[#C07A3D]" /> Order Confirmations
           </h1>
           <p className="text-sm text-gray-500">
             Auto-generated wholesale procurement contracts with specific vendor agreements.
@@ -262,7 +265,7 @@ const PurchaseOrders = () => {
           {/* Table */}
           {loading ? (
             <div className="text-center py-12">
-              <p className="text-gray-500 font-bold">Loading Purchase Orders...</p>
+              <p className="text-gray-500 font-bold">Loading order confirmations...</p>
             </div>
           ) : filteredPos.length > 0 ? (
             <DataTable
@@ -275,9 +278,9 @@ const PurchaseOrders = () => {
           ) : (
             <div className="text-center py-16 text-gray-450 border border-dashed border-gray-200 rounded-2xl">
               <FiFile className="w-12 h-12 mx-auto mb-3 text-gray-300" />
-              <h3 className="font-extrabold text-sm text-gray-800">No Purchase Orders Generated</h3>
+              <h3 className="font-extrabold text-sm text-gray-800">No Order Confirmations Yet</h3>
               <p className="text-xs text-gray-450 mt-1 max-w-[280px] mx-auto">
-                Confirming a vendor quotation inside the RFQ details page will automatically generate formal PO sheets here.
+                An order confirmation is created automatically for every purchase: a confirmed RFQ quotation, a paid Source Now proposal, or a direct order.
               </p>
             </div>
           )}
@@ -303,13 +306,10 @@ const PurchaseOrders = () => {
                   <FiFileText className="text-[#D71920]" /> Sourcing Purchase Agreement
                 </h3>
                 <div className="flex items-center gap-2">
-                  {selectedPo.paymentStatus !== 'Paid' && (
-                    <button
-                      onClick={() => setShowPaymentModal(true)}
-                      className="py-1.5 px-4 bg-[#D71920] hover:bg-[#B51218] text-white rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 shadow-sm"
-                    >
-                      <FiDollarSign /> Pay Contract Value
-                    </button>
+                  {selectedPo.paymentStatus !== 'Paid' && selectedPo.sourceType !== 'DirectPurchase' && (
+                    <span className="text-[11px] font-semibold text-amber-700 bg-amber-50 border border-amber-200 rounded-xl px-3 py-1.5 max-w-[260px]">
+                      Pay by bank transfer as per the terms. PLE marks it paid once the money is received.
+                    </span>
                   )}
                   <button
                     onClick={handlePrint}
@@ -492,7 +492,7 @@ const PurchaseOrders = () => {
                   <div className="bg-amber-50/50 p-4 rounded-xl border border-amber-100 mt-2 text-amber-900">
                     <p className="font-bold uppercase text-[9px] tracking-wide">Purchase Agreement Terms</p>
                     <p className="mt-1 font-medium">
-                      {selectedPo.terms?.termsConditions || 'This Purchase Order represents a binding sourcing contract between the B2B Entity and the Vendor. Delivery timeline commitments, quality tolerances, and dispute resolution parameters default to terms agreed upon inside the RFQ selection sheet.'}
+                      {selectedPo.terms?.termsConditions || 'This Order Confirmation represents a binding sourcing contract between the B2B Entity and the Vendor. Delivery timeline commitments, quality tolerances, and dispute resolution parameters default to terms agreed upon inside the RFQ selection sheet.'}
                     </p>
                   </div>
                 </div>

@@ -3,6 +3,19 @@ import { create } from "zustand";
 import api from "../../../shared/utils/api";
 import { useVendorAuthStore } from "./vendorAuthStore";
 
+// A 'Selected' quote is only accepted once the buyer has approved it and the PO exists.
+const quoteOutcome = (quoteStatus, rfqStatus) => {
+  if (quoteStatus === 'Rejected' || rfqStatus === 'Rejected') return 'rejected';
+  if (quoteStatus === 'Selected' && ['Purchase Order Generated', 'Completed'].includes(rfqStatus)) return 'accepted';
+  return 'pending';
+};
+
+const quoteStatusLabel = (quoteStatus, rfqStatus) => {
+  const outcome = quoteOutcome(quoteStatus, rfqStatus);
+  if (outcome !== 'pending') return outcome.toUpperCase();
+  return quoteStatus === 'Selected' ? 'AWAITING BUYER APPROVAL' : 'SUBMITTED';
+};
+
 const mapRfqToEnquiry = (rfq) => {
   const vendorState = useVendorAuthStore.getState();
   const vendorId = vendorState?.vendor?.id || vendorState?.vendor?._id;
@@ -23,13 +36,18 @@ const mapRfqToEnquiry = (rfq) => {
       ],
       totalValue: q.totalPrice,
       status: q.status.toLowerCase(), // 'submitted', 'negotiating', 'selected', 'rejected'
+      outcome: quoteOutcome(q.status, rfq.status), // 'pending', 'accepted', 'rejected'
+      statusLabel: quoteStatusLabel(q.status, rfq.status),
       notes: q.additionalNotes,
       warranty: q.warranty,
       taxDetails: q.taxDetails,
+      paymentTerms: q.paymentTerms || 'Not specified',
+      shippingTerms: q.shippingTerms || 'Not specified',
       attachments: q.attachments || [],
       messages: q.messages || [],
       createdAt: q.createdAt || new Date().toISOString(),
-      validUntil: new Date(new Date(q.createdAt || Date.now()).getTime() + 15 * 24 * 60 * 60 * 1000).toISOString()
+      // Quotes sent before validity was saved fall back to 15 days.
+      validUntil: q.validUntil || new Date(new Date(q.createdAt || Date.now()).getTime() + 15 * 24 * 60 * 60 * 1000).toISOString()
     }));
 
   const myActiveQuote = myQuotes[0]; // Active quote submitted by this vendor
@@ -37,9 +55,9 @@ const mapRfqToEnquiry = (rfq) => {
   // Determine UI status based on RFQ status and vendor's quote
   let mappedStatus = "new";
   if (myActiveQuote) {
-    if (myActiveQuote.status === "selected") {
+    if (myActiveQuote.outcome === "accepted") {
       mappedStatus = "accepted";
-    } else if (myActiveQuote.status === "rejected") {
+    } else if (myActiveQuote.outcome === "rejected") {
       mappedStatus = "rejected";
     } else {
       mappedStatus = "quoted";
@@ -176,6 +194,9 @@ export const useVendorB2BStore = create((set, get) => ({
         deliveryTime: `${firstItem.deliveryDays} days`,
         warranty: quoteData.warranty || "N/A",
         taxDetails: quoteData.taxDetails || "Excluding Taxes",
+        paymentTerms: quoteData.paymentTerms || "",
+        shippingTerms: quoteData.shippingTerms || "",
+        validUntil: quoteData.validUntil,
         additionalNotes: quoteData.notes || "",
         attachments: quoteData.attachments || []
       });

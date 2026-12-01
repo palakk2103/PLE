@@ -1,3 +1,4 @@
+import { assertPoChosenIfRequired, companyPoForPurchase } from '../../../services/companyPoOrder.service.js';
 import mongoose from 'mongoose';
 import asyncHandler from '../../../utils/asyncHandler.js';
 import ApiResponse from '../../../utils/ApiResponse.js';
@@ -419,6 +420,10 @@ export const confirmProductRequestProposal = asyncHandler(async (req, res) => {
     // Employee spending limits: fail fast before starting a payment (re-checked in the transaction).
     await assertWithinSpendingLimits({ userId, role: req.user.role, amount: total });
 
+    const companyPoId = req.body?.companyPoId || undefined;
+    // Checked before a payment is started; the reservation itself happens inside the order transaction.
+    await assertPoChosenIfRequired(await User.findById(userId).select('companyId role'), companyPoId);
+
     // 3. Start the online payment first: if the gateway is down, no stock is reserved.
     const orderId = generateOrderId();
     const rzp = await createRazorpayOrder(total, { receipt: `rcpt_${orderId}`, notes: { orderId, requestId: request.requestId } });
@@ -440,8 +445,17 @@ export const confirmProductRequestProposal = asyncHandler(async (req, res) => {
                     await Product.updateOne({ _id: updated._id }, { $set: { stock: 'out_of_stock' } }, { session });
                 }
             }
+            const companyPo = await companyPoForPurchase({
+                poId: companyPoId,
+                userId,
+                amount: total,
+                lines: lines.map((l) => ({ vendorId: l.sellerId, categoryId: l.product.categoryId?._id || l.product.categoryId, categoryName: l.product.categoryId?.name })),
+                orderRef: orderId,
+                session,
+            });
             [order] = await Order.create([{
                 orderId,
+                companyPo,
                 userId,
                 items,
                 vendorItems,

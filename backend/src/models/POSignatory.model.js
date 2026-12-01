@@ -8,6 +8,11 @@ import mongoose from 'mongoose';
 const evidenceSchema = new mongoose.Schema(
     {
         url: String,
+        // Private storage reference. Never sent to the browser.
+        publicId: String,
+        resourceType: String,
+        format: String,
+        deliveryType: String,
         fileName: String,
         mimeType: String,
         size: Number,

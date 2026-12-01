@@ -1,3 +1,4 @@
+import * as companyPoReview from '../controllers/companyPoReview.controller.js';
 import * as vendorBankAccounts from '../controllers/vendorBankAccounts.controller.js';
 import { getVendorMonitoringSummary, getVendorsAnalyticsSummary, getVendorConversations } from '../controllers/vendorMonitoring.controller.js';
 import * as directRfqMonitor from '../controllers/directRfq.controller.js';
@@ -254,6 +255,7 @@ router.get('/rfq', ...adminAuth, adminRfqController.getAdminRFQs);
 router.get('/rfq/stats', ...adminAuth, adminRfqController.getRFQStats);
 router.get('/rfq/:id', ...adminAuth, adminRfqController.getAdminRFQDetail);
 router.post('/rfq/:id/status', ...adminAuth, adminRfqController.updateRFQStatus);
+router.post('/rfq/:id/quote', ...adminAuth, adminRfqController.sendAdminQuote);
 router.post('/rfq/:id/assign-vendors', ...adminAuth, adminRfqController.assignVendors);
 router.post('/rfq/:id/select-vendor', ...adminAuth, adminRfqController.selectVendorQuote);
 router.post('/rfq/:id/submit-b2b-approval', ...adminAuth, adminRfqController.submitB2BApproval);
@@ -373,6 +375,12 @@ router.patch('/orders/:id/assign-delivery', ...adminAuth, orderController.assign
 router.delete('/orders/:id', ...adminAuth, orderController.deleteOrder);
 
 // ---- Purchase Orders --------
+// Checkout orders placed with a company PO: PLE review. Super admin / admin only.
+router.get('/company-po-orders', ...superAdminAuth, companyPoReview.listPoOrders);
+router.get('/company-po-orders/:id', ...superAdminAuth, companyPoReview.getPoOrder);
+router.get('/company-po-orders/:id/documents/:version/link', ...superAdminAuth, companyPoReview.getPoOrderDocumentLink);
+router.get('/company-po-orders/:id/evidence/link', ...superAdminAuth, companyPoReview.getPoOrderEvidenceLink);
+router.post('/company-po-orders/:id/decision', ...superAdminAuth, companyPoReview.decidePoOrder);
 router.get('/purchase-orders', ...adminAuth, orderController.getAllPurchaseOrders);
 router.patch('/purchase-orders/:id/status', ...adminAuth, orderController.updatePurchaseOrderStatus);
 router.patch('/purchase-orders/:id/payment', ...adminAuth, orderController.updatePurchaseOrderPayment);

@@ -1,3 +1,4 @@
+import Order from '../../../models/Order.model.js';
 import mongoose from 'mongoose';
 import asyncHandler from '../../../utils/asyncHandler.js';
 import ApiResponse from '../../../utils/ApiResponse.js';
@@ -5,7 +6,7 @@ import ApiError from '../../../utils/ApiError.js';
 import User from '../../../models/User.model.js';
 import POSignatory from '../../../models/POSignatory.model.js';
 import CompanyPO, { PO_TYPES, USAGE_POLICIES } from '../../../models/CompanyPO.model.js';
-import { uploadLocalFileToCloudinaryAndCleanupWithType, cleanupLocalFiles } from '../../../services/upload.service.js';
+import { uploadPrivateDocumentAndCleanup, privateDocumentLink, cleanupLocalFiles } from '../../../services/upload.service.js';
 import { getCompanyId } from './employee.controller.js';
 import {
     round2,
@@ -36,6 +37,7 @@ const toView = (po, { withHistory = false } = {}) => {
         storedLifecycleStatus: po.lifecycleStatus,
     };
     delete view.__v;
+    view.documents = (view.documents || []).map(({ url, publicId, resourceType, format, deliveryType, ...meta }) => meta);
     if (!withHistory) delete view.history;
     return view;
 };
@@ -201,7 +203,20 @@ export const getCompanyPOStats = asyncHandler(async (req, res) => {
 
 export const getCompanyPO = asyncHandler(async (req, res) => {
     const { po } = await findOwn(req, { populate: true });
-    res.status(200).json(new ApiResponse(200, toView(po, { withHistory: true }), 'Purchase order fetched.'));
+    const orders = await Order.find({ 'companyPo.poId': po._id, isDeleted: { $ne: true } })
+        .select('orderId userId total status companyPo createdAt').populate('userId', 'name').sort({ createdAt: -1 }).limit(200).lean();
+    const linkedOrders = orders.map((o) => ({
+        id: String(o._id),
+        orderId: o.orderId,
+        buyerName: o.userId?.name,
+        total: o.total,
+        status: o.status,
+        reviewStatus: o.companyPo.reviewStatus,
+        reservedAmount: o.companyPo.reservedAmount,
+        consumedAmount: o.companyPo.consumedAmount,
+        createdAt: o.createdAt,
+    }));
+    res.status(200).json(new ApiResponse(200, { ...toView(po, { withHistory: true }), linkedOrders }, 'Purchase order fetched.'));
 });
 
 /* ───────────────────────────── create / edit ───────────────────────────── */
@@ -345,11 +360,11 @@ export const uploadPODocument = asyncHandler(async (req, res) => {
         const { po } = await findOwn(req);
         if (['revoked', 'closed'].includes(po.lifecycleStatus)) throw new ApiError(400, `A ${po.lifecycleStatus} PO cannot take new documents.`);
         const sha256 = await sha256OfFile(req.file.path);
-        const uploaded = await uploadLocalFileToCloudinaryAndCleanupWithType(req.file.path, 'b2b/po/documents', 'auto');
+        const uploaded = await uploadPrivateDocumentAndCleanup(req.file.path, 'b2b/po/documents');
         const version = (po.documents.at(-1)?.version || 0) + 1;
         po.documents.push({
             version,
-            url: uploaded.url,
+            ...uploaded,
             fileName: req.file.originalname,
             mimeType: req.file.mimetype,
             size: req.file.size,
@@ -364,6 +379,14 @@ export const uploadPODocument = asyncHandler(async (req, res) => {
         await cleanupLocalFiles([req.file?.path]).catch(() => null);
         throw err;
     }
+});
+
+/** A short-lived link to one version of the PO document, for this company's admin only. */
+export const getPODocumentLink = asyncHandler(async (req, res) => {
+    const { po } = await findOwn(req);
+    const doc = po.documents.find((d) => String(d.version) === String(req.params.version));
+    if (!doc) throw new ApiError(404, 'Document not found.');
+    res.status(200).json(new ApiResponse(200, privateDocumentLink(doc), 'Document link created.'));
 });
 
 export const activateCompanyPO = asyncHandler(async (req, res) => {

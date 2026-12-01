@@ -1,3 +1,5 @@
+import { FORWARD_ORDER_STATUSES, PO_HOLD_MESSAGE, isHeldForPoReview, syncOrderPo } from '../services/companyPoOrder.service.js';
+import ApiError from '../utils/ApiError.js';
 import mongoose from 'mongoose';
 import { companyScopePlugin } from '../utils/companyScope.js';
 
@@ -15,6 +17,8 @@ const orderItemSchema = new mongoose.Schema({
     gstAmount: { type: Number, default: 0 },
     taxableAmount: { type: Number, default: 0 },
     taxIncluded: { type: Boolean, default: false },
+    // Set only when less (or no) stock was taken than the quantity ordered (RFQ orders).
+    stockDeducted: { type: Number },
     // This line's share of the order coupon; GST is charged on (price x qty - discount)
     discount: { type: Number, default: 0 },
     // Place-of-supply split of gstAmount (INTRA_STATE -> CGST+SGST, INTER_STATE -> IGST)
@@ -167,6 +171,24 @@ const orderSchema = new mongoose.Schema(
         deletedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'Admin' },
         requestProductId: { type: mongoose.Schema.Types.ObjectId, ref: 'ProductRequest', index: true },
         rfqId: { type: mongoose.Schema.Types.ObjectId, ref: 'RFQ', index: true },
+        // Company PO chosen at checkout (see services/companyPoOrder.service.js). Absent on most orders.
+        companyPo: {
+            type: new mongoose.Schema(
+                {
+                    poId: { type: mongoose.Schema.Types.ObjectId, ref: 'CompanyPO', required: true },
+                    poNumber: String,
+                    plePoId: String,
+                    amount: { type: Number, required: true },
+                    reservedAmount: { type: Number, default: 0 },
+                    consumedAmount: { type: Number, default: 0 },
+                    reviewStatus: { type: String, enum: ['pending_verification', 'accepted', 'correction_requested', 'rejected', 'on_hold'], default: 'pending_verification' },
+                    reviewedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'Admin' },
+                    reviewedAt: Date,
+                },
+                { _id: false }
+            ),
+            default: undefined,
+        },
         orderType: {
             type: String,
             enum: ['b2c', 'b2b', 'product_request', 'rfq'],
@@ -192,6 +214,22 @@ orderSchema.index(
         },
     }
 );
+
+orderSchema.index({ 'companyPo.reviewStatus': 1, createdAt: -1 }, { partialFilterExpression: { 'companyPo.poId': { $exists: true } } });
+
+// One guard for every screen that saves an order: nothing moves forward until PLE accepts the PO.
+// Cancelling is always allowed.
+orderSchema.pre('save', function (next) {
+    if (!isHeldForPoReview(this)) return next();
+    const movesForward = (this.isModified('status') && FORWARD_ORDER_STATUSES.includes(this.status))
+        || (this.isModified('vendorItems') && (this.vendorItems || []).some((v) => FORWARD_ORDER_STATUSES.includes(v.status)));
+    return next(movesForward ? new ApiError(409, PO_HOLD_MESSAGE) : undefined);
+});
+
+// Cancellation, delivery and PLE rejection all change what the order holds on its PO.
+orderSchema.post('save', async function () {
+    if (this.companyPo?.poId) await syncOrderPo(this._id, this.$session());
+});
 
 const Order = mongoose.models.Order || mongoose.model('Order', orderSchema);
 export { Order };

@@ -10,9 +10,14 @@ import {
   revokeCompanyPO,
   closeCompanyPO,
   uploadCompanyPODocument,
+  getCompanyPODocumentLink,
+  getPoSettings,
+  updatePoSettings,
   getPOSignatories,
   getEmployees,
 } from '../services/b2bAdminService';
+import PoRequiredSetting from '../components/purchases/PoRequiredSetting';
+import { openPrivateDocument } from '../utils/openPrivateDocument';
 import { money, fmtDate, humanize, StatusPill, StatCard, Pager, EmptyRow, inputCls } from '../components/purchases/purchaseUi';
 
 const errMsg = (e, fallback) => e?.response?.data?.message || e?.message || fallback;
@@ -165,12 +170,14 @@ const CompanyPOs = () => {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="text-xl font-bold text-gray-900">Company Purchase Orders</h1>
-          <p className="text-sm text-gray-500">Register your POs once, track their balance, and let employees use them at checkout.</p>
+          <p className="text-sm text-gray-500">Register your POs once and track their balance. Allowed employees can choose an active PO at checkout; PLE verifies each such order.</p>
         </div>
         <button onClick={() => setShowAdd(true)} className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-[#D71920] text-white text-sm font-semibold hover:bg-[#B51218]">
           <FiPlus /> Register PO
         </button>
       </div>
+
+      <PoRequiredSetting load={getPoSettings} save={updatePoSettings} />
 
       {stats && (
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
@@ -329,6 +336,26 @@ const CompanyPOs = () => {
               <div><dt className="text-xs text-gray-500">Payment terms</dt><dd>{detail.paymentTerms || '—'}</dd></div>
             </dl>
 
+            <div data-testid="po-linked-orders">
+              <h3 className="text-sm font-bold mb-2">Linked orders</h3>
+              {detail.linkedOrders?.length ? (
+                <ul className="space-y-1.5">
+                  {detail.linkedOrders.map((o) => (
+                    <li key={o.id} className="text-xs border border-gray-100 rounded-lg px-3 py-2">
+                      <div className="flex justify-between gap-2">
+                        <span className="font-semibold truncate">{o.orderId}</span>
+                        <span className="font-semibold whitespace-nowrap">{money(o.total)}</span>
+                      </div>
+                      <p className="text-gray-500">
+                        {o.buyerName || 'Buyer'} · {fmtDate(o.createdAt)} · Order: {humanize(o.status)} · PLE: {humanize(o.reviewStatus)}
+                      </p>
+                      <p className="text-gray-500">Reserved {money(o.reservedAmount)} · Used {money(o.consumedAmount)}</p>
+                    </li>
+                  ))}
+                </ul>
+              ) : <p className="text-xs text-gray-500">No order has used this PO yet.</p>}
+            </div>
+
             <div>
               <div className="flex items-center justify-between mb-2">
                 <h3 className="text-sm font-bold">Documents</h3>
@@ -340,7 +367,7 @@ const CompanyPOs = () => {
                 <ul className="space-y-1.5">
                   {[...detail.documents].reverse().map((d) => (
                     <li key={d.version} className="flex items-center justify-between text-xs border border-gray-100 rounded-lg px-3 py-2">
-                      <a href={d.url} target="_blank" rel="noreferrer" className="text-[#D71920] underline truncate">v{d.version} · {d.fileName || 'document'}</a>
+                      <button type="button" onClick={() => openPrivateDocument(() => getCompanyPODocumentLink(detail.id, d.version))} className="text-[#D71920] underline truncate">v{d.version} · {d.fileName || 'document'}</button>
                       <span className="text-gray-400 ml-2 whitespace-nowrap">{fmtDate(d.uploadedAt)}</span>
                     </li>
                   ))}

@@ -1,4 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
+import CompanyPoSelector from "./Checkout/CompanyPoSelector";
+import { useAuthStore } from "../../../shared/store/authStore";
 import { Link } from "react-router-dom";
 import { FiCreditCard, FiMapPin, FiLock } from "react-icons/fi";
 import toast from "react-hot-toast";
@@ -27,6 +29,8 @@ const SourceNowPayment = ({ request, onChanged }) => {
   const [addressId, setAddressId] = useState("");
   const [loadingAddresses, setLoadingAddresses] = useState(true);
   const [busy, setBusy] = useState(false);
+  const [companyPoId, setCompanyPoId] = useState("");
+  const role = useAuthStore((s) => s.user?.role);
   const [pendingOrder, setPendingOrder] = useState(null);
 
   const existingOrder = pendingOrder || request?.associatedOrder || null;
@@ -120,7 +124,7 @@ const SourceNowPayment = ({ request, onChanged }) => {
     try {
       const res = await api.post(
         `/user/product-requests/${request.requestId}/confirm`,
-        awaitingPayment ? {} : { addressId }
+        awaitingPayment ? {} : { addressId, companyPoId: companyPoId || undefined }
       );
       const payload = res?.data || res;
       if (!payload?.razorpayOrder?.id) throw new Error("Could not start payment.");
@@ -154,6 +158,9 @@ const SourceNowPayment = ({ request, onChanged }) => {
             <span className="text-indigo-200">Items value</span>
             <span className="font-bold">{inr(itemsValue)} <span className="text-xs font-normal text-indigo-200">+ GST</span></span>
           </div>
+          {["b2bAdmin", "b2bEmployee"].includes(role) && (
+            <CompanyPoSelector productIds={[]} value={companyPoId} onChange={setCompanyPoId} />
+          )}
           <div className="space-y-1.5">
             <label className="text-xs font-bold text-indigo-100 flex items-center gap-1.5"><FiMapPin /> Deliver to</label>
             {loadingAddresses ? (

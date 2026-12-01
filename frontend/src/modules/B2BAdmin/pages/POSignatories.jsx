@@ -8,7 +8,9 @@ import {
   setPOSignatoryVerification,
   revokePOSignatory,
   uploadPOSignatoryEvidence,
+  getPOSignatoryEvidenceLink,
 } from '../services/b2bAdminService';
+import { openPrivateDocument } from '../utils/openPrivateDocument';
 import { money, fmtDate, humanize, StatusPill, EmptyRow, inputCls } from '../components/purchases/purchaseUi';
 
 const errMsg = (e, fallback) => e?.response?.data?.message || e?.message || fallback;
@@ -179,8 +181,8 @@ const POSignatories = () => {
                 <td className="px-4 py-3 text-xs">{fmtDate(s.effectiveFrom)} → {s.effectiveTo ? fmtDate(s.effectiveTo) : 'open'}</td>
                 <td className="px-4 py-3"><StatusPill value={s.effectiveStatus} tone={STATUS_TONE[s.effectiveStatus]} /></td>
                 <td className="px-4 py-3 text-xs">
-                  {s.evidenceDocument?.url
-                    ? <a href={s.evidenceDocument.url} target="_blank" rel="noreferrer" className="text-[#D71920] underline">{s.evidenceDocument.fileName || 'View'}</a>
+                  {s.evidenceDocument?.hasFile
+                    ? <button type="button" onClick={() => openPrivateDocument(() => getPOSignatoryEvidenceLink(s.id))} className="text-[#D71920] underline">{s.evidenceDocument.fileName || 'View'}</button>
                     : <span className="text-gray-400">None</span>}
                 </td>
                 <td className="px-4 py-3">

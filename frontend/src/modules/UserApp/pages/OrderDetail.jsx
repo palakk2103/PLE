@@ -1,3 +1,4 @@
+import CompanyPoOrderStatus from "../components/Checkout/CompanyPoOrderStatus";
 import { useEffect, useState } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { FiPackage, FiTruck, FiMapPin, FiCreditCard, FiRotateCw, FiArrowLeft, FiShoppingBag, FiX, FiDownload, FiEye, FiMail } from 'react-icons/fi';
@@ -351,6 +352,8 @@ const MobileOrderDetail = () => {
             </div>
 
             <div className="px-4 py-4 space-y-4">
+              <CompanyPoOrderStatus orderId={order.id} refreshKey={order.status} />
+
               {/* Order Status Stepper Timeline */}
               <OrderStatusTimeline order={order} returnRequest={existingReturn} showTrackingLink={true} />
 

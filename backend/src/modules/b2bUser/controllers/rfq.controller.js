@@ -1,4 +1,8 @@
+import { createRfqOrder } from '../../../services/rfqOrder.service.js';
 import { quotationPricing } from '../../../utils/quoteTax.js';
+import { backfillCompanyPurchaseOrders } from '../../../services/directPurchasePo.service.js';
+import { routeRfqToOwner, notifyRfqRecipient } from '../../../services/rfqRouting.service.js';
+import Admin from '../../../models/Admin.model.js';
 import mongoose from 'mongoose';
 import asyncHandler from '../../../utils/asyncHandler.js';
 import ApiResponse from '../../../utils/ApiResponse.js';
@@ -218,17 +222,12 @@ export const createRFQ = asyncHandler(async (req, res) => {
         notes: requirementDetails || 'Initial RFQ created.'
     });
 
-    const rfq = await RFQ.create(rfqVal);
+    const draftRfq = new RFQ(rfqVal);
+    if (initialStatus === 'Submitted') await routeRfqToOwner(draftRfq);
+    const rfq = await draftRfq.save();
 
     if (initialStatus === 'Submitted') {
-        // Notify Super Admin
-        await createNotification({
-            recipientType: 'admin',
-            title: 'New B2B RFQ Submitted',
-            message: `A new B2B RFQ ${rfq.rfqId} has been submitted by ${company.companyName} for review.`,
-            type: 'system',
-            data: { rfqId: rfq.rfqId, id: String(rfq._id) }
-        });
+        await notifyRfqRecipient(rfq);
     }
 
     res.status(201).json(new ApiResponse(201, rfq, 'RFQ created successfully.'));
@@ -296,7 +295,15 @@ export const updateRFQ = asyncHandler(async (req, res) => {
     if (title !== undefined) rfq.title = String(title || '').trim().slice(0, 200) || rfq.title;
     rfq.category = category || rfq.category;
 
+    // The product of an already submitted RFQ may have changed, so its owner may have too.
+    const previousOwner = `${rfq.targetType || ''}:${rfq.sellerId || ''}`;
+    if (rfq.status === 'Submitted') await routeRfqToOwner(rfq);
+
     await rfq.save();
+
+    if (previousOwner !== `${rfq.targetType || ''}:${rfq.sellerId || ''}`) {
+        await notifyRfqRecipient(rfq);
+    }
 
     res.status(200).json(new ApiResponse(200, rfq, 'RFQ updated successfully.'));
 });
@@ -324,22 +331,16 @@ export const submitRFQ = asyncHandler(async (req, res) => {
         action: 'RFQ Submitted',
         updatedBy: req.user.id,
         updaterType: req.user.role === 'b2bAdmin' ? 'b2bAdmin' : 'b2bEmployee',
-        notes: 'Submitted to Super Admin for review.'
+        notes: 'RFQ submitted.'
     });
 
+    await routeRfqToOwner(rfq);
     await rfq.save();
 
     const io = getIO();
     io.to(`rfq_${rfq._id}`).emit('status_update', { rfqId: rfq._id, status: rfq.status });
 
-    // Notify Super Admin
-    await createNotification({
-        recipientType: 'admin',
-        title: 'B2B RFQ Submitted',
-        message: `B2B RFQ ${rfq.rfqId} has been submitted by ${rfq.companyName}.`,
-        type: 'system',
-        data: { rfqId: rfq.rfqId, id: String(rfq._id) }
-    });
+    await notifyRfqRecipient(rfq);
 
     res.status(200).json(new ApiResponse(200, rfq, 'RFQ submitted successfully.'));
 });
@@ -357,11 +358,18 @@ export const withdrawRFQ = asyncHandler(async (req, res) => {
         throw new ApiError(404, 'RFQ not found.');
     }
 
-    if (!['Submitted', 'Under Super Admin Review', 'Negotiation In Progress'].includes(rfq.status)) {
+    // A vendor-owned RFQ is with its vendor as soon as it is submitted; until a quote arrives it can still be withdrawn.
+    const unquotedByOwner = rfq.targetType === 'vendor' && rfq.status === 'Sent To Vendors' && !rfq.quotations.length;
+    if (!unquotedByOwner && !['Submitted', 'Under Super Admin Review', 'Negotiation In Progress'].includes(rfq.status)) {
         throw new ApiError(400, 'Cannot withdraw RFQ in current status.');
     }
 
     rfq.status = 'Draft';
+    if (rfq.targetType) {
+        rfq.targetType = undefined;
+        rfq.sellerId = undefined;
+        rfq.assignedVendorIds = [];
+    }
     rfq.approvalHistory.push({
         status: 'Draft',
         action: 'RFQ Withdrawn',
@@ -440,12 +448,52 @@ export const sendDiscussionMessage = asyncHandler(async (req, res) => {
 // POST /api/b2b-user/admin/rfq/:id/confirm-quote
 export const confirmQuote = asyncHandler(async (req, res) => {
     const companyId = await getCompanyId(req);
-    let rfq = await RFQ.findOne({ _id: req.params.id, companyId }).populate('productId');
+    const companyPoId = req.body?.companyPoId || undefined;
+    const session = await mongoose.startSession();
+    let result;
+    try {
+        // Everything below succeeds or fails together: a PO problem leaves the RFQ untouched.
+        await session.withTransaction(async () => {
+            result = await approveQuotation({ req, companyId, companyPoId, session });
+        });
+    } finally {
+        await session.endSession();
+    }
+    const { rfq, po, order, vendor, isPlatformQuote } = result;
+
+    const io = getIO();
+    io.to(`rfq_${rfq._id}`).emit('status_update', { rfqId: rfq._id, status: rfq.status });
+
+    // Send notifications to Super Admin and Vendor
+    await createNotification({
+        recipientType: 'admin',
+        title: order.companyPo ? 'RFQ order waiting for Company PO review' : 'RFQ Confirmed & Order Placed',
+        message: `B2B Admin confirmed RFQ ${rfq.rfqId}. Order ${order.orderId} (${po.poNumber}) has been placed${order.companyPo ? ' and is on hold until you review its company PO' : ''}.`,
+        type: 'system',
+        data: { rfqId: rfq.rfqId, poNumber: po.poNumber, orderId: order.orderId }
+    });
+
+    if (!isPlatformQuote) {
+        await createNotification({
+            recipientId: vendor._id,
+            recipientType: 'vendor',
+            title: 'New RFQ Order Received',
+            message: `You have received order ${order.orderId} for RFQ ${rfq.rfqId}.${order.companyPo ? ' It is on hold until PLE verifies the buyer\'s Purchase Order.' : ''}`,
+            type: 'system',
+            data: { rfqId: rfq.rfqId, poNumber: po.poNumber, orderId: order.orderId }
+        });
+    }
+
+    res.status(201).json(new ApiResponse(201, { rfq, po, order: { _id: order._id, orderId: order.orderId, total: order.total, companyPo: order.companyPo } }, 'Quotation confirmed and order placed successfully.'));
+});
+
+const approveQuotation = async ({ req, companyId, companyPoId, session }) => {
+    let rfq = await RFQ.findOne({ _id: req.params.id, companyId }).populate({ path: 'productId', populate: { path: 'categoryId', select: 'name' } }).session(session);
     let isDirect = false;
     let directRfq = null;
 
     if (!rfq) {
-        directRfq = await DirectRFQ.findOne({ _id: req.params.id, companyId }).populate('productId');
+        directRfq = await DirectRFQ.findOne({ _id: req.params.id, companyId }).populate('productId').session(session);
         if (!directRfq) {
             throw new ApiError(404, 'RFQ not found.');
         }
@@ -461,7 +509,7 @@ export const confirmQuote = asyncHandler(async (req, res) => {
         throw new ApiError(400, 'No selected vendor quotation is awaiting final confirmation.');
     }
 
-    const company = await B2BCompany.findById(companyId);
+    const company = await B2BCompany.findById(companyId).session(session);
     if (!company) {
         throw new ApiError(404, 'Company details not found.');
     }
@@ -469,17 +517,17 @@ export const confirmQuote = asyncHandler(async (req, res) => {
     let vendor = null;
 
     if (isDirect) {
-        vendor = await Vendor.findById(directRfq.vendorId);
+        vendor = await Vendor.findById(directRfq.vendorId).session(session);
         if (!vendor) {
             throw new ApiError(404, 'Vendor not found.');
         }
 
         // Avoid duplicate dummy RFQs
-        let existingDummyRfq = await RFQ.findOne({ rfqId: directRfq.directRfqId });
+        let existingDummyRfq = await RFQ.findOne({ rfqId: directRfq.directRfqId }).session(session);
         if (existingDummyRfq) {
             rfq = existingDummyRfq;
         } else {
-            rfq = await RFQ.create({
+            [rfq] = await RFQ.create([{
                 rfqId: directRfq.directRfqId,
                 companyId: directRfq.companyId,
                 companyName: company.companyName,
@@ -500,12 +548,12 @@ export const confirmQuote = asyncHandler(async (req, res) => {
                     deliveryTime: directRfq.expectedDeliveryDate ? new Date(directRfq.expectedDeliveryDate).toLocaleDateString() : 'Flexible',
                     status: 'Selected'
                 }]
-            });
+            }], { session });
         }
 
         // Also update DirectRFQ status
         directRfq.status = 'PO Generated';
-        await directRfq.save();
+        await directRfq.save({ session });
     }
 
     // Find the quote that was selected by the admin (fallback to any submitted/highest quote)
@@ -525,14 +573,19 @@ export const confirmQuote = asyncHandler(async (req, res) => {
         throw new ApiError(400, 'No quotation found in this RFQ. Vendor must submit a quotation first.');
     }
 
-    if (!vendor) {
-        vendor = await Vendor.findById(selectedQuote.vendorId);
+    const isPlatformQuote = !!selectedQuote.isPlatform;
+    const platformAdmin = isPlatformQuote
+        ? await Admin.findById(selectedQuote.quotedByAdminId).select('name email').session(session).lean()
+        : null;
+
+    if (!vendor && !isPlatformQuote) {
+        vendor = await Vendor.findById(selectedQuote.vendorId).session(session);
         if (!vendor) {
             throw new ApiError(404, 'Selected vendor not found.');
         }
     }
 
-    const b2bAdmin = await User.findById(req.user.id);
+    const b2bAdmin = await User.findById(req.user.id).session(session);
     const adminName = b2bAdmin ? b2bAdmin.name : 'B2B Admin';
 
     // Pricing details
@@ -544,16 +597,29 @@ export const confirmQuote = asyncHandler(async (req, res) => {
     });
 
     // A single RFQ can only ever produce one Purchase Order (and one stock deduction).
-    const existingPo = await PurchaseOrder.findOne({ rfqId: rfq._id }).select('poNumber').lean();
+    const existingPo = await PurchaseOrder.findOne({ rfqId: rfq._id }).select('poNumber').session(session).lean();
     if (existingPo) {
         throw new ApiError(409, `A Purchase Order (${existingPo.poNumber}) has already been issued for this RFQ.`);
     }
 
-    // Create Purchase Order
+    // The catalogue product, whether it arrived populated or (Direct RFQ) as an id.
+    const productId = rfq.productId?._id || rfq.productId;
+    const product = productId
+        ? await Product.findById(productId).populate('categoryId', 'name').session(session)
+        : null;
+
+    const order = await createRfqOrder({
+        rfq, quote: selectedQuote, pricing: { subtotal, tax, total }, company, product,
+        vendor: isPlatformQuote ? null : vendor, approver: req.user.id, companyPoId, session,
+    });
+
+    // Order Confirmation record kept alongside the order
     const poNumber = generatePoId();
-    const po = await PurchaseOrder.create({
+    const [po] = await PurchaseOrder.create([{
         poNumber,
         rfqId: rfq._id,
+        orderId: order._id,
+        orderNumber: order.orderId,
         companyId,
         companyDetails: {
             name: company.companyName,
@@ -562,13 +628,21 @@ export const confirmQuote = asyncHandler(async (req, res) => {
             address: company.companyAddress,
             gstin: company.gstNumber
         },
-        vendorId: vendor._id,
-        vendorDetails: {
-            storeName: vendor.storeName || 'Vendor Store',
-            name: vendor.name,
-            email: vendor.email,
-            phone: vendor.phone || '9876543210'
-        },
+        sellerType: isPlatformQuote ? 'admin' : 'vendor',
+        vendorId: isPlatformQuote ? undefined : vendor._id,
+        vendorDetails: isPlatformQuote
+            ? {
+                storeName: selectedQuote.vendorName,
+                name: platformAdmin?.name || selectedQuote.vendorName,
+                email: platformAdmin?.email || 'Not available',
+                phone: 'Not available'
+            }
+            : {
+                storeName: vendor.storeName || 'Vendor Store',
+                name: vendor.name,
+                email: vendor.email,
+                phone: vendor.phone || '9876543210'
+            },
         productId: rfq.productId?._id || undefined,
         productDetails: {
             name: rfq.productId?.name || rfq.customProductName || 'Product',
@@ -578,8 +652,9 @@ export const confirmQuote = asyncHandler(async (req, res) => {
         },
         terms: {
             warranty: selectedQuote.warranty || '1 Year Standard',
-            paymentTerms: 'NET 30 Days',
-            deliveryTerms: 'FOB Origin',
+            // The terms of the quote the company approved; the defaults cover quotes that carry none.
+            paymentTerms: selectedQuote.paymentTerms || 'NET 30 Days',
+            deliveryTerms: selectedQuote.shippingTerms || 'FOB Origin',
             termsConditions: 'All goods must comply with provided specifications.'
         },
         pricing: {
@@ -592,7 +667,7 @@ export const confirmQuote = asyncHandler(async (req, res) => {
             shippingAddress: company.companyAddress
         },
         status: 'Sent'
-    });
+    }], { session });
 
     // Update RFQ Status
     rfq.status = 'Purchase Order Generated';
@@ -601,40 +676,13 @@ export const confirmQuote = asyncHandler(async (req, res) => {
         action: 'Quotation Confirmed & PO Generated',
         updatedBy: req.user.id,
         updaterType: 'b2bAdmin',
-        notes: `Selected quotation confirmed by B2B Admin ${adminName}. Generated Purchase Order: ${poNumber}`
+        notes: `Selected quotation confirmed by B2B Admin ${adminName}. Order ${order.orderId} placed (${poNumber})${order.companyPo ? ` against company PO ${order.companyPo.poNumber}` : ''}.`
     });
 
-    await rfq.save();
+    await rfq.save({ session });
 
-    const io = getIO();
-    io.to(`rfq_${rfq._id}`).emit('status_update', { rfqId: rfq._id, status: rfq.status });
-
-    // Deduct stock if product exists in platform catalog
-    if (rfq.productId && rfq.productId.stockQuantity !== undefined) {
-        rfq.productId.stockQuantity = Math.max(0, rfq.productId.stockQuantity - rfq.quantity);
-        await rfq.productId.save();
-    }
-
-    // Send notifications to Super Admin and Vendor
-    await createNotification({
-        recipientType: 'admin',
-        title: 'RFQ Confirmed & PO Generated',
-        message: `B2B Admin confirmed RFQ ${rfq.rfqId}. PO ${poNumber} has been generated.`,
-        type: 'system',
-        data: { rfqId: rfq.rfqId, poNumber }
-    });
-
-    await createNotification({
-        recipientId: vendor._id,
-        recipientType: 'vendor',
-        title: 'New Purchase Order Received',
-        message: `You have received Purchase Order ${poNumber} for RFQ ${rfq.rfqId}.`,
-        type: 'system',
-        data: { rfqId: rfq.rfqId, poNumber }
-    });
-
-    res.status(201).json(new ApiResponse(201, { rfq, po }, 'Quotation confirmed and Purchase Order generated successfully.'));
-});
+    return { rfq, po, order, vendor, isPlatformQuote };
+};
 
 // POST /api/b2b-user/admin/rfq/:id/reject
 export const rejectRFQRecommendation = asyncHandler(async (req, res) => {
@@ -680,6 +728,17 @@ export const rejectRFQRecommendation = asyncHandler(async (req, res) => {
         type: 'system',
         data: { rfqId: rfq.rfqId, id: String(rfq._id) }
     });
+
+    if (rfq.targetType === 'vendor') {
+        await createNotification({
+            recipientId: rfq.sellerId,
+            recipientType: 'vendor',
+            title: 'Your Quotation Was Rejected',
+            message: `The buyer rejected your quotation for RFQ ${rfq.rfqId}. You can send a revised quote. Reason: ${req.body.notes || 'Not given.'}`,
+            type: 'system',
+            data: { rfqId: rfq.rfqId, id: String(rfq._id) }
+        });
+    }
 
     res.status(200).json(new ApiResponse(200, rfq, 'Quotation recommendation rejected and returned to evaluation.'));
 });
@@ -743,8 +802,31 @@ export const requestRenegotiation = asyncHandler(async (req, res) => {
         data: { rfqId: rfq.rfqId, id: String(rfq._id) }
     });
 
+    if (rfq.targetType === 'vendor') {
+        await createNotification({
+            recipientId: rfq.sellerId,
+            recipientType: 'vendor',
+            title: 'Re-negotiation Requested',
+            message: `The buyer asked you to revise your quotation for RFQ ${rfq.rfqId}: ${message}`,
+            type: 'system',
+            data: { rfqId: rfq.rfqId, id: String(rfq._id) }
+        });
+    }
+
     res.status(200).json(new ApiResponse(200, rfq, 'Re-negotiation request submitted successfully.'));
 });
+
+// An employee sees only the POs of their own purchases: their RFQs and their own orders.
+const employeePoScope = async (userId) => {
+    const [rfqs, orders] = await Promise.all([
+        RFQ.find({ createdByEmployeeId: userId }).select('_id'),
+        Order.find({ userId }).select('_id'),
+    ]);
+    return [
+        { rfqId: { $in: rfqs.map(r => r._id) } },
+        { orderId: { $in: orders.map(o => o._id) } },
+    ];
+};
 
 // GET /api/b2b-user/admin/purchase-orders
 const hideVendorContact = (po) => {
@@ -755,98 +837,19 @@ const hideVendorContact = (po) => {
 
 export const getPurchaseOrders = asyncHandler(async (req, res) => {
     const companyId = await getCompanyId(req);
-    const company = await B2BCompany.findById(companyId);
-
-    // Auto-sync any direct B2B orders belonging to this company/users that don't have POs yet
+    // Backfill Purchase Orders for earlier orders that don't have one yet
     try {
         const companyUsers = await User.find({ 
             $or: [{ companyId }, { _id: req.user.id }] 
         }).select('_id');
-        const userIds = companyUsers.map(u => u._id);
-
-        const directOrders = await Order.find({
-            $or: [
-                { userId: { $in: userIds } },
-                { orderType: 'b2b' }
-            ]
-        }).lean();
-
-        for (const ord of directOrders) {
-            const isCompanyOrder = userIds.some(id => String(id) === String(ord.userId)) ||
-                (ord.shippingAddress?.email && company?.businessEmail && ord.shippingAddress.email.toLowerCase() === company.businessEmail.toLowerCase());
-            
-            if (!isCompanyOrder) continue;
-
-            const existingPo = await PurchaseOrder.findOne({ orderId: ord._id });
-            if (!existingPo && ord.vendorItems && ord.vendorItems.length > 0) {
-                for (const group of ord.vendorItems) {
-                    for (const itm of group.items) {
-                        const vendorDoc = await Vendor.findById(group.vendorId);
-                        const poDateStr = (ord.createdAt ? new Date(ord.createdAt) : new Date()).toISOString().slice(0, 10).replace(/-/g, '');
-                        const randomDigits = Math.floor(1000 + Math.random() * 9000);
-                        const poNumber = `PO-${poDateStr}-${randomDigits}`;
-
-                        await PurchaseOrder.create({
-                            poNumber,
-                            companyId,
-                            orderId: ord._id,
-                            orderNumber: ord.orderId,
-                            sourceType: 'DirectPurchase',
-                            companyDetails: {
-                                name: company?.companyName || ord.shippingAddress?.name || 'B2B Procurement Buyer',
-                                email: company?.businessEmail || ord.shippingAddress?.email || '',
-                                phone: company?.businessPhone || ord.shippingAddress?.phone || '',
-                                address: company?.companyAddress || (ord.shippingAddress ? `${ord.shippingAddress.address || ''}, ${ord.shippingAddress.city || ''}, ${ord.shippingAddress.state || ''}` : 'Address on File'),
-                                gstin: company?.gstNumber || ''
-                            },
-                            vendorId: group.vendorId,
-                            vendorDetails: {
-                                storeName: vendorDoc?.storeName || group.vendorName || 'Vendor Store',
-                                name: vendorDoc?.name || group.vendorName || 'Vendor Representative',
-                                email: vendorDoc?.email || '',
-                                phone: vendorDoc?.phone || '9876543210'
-                            },
-                            productId: itm.productId,
-                            productDetails: {
-                                name: itm.name,
-                                qty: itm.quantity,
-                                unitPrice: itm.price,
-                                totalPrice: itm.price * itm.quantity
-                            },
-                            terms: {
-                                warranty: 'Standard Warranty',
-                                paymentTerms: ord.paymentMethod === 'wallet' ? 'Wallet Paid' : 'Direct B2B Checkout',
-                                deliveryTerms: 'Standard Delivery',
-                                termsConditions: 'Direct Wholesale Order from Platform.'
-                            },
-                            pricing: {
-                                subtotal: itm.taxableAmount || (itm.price * itm.quantity),
-                                tax: itm.gstAmount || 0,
-                                total: (itm.price * itm.quantity) + (itm.gstAmount || 0)
-                            },
-                            deliveryInformation: {
-                                shippingAddress: ord.shippingAddress ? `${ord.shippingAddress.address || ''}, ${ord.shippingAddress.city || ''}, ${ord.shippingAddress.state || ''} - ${ord.shippingAddress.zipCode || ''}` : 'Default Shipping'
-                            },
-                            status: ord.status === 'cancelled' ? 'Cancelled' : (ord.status === 'delivered' ? 'Completed' : 'Approved'),
-                            paymentStatus: ord.paymentStatus === 'paid' ? 'Paid' : 'Unpaid',
-                            paymentMethod: ord.paymentMethod === 'card' ? 'Card' : (ord.paymentMethod === 'upi' ? 'UPI' : (ord.paymentMethod === 'wallet' ? 'NetBanking' : 'None')),
-                            createdAt: ord.createdAt || new Date()
-                        });
-                    }
-                }
-            }
-        }
+        await backfillCompanyPurchaseOrders(companyId, companyUsers.map(u => u._id));
     } catch (err) {
         console.error('Error auto-syncing B2B orders to POs:', err.message);
     }
 
     const filter = { companyId };
     if (req.user.role === 'b2bEmployee') {
-        const employeeRfqs = await RFQ.find({ createdByEmployeeId: req.user.id }).select('_id');
-        filter.$or = [
-            { rfqId: { $in: employeeRfqs.map(r => r._id) } },
-            { companyId, sourceType: 'DirectPurchase' }
-        ];
+        filter.$or = await employeePoScope(req.user.id);
     }
     const pos = await PurchaseOrder.find(filter)
         .populate('rfqId', 'rfqId')
@@ -860,11 +863,7 @@ export const getPurchaseOrderDetail = asyncHandler(async (req, res) => {
     const companyId = await getCompanyId(req);
     const filter = { _id: req.params.id, companyId };
     if (req.user.role === 'b2bEmployee') {
-        const employeeRfqs = await RFQ.find({ createdByEmployeeId: req.user.id }).select('_id');
-        filter.$or = [
-            { rfqId: { $in: employeeRfqs.map(r => r._id) } },
-            { companyId, sourceType: 'DirectPurchase' }
-        ];
+        filter.$or = await employeePoScope(req.user.id);
     }
     const po = await PurchaseOrder.findOne(filter).populate('rfqId', 'rfqId');
 
@@ -876,49 +875,10 @@ export const getPurchaseOrderDetail = asyncHandler(async (req, res) => {
 });
 
 // PATCH /api/b2b-user/admin/purchase-orders/:id/pay
-export const payPurchaseOrder = asyncHandler(async (req, res) => {
-    const companyId = await getCompanyId(req);
-    const po = await PurchaseOrder.findOne({ _id: req.params.id, companyId });
-
-    if (!po) {
-        throw new ApiError(404, 'Purchase Order not found.');
-    }
-
-    if (po.paymentStatus === 'Paid') {
-        throw new ApiError(400, 'Purchase Order is already paid.');
-    }
-
-    const { paymentMethod, cardLast4 } = req.body;
-
-    po.paymentStatus = 'Paid';
-    po.paymentMethod = paymentMethod || 'Card';
-    po.paymentDetails = {
-        transactionId: `TXN-MOCK-${Math.random().toString(36).substring(2, 10).toUpperCase()}`,
-        paidAt: new Date(),
-        cardLast4: paymentMethod === 'Card' ? (cardLast4 || '4242') : undefined
-    };
-
-    if (po.status === 'Sent') {
-        po.status = 'Approved';
-    }
-
-    await po.save();
-
-    try {
-        const io = getIO();
-        io.to('admin_room').emit('payment_status_updated', {
-            poId: po._id,
-            poNumber: po.poNumber,
-            paymentStatus: po.paymentStatus,
-            companyName: po.companyDetails?.name || 'Company'
-        });
-    } catch (err) {
-        console.error('Socket emission failed for payment update:', err);
-    }
-
-    res.status(200).json(new ApiResponse(200, po, 'Purchase Order paid successfully (simulated).'));
+export const payPurchaseOrder = asyncHandler(async () => {
+    // This used to mark an order paid without any money moving.
+    throw new ApiError(410, 'Online payment is not available here. Pay by bank transfer as per the agreed terms; PLE marks the order paid once the money is received.');
 });
-
 
 // POST /api/b2b-user/admin/rfq/upload
 export const uploadAttachment = asyncHandler(async (req, res) => {

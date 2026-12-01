@@ -241,6 +241,10 @@
         "route": "/ple-ops-desk/b2b-enquiries/all?status=Vendor Negotiation"
       },
       {
+        "title": "Company PO Reviews",
+        "route": "/ple-ops-desk/company-po-reviews"
+      },
+      {
         "title": "Direct RFQ Monitor",
         "route": "/ple-ops-desk/direct-rfqs"
       },
@@ -249,7 +253,7 @@
         "route": "/ple-ops-desk/b2b-enquiries/all?status=Sent To Vendors"
       },
       {
-        "title": "Purchase Orders",
+        "title": "Order Confirmations",
         "route": "/ple-ops-desk/b2b-enquiries/all?status=Purchase Order Generated"
       },
       {

@@ -33,6 +33,11 @@ const documentVersionSchema = new mongoose.Schema(
     {
         version: { type: Number, required: true },
         url: { type: String, required: true },
+        // Private storage reference. Never sent to the browser.
+        publicId: String,
+        resourceType: String,
+        format: String,
+        deliveryType: String,
         fileName: String,
         mimeType: String,
         size: Number,

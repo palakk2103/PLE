@@ -7,7 +7,6 @@ import { getIO } from '../../../config/socket.js';
 import crypto from 'crypto';
 import { moderateMessage, checkMultiMessageEvasion, validateMonetaryOffer, MODERATION_ACTION } from '../../../services/chatModeration.service.js';
 import ChatViolation from '../../../models/ChatViolation.model.js';
-import Product from '../../../models/Product.model.js';
 import { createRFQ } from './rfq.controller.js';
 import { createNotification } from '../../../services/notification.service.js';
 import { assertTextLength } from '../../../utils/chatLimits.js';
@@ -38,17 +37,11 @@ export const createDirectRFQ = asyncHandler(async (req, res) => {
         throw new ApiError(400, 'A Direct RFQ cannot be saved as a draft.');
     }
 
-    // Ownership routing: a vendor-owned product goes to that vendor (never to a different one the
-    // client picked); an admin-managed product goes to the Super Admin through the standard RFQ flow.
+    // A catalogue product always goes to its owner (vendor or PLE admin) through the B2B RFQ flow,
+    // whatever vendor the client picked. Direct RFQs remain for custom items only.
     if (productId) {
-        const product = await Product.findById(productId).select('vendorId shopId').lean();
-        if (!product) throw new ApiError(404, 'Product not found.');
-        if (product.vendorId && !product.shopId) {
-            vendorId = product.vendorId;
-        } else {
-            req.body.status = 'Submitted';
-            return createRFQ(req, res);
-        }
+        req.body.status = 'Submitted';
+        return createRFQ(req, res);
     }
     if (!vendorId) throw new ApiError(400, 'Please select a vendor.');
     if (!Number.isInteger(Number(quantity)) || Number(quantity) <= 0) {

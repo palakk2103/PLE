@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
+import CompanyPoSelector from '../../UserApp/components/Checkout/CompanyPoSelector';
 import { useParams, useNavigate, useSearchParams, useLocation } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import { 
@@ -190,11 +191,13 @@ const RFQDetail = () => {
     }
   };
 
+  const [companyPoId, setCompanyPoId] = useState('');
+
   const handleConfirmQuotation = async () => {
     try {
-      const res = await api.post(`/b2b-user/admin/rfq/${id}/confirm-quote`);
+      const res = await api.post(`/b2b-user/admin/rfq/${id}/confirm-quote`, { companyPoId: companyPoId || undefined });
       if (res.success || res.data) {
-        toast.success('Purchase Order Generated Successfully!');
+        toast.success('Order placed successfully!');
         fetchRfqDetail();
       }
     } catch (error) {
@@ -248,16 +251,16 @@ const RFQDetail = () => {
       try {
         setApprovingPO(true);
         setModalConfig(null); // Close modal
-        const res = await api.post(`/b2b-user/admin/rfq/${id}/approve`);
+        const res = await api.post(`/b2b-user/admin/rfq/${id}/approve`, { companyPoId: companyPoId || undefined });
         if (res.success || res.data) {
-          toast.success('✅ Purchase Order Generated Successfully! Check Purchase Orders section.');
+          toast.success(companyPoId ? 'Order placed. It is on hold until PLE verifies the company PO.' : 'Order placed successfully. See the Purchase Orders section.');
           fetchRfqDetail();
         } else {
           toast.error('Approval failed. Please try again.');
         }
       } catch (error) {
         console.error('Approve PO error:', error);
-        toast.error(error.response?.data?.message || 'Failed to generate Purchase Order. Please check backend logs.');
+        toast.error(error.response?.data?.message || 'Failed to place the order. Please try again.');
       } finally {
         setApprovingPO(false);
       }
@@ -406,7 +409,7 @@ const RFQDetail = () => {
                 ) : (
                   <FiCheckCircle className="w-4 h-4" />
                 )}
-                {approvingPO ? 'Generating PO...' : 'Approve & Issue PO'}
+                {approvingPO ? 'Generating PO...' : 'Approve & Place Order'}
               </button>
               <button
                 onClick={handleRequestRenegotiation}
@@ -418,7 +421,7 @@ const RFQDetail = () => {
                 onClick={handleReject}
                 className="py-2.5 px-4 bg-red-600 hover:bg-red-700 text-white text-xs font-bold rounded-xl flex items-center justify-center gap-1.5 transition-all shadow-sm"
               >
-                <FiXCircle className="w-4 h-4" /> Reject Recommendation
+                <FiXCircle className="w-4 h-4" /> {rfq.targetType ? 'Reject Quote' : 'Reject Recommendation'}
               </button>
             </div>
           )}
@@ -453,12 +456,12 @@ const RFQDetail = () => {
           { 
             key: 'quotations', 
             name: hasSelectedQuote && ['Awaiting B2B Approval', 'Vendor Selected', 'Approved', 'Purchase Order Generated', 'Completed'].includes(rfq.status)
-              ?'Recommended Vendor Bid' 
+              ? (rfq.targetType ? 'Seller Quotation' : 'Recommended Vendor Bid') 
               : 'Sourcing Status', 
             icon: FiAward,
             actionRequired: hasSelectedQuote && ['Awaiting B2B Approval','Vendor Selected', 'Approved'].includes(rfq.status)
           },
-          { key: 'discussion', name: isDirectRFQ ? 'Vendor Discussion Thread' : 'Super Admin Discussion Thread', icon: FiMessageSquare }
+          { key: 'discussion', name: isDirectRFQ ? 'Vendor Discussion Thread' : (rfq.targetType ? 'PLE Admin Discussion Thread' : 'Super Admin Discussion Thread'), icon: FiMessageSquare }
         ].map((tab) => {
           const Icon = tab.icon;
           const isActive = activeTab === tab.key;
@@ -528,8 +531,8 @@ const RFQDetail = () => {
                       <span className="font-bold text-gray-800">{rfq.qualityStandards || 'Standard Certification'}</span>
                     </div>
                     <div className="flex justify-between">
-                      <span className="text-gray-400">Payment terms:</span>
-                      <span className="font-bold text-gray-800">{rfq.termsConditions || 'NET 30 Days'}</span>
+                      <span className="text-gray-400">Your requested terms:</span>
+                      <span className="font-bold text-gray-800">{rfq.termsConditions || 'Not specified'}</span>
                     </div>
                   </div>
                 </div>
@@ -545,16 +548,24 @@ const RFQDetail = () => {
                   <div className="flex items-start justify-between gap-4 pb-4 border-b border-gray-100">
                     <div>
                       <h3 className="text-sm font-extrabold text-[#C07A3D] uppercase tracking-wider flex items-center gap-2">
-                        <FiAward className="w-5 h-5" /> Super Admin Recommended Vendor
+                        <FiAward className="w-5 h-5" /> {rfq.targetType ? 'Seller Quotation' : 'Super Admin Recommended Vendor'}
                       </h3>
                       <p className="text-xs text-gray-500 mt-1">
-                        The Super Admin has evaluated all quotations and selected the vendor below as the best option.
-                        <span className="font-bold text-gray-700"> Approve to generate the Purchase Order.</span>
+                        {rfq.targetType
+                          ? 'The seller of this product has sent the quotation below.'
+                          : 'The Super Admin has evaluated all quotations and selected the vendor below as the best option.'}
+                        <span className="font-bold text-gray-700">
+                          {['Purchase Order Generated', 'Completed'].includes(rfq.status)
+                            ? ' An order has been placed from this quotation.'
+                            : (isEmployee ? ' Waiting for company admin approval.' : ' Approve to place the order.')}
+                        </span>
                       </p>
                     </div>
-                    <span className="shrink-0 px-3 py-1 bg-emerald-100 text-emerald-700 text-[10px] font-extrabold rounded-full uppercase tracking-wider flex items-center gap-1">
-                      <FiStar className="w-3 h-3" /> Best Match
-                    </span>
+                    {!rfq.targetType && (
+                      <span className="shrink-0 px-3 py-1 bg-emerald-100 text-emerald-700 text-[10px] font-extrabold rounded-full uppercase tracking-wider flex items-center gap-1">
+                        <FiStar className="w-3 h-3" /> Best Match
+                      </span>
+                    )}
                   </div>
 
                   {/* Vendor Identity Card */}
@@ -567,7 +578,7 @@ const RFQDetail = () => {
                       </div>
                       <div>
                         <h4 className="text-base font-extrabold text-gray-900 leading-tight">{rfq.quotations[0].vendorName}</h4>
-                        <p className="text-[10px] text-emerald-600 font-bold uppercase tracking-wide">Selected Vendor Partner</p>
+                        <p className="text-[10px] text-emerald-600 font-bold uppercase tracking-wide">{rfq.targetType ? 'Product Seller' : 'Selected Vendor Partner'}</p>
                       </div>
                     </div>
 
@@ -589,6 +600,20 @@ const RFQDetail = () => {
                         <span className="text-[9px] text-gray-400 font-bold uppercase block">Warranty</span>
                         <span className="text-sm font-extrabold text-gray-900">{rfq.quotations[0].warranty || 'Standard'}</span>
                       </div>
+                    </div>
+
+                    {/* Terms: exactly what the Purchase Order will carry */}
+                    <div data-testid="quote-terms" className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                      {[
+                        ['Payment Terms', rfq.quotations[0].paymentTerms || 'NET 30 Days'],
+                        ['Shipping Terms', rfq.quotations[0].shippingTerms || 'FOB Origin'],
+                        ['Quote Valid Until', rfq.quotations[0].validUntil ? new Date(rfq.quotations[0].validUntil).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' }) : 'Not specified']
+                      ].map(([label, value]) => (
+                        <div key={label} className="bg-white rounded-xl p-3 border border-gray-100">
+                          <span className="text-[9px] text-gray-400 font-bold uppercase block mb-1">{label}</span>
+                          <span className="text-xs font-semibold text-gray-700 break-words">{value}</span>
+                        </div>
+                      ))}
                     </div>
 
                     {/* Tax & Extra Details */}
@@ -615,7 +640,7 @@ const RFQDetail = () => {
                         )}
                         {rfq.quotations[0].additionalNotes && (
                           <div className="bg-white rounded-xl p-3 border border-gray-100">
-                            <span className="text-[9px] text-gray-400 font-bold uppercase block mb-1">Negotiation Summary</span>
+                            <span className="text-[9px] text-gray-400 font-bold uppercase block mb-1">{rfq.targetType ? 'Seller Notes' : 'Negotiation Summary'}</span>
                             <p className="text-xs font-semibold text-gray-700 leading-relaxed">{rfq.quotations[0].additionalNotes}</p>
                           </div>
                         )}
@@ -630,7 +655,7 @@ const RFQDetail = () => {
                           <span className="font-bold text-gray-700">Your Target Budget: </span>
                           <span className="font-extrabold text-gray-900">{formatPrice(rfq.targetPrice * (rfq.quantity || 1))}</span>
                           <span className="mx-2 text-gray-300">|</span>
-                          <span className="font-bold text-gray-700">Vendor Quoted: </span>
+                          <span className="font-bold text-gray-700">{rfq.targetType ? 'Seller Quoted: ' : 'Vendor Quoted: '}</span>
                           <span className={`font-extrabold ${rfq.quotations[0].totalPrice <= rfq.targetPrice * (rfq.quantity || 1) ? 'text-emerald-600' : 'text-amber-600'}`}>
                             {formatPrice(rfq.quotations[0].totalPrice)}
                           </span>
@@ -649,14 +674,14 @@ const RFQDetail = () => {
                     <div className="rounded-2xl border-2 border-dashed border-amber-200 bg-amber-50/30 p-5 space-y-3">
                       <div className="flex items-center gap-2">
                         <FiShield className="w-4 h-4 text-amber-600" />
-                        <p className="text-xs font-bold text-amber-800">B2B Admin Action Required — Please review the vendor recommendation above and take action:</p>
+                        <p className="text-xs font-bold text-amber-800">B2B Admin Action Required — Please review the {rfq.targetType ? 'seller quotation' : 'vendor recommendation'} above and take action:</p>
                       </div>
                       <div className="flex flex-wrap gap-3 justify-end">
                         <button
                           onClick={handleApprove}
                           className="py-2.5 px-5 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-extrabold rounded-xl flex items-center justify-center gap-2 transition-all shadow-md hover:shadow-lg"
                         >
-                          <FiCheckCircle className="w-4 h-4" /> ✅ Approve & Generate Purchase Order
+                          <FiCheckCircle className="w-4 h-4" /> ✅ Approve & Place Order
                         </button>
                         <button
                           onClick={handleRequestRenegotiation}
@@ -668,7 +693,7 @@ const RFQDetail = () => {
                           onClick={handleReject}
                           className="py-2.5 px-4 bg-red-500 hover:bg-red-600 text-white text-xs font-bold rounded-xl flex items-center justify-center gap-2 transition-all shadow-sm"
                         >
-                          <FiXCircle className="w-4 h-4" /> ❌ Decline Proposal
+                          <FiXCircle className="w-4 h-4" /> ❌ {rfq.targetType ? 'Reject Quote' : 'Decline Proposal'}
                         </button>
                       </div>
                     </div>
@@ -679,7 +704,7 @@ const RFQDetail = () => {
                     <div className="flex items-center gap-3 p-4 bg-emerald-50 border border-emerald-200 rounded-2xl">
                       <FiCheckCircle className="w-6 h-6 text-emerald-600 shrink-0" />
                       <div>
-                        <p className="text-sm font-extrabold text-emerald-800">Purchase Order Generated!</p>
+                        <p className="text-sm font-extrabold text-emerald-800">Order Placed!</p>
                         <p className="text-xs text-emerald-600 mt-0.5">PO has been created. Go to <strong>Purchase Orders</strong> menu in the left sidebar to view and download.</p>
                       </div>
                       <button
@@ -694,10 +719,11 @@ const RFQDetail = () => {
               ) : (
                 <div className="text-center py-16 text-gray-450 border border-dashed border-gray-250 rounded-2xl space-y-2">
                   <FiClock className="w-10 h-10 mx-auto text-[#C07A3D] animate-spin" />
-                  <h3 className="font-extrabold text-sm text-gray-800">Sourcing Campaign Active</h3>
+                  <h3 className="font-extrabold text-sm text-gray-800">{rfq.targetType ? 'Waiting for Quotation' : 'Sourcing Campaign Active'}</h3>
                   <p className="text-xs text-gray-500 max-w-[340px] mx-auto leading-relaxed">
-                    Vendor quotations are currently being captured, compared, and negotiated by the Super Admin.
-                    Specific bid details and vendor names are hidden to protect commercial confidentiality.
+                    {rfq.targetType
+                      ? "This RFQ has gone to the product's seller. Their quotation will appear here for approval."
+                      : 'Vendor quotations are currently being captured, compared, and negotiated by the Super Admin. Specific bid details and vendor names are hidden to protect commercial confidentiality.'}
                   </p>
                 </div>
               )}
@@ -749,7 +775,7 @@ const RFQDetail = () => {
                   })
                 ) : (
                   <div className="text-center py-16 text-gray-400 font-bold">
-                    No discussion threads yet. Type a message below to start negotiating with the {isDirectRFQ ? 'Vendor' : 'Super Admin'}.
+                    No discussion threads yet. Type a message below to start negotiating with the {isDirectRFQ ? 'Vendor' : (rfq.targetType ? 'PLE Admin' : 'Super Admin')}.
                   </div>
                 )}
                 <div ref={chatEndRef} />
@@ -788,7 +814,7 @@ const RFQDetail = () => {
                       setMessage(e.target.value);
                       if (warningBanner) setWarningBanner(null);
                     }}
-                    placeholder={isDirectRFQ ? "Enter message for Vendor..." : "Enter message for Super Admin..."}
+                    placeholder={isDirectRFQ ? "Enter message for Vendor..." : (rfq.targetType ? "Enter message for PLE Admin..." : "Enter message for Super Admin...")}
                     className="flex-1 bg-white border border-gray-200 rounded-xl p-3 text-xs focus:outline-none focus:ring-2 focus:ring-[#D71920] font-medium resize-none"
                   />
                   <button
@@ -876,7 +902,7 @@ const RFQDetail = () => {
               </div>
               <div>
                 <h3 className="font-extrabold text-gray-900 text-base">
-                  {modalConfig.type === 'approve' ? 'Approve & Issue PO' : 'Request Re-Negotiation'}
+                  {modalConfig.type === 'approve' ? 'Approve & Place Order' : 'Request Re-Negotiation'}
                 </h3>
                 <p className="text-xs text-gray-400 font-semibold mt-0.5">
                   RFQ Reference: {rfq?.rfqId}
@@ -886,10 +912,10 @@ const RFQDetail = () => {
 
             <div className="text-xs text-gray-600 font-semibold leading-relaxed">
               {modalConfig.type === 'approve' ? (
-                'Are you sure you want to approve this vendor recommendation and generate the official Purchase Order? This action will finalize the transaction.'
+                `Are you sure you want to approve this ${rfq?.targetType ? 'quotation' : 'vendor recommendation'} and place the order? This action will finalize the transaction.`
               ) : (
                 <div className="space-y-3">
-                  <p>Please enter specific instructions or feedback for the Super Admin/Vendor to guide the re-negotiation:</p>
+                  <p>Please enter specific instructions or feedback for the {rfq?.targetType ? 'seller' : 'Super Admin/Vendor'} to guide the re-negotiation:</p>
                   <textarea
                     rows={4}
                     value={modalConfig.reason}
@@ -900,6 +926,16 @@ const RFQDetail = () => {
                 </div>
               )}
             </div>
+
+            {modalConfig.type === 'approve' && (
+              <div className="max-h-[45vh] overflow-y-auto">
+                <CompanyPoSelector
+                  productIds={rfq?.productId ? [String(rfq.productId._id || rfq.productId)] : []}
+                  value={companyPoId}
+                  onChange={setCompanyPoId}
+                />
+              </div>
+            )}
 
             <div className="flex gap-3 justify-end pt-2">
               <button

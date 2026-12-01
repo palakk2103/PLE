@@ -281,9 +281,39 @@ const AdminRFQDetail = () => {
     });
   };
 
+  // Quotation form, used only for an RFQ on a PLE-owned product
+  const [quoteForm, setQuoteForm] = useState({ unitPrice: '', totalPrice: '', deliveryTime: '', warranty: '', taxDetails: '', paymentTerms: 'NET 30 Days', shippingTerms: 'FOB Origin', additionalNotes: '' });
+  const [sendingQuote, setSendingQuote] = useState(false);
+
+  const setQuoteField = (field, value) => {
+    setQuoteForm((prev) => {
+      const next = { ...prev, [field]: value };
+      if (field === 'unitPrice') next.totalPrice = value ? String(Math.round(Number(value) * rfq.quantity * 100) / 100) : '';
+      return next;
+    });
+  };
+
+  const handleSendQuote = async (e) => {
+    e.preventDefault();
+    try {
+      setSendingQuote(true);
+      await api.post(`/admin/rfq/${id}/quote`, {
+        ...quoteForm,
+        unitPrice: Number(quoteForm.unitPrice),
+        totalPrice: Number(quoteForm.totalPrice)
+      });
+      toast.success("Quotation sent to the B2B Admin for approval.");
+      fetchRfqDetail();
+    } catch (error) {
+      // The API client already shows the server's reason.
+    } finally {
+      setSendingQuote(false);
+    }
+  };
+
   // Compare quotations to highlight best options
   const quoteHighlights = useMemo(() => {
-    if (!rfq?.quotations || rfq.quotations.length === 0) return null;
+    if (!rfq?.quotations || rfq.quotations.length < 2) return null;
     
     let lowestQuote = rfq.quotations[0];
     let fastestQuote = rfq.quotations[0];
@@ -323,6 +353,10 @@ const AdminRFQDetail = () => {
       </div>
     );
   }
+
+  // An RFQ on a catalogue product goes only to its owner; vendor sourcing is for custom items.
+  const isOwnerRouted = !!rfq.targetType;
+  const canSendOwnQuote = rfq.targetType === 'admin' && ['Submitted', 'Under Review', 'Approved', 'Vendor Evaluation', 'Vendor Negotiation'].includes(rfq.status);
 
   return (
     <motion.div
@@ -364,7 +398,7 @@ const AdminRFQDetail = () => {
 
         {/* Action Controls */}
         <div className="flex flex-wrap gap-2.5 w-full md:w-auto">
-          {rfq.status === 'Submitted' && (
+          {!isOwnerRouted && rfq.status === 'Submitted' && (
             <button
               onClick={() => handleUpdateStatus("Under Review", "Super Admin started review.")}
               className="flex-1 md:flex-none py-2.5 px-4 bg-[#C07A3D] hover:bg-[#A9662E] text-white text-xs font-bold rounded-xl flex items-center justify-center gap-1.5 transition-colors shadow-sm"
@@ -373,7 +407,7 @@ const AdminRFQDetail = () => {
             </button>
           )}
 
-          {['Submitted', 'Under Review', 'Under Super Admin Review'].includes(rfq.status) && (
+          {!isOwnerRouted && ['Submitted', 'Under Review', 'Under Super Admin Review'].includes(rfq.status) && (
             <button
               onClick={() => handleUpdateStatus("Approved", "Super Admin approved the request.")}
               className="flex-1 md:flex-none py-2.5 px-4 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold rounded-xl flex items-center justify-center gap-1.5 transition-colors shadow-sm"
@@ -391,7 +425,7 @@ const AdminRFQDetail = () => {
             </button>
           )}
 
-          {['Approved', 'Under Review', 'Sent To Vendors', 'Quotations Received', 'Vendor Evaluation', 'Vendor Negotiation'].includes(rfq.status) && (
+          {!isOwnerRouted && ['Approved', 'Under Review', 'Sent To Vendors', 'Quotations Received', 'Vendor Evaluation', 'Vendor Negotiation'].includes(rfq.status) && (
             <button
               onClick={handleAssignVendors}
               disabled={assigning}
@@ -401,7 +435,7 @@ const AdminRFQDetail = () => {
             </button>
           )}
 
-          {['Sent To Vendors', 'Quotations Received'].includes(rfq.status) && (
+          {!isOwnerRouted && ['Sent To Vendors', 'Quotations Received'].includes(rfq.status) && (
             <button
               onClick={() => handleUpdateStatus("Vendor Evaluation", "Super Admin started evaluating quotations.")}
               className="flex-1 md:flex-none py-2.5 px-4 bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold rounded-xl flex items-center justify-center gap-1.5 transition-colors shadow-sm"
@@ -410,7 +444,7 @@ const AdminRFQDetail = () => {
             </button>
           )}
 
-          {['Vendor Evaluation', 'Quotations Received'].includes(rfq.status) && (
+          {!isOwnerRouted && ['Vendor Evaluation', 'Quotations Received'].includes(rfq.status) && (
             <button
               onClick={() => handleUpdateStatus("Vendor Negotiation", "Super Admin started negotiations with vendors.")}
               className="flex-1 md:flex-none py-2.5 px-4 bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold rounded-xl flex items-center justify-center gap-1.5 transition-colors shadow-sm"
@@ -468,8 +502,53 @@ const AdminRFQDetail = () => {
               </div>
             </div>
           </div>
+          {rfq.targetType === 'vendor' && (
+            <div data-testid="rfq-vendor-owned" className="bg-amber-50 rounded-3xl border border-amber-200 p-5 text-xs font-semibold text-amber-900">
+              This RFQ is for a vendor's product, so it went straight to that vendor. The vendor's quotation goes to the B2B Admin for approval.
+            </div>
+          )}
+
+          {canSendOwnQuote && (
+            <form onSubmit={handleSendQuote} data-testid="admin-quote-form" className="bg-white rounded-3xl border border-gray-100 p-6 shadow-sm space-y-4">
+              <h3 className="text-xs font-extrabold text-gray-400 uppercase tracking-wider flex items-center gap-2">
+                <FiDollarSign className="text-[#C07A3D]" /> Send Your Quotation (PLE Product)
+              </h3>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+                {[
+                  { field: 'unitPrice', label: 'Unit Price (₹) *', type: 'number', required: true },
+                  { field: 'totalPrice', label: 'Total Price (₹) *', type: 'number', required: true },
+                  { field: 'deliveryTime', label: 'Delivery Time *', type: 'text', required: true, placeholder: 'e.g. 7 days' },
+                  { field: 'warranty', label: 'Warranty', type: 'text' },
+                  { field: 'taxDetails', label: 'Tax / GST Details', type: 'text', placeholder: 'e.g. 18% GST extra' },
+                  { field: 'paymentTerms', label: 'Payment Terms', type: 'text', maxLength: 200 },
+                  { field: 'shippingTerms', label: 'Shipping Terms', type: 'text', maxLength: 200 },
+                  { field: 'additionalNotes', label: 'Notes', type: 'text' }
+                ].map(({ field, label, ...inputProps }) => (
+                  <label key={field} className="space-y-1.5 font-bold text-gray-700">
+                    <span className="block">{label}</span>
+                    <input
+                      {...inputProps}
+                      min={inputProps.type === 'number' ? '0.01' : undefined}
+                      step={inputProps.type === 'number' ? '0.01' : undefined}
+                      value={quoteForm[field]}
+                      onChange={(e) => setQuoteField(field, e.target.value)}
+                      className="w-full bg-gray-50 border border-gray-200 rounded-xl p-3 font-semibold focus:outline-none focus:ring-2 focus:ring-[#C07A3D]"
+                    />
+                  </label>
+                ))}
+              </div>
+              <button
+                type="submit"
+                disabled={sendingQuote}
+                className="py-2.5 px-4 bg-[#C07A3D] hover:bg-[#A9662E] text-white text-xs font-bold rounded-xl shadow-sm disabled:opacity-50"
+              >
+                {sendingQuote ? 'Sending...' : 'Send Quote for B2B Approval'}
+              </button>
+            </form>
+          )}
+
           {/* Sourcing Vendor Assigner */}
-          {['Approved', 'Under Review', 'Sent To Vendors', 'Quotations Received', 'Vendor Evaluation', 'Vendor Negotiation'].includes(rfq.status) && (
+          {!isOwnerRouted && ['Approved', 'Under Review', 'Sent To Vendors', 'Quotations Received', 'Vendor Evaluation', 'Vendor Negotiation'].includes(rfq.status) && (
             <div className="bg-white rounded-3xl border border-gray-100 p-6 shadow-sm space-y-4">
               <div className="flex justify-between items-center pb-2 border-b border-gray-100">
                 <h3 className="text-xs font-extrabold text-gray-400 uppercase tracking-wider flex items-center gap-2">
@@ -539,7 +618,9 @@ const AdminRFQDetail = () => {
           {rfq.quotations && rfq.quotations.length > 0 && (
             <div className="bg-white rounded-3xl border border-gray-100 p-6 shadow-sm space-y-4">
               <h3 className="text-xs font-extrabold text-gray-400 uppercase tracking-wider flex items-center gap-2">
-                <FiAward className="text-[#C07A3D]" /> Sourced Vendor Quotations Comparison
+                <FiAward className="text-[#C07A3D]" /> {isOwnerRouted
+                  ? (rfq.targetType === 'admin' ? 'Your Quotation' : 'Seller Quotation')
+                  : (rfq.quotations.length > 1 ? 'Sourced Vendor Quotations Comparison' : 'Vendor Quotation')}
               </h3>
 
               <div className="border border-gray-150 rounded-2xl overflow-hidden overflow-x-auto">
@@ -551,8 +632,8 @@ const AdminRFQDetail = () => {
                       <th className="p-4 text-right">Total Price</th>
                       <th className="p-4">Delivery Time</th>
                       <th className="p-4">Warranty</th>
-                      <th className="p-4">Quotation Highlight</th>
-                      <th className="p-4 text-center">Action</th>
+                      {!isOwnerRouted && <th className="p-4">Quotation Highlight</th>}
+                      {rfq.targetType !== 'admin' && <th className="p-4 text-center">Action</th>}
                     </tr>
                   </thead>
                   <tbody>
@@ -580,42 +661,48 @@ const AdminRFQDetail = () => {
                           <td className="p-4 text-right font-extrabold text-gray-900">{formatPrice(q.totalPrice)}</td>
                           <td className="p-4 font-semibold text-gray-650">{q.deliveryTime}</td>
                           <td className="p-4 font-semibold text-gray-650">{q.warranty || 'N/A'}</td>
-                          <td className="p-4 space-x-1.5">
-                            {isLowest && (
-                              <span className="bg-emerald-100 text-emerald-800 font-black text-[9px] uppercase px-1.5 py-0.5 rounded">
-                                Lowest Price
-                              </span>
-                            )}
-                            {isFastest && (
-                              <span className="bg-blue-100 text-blue-800 font-black text-[9px] uppercase px-1.5 py-0.5 rounded">
-                                Fastest Delivery
-                              </span>
-                            )}
-                            {isSelected && (
-                              <span className="bg-purple-100 text-purple-800 font-black text-[9px] uppercase px-1.5 py-0.5 rounded animate-pulse">
-                                Chosen Quote
-                              </span>
-                            )}
-                          </td>
-                          <td className="p-4 text-center">
-                            <div className="flex flex-col sm:flex-row gap-1.5 justify-center items-center">
-                              <button
-                                onClick={() => setActiveNegotiationQuote(q)}
-                                className="py-1 px-2.5 bg-amber-50 text-amber-800 border border-amber-200 hover:bg-amber-100 rounded text-[10px] font-bold transition-all flex items-center gap-1 whitespace-nowrap"
-                              >
-                                <FiMessageSquare className="w-3 h-3" /> Negotiate
-                              </button>
-                              
-                              {['Sent To Vendors', 'Quotations Received', 'Vendor Evaluation', 'Vendor Negotiation'].includes(rfq.status) && (
-                                <button
-                                  onClick={() => handleSelectVendorQuote(q.vendorId)}
-                                  className="py-1 px-2.5 bg-[#C07A3D] hover:bg-[#A9662E] text-white rounded text-[10px] font-bold transition-all shadow-sm whitespace-nowrap"
-                                >
-                                  Select Quote
-                                </button>
+                          {!isOwnerRouted && (
+                            <td className="p-4 space-x-1.5">
+                              {isLowest && (
+                                <span className="bg-emerald-100 text-emerald-800 font-black text-[9px] uppercase px-1.5 py-0.5 rounded">
+                                  Lowest Price
+                                </span>
                               )}
-                            </div>
-                          </td>
+                              {isFastest && (
+                                <span className="bg-blue-100 text-blue-800 font-black text-[9px] uppercase px-1.5 py-0.5 rounded">
+                                  Fastest Delivery
+                                </span>
+                              )}
+                              {isSelected && (
+                                <span className="bg-purple-100 text-purple-800 font-black text-[9px] uppercase px-1.5 py-0.5 rounded animate-pulse">
+                                  Chosen Quote
+                                </span>
+                              )}
+                            </td>
+                          )}
+                          {rfq.targetType !== 'admin' && (
+                            <td className="p-4 text-center">
+                              <div className="flex flex-col sm:flex-row gap-1.5 justify-center items-center">
+                                {!q.isPlatform && (
+                                  <button
+                                    onClick={() => setActiveNegotiationQuote(q)}
+                                    className="py-1 px-2.5 bg-amber-50 text-amber-800 border border-amber-200 hover:bg-amber-100 rounded text-[10px] font-bold transition-all flex items-center gap-1 whitespace-nowrap"
+                                  >
+                                    <FiMessageSquare className="w-3 h-3" /> Negotiate
+                                  </button>
+                                )}
+                                
+                                {!isOwnerRouted && ['Sent To Vendors', 'Quotations Received', 'Vendor Evaluation', 'Vendor Negotiation'].includes(rfq.status) && (
+                                  <button
+                                    onClick={() => handleSelectVendorQuote(q.vendorId)}
+                                    className="py-1 px-2.5 bg-[#C07A3D] hover:bg-[#A9662E] text-white rounded text-[10px] font-bold transition-all shadow-sm whitespace-nowrap"
+                                  >
+                                    Select Quote
+                                  </button>
+                                )}
+                              </div>
+                            </td>
+                          )}
                         </tr>
                       );
                     })}

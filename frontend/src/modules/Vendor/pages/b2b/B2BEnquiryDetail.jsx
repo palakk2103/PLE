@@ -183,7 +183,7 @@ const B2BEnquiryDetail = () => {
 
         {/* Action Buttons */}
         <div className="flex items-center gap-2 flex-wrap">
-          {(enquiry.status === "new" || enquiry.status === "responded" || enquiry.status === "quoted") && (
+          {!["Awaiting B2B Approval", "Vendor Selected"].includes(enquiry.originalRfq?.status) && (enquiry.status === "new" || enquiry.status === "responded" || enquiry.status === "quoted") && (
             <>
               {enquiry.status !== "quoted" && (
                 <button
@@ -301,8 +301,8 @@ const B2BEnquiryDetail = () => {
                         >
                           Quote #{q.id}
                         </Link>
-                        <Badge variant={q.status === "accepted" ? "success" : q.status === "rejected" ? "error" : "warning"}>
-                          {q.status.toUpperCase()}
+                        <Badge variant={q.outcome === "accepted" ? "success" : q.outcome === "rejected" ? "error" : "warning"}>
+                          {q.statusLabel}
                         </Badge>
                       </div>
                       <p className="text-xs text-gray-500 mt-1">

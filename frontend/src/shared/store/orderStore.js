@@ -51,6 +51,7 @@ const buildIdempotencyKey = (payload, userId = null) => {
     paymentMethod: payload?.paymentMethod || "",
     couponCode: payload?.couponCode || "",
     shippingOption: payload?.shippingOption || "standard",
+    companyPoId: payload?.companyPoId || "",
   });
 
   let hash = 0;
@@ -104,6 +105,7 @@ export const useOrderStore = create(
             couponCode: orderData.couponCode || undefined,
             shippingOption: orderData.shippingOption || "standard",
             loyaltyPointsToRedeem: orderData.loyaltyPointsToRedeem || undefined,
+            companyPoId: orderData.companyPoId || undefined,
           };
           const idempotencyKey = buildIdempotencyKey(payload, orderData.userId);
 
