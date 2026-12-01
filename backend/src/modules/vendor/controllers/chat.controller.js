@@ -660,7 +660,28 @@ export const createVendorProposal = asyncHandler(async (req, res) => {
     thread.activeProposalId = newProposal._id;
     thread.lastActivity = new Date();
     thread.lastMessage = `[Proposal] Agreed Amount: ₹${finalAmount} for ${trimmedProductName}`;
+    // A proposal needs the buyer's attention, so it counts as unread like a normal vendor message
+    thread.unreadCountCustomer = (thread.unreadCountCustomer || 0) + 1;
     await thread.save();
+
+    if (!thread.customerMuted) {
+        try {
+            const vendorObj = await Vendor.findById(req.user.id).select('storeName name');
+            await Notification.create({
+                recipientId: thread.customerUserId,
+                recipientType: 'user',
+                title: `New proposal from ${vendorObj?.storeName || vendorObj?.name || 'Store'}`,
+                message: `₹${finalAmount} for "${trimmedProductName}". Open the chat to respond.`,
+                type: 'chat',
+                data: {
+                    threadId: String(thread._id),
+                    vendorId: String(req.user.id),
+                },
+            });
+        } catch (nErr) {
+            console.warn('Failed to create in-app notification:', nErr.message);
+        }
+    }
 
     // Create system message in chat
     const systemMsg = await VendorChatMessage.create({

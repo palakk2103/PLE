@@ -596,6 +596,33 @@ export const respondCustomerProposal = asyncHandler(async (req, res) => {
     }
 });
 
+// A proposal keeps the variant as text ("Color: Red | Size: M", or just "M" typed by the seller),
+// but placing an order needs an object such as { color: "Red", size: "M" }.
+export const toOrderVariant = (label, productVariants) => {
+    const text = String(label || '').trim();
+    if (!text) return null;
+
+    const norm = (value) => String(value || '').trim().toLowerCase();
+    const axes = [
+        ...(productVariants?.attributes || []).map((a) => ({ name: a.name, values: a.values || [] })),
+        { name: 'size', values: productVariants?.sizes || [] },
+        { name: 'color', values: productVariants?.colors || [] },
+    ];
+
+    const selection = {};
+    for (const part of text.split('|').map((p) => p.trim()).filter(Boolean)) {
+        const separator = part.indexOf(':');
+        if (separator > 0) {
+            selection[norm(part.slice(0, separator)).replace(/\s+/g, '_')] = part.slice(separator + 1).trim();
+            continue;
+        }
+        // No option name given: find which of the product's options has this value
+        const axis = axes.find((a) => a.values.some((v) => norm(v) === norm(part)));
+        selection[axis ? norm(axis.name).replace(/\s+/g, '_') : 'variant'] = part;
+    }
+    return selection;
+};
+
 // @desc    Prepare official checkout item from accepted proposal
 // @route   POST /api/user/chat/vendor/threads/:id/proposal/:proposalId/checkout
 export const checkoutCustomerProposal = asyncHandler(async (req, res) => {
@@ -622,6 +649,8 @@ export const checkoutCustomerProposal = asyncHandler(async (req, res) => {
         throw new ApiError(400, 'This offer is not linked to a product. Please ask the seller to send it again.');
     }
 
+    const offeredProduct = await Product.findById(proposal.productId).select('variants').lean();
+
     // Generate authoritative checkout item payload
     const checkoutPayload = {
         proposalId: proposal._id,
@@ -629,7 +658,7 @@ export const checkoutCustomerProposal = asyncHandler(async (req, res) => {
         vendorId: proposal.vendorId,
         productId: proposal.productId || null,
         name: proposal.productName,
-        variant: proposal.productVariant || null,
+        variant: toOrderVariant(proposal.productVariant, offeredProduct?.variants),
         price: proposal.unitPrice,
         quantity: proposal.quantity,
         subtotal: proposal.agreedAmount,

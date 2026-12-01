@@ -144,6 +144,7 @@ const CustomerVendorChat = () => {
     const handleProposalUpdated = (p) => {
       setProposal(p);
       if (p?.status === "pending_customer_confirmation") {
+        if (document.visibilityState === "visible") markThreadRead().catch(() => {});
         toast("New price proposal received from seller!", {
           icon: "🏷️",
           duration: 4000,
