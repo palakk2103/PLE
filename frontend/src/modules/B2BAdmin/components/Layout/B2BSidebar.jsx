@@ -33,6 +33,7 @@ const B2BSidebar = ({ isOpen, setIsOpen, isMobile }) => {
     { name: 'Shop Chats', path: '/b2b-dashboard/shop-chats', icon: FiMessageSquare },
     { name: 'Order Confirmations', path: '/b2b-dashboard/purchase-orders', icon: FiDollarSign },
     { name: 'Company POs', path: '/b2b-dashboard/company-pos', icon: FiFileText },
+    { name: 'PO Requests', path: '/b2b-dashboard/po-requests', icon: FiFileText },
     { name: 'PO Signatories', path: '/b2b-dashboard/po-signatories', icon: FiUser },
     { name: 'Business Wallet', path: '/wallet', icon: FiCreditCard },
     { name: 'Company Profile', path: '/b2b-dashboard/company-profile', icon: FiBriefcase },
@@ -43,7 +44,7 @@ const B2BSidebar = ({ isOpen, setIsOpen, isMobile }) => {
     { name: 'Settings', path: '/b2b-dashboard/settings', icon: FiSettings },
   ].filter(item => {
     if (isEmployee) {
-      return ['RFQs', 'Quotations', 'Source Now', 'RFQ Discussions', 'Shop Chats', 'Order Confirmations', 'Support Desk'].includes(item.name);
+      return ['RFQs', 'Quotations', 'Source Now', 'RFQ Discussions', 'Shop Chats', 'Order Confirmations', 'PO Requests', 'Support Desk'].includes(item.name);
     }
     return true;
   });

@@ -1,4 +1,5 @@
 import { updatePoSettings } from '../controllers/checkoutPO.controller.js';
+import { setProcurementRole } from '../controllers/poRequest.controller.js';
 import * as walletRequest from '../controllers/walletRequest.controller.js';
 import express from 'express';
 import { getDashboardOverview } from '../controllers/dashboard.controller.js';
@@ -99,6 +100,7 @@ router.patch('/po-signatories/:id/verification', requireAdmin, poSignatory.setVe
 router.post('/po-signatories/:id/revoke', requireAdmin, poSignatory.revokeSignatory);
 
 router.put('/po-settings', requireAdmin, updatePoSettings);
+router.put('/employees/:id/procurement-role', requireAdmin, setProcurementRole);
 router.get('/company-pos', requireAdmin, companyPO.listCompanyPOs);
 router.get('/company-pos/stats', requireAdmin, companyPO.getCompanyPOStats);
 router.post('/company-pos', requireAdmin, companyPO.createCompanyPO);

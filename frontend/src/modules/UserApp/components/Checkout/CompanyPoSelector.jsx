@@ -10,6 +10,7 @@ import { formatPrice } from '../../../../shared/utils/helpers';
 const CompanyPoSelector = ({ amount, productIds, value, onChange }) => {
   const [pos, setPos] = useState(null);
   const [required, setRequired] = useState(false);
+  const [reload, setReload] = useState(0);
 
   useEffect(() => {
     let active = true;
@@ -26,7 +27,7 @@ const CompanyPoSelector = ({ amount, productIds, value, onChange }) => {
       .then((res) => { if (active) setPos(res?.data || []); })
       .catch(() => { if (active) setPos([]); });
     return () => { active = false; };
-  }, [amount, ids]);
+  }, [amount, ids, reload]);
 
   const selected = pos?.find((p) => p.id === value);
 
@@ -35,7 +36,7 @@ const CompanyPoSelector = ({ amount, productIds, value, onChange }) => {
     if (value && pos && !selected?.eligible) onChange('');
   }, [value, pos, selected, onChange]);
 
-  if (!pos || (pos.length === 0 && !required)) return null;
+  if (!pos) return null;
 
   return (
     <div data-testid="checkout-company-po" className="border border-gray-200 rounded-2xl p-5 mb-6 space-y-3 bg-white">
@@ -69,6 +70,13 @@ const CompanyPoSelector = ({ amount, productIds, value, onChange }) => {
           </div>
         </label>
       ))}
+
+      <p className="text-xs text-gray-600">
+        Need a different PO?{' '}
+        <a href="/b2b-dashboard/po-requests" target="_blank" rel="noreferrer" className="font-semibold underline text-brand-600">Submit a new PO</a>
+        {' '}(opens in a new tab). It can be used here after your company approves it.{' '}
+        <button type="button" onClick={() => setReload((n) => n + 1)} className="font-semibold underline">Refresh list</button>
+      </p>
 
       {selected && (
         <p data-testid="checkout-po-summary" className="text-xs text-gray-700 bg-gray-50 rounded-lg p-3">

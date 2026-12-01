@@ -101,6 +101,13 @@ const companyPOSchema = new mongoose.Schema(
         lifecycleStatus: { type: String, enum: LIFECYCLE_STATUSES, default: 'draft', index: true },
         pleReviewStatus: { type: String, enum: PLE_REVIEW_STATUSES, default: 'not_submitted', index: true },
         activatedAt: Date,
+        // Set for POs submitted by an employee; these go through company approval.
+        submittedByEmployee: { type: Boolean, default: false },
+        // Why the last submission was sent back; cleared on resubmission.
+        rejection: {
+            type: new mongoose.Schema({ reason: String, by: { type: mongoose.Schema.Types.ObjectId, ref: 'User' }, at: Date }, { _id: false }),
+            default: undefined,
+        },
         revokedAt: Date,
         revokeReason: String,
 

@@ -281,7 +281,7 @@ const OrderDetail = () => {
                     </div>
 
                     {/* Ship via Shiprocket button — visible for active order states */}
-                    {['pending', 'processing', 'shipped'].includes(currentStatus) && (
+                    {['pending', 'processing', 'shipped'].includes(currentStatus) && !(order.companyPo && order.companyPo.reviewStatus !== 'accepted') && (
                         <motion.button
                             whileHover={{ scale: 1.02 }}
                             whileTap={{ scale: 0.98 }}

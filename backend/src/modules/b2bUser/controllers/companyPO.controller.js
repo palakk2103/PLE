@@ -19,6 +19,7 @@ import {
     activationProblems,
     assertNoProblems,
     signatoryProblems,
+    assertPoDocumentType,
 } from '../../../services/companyPO.service.js';
 
 const SUPPORTED_CURRENCIES = ['INR']; // other currencies only once conversion policy exists (spec section 12)
@@ -359,6 +360,7 @@ export const uploadPODocument = asyncHandler(async (req, res) => {
     try {
         const { po } = await findOwn(req);
         if (['revoked', 'closed'].includes(po.lifecycleStatus)) throw new ApiError(400, `A ${po.lifecycleStatus} PO cannot take new documents.`);
+        assertPoDocumentType(req.file);
         const sha256 = await sha256OfFile(req.file.path);
         const uploaded = await uploadPrivateDocumentAndCleanup(req.file.path, 'b2b/po/documents');
         const version = (po.documents.at(-1)?.version || 0) + 1;
@@ -392,6 +394,7 @@ export const getPODocumentLink = asyncHandler(async (req, res) => {
 export const activateCompanyPO = asyncHandler(async (req, res) => {
     const { companyId, po } = await findOwn(req);
     if (po.lifecycleStatus === 'active') throw new ApiError(400, 'This PO is already active.');
+    if (po.submittedByEmployee) throw new ApiError(400, 'This PO was submitted by an employee. Approve or reject it under PO Requests.');
     if (!['draft', 'pending_company_approval', 'awaiting_signature'].includes(po.lifecycleStatus)) {
         throw new ApiError(400, `A ${po.lifecycleStatus} PO cannot be activated.`);
     }
