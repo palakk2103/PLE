@@ -215,8 +215,8 @@ const ProductRequestDetail = () => {
 
   const isVendorWindowFlow = [
     'Vendor Window Open', 'Vendor Accepted', 'Quotation Submitted', 
-    'Quotation Approved', 'Vendor Window Expired', 'Fulfillment Window Expired'
-  ].includes(request.status) || Boolean(request.windowStatus);
+    'Negotiation', 'Customer Approved'
+  ].includes(request.status) || Boolean(request.windowStatus && request.windowStatus !== 'NONE');
 
   const timelineSteps = isVendorWindowFlow ? [
     { status: "Submitted", label: "Request Submitted" },
@@ -233,26 +233,62 @@ const ProductRequestDetail = () => {
     { status: "Confirmed", label: "Confirmed" }
   ];
 
-  const getStepState = (stepName) => {
-    if (request.status === "Rejected" || request.status === "Vendor Window Expired" || request.status === "Fulfillment Window Expired") {
-      if (stepName === "Quotation Submitted" || stepName === "Final Proposal") return "rejected";
-      if (stepName === "Quotation Approved" || stepName === "Confirmed" || stepName === "Completed") return "future";
-      return "completed";
+  // Maps every status the server can save to the last tracker step it has reached
+  const statusToStep = isVendorWindowFlow
+    ? {
+        Submitted: "Submitted",
+        "Under Review": "Submitted",
+        "Vendor Window Open": "Vendor Window Open",
+        "Vendor Released": "Vendor Window Open",
+        "Vendor Accepted": "Vendor Accepted",
+        "Vendor Fulfillment": "Vendor Accepted",
+        "Quotation Submitted": "Quotation Submitted",
+        Negotiation: "Quotation Submitted",
+        "Customer Approved": "Quotation Approved",
+        Confirmed: "Quotation Approved",
+        Completed: "Completed"
+      }
+    : {
+        Submitted: "Submitted",
+        "Under Review": "Under Review",
+        "PLE Sourcing": "Vendor Sourcing",
+        "Vendor Sourcing": "Vendor Sourcing",
+        "Seller Responded": "Vendor Sourcing",
+        "Admin Review": "Vendor Sourcing",
+        "Final Proposal": "Final Proposal",
+        Accepted: "Confirmed",
+        Confirmed: "Confirmed",
+        "Product Added": "Confirmed",
+        Completed: "Confirmed"
+      };
+
+  const stepOrder = timelineSteps.map((step) => step.status);
+  const history = request.timeline || [];
+  const furthestStepInHistory = Math.max(0, ...history.map((t) => stepOrder.indexOf(statusToStep[t.status])));
+  const isStopped = ["Rejected", "Cancelled", "Expired"].includes(request.status);
+
+  const getCurrentIndex = () => {
+    // An admin-finalised proposal counts as approved only if the buyer approved the quotation
+    if (isVendorWindowFlow && request.status === "Final Proposal") {
+      const approved = history.some((t) => t.status === "Customer Approved");
+      return stepOrder.indexOf(approved ? "Quotation Approved" : "Quotation Submitted");
     }
+    const index = stepOrder.indexOf(statusToStep[request.status]);
+    // Statuses with no step of their own (e.g. Admin Review after a closed window) keep the progress already made
+    return index === -1 ? furthestStepInHistory : index;
+  };
+  const currentIndex = getCurrentIndex();
 
-    const order = isVendorWindowFlow
-      ? ["Submitted", "Vendor Window Open", "Vendor Accepted", "Quotation Submitted", "Quotation Approved", "Completed"]
-      : ["Submitted", "Under Review", "Vendor Sourcing", "Final Proposal", "Confirmed"];
-
-    // a paid/confirmed proposal in the vendor-window flow = approved, awaiting fulfilment
-    const currentStatus = isVendorWindowFlow && request.status === "Confirmed" ? "Quotation Approved" : request.status;
-    const currentIndex = order.indexOf(currentStatus);
-    const stepIndex = order.indexOf(stepName);
-
+  const getStepState = (stepName) => {
+    const stepIndex = stepOrder.indexOf(stepName);
     if (currentIndex >= stepIndex) return "completed";
-    if (currentIndex === stepIndex - 1) return "active";
+    if (currentIndex === stepIndex - 1) return isStopped ? "rejected" : "active";
     return "future";
   };
+
+  // Latest history note for a step (a step can happen more than once, e.g. revised quotations)
+  const getStepComment = (stepName) =>
+    [...history].reverse().find((t) => statusToStep[t.status] === stepName && t.status !== "Negotiation")?.comment;
 
   const getStatusStyle = (status) => {
     const map = {
@@ -268,8 +304,10 @@ const ProductRequestDetail = () => {
       Accepted: "bg-green-50 text-green-700 border-green-200",
       Completed: "bg-emerald-50 text-emerald-700 border-emerald-250 font-black",
       Rejected: "bg-red-50 text-red-700 border-red-200",
-      "Vendor Window Expired": "bg-red-50 text-red-700 border-red-200",
-      "Fulfillment Window Expired": "bg-red-50 text-red-700 border-red-200"
+      Negotiation: "bg-yellow-50 text-yellow-800 border-yellow-200",
+      "Customer Approved": "bg-emerald-50 text-emerald-700 border-emerald-250 font-black",
+      Cancelled: "bg-red-50 text-red-700 border-red-200",
+      Expired: "bg-red-50 text-red-700 border-red-200"
     };
     return map[status] || "bg-gray-50 text-gray-700 border-gray-200";
   };
@@ -357,7 +395,7 @@ const ProductRequestDetail = () => {
             </div>
           )}
 
-          {(request.windowStatus === 'EXPIRED' || request.status === 'Vendor Window Expired' || request.status === 'Fulfillment Window Expired') && (
+          {(request.windowStatus === 'EXPIRED' || request.status === 'Expired') && (
             <div className="bg-red-50 border border-red-200 rounded-3xl p-5 shadow-xs">
               <div className="flex items-start gap-3">
                 <FiAlertCircle className="text-red-500 text-xl shrink-0 mt-0.5" />
@@ -524,7 +562,9 @@ const ProductRequestDetail = () => {
                   request.vendorQuotation.status === 'REJECTED' || request.vendorQuotation.status === 'Rejected' ? 'bg-red-50 text-red-700 border-red-200' :
                   'bg-yellow-50 text-yellow-800 border-yellow-200'
                 }`}>
-                  {request.vendorQuotation.status || 'PENDING REVIEW'}
+                  {request.vendorQuotation.status === 'NegotiationRequested'
+                    ? 'Changes Requested'
+                    : request.vendorQuotation.status || 'PENDING REVIEW'}
                 </span>
               </div>
 
@@ -747,12 +787,17 @@ const ProductRequestDetail = () => {
                     </h4>
                     {state === "completed" && (
                       <p className="text-xs text-gray-500 mt-0.5">
-                        {request.timeline?.find((t) => t.status === step.status)?.comment || "Updated successfully."}
+                        {getStepComment(step.status) || "Updated successfully."}
+                      </p>
+                    )}
+                    {state === "active" && request.status === "Negotiation" && (
+                      <p className="text-xs text-amber-600 mt-0.5">
+                        Changes requested. Waiting for the vendor's revised quotation.
                       </p>
                     )}
                     {state === "rejected" && (
                       <p className="text-xs text-red-500 mt-0.5">
-                        Window expired or declined.
+                        {request.status === "Cancelled" ? "Request cancelled." : "Window expired or declined."}
                       </p>
                     )}
                   </div>
