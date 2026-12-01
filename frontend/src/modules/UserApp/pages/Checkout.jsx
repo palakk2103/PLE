@@ -61,7 +61,10 @@ const MobileCheckout = () => {
       productId: String(proposalCheckout.productId || ""),
       proposalId: proposalCheckout.proposalId,
       name: proposalCheckout.name,
-      variant: proposalCheckout.variant || undefined,
+      // The order API needs an object; checkout data saved in the browser may still hold plain text
+      variant: typeof proposalCheckout.variant === "string"
+        ? { variant: proposalCheckout.variant }
+        : proposalCheckout.variant || undefined,
       image: proposalCheckout.image,
       price: netTotal / qty,
       quantity: qty,
@@ -841,7 +844,8 @@ const MobileCheckout = () => {
           }, 2000);
         }
       } catch (error) {
-        const errorMsg = error?.response?.data?.message || (Array.isArray(error?.response?.data?.errors) && error?.response?.data?.errors[0]?.message) || error?.message || "Failed to place order";
+        // Prefer the field-level reason over the generic "Validation failed"
+        const errorMsg = error?.response?.data?.errors?.[0]?.message || error?.response?.data?.message || error?.message || "Failed to place order";
         toast.error(errorMsg);
       } finally {
         setIsPlacingOrder(false);

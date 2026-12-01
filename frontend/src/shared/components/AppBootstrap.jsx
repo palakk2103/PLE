@@ -243,7 +243,9 @@ const AppBootstrap = () => {
     });
 
     const socket = socketService.getSocket();
-    socket.emit('join_user_room', user.id);
+    const joinUserRoom = () => socket.emit('join_user_room', user.id);
+    joinUserRoom();
+    socket.on('connect', joinUserRoom); // rooms are lost on reconnect
     
     const handleReturnUpdate = (data) => {
       toast.success(data.message || `Return request status updated to ${data.status}`, {
@@ -274,6 +276,7 @@ const AppBootstrap = () => {
       if (typeof unsubscribeForeground === 'function') {
         unsubscribeForeground();
       }
+      socket.off('connect', joinUserRoom);
       socket.off('return_status_updated', handleReturnUpdate);
       socket.off('customer_chat_notification', handleChatNotification);
       socket.off('consumer_rfq_updated', handleRfqUpdated);

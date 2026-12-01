@@ -9,6 +9,7 @@ import toast from "react-hot-toast";
 import MobileLayout from "../components/Layout/MobileLayout";
 import PageTransition from "../../../shared/components/PageTransition";
 import api from "../../../shared/utils/api";
+import socketService from "../../../shared/utils/socket";
 import SourceNowPayment from "../components/SourceNowPayment";
 
 const ProductRequestDetail = () => {
@@ -25,6 +26,9 @@ const ProductRequestDetail = () => {
   const [desiredPrice, setDesiredPrice] = useState("");
   const [desiredDelivery, setDesiredDelivery] = useState("");
   const isB2B = location.pathname.startsWith("/b2b-dashboard");
+  const [chatThread, setChatThread] = useState(null);
+  const [chatProposal, setChatProposal] = useState(null);
+  const chatThreadId = request?.chatThreadId;
 
   const handleBack = () => {
     if (window.history.state && window.history.state.idx > 0) {
@@ -37,6 +41,54 @@ const ProductRequestDetail = () => {
   useEffect(() => {
     fetchRequestDetail();
   }, [id]);
+
+  // Unread vendor messages and any proposal awaiting a reply in this request's chat: loaded on open, then refreshed live
+  useEffect(() => {
+    setChatThread(null);
+    setChatProposal(null);
+    if (!chatThreadId) return undefined;
+    let active = true;
+
+    const loadChatThread = async () => {
+      try {
+        const response = await api.get("/user/chat/vendor/threads");
+        const thread = (response.data || []).find((t) => String(t._id) === String(chatThreadId));
+        if (active) setChatThread(thread || null);
+      } catch (error) {
+        console.error("Failed to check for new chat messages:", error);
+      }
+    };
+    // A proposal stays flagged until the buyer answers it, even after the chat has been read
+    const loadChatProposal = async () => {
+      try {
+        const response = await api.get(`/user/chat/vendor/threads/${chatThreadId}/proposal`);
+        if (active) setChatProposal(response.data || null);
+      } catch (error) {
+        console.error("Failed to check for vendor proposals:", error);
+      }
+    };
+    const refreshChat = () => {
+      loadChatThread();
+      loadChatProposal();
+    };
+    const handleChatNotification = (data) => {
+      if (String(data?.threadId) === String(chatThreadId)) refreshChat();
+    };
+
+    refreshChat();
+    const socket = socketService.getSocket();
+    socket.on("customer_chat_notification", handleChatNotification);
+    window.addEventListener("focus", refreshChat);
+    // Fallback in case the live connection drops
+    const timer = setInterval(refreshChat, 30000);
+
+    return () => {
+      active = false;
+      socket.off("customer_chat_notification", handleChatNotification);
+      window.removeEventListener("focus", refreshChat);
+      clearInterval(timer);
+    };
+  }, [chatThreadId]);
 
   const fetchRequestDetail = async () => {
     setIsLoading(true);
@@ -312,6 +364,10 @@ const ProductRequestDetail = () => {
     return map[status] || "bg-gray-50 text-gray-700 border-gray-200";
   };
 
+  const unreadCount = chatThread?.unreadCount || 0;
+  const chatVendorName = chatThread?.vendorId?.storeName || chatThread?.vendorId?.name || "Vendor";
+  const pendingProposal = chatProposal?.status === "pending_customer_confirmation" ? chatProposal : null;
+
   const content = (
     <div className={`w-full pb-24 max-w-4xl mx-auto min-h-screen px-4 py-6 ${isB2B ? 'bg-white rounded-3xl border border-gray-150 p-6 shadow-sm mt-4' : 'bg-gray-50'}`}>
       {/* Header */}
@@ -387,6 +443,11 @@ const ProductRequestDetail = () => {
                       >
                         <FiMessageSquare className="text-sm" />
                         <span>Chat with Vendor</span>
+                        {unreadCount > 0 && (
+                          <span className="min-w-[18px] h-[18px] px-1 rounded-full bg-red-500 text-white text-[10px] font-black flex items-center justify-center">
+                            {unreadCount > 99 ? "99+" : unreadCount}
+                          </span>
+                        )}
                       </button>
                     )}
                   </div>
@@ -807,6 +868,33 @@ const ProductRequestDetail = () => {
           </div>
         </div>
       </div>
+
+      {/* Chat alert: stays on screen while scrolling, until messages are read and any proposal is answered */}
+      {(unreadCount > 0 || pendingProposal) && chatThreadId && (
+        <button
+          type="button"
+          onClick={() => navigate(`/chat/vendor/${chatThreadId}`)}
+          className={`fixed right-4 z-40 w-[calc(100%-2rem)] max-w-sm bg-white border-2 border-blue-500 rounded-2xl shadow-2xl p-4 flex items-center gap-3 text-left hover:bg-blue-50 transition-colors ${isB2B ? "bottom-6" : "bottom-24"}`}
+        >
+          <span className="relative shrink-0 w-11 h-11 rounded-full bg-blue-600 text-white flex items-center justify-center text-xl">
+            <FiMessageSquare />
+            <span className="absolute -top-1 -right-1 min-w-[20px] h-5 px-1 rounded-full bg-red-500 text-white text-[11px] font-black flex items-center justify-center">
+              {unreadCount > 99 ? "99+" : unreadCount || "!"}
+            </span>
+          </span>
+          <span className="flex-1 min-w-0" role="status">
+            <span className="block text-sm font-extrabold text-gray-900 truncate">
+              {pendingProposal ? "Price proposal" : unreadCount === 1 ? "New message" : "New messages"} from {chatVendorName}
+            </span>
+            <span className="block text-xs text-gray-500 truncate">
+              {pendingProposal
+                ? `₹${Number(pendingProposal.finalAmount).toLocaleString("en-IN")} for ${pendingProposal.productName} (Qty: ${pendingProposal.quantity}). Awaiting your reply.`
+                : chatThread?.lastMessage}
+            </span>
+          </span>
+          <span className="shrink-0 text-xs font-bold text-blue-600">Open Chat</span>
+        </button>
+      )}
 
       {/* Reject Quotation Modal */}
       <AnimatePresence>
