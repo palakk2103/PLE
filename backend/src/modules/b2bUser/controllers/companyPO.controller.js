@@ -1,3 +1,4 @@
+import { readPoItems } from '../../../services/companyPoMatch.service.js';
 import Order from '../../../models/Order.model.js';
 import mongoose from 'mongoose';
 import asyncHandler from '../../../utils/asyncHandler.js';
@@ -258,6 +259,7 @@ export const createCompanyPO = asyncHandler(async (req, res) => {
         signatoryId: signatory?._id || null,
         usagePolicy: b.usagePolicy,
         allocation,
+        items: readPoItems(b.items, Number(b.originalValue)),
         purchaseScope: readScope(b.purchaseScope),
         paymentTerms: cleanText(b.paymentTerms, { max: 300, label: 'Payment terms' }),
         lifecycleStatus: 'draft',
@@ -280,7 +282,7 @@ export const updateCompanyPO = asyncHandler(async (req, res) => {
     const b = req.body || {};
 
     const allowed = isDraft
-        ? [...LIVE_EDITABLE, 'poNumber', 'poType', 'issueDate', 'expiryDate', 'originalValue', 'currency', 'signatoryId', 'usagePolicy']
+        ? [...LIVE_EDITABLE, 'poNumber', 'poType', 'issueDate', 'expiryDate', 'originalValue', 'currency', 'signatoryId', 'usagePolicy', 'items']
         : LIVE_EDITABLE;
     const blocked = Object.keys(b).filter((k) => !allowed.includes(k) && !['allocation'].includes(k) && b[k] !== undefined);
     if (blocked.length) {
@@ -337,6 +339,9 @@ export const updateCompanyPO = asyncHandler(async (req, res) => {
             const s = await loadSignatory(companyId, b.signatoryId);
             set('signatoryId', s?._id || null);
         }
+        // Checked against the value as it will be saved, whether or not either one changed.
+        const items = readPoItems(b.items !== undefined ? b.items : po.toObject().items, po.originalValue);
+        if (b.items !== undefined) set('items', items);
         if (po.issueDate > new Date()) throw new ApiError(400, 'Issue date cannot be in the future.');
         if (po.expiryDate && po.expiryDate <= po.issueDate) throw new ApiError(400, 'Expiry date must be after the issue date.');
     }

@@ -17,6 +17,7 @@ import {
   getEmployees,
 } from '../services/b2bAdminService';
 import PoRequiredSetting from '../components/purchases/PoRequiredSetting';
+import PoItemsEditor, { cleanPoItems } from '../components/purchases/PoItemsEditor';
 import { openPrivateDocument } from '../utils/openPrivateDocument';
 import { money, fmtDate, humanize, StatusPill, StatCard, Pager, EmptyRow, inputCls } from '../components/purchases/purchaseUi';
 
@@ -34,7 +35,7 @@ const REVIEW_TONE = { accepted: 'green', rejected: 'red', pending_verification: 
 
 const emptyForm = () => ({
   poNumber: '', title: '', poType: 'standard', department: '', issueDate: new Date().toISOString().slice(0, 10), expiryDate: '',
-  originalValue: '', usagePolicy: 'multi_use', signatoryId: '', paymentTerms: '', scopeNotes: '',
+  originalValue: '', usagePolicy: 'multi_use', signatoryId: '', paymentTerms: '', scopeNotes: '', items: [],
   allocMode: 'company', allocDepartments: '', allocUserIds: [],
 });
 
@@ -125,6 +126,7 @@ const CompanyPOs = () => {
       issueDate: form.issueDate, expiryDate: form.expiryDate || null, originalValue: Number(form.originalValue),
       usagePolicy: form.usagePolicy, signatoryId: form.signatoryId || null, paymentTerms: form.paymentTerms,
       purchaseScope: { notes: form.scopeNotes },
+      items: cleanPoItems(form.items),
       allocation: {
         mode: form.allocMode,
         departments: form.allocDepartments.split(',').map((x) => x.trim()).filter(Boolean),
@@ -276,6 +278,7 @@ const CompanyPOs = () => {
               <Field label="Payment terms" hint="As stated on the PO. This is not a credit facility from PLE"><input className={`${inputCls} w-full`} placeholder="NET 30" value={form.paymentTerms} onChange={(e) => setForm({ ...form, paymentTerms: e.target.value })} /></Field>
             </div>
             <Field label="Purchase scope / restrictions"><textarea rows={2} className={`${inputCls} w-full`} value={form.scopeNotes} onChange={(e) => setForm({ ...form, scopeNotes: e.target.value })} /></Field>
+            <PoItemsEditor items={form.items} onChange={(items) => setForm({ ...form, items })} />
             <div className="grid sm:grid-cols-2 gap-4">
               <Field label="Who can use this PO">
                 <select className={`${inputCls} w-full`} value={form.allocMode} onChange={(e) => setForm({ ...form, allocMode: e.target.value })}>

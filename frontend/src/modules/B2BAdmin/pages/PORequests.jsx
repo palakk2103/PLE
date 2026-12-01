@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import toast from 'react-hot-toast';
 import api from '../../../shared/utils/api';
 import { openPrivateDocument } from '../utils/openPrivateDocument';
+import PoItemsEditor, { cleanPoItems } from '../components/purchases/PoItemsEditor';
 import { money, fmtDate, humanize, StatusPill, inputCls } from '../components/purchases/purchaseUi';
 
 const E = '/b2b-user/employee';
@@ -11,8 +12,8 @@ const ROLES = [['', 'No extra permission'], ['procurement_admin', 'Procurement A
 const TONE = { active: 'green', draft: 'gray', expired: 'red', revoked: 'red', closed: 'gray', awaiting_signature: 'amber', pending_company_approval: 'amber' };
 
 const today = () => new Date().toISOString().slice(0, 10);
-const emptyForm = () => ({ poNumber: '', title: '', poType: 'standard', usagePolicy: 'multi_use', department: '', issueDate: today(), expiryDate: '', originalValue: '', paymentTerms: '', scopeNotes: '' });
-const formOf = (po) => ({ ...emptyForm(), ...po, issueDate: po.issueDate?.slice(0, 10) || '', expiryDate: po.expiryDate?.slice(0, 10) || '', scopeNotes: po.scopeNotes || '', paymentTerms: po.paymentTerms || '' });
+const emptyForm = () => ({ poNumber: '', title: '', poType: 'standard', usagePolicy: 'multi_use', department: '', issueDate: today(), expiryDate: '', originalValue: '', paymentTerms: '', scopeNotes: '', items: [] });
+const formOf = (po) => ({ ...emptyForm(), ...po, items: po.items || [], issueDate: po.issueDate?.slice(0, 10) || '', expiryDate: po.expiryDate?.slice(0, 10) || '', scopeNotes: po.scopeNotes || '', paymentTerms: po.paymentTerms || '' });
 
 const Card = ({ children, ...props }) => <div className="bg-white border border-gray-200 rounded-2xl p-4 space-y-3" {...props}>{children}</div>;
 const Button = ({ tone = 'dark', ...props }) => {
@@ -63,7 +64,7 @@ const MyRequests = ({ department }) => {
 
   const save = async (e) => {
     e.preventDefault();
-    const body = { ...form, originalValue: Number(form.originalValue), expiryDate: form.expiryDate || undefined };
+    const body = { ...form, originalValue: Number(form.originalValue), expiryDate: form.expiryDate || undefined, items: cleanPoItems(form.items) };
     const ok = await run(() => (form.id ? api.put(`${E}/po-requests/${form.id}`, body) : api.post(`${E}/po-requests`, body)),
       'Saved. Upload the signed PO, then submit it for approval.');
     if (ok) setForm(null);
@@ -101,6 +102,7 @@ const MyRequests = ({ department }) => {
             <Field label="Department">{department ? <input className={`${inputCls} w-full bg-gray-50`} value={department} readOnly /> : input('department', { maxLength: 120 })}</Field>
             <Field label="Payment terms on the PO">{input('paymentTerms', { maxLength: 300 })}</Field>
             <Field label="What the PO covers">{input('scopeNotes', { maxLength: 1000 })}</Field>
+            <div className="sm:col-span-2"><PoItemsEditor items={form.items} onChange={(items) => setForm({ ...form, items })} /></div>
             <div className="sm:col-span-2 flex gap-2">
               <button type="submit" disabled={busy} className="px-3 py-2 rounded-lg text-xs font-bold bg-gray-900 text-white disabled:opacity-50">Save</button>
               <Button tone="plain" onClick={() => setForm(null)}>Cancel</Button>

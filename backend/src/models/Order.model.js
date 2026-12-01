@@ -183,6 +183,7 @@ const orderSchema = new mongoose.Schema(
                     consumedAmount: { type: Number, default: 0 },
                     reviewStatus: { type: String, enum: ['pending_verification', 'accepted', 'correction_requested', 'rejected', 'on_hold'], default: 'pending_verification' },
                     reviewedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'Admin' },
+                    assignedReviewerId: { type: mongoose.Schema.Types.ObjectId, ref: 'Admin' },
                     reviewedAt: Date,
                 },
                 { _id: false }

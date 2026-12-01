@@ -8,6 +8,7 @@
  * approves a PO they submitted. A "department_admin" can only view their own department's POs.
  * A PO can be chosen at checkout only once it is active.
  */
+import { readPoItems } from '../../../services/companyPoMatch.service.js';
 import path from 'path';
 import mongoose from 'mongoose';
 import asyncHandler from '../../../utils/asyncHandler.js';
@@ -59,6 +60,7 @@ const view = (po) => ({
     usageStatus: po.usageStatus,
     lifecycleStatus: po.effectiveLifecycleStatus,
     paymentTerms: po.paymentTerms,
+    items: po.items,
     scopeNotes: po.purchaseScope?.notes,
     rejectionReason: po.lifecycleStatus === 'draft' ? po.rejection?.reason : undefined,
     submittedBy: po.createdBy?.name,
@@ -80,7 +82,9 @@ const readFields = (b, user) => {
     if (issueDate > new Date()) throw new ApiError(400, 'Issue date cannot be in the future.');
     const expiryDate = b.expiryDate ? parseDate(b.expiryDate, 'Expiry date') : null;
     if (expiryDate && expiryDate <= issueDate) throw new ApiError(400, 'Expiry date must be after the issue date.');
+    const originalValue = parseMoney(b.originalValue, 'PO value');
     return {
+        items: readPoItems(b.items, originalValue),
         poNumber: cleanText(b.poNumber, { min: 1, max: 80, label: 'PO number' }),
         title: cleanText(b.title, { min: 2, max: 200, label: 'PO title' }),
         poType: b.poType,
@@ -89,7 +93,7 @@ const readFields = (b, user) => {
         department: user.department || cleanText(b.department, { max: 120, label: 'Department' }),
         issueDate,
         expiryDate,
-        originalValue: parseMoney(b.originalValue, 'PO value'),
+        originalValue,
         paymentTerms: cleanText(b.paymentTerms, { max: 300, label: 'Payment terms' }),
         'purchaseScope.notes': cleanText(b.scopeNotes, { max: 1000, label: 'Purchase scope notes' }),
     };

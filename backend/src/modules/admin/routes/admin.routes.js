@@ -1,3 +1,4 @@
+import * as companyPoAdmin from '../controllers/companyPoAdmin.controller.js';
 import * as companyPoReview from '../controllers/companyPoReview.controller.js';
 import * as vendorBankAccounts from '../controllers/vendorBankAccounts.controller.js';
 import { getVendorMonitoringSummary, getVendorsAnalyticsSummary, getVendorConversations } from '../controllers/vendorMonitoring.controller.js';
@@ -375,12 +376,21 @@ router.patch('/orders/:id/assign-delivery', ...adminAuth, orderController.assign
 router.delete('/orders/:id', ...adminAuth, orderController.deleteOrder);
 
 // ---- Purchase Orders --------
-// Checkout orders placed with a company PO: PLE review. Super admin / admin only.
-router.get('/company-po-orders', ...superAdminAuth, companyPoReview.listPoOrders);
-router.get('/company-po-orders/:id', ...superAdminAuth, companyPoReview.getPoOrder);
-router.get('/company-po-orders/:id/documents/:version/link', ...superAdminAuth, companyPoReview.getPoOrderDocumentLink);
-router.get('/company-po-orders/:id/evidence/link', ...superAdminAuth, companyPoReview.getPoOrderEvidenceLink);
-router.post('/company-po-orders/:id/decision', ...superAdminAuth, companyPoReview.decidePoOrder);
+// Company PO (PLE side): admins always; account team members only with the PO Reviewer permission.
+const poReviewAuth = [...adminAuth, companyPoAdmin.requirePoReviewer];
+router.get('/company-po-access', ...poReviewAuth, companyPoAdmin.getMyReviewAccess);
+router.get('/company-po-reviewers', ...superAdminAuth, companyPoAdmin.listReviewers);
+router.put('/company-po-reviewers/:id', ...superAdminAuth, companyPoAdmin.setReviewerPermission);
+router.get('/company-po-analytics', ...superAdminAuth, companyPoAdmin.getPoAnalytics);
+router.get('/company-pos', ...poReviewAuth, companyPoAdmin.listAllPOs);
+router.get('/company-pos/:id', ...poReviewAuth, companyPoAdmin.getAnyPO);
+router.get('/company-pos/:id/documents/:version/link', ...poReviewAuth, companyPoAdmin.getAnyPoDocumentLink);
+router.get('/company-po-orders', ...poReviewAuth, companyPoReview.listPoOrders);
+router.get('/company-po-orders/:id', ...poReviewAuth, companyPoReview.getPoOrder);
+router.get('/company-po-orders/:id/documents/:version/link', ...poReviewAuth, companyPoReview.getPoOrderDocumentLink);
+router.get('/company-po-orders/:id/evidence/link', ...poReviewAuth, companyPoReview.getPoOrderEvidenceLink);
+router.put('/company-po-orders/:id/reviewer', ...poReviewAuth, companyPoAdmin.assignReviewer);
+router.post('/company-po-orders/:id/decision', ...poReviewAuth, companyPoReview.decidePoOrder);
 router.get('/purchase-orders', ...adminAuth, orderController.getAllPurchaseOrders);
 router.patch('/purchase-orders/:id/status', ...adminAuth, orderController.updatePurchaseOrderStatus);
 router.patch('/purchase-orders/:id/payment', ...adminAuth, orderController.updatePurchaseOrderPayment);

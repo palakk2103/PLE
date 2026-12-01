@@ -96,6 +96,14 @@ const companyPOSchema = new mongoose.Schema(
         // Captured from the PO document; NOT a credit facility granted by PLE.
         paymentTerms: { type: String, trim: true, maxlength: 300, default: '' },
 
+        // Line items typed from the PO document; used by PLE to match orders. Optional.
+        items: {
+            type: [new mongoose.Schema(
+                { description: { type: String, required: true }, sku: String, quantity: { type: Number, required: true }, unitPrice: { type: Number, required: true } },
+                { _id: false }
+            )],
+            default: [],
+        },
         documents: { type: [documentVersionSchema], default: [] },
 
         lifecycleStatus: { type: String, enum: LIFECYCLE_STATUSES, default: 'draft', index: true },

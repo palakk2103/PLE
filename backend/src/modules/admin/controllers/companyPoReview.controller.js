@@ -2,6 +2,8 @@
  * PLE's review of checkout orders placed against a company PO.
  * PLE's decision is separate from the company's own approval and never edits the buyer's PO document.
  */
+import Product from '../../../models/Product.model.js';
+import { matchOrderToPo, reviewFlags } from '../../../services/companyPoMatch.service.js';
 import mongoose from 'mongoose';
 import asyncHandler from '../../../utils/asyncHandler.js';
 import ApiResponse from '../../../utils/ApiResponse.js';
@@ -37,6 +39,14 @@ export const listPoOrders = asyncHandler(async (req, res) => {
     const limit = Math.min(100, Math.max(1, parseInt(req.query.limit, 10) || 20));
     const filter = { 'companyPo.poId': { $exists: true }, isDeleted: { $ne: true } };
     if (REVIEW_FILTERS.includes(status)) filter['companyPo.reviewStatus'] = status;
+    if (req.query.assigned === 'me') filter['companyPo.assignedReviewerId'] = req.poReviewer.id;
+    const q = String(req.query.q || '').trim().slice(0, 80);
+    if (q) {
+        const rx = new RegExp(q.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i');
+        const companies = await B2BCompany.find({ companyName: rx }).select('_id').limit(100);
+        const buyers = await User.find({ companyId: { $in: companies.map((c) => c._id) } }).select('_id').limit(2000);
+        filter.$or = [{ orderId: rx }, { 'companyPo.poNumber': rx }, { 'companyPo.plePoId': rx }, { userId: { $in: buyers.map((u) => u._id) } }];
+    }
 
     const [orders, total] = await Promise.all([
         Order.find(filter).select('orderId userId total status paymentStatus paymentMethod companyPo createdAt')
@@ -63,7 +73,17 @@ export const getPoOrder = asyncHandler(async (req, res) => {
         po.signatoryId ? POSignatory.findById(po.signatoryId) : null,
     ]);
 
+    const [products, otherOrders] = await Promise.all([
+        Product.find({ _id: { $in: order.items.map((i) => i.productId).filter(Boolean) } }).select('sku').lean(),
+        Order.find({ _id: { $ne: order._id }, 'companyPo.poId': po._id, status: { $ne: 'cancelled' }, 'companyPo.reviewStatus': { $ne: 'rejected' } }).select('items').lean(),
+    ]);
+    const skuByProduct = new Map(products.map((p) => [String(p._id), p.sku]));
+    const match = matchOrderToPo(order, po, { skuByProduct, otherOrders });
+    const flags = await reviewFlags({ order, po, signatory, match });
+
     res.status(200).json(new ApiResponse(200, {
+        match,
+        flags,
         order: {
             id: String(order._id),
             orderId: order.orderId,
@@ -146,6 +166,10 @@ export const decidePoOrder = asyncHandler(async (req, res) => {
             order.$session(session);
             order = await Order.findById(order._id).session(session);
             if (order.status === 'cancelled') throw new ApiError(409, 'This order is cancelled, so there is nothing to review.');
+            const assigned = order.companyPo.assignedReviewerId;
+            if (!req.poReviewer.full && assigned && String(assigned) !== req.poReviewer.id) {
+                throw new ApiError(403, 'This review is assigned to another reviewer.');
+            }
             if (!OPEN_REVIEW.includes(order.companyPo.reviewStatus)) {
                 throw new ApiError(409, `This order's PO is already ${order.companyPo.reviewStatus}.`);
             }
