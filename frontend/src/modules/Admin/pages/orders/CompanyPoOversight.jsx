@@ -3,6 +3,7 @@ import toast from 'react-hot-toast';
 import api from '../../../../shared/utils/api';
 import { formatPrice } from '../../../../shared/utils/helpers';
 import { openPrivateDocument } from '../../../B2BAdmin/utils/openPrivateDocument';
+import PoLineUsage from '../../../B2BAdmin/components/purchases/PoLineUsage';
 
 const text = (v) => (v ? String(v).replace(/_/g, ' ') : '—');
 const date = (v) => (v ? new Date(v).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' }) : '—');
@@ -86,9 +87,13 @@ export const AllCompanyPOs = () => {
               v{d.version} · {d.fileName || 'document'} · {date(d.uploadedAt)}
             </button>
           ))}
-          {detail.items?.length > 0 && (
-            <ul className="text-xs list-disc pl-5">{detail.items.map((i, n) => <li key={n}>{i.description}{i.sku ? ` (${i.sku})` : ''}: {i.quantity} × {formatPrice(i.unitPrice)}</li>)}</ul>
-          )}
+          <PoLineUsage rows={detail.lineUsage} />
+          <button type="button" className="text-xs font-bold underline text-gray-700"
+            onClick={() => api.get(`/admin/company-pos/${detail.id}/audit-check`)
+              .then((r) => (r.data.intact ? toast.success(`Audit log is intact (${r.data.entries} entries).`) : toast.error(r.data.problems.join(' '))))
+              .catch(() => {})}>
+            Check audit log integrity
+          </button>
           <div>
             <p className="text-xs font-bold">Linked orders</p>
             {detail.linkedOrders.length ? detail.linkedOrders.map((o) => (

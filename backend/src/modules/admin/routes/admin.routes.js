@@ -384,6 +384,7 @@ router.put('/company-po-reviewers/:id', ...superAdminAuth, companyPoAdmin.setRev
 router.get('/company-po-analytics', ...superAdminAuth, companyPoAdmin.getPoAnalytics);
 router.get('/company-pos', ...poReviewAuth, companyPoAdmin.listAllPOs);
 router.get('/company-pos/:id', ...poReviewAuth, companyPoAdmin.getAnyPO);
+router.get('/company-pos/:id/audit-check', ...poReviewAuth, companyPoAdmin.checkPoAudit);
 router.get('/company-pos/:id/documents/:version/link', ...poReviewAuth, companyPoAdmin.getAnyPoDocumentLink);
 router.get('/company-po-orders', ...poReviewAuth, companyPoReview.listPoOrders);
 router.get('/company-po-orders/:id', ...poReviewAuth, companyPoReview.getPoOrder);

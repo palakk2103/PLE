@@ -3,7 +3,8 @@ import rateLimit from 'express-rate-limit';
 // General API rate limiter
 export const apiLimiter = rateLimit({
     windowMs: 15 * 60 * 1000, // 15 minutes
-    max: process.env.NODE_ENV === 'production' ? 100 : 100000, // Very high limit for testing
+    // Per visitor IP. One page makes many API calls, and an office can share one IP.
+    max: process.env.NODE_ENV === 'production' ? 2000 : 100000, // Very high limit for testing
     standardHeaders: true,
     legacyHeaders: false,
     message: { success: false, message: 'Too many requests, please try again later.' },
@@ -12,7 +13,7 @@ export const apiLimiter = rateLimit({
 // Strict limiter for auth endpoints
 export const authLimiter = rateLimit({
     windowMs: 15 * 60 * 1000,
-    max: process.env.NODE_ENV === 'production' ? 30 : 10000, // Reasonable limit per IP; account limits handled in controllers
+    max: process.env.NODE_ENV === 'production' ? 50 : 10000, // Reasonable limit per IP; account limits handled in controllers
     standardHeaders: true,
     legacyHeaders: false,
     message: { success: false, message: 'Too many login attempts, please try again in 15 minutes.' },

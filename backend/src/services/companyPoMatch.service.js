@@ -2,6 +2,8 @@
  * PLE review aids: compare an order with the line items on the company PO, and raise warning flags.
  * They inform the reviewer; the decision stays with the reviewer.
  */
+import Product from '../models/Product.model.js';
+import { reservationAlertDays } from './poReservationAlert.service.js';
 import mongoose from 'mongoose';
 import ApiError from '../utils/ApiError.js';
 import CompanyPO from '../models/CompanyPO.model.js';
@@ -83,6 +85,33 @@ export const matchOrderToPo = (order, po, { skuByProduct = new Map(), otherOrder
     return { hasPoItems: true, lines, mismatches: lines.filter((l) => l.issues.length).length };
 };
 
+/** For each PO line: how much is ordered on live orders, and how much of that has been delivered. */
+export const poLineUsage = async (po) => {
+    const poItems = po.items || [];
+    if (!poItems.length) return [];
+    const orders = await mongoose.model('Order').find({ 'companyPo.poId': po._id, status: { $ne: 'cancelled' }, 'companyPo.reviewStatus': { $ne: 'rejected' } })
+        .select('status items vendorItems').lean();
+    const products = await Product.find({ _id: { $in: orders.flatMap((o) => o.items.map((i) => i.productId)).filter(Boolean) } }).select('sku').lean();
+    const sku = new Map(products.map((p) => [String(p._id), p.sku]));
+    const usage = poItems.map((p) => ({ description: p.description, sku: p.sku || '', quantity: p.quantity, unitPrice: p.unitPrice, ordered: 0, delivered: 0 }));
+
+    orders.forEach((order) => {
+        const groups = order.vendorItems || [];
+        groups.filter((g) => g.status !== 'cancelled').forEach((group) => {
+            // Delivery is recorded per seller, so all of a seller's items are delivered together.
+            const delivered = ['delivered', 'returned'].includes(group.status) || ['delivered', 'returned'].includes(order.status);
+            (group.items || []).forEach((item) => {
+                const line = findPoLine(poItems, item, sku.get(String(item.productId)));
+                if (!line) return;
+                const row = usage[poItems.indexOf(line)];
+                row.ordered += item.quantity;
+                if (delivered) row.delivered += item.quantity;
+            });
+        });
+    });
+    return usage.map((row) => ({ ...row, remaining: Math.max(0, row.quantity - row.ordered) }));
+};
+
 const SOON_MS = 7 * 24 * 60 * 60 * 1000;
 
 /** Things a reviewer should look at. `severity` is 'high' or 'warning'. */
@@ -107,6 +136,12 @@ export const reviewFlags = async ({ order, po, signatory, match, now = new Date(
     const hashes = (po.documents || []).map((d) => d.sha256).filter(Boolean);
     if (hashes.length && await CompanyPO.exists({ _id: { $ne: po._id }, 'documents.sha256': { $in: hashes } })) {
         add('DUPLICATE_DOCUMENT', 'high', 'The same document file is attached to another PO record.');
+    }
+
+    if (po.duplicateSequence > 0) add('DUPLICATE_PO_NUMBER', 'warning', `This PO number is registered more than once. Reason given: ${po.duplicateReason || 'none'}`);
+
+    if (order.companyPo?.reservedAmount > 0 && order.createdAt && now - order.createdAt > reservationAlertDays() * 864e5) {
+        add('RESERVATION_OLD', 'warning', `Value has been reserved for more than ${reservationAlertDays()} days.`);
     }
 
     if (po.usagePolicy === 'single_use') {

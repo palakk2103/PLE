@@ -50,6 +50,13 @@ const CompanyPoOrderStatus = ({ orderId, refreshKey }) => {
         <dt>Used by this order</dt><dd className="font-semibold">{formatPrice(info.consumedAmount)}</dd>
         <dt>PO balance now</dt><dd className="font-semibold">{formatPrice(info.availableAmount)}</dd>
       </dl>
+      {info.lines?.length > 1 && (
+        <ul className="mt-2 text-xs border-t border-black/10 pt-2 space-y-0.5">
+          {info.lines.map((line, n) => (
+            <li key={n}>{line.name} × {line.quantity}: reserved {formatPrice(line.reservedAmount)}, used {formatPrice(line.consumedAmount)} ({line.state})</li>
+          ))}
+        </ul>
+      )}
     </div>
   );
 };

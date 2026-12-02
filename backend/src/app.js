@@ -29,6 +29,11 @@ const __dirname = path.dirname(__filename);
 const uploadsRoot = path.resolve(__dirname, '../uploads');
 const deliveryDocsRoot = path.resolve(uploadsRoot, 'delivery-docs');
 
+// Nginx runs on the same machine, so read the visitor's real IP from its X-Forwarded-For header.
+// Without this every visitor counts as 127.0.0.1 and they all share one rate limit.
+// 'loopback' ignores the header on direct outside connections, so it cannot be faked.
+app.set('trust proxy', 'loopback');
+
 const isValidDeliveryDocToken = (relativePath, rawToken) => {
     if (!rawToken) return false;
     const [expRaw, providedSignature] = String(rawToken).split('.');

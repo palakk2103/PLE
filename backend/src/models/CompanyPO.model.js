@@ -1,3 +1,4 @@
+import { mirrorPoHistory } from '../services/poAudit.service.js';
 import mongoose from 'mongoose';
 
 /**
@@ -66,6 +67,9 @@ const companyPOSchema = new mongoose.Schema(
         companyId: { type: mongoose.Schema.Types.ObjectId, ref: 'B2BCompany', required: true, index: true },
         plePoId: { type: String, required: true, unique: true },
         poNumber: { type: String, required: true, trim: true, maxlength: 80 },
+        // 0 normally. Higher only when a company admin allowed a repeated PO number, with a reason.
+        duplicateSequence: { type: Number, default: 0 },
+        duplicateReason: String,
         title: { type: String, required: true, trim: true, maxlength: 200 },
         poType: { type: String, enum: PO_TYPES, required: true },
         department: { type: String, trim: true, maxlength: 120, default: '' },
@@ -126,7 +130,8 @@ const companyPOSchema = new mongoose.Schema(
 );
 
 // PO number is unique within the issuing company (spec section 6).
-companyPOSchema.index({ companyId: 1, poNumber: 1 }, { unique: true });
+// An existing database needs scripts/migrate-company-po-index.js once (the old index had no sequence).
+companyPOSchema.index({ companyId: 1, poNumber: 1, duplicateSequence: 1 }, { unique: true });
 companyPOSchema.index({ companyId: 1, lifecycleStatus: 1, expiryDate: 1 });
 
 const round2 = (n) => Math.round((Number(n) || 0) * 100) / 100;
@@ -152,6 +157,14 @@ companyPOSchema.virtual('usageStatus').get(function () {
 companyPOSchema.virtual('effectiveLifecycleStatus').get(function () {
     if (this.lifecycleStatus === 'active' && this.expiryDate && this.expiryDate < new Date()) return 'expired';
     return this.lifecycleStatus;
+});
+
+// Every way of writing a PO also copies new history entries into the append-only audit log.
+companyPOSchema.post('save', async function () {
+    await mirrorPoHistory(this._id, this.$session());
+});
+companyPOSchema.post(['updateOne', 'findOneAndUpdate'], { document: false, query: true }, async function () {
+    await mirrorPoHistory(this.getFilter()._id, this.getOptions().session);
 });
 
 const CompanyPO = mongoose.models.CompanyPO || mongoose.model('CompanyPO', companyPOSchema);

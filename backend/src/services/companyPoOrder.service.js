@@ -20,6 +20,7 @@ import ApiError from '../utils/ApiError.js';
 import { round2, inr, signatoryProblems } from './companyPO.service.js';
 
 export const FORWARD_ORDER_STATUSES = ['processing', 'shipped', 'out_for_delivery', 'delivered'];
+export const PO_VALUE_LOCKED_MESSAGE = 'The value of an order placed on a company Purchase Order cannot be changed. Cancel it and place a new order so the PO is authorized again.';
 export const PO_HOLD_MESSAGE = 'This order is on hold until PLE verifies the company Purchase Order. It cannot be processed or shipped yet.';
 
 export const isHeldForPoReview = (order) => !!order?.companyPo?.poId && order.companyPo.reviewStatus !== 'accepted';
@@ -172,6 +173,39 @@ export const targetPoAmounts = (order, refunded = 0) => {
     };
 };
 
+const itemValue = (i) => Math.max(0, (i.price || 0) * (i.quantity || 0) + (i.taxIncluded ? 0 : (i.gstAmount || 0)) - (i.discount || 0));
+
+/**
+ * The order's reserved and consumed amounts split over its items. Delivery is recorded per seller,
+ * so a seller's items move together. Rounding differences go to the largest line.
+ */
+export const poLineLedger = (order, totals) => {
+    const groups = order.vendorItems?.length ? order.vendorItems : [{ status: order.status, items: order.items }];
+    const rows = groups.flatMap((g) => {
+        const delivered = ['delivered', 'returned'].includes(g.status) || (['delivered', 'returned'].includes(order.status) && g.status !== 'cancelled');
+        const released = !delivered && (g.status === 'cancelled' || order.status === 'cancelled');
+        return (g.items || []).map((i) => ({ productId: i.productId, name: i.name, quantity: i.quantity, value: itemValue(i), delivered, released }));
+    });
+    const spread = (key, pick) => {
+        const chosen = rows.filter(pick);
+        const weight = chosen.reduce((sum, r) => sum + r.value, 0);
+        rows.forEach((r) => { r[key] = 0; });
+        if (!chosen.length) return;
+        chosen.forEach((r) => { r[key] = round2(totals[key === 'reservedAmount' ? 'reserved' : 'consumed'] * (weight ? r.value / weight : 1 / chosen.length)); });
+        const target = totals[key === 'reservedAmount' ? 'reserved' : 'consumed'];
+        const drift = round2(target - chosen.reduce((sum, r) => sum + r[key], 0));
+        if (drift) {
+            const largest = chosen.reduce((a, b) => (b[key] > a[key] ? b : a));
+            largest[key] = round2(largest[key] + drift);
+        }
+    };
+    spread('reservedAmount', (r) => !r.delivered && !r.released);
+    spread('consumedAmount', (r) => r.delivered);
+    return rows.map(({ productId, name, quantity, reservedAmount, consumedAmount, delivered, released }) => ({
+        productId, name, quantity, reservedAmount, consumedAmount, state: delivered ? 'delivered' : (released || totals.reserved === 0 ? 'released' : 'reserved'),
+    }));
+};
+
 const applySync = async (orderId, session) => {
     // Looked up by name to avoid a circular import with the Order model.
     const Order = mongoose.model('Order');
@@ -212,7 +246,7 @@ const applySync = async (orderId, session) => {
     );
     await Order.updateOne(
         { _id: order._id },
-        { $set: { 'companyPo.reservedAmount': reserved, 'companyPo.consumedAmount': consumed } },
+        { $set: { 'companyPo.reservedAmount': reserved, 'companyPo.consumedAmount': consumed, 'companyPo.lines': poLineLedger(order, { reserved, consumed }) } },
         { session }
     );
 };

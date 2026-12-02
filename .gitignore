@@ -8,3 +8,6 @@ node_modules
 # Browser-test output and local deploy credentials
 .playwright-mcp/
 .env.local
+
+# Exported WhatsApp chat with the client (contains credentials and private data)
+WhatsApp Chat with */

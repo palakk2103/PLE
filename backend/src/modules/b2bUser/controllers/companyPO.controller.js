@@ -1,3 +1,4 @@
+import { poLineUsage } from '../../../services/companyPoMatch.service.js';
 import { readPoItems } from '../../../services/companyPoMatch.service.js';
 import Order from '../../../models/Order.model.js';
 import mongoose from 'mongoose';
@@ -207,6 +208,7 @@ export const getCompanyPO = asyncHandler(async (req, res) => {
     const { po } = await findOwn(req, { populate: true });
     const orders = await Order.find({ 'companyPo.poId': po._id, isDeleted: { $ne: true } })
         .select('orderId userId total status companyPo createdAt').populate('userId', 'name').sort({ createdAt: -1 }).limit(200).lean();
+    const lineUsage = await poLineUsage(po);
     const linkedOrders = orders.map((o) => ({
         id: String(o._id),
         orderId: o.orderId,
@@ -218,7 +220,7 @@ export const getCompanyPO = asyncHandler(async (req, res) => {
         consumedAmount: o.companyPo.consumedAmount,
         createdAt: o.createdAt,
     }));
-    res.status(200).json(new ApiResponse(200, { ...toView(po, { withHistory: true }), linkedOrders }, 'Purchase order fetched.'));
+    res.status(200).json(new ApiResponse(200, { ...toView(po, { withHistory: true }), linkedOrders, lineUsage }, 'Purchase order fetched.'));
 });
 
 /* ───────────────────────────── create / edit ───────────────────────────── */
@@ -233,8 +235,15 @@ export const createCompanyPO = asyncHandler(async (req, res) => {
     if (!SUPPORTED_CURRENCIES.includes(currency)) throw new ApiError(400, `Currency ${currency} is not supported yet.`);
 
     const poNumber = cleanText(b.poNumber, { min: 1, max: 80, label: 'PO number' });
-    const duplicate = await CompanyPO.findOne({ companyId, poNumber }).select('_id');
-    if (duplicate) throw new ApiError(409, `PO number "${poNumber}" is already registered in your company.`);
+    const sameNumber = await CompanyPO.countDocuments({ companyId, poNumber });
+    let duplicateReason;
+    if (sameNumber) {
+        // Only the company admin reaches this route; an exception also needs a written reason.
+        if (b.allowDuplicate !== true) {
+            throw new ApiError(409, `PO number "${poNumber}" is already registered in your company. To register it again, allow the duplicate and give a reason.`);
+        }
+        duplicateReason = cleanText(b.duplicateReason, { min: 10, max: 300, label: 'A reason of at least 10 characters for the duplicate PO number' });
+    }
 
     const issueDate = parseDate(b.issueDate, 'Issue date');
     if (issueDate > new Date()) throw new ApiError(400, 'Issue date cannot be in the future.');
@@ -248,6 +257,8 @@ export const createCompanyPO = asyncHandler(async (req, res) => {
         companyId,
         plePoId: newPlePoId(),
         poNumber,
+        duplicateSequence: sameNumber,
+        duplicateReason,
         title: cleanText(b.title, { min: 2, max: 200, label: 'PO title' }),
         poType: b.poType,
         department: cleanText(b.department, { max: 120, label: 'Department' }),
@@ -266,6 +277,7 @@ export const createCompanyPO = asyncHandler(async (req, res) => {
         createdBy: req.user.id,
     });
     pushHistory(po, 'PO_CREATED', req, { after: { poNumber, originalValue: po.originalValue, poType: po.poType } });
+    if (duplicateReason) pushHistory(po, 'PO_DUPLICATE_NUMBER_ALLOWED', req, { note: duplicateReason });
     try {
         await po.save();
     } catch (err) {

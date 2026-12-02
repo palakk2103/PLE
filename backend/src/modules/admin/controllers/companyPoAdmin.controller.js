@@ -1,4 +1,6 @@
 /** PLE side of company POs: every company's PO records, reviewer permission and assignment, analytics. */
+import { verifyPoAudit } from '../../../services/poAudit.service.js';
+import { poLineUsage } from '../../../services/companyPoMatch.service.js';
 import mongoose from 'mongoose';
 import asyncHandler from '../../../utils/asyncHandler.js';
 import ApiResponse from '../../../utils/ApiResponse.js';
@@ -145,7 +147,7 @@ export const getAnyPO = asyncHandler(async (req, res) => {
         poType: po.poType, usagePolicy: po.usagePolicy, department: po.department, issueDate: po.issueDate, expiryDate: po.expiryDate,
         originalValue: po.originalValue, availableAmount: po.availableAmount, reservedAmount: po.reservedAmount, consumedAmount: po.consumedAmount,
         lifecycleStatus: po.effectiveLifecycleStatus, usageStatus: po.usageStatus, pleReviewStatus: po.pleReviewStatus,
-        paymentTerms: po.paymentTerms, scopeNotes: po.purchaseScope?.notes, items: po.items,
+        paymentTerms: po.paymentTerms, scopeNotes: po.purchaseScope?.notes, items: po.items, lineUsage: await poLineUsage(po),
         signatory: signatory && { fullName: signatory.fullName, designation: signatory.designation, status: signatory.effectiveStatus() },
         documents: po.documents.map((d) => ({ version: d.version, fileName: d.fileName, uploadedAt: d.uploadedAt })),
         history: po.history.map((h) => ({ action: h.action, at: h.at, note: h.note, actorRole: h.actorRole })),
@@ -158,6 +160,11 @@ export const getAnyPoDocumentLink = asyncHandler(async (req, res) => {
     const doc = po.documents.find((d) => String(d.version) === String(req.params.version));
     if (!doc) throw new ApiError(404, 'Document not found.');
     res.status(200).json(new ApiResponse(200, privateDocumentLink(doc), 'Document link created.'));
+});
+
+export const checkPoAudit = asyncHandler(async (req, res) => {
+    const po = await findVisiblePo(req.params.id);
+    res.status(200).json(new ApiResponse(200, await verifyPoAudit(po._id), 'Audit log checked.'));
 });
 
 /* ───────────────────────────── analytics ───────────────────────────── */

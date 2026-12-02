@@ -101,5 +101,6 @@ export const getOrderPoStatus = asyncHandler(async (req, res) => {
         reviewStatus: order.companyPo.reviewStatus,
         reason: String(decision?.note || '').startsWith(prefix) ? decision.note.slice(prefix.length) : '',
         availableAmount: po.availableAmount,
+        lines: order.companyPo.lines || [],
     }, 'Order PO status fetched.'));
 });

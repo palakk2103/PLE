@@ -14,7 +14,7 @@ import socketService from '../../../shared/utils/socket';
 
 const MobileOrders = () => {
   const navigate = useNavigate();
-  const { getAllOrders, fetchUserOrders, isLoading, orderPagination } = useOrderStore();
+  const { getAllOrders, fetchUserOrders, isLoading, orderPagination, lastError } = useOrderStore();
   const { user } = useAuthStore();
   const { adminProfile } = useB2BAdminStore();
   const [selectedStatus, setSelectedStatus] = useState('all');
@@ -64,8 +64,12 @@ const MobileOrders = () => {
   // Pull to refresh handler
   const handleRefresh = async () => {
     if (!activeUserId) return;
-    await fetchUserOrders(1, 20);
-    toast.success('Orders refreshed');
+    try {
+      await fetchUserOrders(1, 20);
+      toast.success('Orders refreshed');
+    } catch {
+      toast.error('Could not refresh orders');
+    }
   };
 
   const hasMore = orderPagination.page < orderPagination.pages;
@@ -162,6 +166,17 @@ const MobileOrders = () => {
               {isLoading ? (
                 <div className="text-center py-12">
                   <p className="text-gray-600">Loading orders...</p>
+                </div>
+              ) : lastError && filteredOrders.length === 0 ? (
+                <div className="text-center py-12">
+                  <h3 className="text-xl font-bold text-gray-800 mb-2">Could not load orders</h3>
+                  <p className="text-gray-600 mb-6">Please check your connection and try again.</p>
+                  <button
+                    onClick={() => fetchUserOrders(1, 20).catch(() => null)}
+                    className="bg-[#7B0A0A] hover:bg-[#AE020B] text-white px-6 py-3 rounded-xl font-semibold transition-colors"
+                  >
+                    Retry
+                  </button>
                 </div>
               ) : filteredOrders.length === 0 ? (
                 <div className="text-center py-12">

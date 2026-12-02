@@ -17,6 +17,7 @@ import {
   getEmployees,
 } from '../services/b2bAdminService';
 import PoRequiredSetting from '../components/purchases/PoRequiredSetting';
+import PoLineUsage from '../components/purchases/PoLineUsage';
 import PoItemsEditor, { cleanPoItems } from '../components/purchases/PoItemsEditor';
 import { openPrivateDocument } from '../utils/openPrivateDocument';
 import { money, fmtDate, humanize, StatusPill, StatCard, Pager, EmptyRow, inputCls } from '../components/purchases/purchaseUi';
@@ -35,7 +36,7 @@ const REVIEW_TONE = { accepted: 'green', rejected: 'red', pending_verification: 
 
 const emptyForm = () => ({
   poNumber: '', title: '', poType: 'standard', department: '', issueDate: new Date().toISOString().slice(0, 10), expiryDate: '',
-  originalValue: '', usagePolicy: 'multi_use', signatoryId: '', paymentTerms: '', scopeNotes: '', items: [],
+  originalValue: '', usagePolicy: 'multi_use', signatoryId: '', paymentTerms: '', scopeNotes: '', items: [], allowDuplicate: false, duplicateReason: '',
   allocMode: 'company', allocDepartments: '', allocUserIds: [],
 });
 
@@ -127,6 +128,8 @@ const CompanyPOs = () => {
       usagePolicy: form.usagePolicy, signatoryId: form.signatoryId || null, paymentTerms: form.paymentTerms,
       purchaseScope: { notes: form.scopeNotes },
       items: cleanPoItems(form.items),
+      allowDuplicate: form.allowDuplicate || undefined,
+      duplicateReason: form.allowDuplicate ? form.duplicateReason : undefined,
       allocation: {
         mode: form.allocMode,
         departments: form.allocDepartments.split(',').map((x) => x.trim()).filter(Boolean),
@@ -279,6 +282,15 @@ const CompanyPOs = () => {
             </div>
             <Field label="Purchase scope / restrictions"><textarea rows={2} className={`${inputCls} w-full`} value={form.scopeNotes} onChange={(e) => setForm({ ...form, scopeNotes: e.target.value })} /></Field>
             <PoItemsEditor items={form.items} onChange={(items) => setForm({ ...form, items })} />
+            <div className="space-y-2 border border-amber-200 bg-amber-50/50 rounded-lg p-3">
+              <label className="flex items-center gap-2 text-xs font-semibold text-gray-700">
+                <input type="checkbox" checked={form.allowDuplicate} onChange={(e) => setForm({ ...form, allowDuplicate: e.target.checked })} />
+                This PO number is already registered and must be registered again (exception)
+              </label>
+              {form.allowDuplicate && (
+                <input aria-label="Reason for duplicate PO number" placeholder="Reason (at least 10 characters). It is kept in the audit history." maxLength={300} className={`${inputCls} w-full`} value={form.duplicateReason} onChange={(e) => setForm({ ...form, duplicateReason: e.target.value })} />
+              )}
+            </div>
             <div className="grid sm:grid-cols-2 gap-4">
               <Field label="Who can use this PO">
                 <select className={`${inputCls} w-full`} value={form.allocMode} onChange={(e) => setForm({ ...form, allocMode: e.target.value })}>
@@ -338,6 +350,8 @@ const CompanyPOs = () => {
               <div><dt className="text-xs text-gray-500">Available to</dt><dd>{humanize(detail.allocation?.mode)}{detail.allocation?.departments?.length ? `: ${detail.allocation.departments.join(', ')}` : ''}</dd></div>
               <div><dt className="text-xs text-gray-500">Payment terms</dt><dd>{detail.paymentTerms || '—'}</dd></div>
             </dl>
+
+            <PoLineUsage rows={detail.lineUsage} />
 
             <div data-testid="po-linked-orders">
               <h3 className="text-sm font-bold mb-2">Linked orders</h3>
