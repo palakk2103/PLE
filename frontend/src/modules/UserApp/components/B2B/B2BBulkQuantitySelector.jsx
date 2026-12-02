@@ -1,6 +1,6 @@
 import React from 'react';
 import { useBusinessBuyer } from '../../hooks/useBusinessBuyer';
-import { formatPrice } from '../../../../shared/utils/helpers';
+import { formatPrice, unitLabel } from '../../../../shared/utils/helpers';
 import { FiPlus, FiMinus, FiBox } from 'react-icons/fi';
 
 export const B2BBulkQuantitySelector = ({ product, quantity, onChange }) => {
@@ -73,7 +73,7 @@ export const B2BBulkQuantitySelector = ({ product, quantity, onChange }) => {
           <span className="text-sm font-semibold text-gray-700">Order Quantity</span>
           {quantity < moq && (
             <span className="text-xs font-bold text-red-500 bg-red-50 px-2 py-0.5 rounded">
-              Min Order (MOQ): {moq} {product.unit}s
+              Min Order (MOQ): {moq} {unitLabel(product.unit, true)}
             </span>
           )}
         </div>
@@ -110,7 +110,7 @@ export const B2BBulkQuantitySelector = ({ product, quantity, onChange }) => {
           <div className="text-xs text-gray-500 font-medium">
             <span className="font-bold text-gray-800">{currentCartons} Carton(s)</span>
             {remainderUnits > 0 && <span> + {remainderUnits} Unit(s)</span>}
-            <p className="text-[10px] text-gray-400 mt-0.5">(1 Carton = {cartonSize} {product.unit}s)</p>
+            <p className="text-[10px] text-gray-400 mt-0.5">(1 Carton = {cartonSize} {unitLabel(product.unit, true)})</p>
           </div>
         </div>
       </div>

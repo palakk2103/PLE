@@ -26,7 +26,7 @@ import {
   getBrandById,
 } from "../data/catalogData";
 import api from "../../../shared/utils/api";
-import { formatPrice } from "../../../shared/utils/helpers";
+import { formatPrice, unitLabel } from "../../../shared/utils/helpers";
 import toast from "react-hot-toast";
 import MobileLayout from "../components/Layout/MobileLayout";
 import ImageGallery from "../../../shared/components/Product/ImageGallery";
@@ -707,6 +707,17 @@ const MobileProductDetail = () => {
       );
       return;
     }
+    // Same MOQ rule the server enforces when the order is placed.
+    if (isBusiness) {
+      const { moq } = getWholesaleSpecs(product.id, product.price);
+      if (quantity < moq) {
+        toast.error(
+          `Minimum order quantity is ${moq} ${unitLabel(product.unit, true)}`,
+        );
+        setQuantity(moq);
+        return;
+      }
+    }
 
     const addedToCart = addItem({
       id: product.id,
@@ -1247,7 +1258,7 @@ const MobileProductDetail = () => {
                           </button>
                         </div>
                         <span className="text-sm text-gray-500">
-                          {selectedAvailableStock} {product.unit}s available
+                          {selectedAvailableStock} {unitLabel(product.unit, true)} available
                         </span>
                       </div>
                     </div>

@@ -4,7 +4,7 @@ import { useNavigate } from 'react-router-dom';
 import { FiX, FiSend, FiFileText } from 'react-icons/fi';
 import toast from 'react-hot-toast';
 import api from '../../../../shared/utils/api';
-import { formatPrice } from '../../../../shared/utils/helpers';
+import { formatPrice, unitLabel } from '../../../../shared/utils/helpers';
 
 /**
  * Customer "Request Quote" form. The backend decides whether the RFQ goes to PLE (admin-owned
@@ -53,7 +53,7 @@ export const ConsumerRFQModal = ({ isOpen, onClose, product }) => {
         <form onSubmit={submit} className="p-6 space-y-4">
           <div className="bg-gray-50 p-3 rounded-xl border border-gray-100">
             <p className="font-bold text-gray-900 line-clamp-2">{product.name}</p>
-            <p className="text-xs text-gray-500 mt-0.5">Listed at {formatPrice(product.price)} / {product.unit || 'unit'}</p>
+            <p className="text-xs text-gray-500 mt-0.5">Listed at {formatPrice(product.price)} / {unitLabel(product.unit)}</p>
           </div>
           <div className="grid grid-cols-2 gap-4">
             <div>

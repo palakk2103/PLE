@@ -1,8 +1,8 @@
 // Small shared UI helpers for the employee purchase pages.
 import React from 'react';
+import { formatPrice } from '../../../../shared/utils/helpers';
 
-export const money = (n) =>
-  `₹${Number(n || 0).toLocaleString('en-IN', { minimumFractionDigits: 0, maximumFractionDigits: 2 })}`;
+export const money = (n) => formatPrice(n);
 
 export const fmtDate = (d, withTime = false) => {
   if (!d) return '—';

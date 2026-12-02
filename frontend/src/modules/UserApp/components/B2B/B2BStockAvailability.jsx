@@ -1,4 +1,5 @@
 import React from 'react';
+import { unitLabel } from "../../../../shared/utils/helpers";
 import { useBusinessBuyer } from '../../hooks/useBusinessBuyer';
 import { FiAlertTriangle, FiCheckCircle, FiPackage, FiInfo } from 'react-icons/fi';
 
@@ -32,7 +33,7 @@ export const B2BStockAvailability = ({ product, stockQuantity = 0 }) => {
       return {
         status: 'bulk_available',
         message: 'Bulk Stock Available',
-        subMessage: `Ready for immediate dispatch (${stockQuantity} ${product.unit}s)`,
+        subMessage: `Ready for immediate dispatch (${stockQuantity} ${unitLabel(product.unit, true)})`,
         color: 'green',
         icon: <FiCheckCircle className="w-5 h-5" />
       };
@@ -40,7 +41,7 @@ export const B2BStockAvailability = ({ product, stockQuantity = 0 }) => {
       return {
         status: 'in_stock',
         message: 'In Stock',
-        subMessage: `${stockQuantity} ${product.unit}s available`,
+        subMessage: `${stockQuantity} ${unitLabel(product.unit, true)} available`,
         color: 'green',
         icon: <FiCheckCircle className="w-5 h-5" />
       };
@@ -97,7 +98,7 @@ export const B2BStockAvailability = ({ product, stockQuantity = 0 }) => {
         <div className="flex items-center gap-1.5 bg-white px-3 py-1.5 rounded-lg border border-gray-200">
           <FiPackage className="w-3.5 h-3.5 text-primary-600" />
           <span className="text-xs font-bold text-gray-700">
-            MOQ: {moq} {product.unit}s
+            MOQ: {moq} {unitLabel(product.unit, moq !== 1)}
           </span>
         </div>
         

@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useMemo } from 'react';
+import { unitLabel } from "../../../../shared/utils/helpers";
 import { createPortal } from 'react-dom';
 import { useBusinessBuyer } from '../../hooks/useBusinessBuyer';
 import { useAuthStore } from '../../../../shared/store/authStore';
@@ -73,7 +74,7 @@ export const B2BRequestQuoteModal = ({ isOpen, onClose, product }) => {
   const handleSubmit = async (e) => {
     e.preventDefault();
     if (product && quantity < specs.moq) {
-      toast.error(`Quantity cannot be lower than MOQ (${specs.moq} ${product.unit}s)`);
+      toast.error(`Quantity cannot be lower than MOQ (${specs.moq} ${unitLabel(product.unit, true)})`);
       return;
     }
 
@@ -196,7 +197,7 @@ export const B2BRequestQuoteModal = ({ isOpen, onClose, product }) => {
                   </span>
                   <p className="font-bold text-gray-900 line-clamp-1">{product.name}</p>
                   <p className="text-xs text-gray-500 mt-0.5">
-                    Retail Price: ₹{product.price} / {product.unit} | B2B MOQ: {specs.moq} {product.unit}s
+                    Retail Price: ₹{product.price} / {unitLabel(product.unit)} | B2B MOQ: {specs.moq} {unitLabel(product.unit, true)}
                   </p>
                 </div>
                 {isEmployee && (

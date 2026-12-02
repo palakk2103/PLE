@@ -1,7 +1,7 @@
 import React from 'react';
 import { useBusinessBuyer } from '../../hooks/useBusinessBuyer';
 import { getProductById } from '../../data/catalogData';
-import { formatPrice } from '../../../../shared/utils/helpers';
+import { formatPrice, unitLabel } from '../../../../shared/utils/helpers';
 import { FiTrendingDown, FiPercent, FiClock, FiAlertCircle } from 'react-icons/fi';
 
 export const B2BCartSummary = ({ cartItems, subtotal }) => {
@@ -21,7 +21,7 @@ export const B2BCartSummary = ({ cartItems, subtotal }) => {
     // Check if item meets MOQ in the cart
     if (item.quantity < specs.moq) {
       hasMoqIssues = true;
-      moqWarnings.push(`${item.name} needs min. ${specs.moq} ${item.unit || 'Piece'}s`);
+      moqWarnings.push(`${item.name} needs min. ${specs.moq} ${unitLabel(item.unit, true)}`);
     }
 
     // Savings = Retail Price vs Wholesale Price

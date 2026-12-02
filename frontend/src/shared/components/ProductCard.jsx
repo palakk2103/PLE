@@ -5,7 +5,7 @@ import { Link, useNavigate } from "react-router-dom";
 import { useCartStore, useUIStore } from "../store/useStore";
 import { useWishlistStore } from "../store/wishlistStore";
 import CompareToggle from "./CompareToggle";
-import { formatPrice, getPlaceholderImage } from "../utils/helpers";
+import { formatPrice, getPlaceholderImage, unitLabel } from "../utils/helpers";
 import toast from "react-hot-toast";
 import LazyImage from "./LazyImage";
 import Badge from "./Badge";
@@ -235,7 +235,7 @@ const ProductCard = memo(({ product, hideRating = false, isFlashSale = false, sh
             <div className="product-img-bg w-full h-28 md:h-40 lg:h-36 bg-gradient-to-br from-gray-50 to-gray-100 flex items-center justify-center overflow-hidden relative group-hover:bg-gray-200/50 transition-colors">
               {activeOffer ? (
                 <OfferBadge offer={activeOffer} />
-              ) : product?.originalPrice ? (
+              ) : Number(product?.originalPrice) > Number(product?.price) ? (
                 <div
                   className={`absolute top-0 left-0 text-white text-[10px] md:text-xs font-bold px-2 py-1 rounded-br-lg z-10 shadow-sm dark:!bg-none dark:!bg-[#7B0A0A] ${
                     isFlashSale ? "bg-gradient-to-r from-red-600 to-[#AE020B]" : "bg-red-500"
@@ -284,7 +284,7 @@ const ProductCard = memo(({ product, hideRating = false, isFlashSale = false, sh
             </h3>
           </Link>
           <p className="text-[9px] md:text-xs text-gray-400 mb-0.5 md:mb-2 lg:mb-1 font-medium lg:h-4">
-            {product?.unit}
+            {unitLabel(product?.unit)}
           </p>
 
           {showCondition && product?.condition && product.condition !== "brand_new" && (
@@ -347,12 +347,12 @@ const ProductCard = memo(({ product, hideRating = false, isFlashSale = false, sh
               <span className={`text-xs xs:text-sm md:text-base lg:text-lg font-black ${isFlashSale ? "text-red-600" : "text-gray-900"}`}>
                 {formatPrice(product?.price)}
               </span>
-              {product?.originalPrice && (
+              {Number(product?.originalPrice) > Number(product?.price) && (
                 <span className="text-[9px] xs:text-[10px] md:text-xs text-gray-400 line-through font-medium leading-none">
                   {formatPrice(product.originalPrice)}
                 </span>
               )}
-              {product?.condition && product.condition !== "brand_new" && product?.originalPrice && (
+              {product?.condition && product.condition !== "brand_new" && Number(product?.originalPrice) > Number(product?.price) && (
                 <span className="text-[8px] xs:text-[9px] md:text-xs text-green-600 font-bold leading-none">
                   (Save {formatPrice(product.originalPrice - product.price)})
                 </span>

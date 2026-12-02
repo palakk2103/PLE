@@ -1,7 +1,7 @@
 import React from 'react';
 import { useBusinessBuyer } from '../../hooks/useBusinessBuyer';
 import { B2BWholesaleBadge } from './B2BWholesaleBadge';
-import { formatPrice } from '../../../../shared/utils/helpers';
+import { formatPrice, unitLabel } from '../../../../shared/utils/helpers';
 import { FiAlertCircle, FiMessageCircle, FiPackage } from 'react-icons/fi';
 
 export const B2BProductCardOverlay = ({ product, className = '' }) => {
@@ -22,11 +22,11 @@ export const B2BProductCardOverlay = ({ product, className = '' }) => {
           <span className="text-xs md:text-sm font-extrabold text-primary-600 leading-tight">
             {formatPrice(entryTierPrice)}
           </span>
-          <span className="text-[9px] text-gray-400">/{product.unit || 'Pc'}</span>
+          <span className="text-[9px] text-gray-400">/{unitLabel(product.unit)}</span>
         </div>
         <div className="text-[9px] text-gray-500 font-medium flex items-center gap-1">
           <FiAlertCircle className="w-2.5 h-2.5 text-primary-500 flex-shrink-0" />
-          <span>MOQ: {specs.moq} {product.unit}s</span>
+          <span>MOQ: {specs.moq} {unitLabel(product.unit, specs.moq !== 1)}</span>
         </div>
       </div>
     </div>

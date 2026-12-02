@@ -1,6 +1,6 @@
 import React from 'react';
 import { useBusinessBuyer } from '../../hooks/useBusinessBuyer';
-import { formatPrice } from '../../../../shared/utils/helpers';
+import { formatPrice, unitLabel } from '../../../../shared/utils/helpers';
 import { FiPercent, FiTruck, FiShield, FiBriefcase } from 'react-icons/fi';
 
 export const B2BProductDetailSections = ({ product }) => {
@@ -56,7 +56,7 @@ export const B2BProductDetailSections = ({ product }) => {
             <div>
               <span className="text-[10px] text-gray-500 block">Packaging</span>
               <span className="text-sm font-bold text-gray-800">
-                {specs.unitsPerCarton} {product.unit}s/Carton
+                {specs.unitsPerCarton} {unitLabel(product.unit, true)}/Carton
               </span>
             </div>
           </div>
@@ -68,7 +68,7 @@ export const B2BProductDetailSections = ({ product }) => {
         <div className="text-xs text-primary-800 space-y-1">
           <p className="font-bold text-sm">💡 Business Buyer Benefit Info</p>
           <p>
-            GSTIN is pre-filled from your profile on invoices. Bulk shipping rates are automatically calculated during checkout. For custom high-volume contract pricing (&gt;500 units), use the "Request Wholesale Quote" button below.
+            GSTIN is pre-filled from your profile on invoices. Bulk shipping rates are automatically calculated during checkout. For custom high-volume contract pricing (&gt;500 units), use the "Request RFQ" button above.
           </p>
         </div>
       </div>

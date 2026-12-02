@@ -26,7 +26,7 @@ import { B2BCartSummary } from "../components/B2B/B2BCartSummary";
 import MobileLayout from "../components/Layout/MobileLayout";
 import PageTransition from "../../../shared/components/PageTransition";
 import SEO from "../../../shared/components/SEO/SEO";
-import { formatPrice, handleImageError, NO_IMAGE_PLACEHOLDER } from "../../../shared/utils/helpers";
+import { formatPrice, handleImageError, NO_IMAGE_PLACEHOLDER, unitLabel } from "../../../shared/utils/helpers";
 import { formatVariantLabel } from "../../../shared/utils/variant";
 import api from "../../../shared/utils/api";
 import toast from "react-hot-toast";
@@ -34,7 +34,7 @@ import toast from "react-hot-toast";
 const Cart = () => {
   const navigate = useNavigate();
   const location = useLocation();
-  const { isBusiness } = useBusinessBuyer();
+  const { isBusiness, getWholesaleSpecs } = useBusinessBuyer();
   const openCart = useUIStore((state) => state.openCart);
   const toggleCart = useUIStore((state) => state.toggleCart);
   const closeCart = useUIStore((state) => state.closeCart);
@@ -97,6 +97,19 @@ const Cart = () => {
 
   // Group items by vendor
   const itemsByVendor = useMemo(() => getItemsByVendor(), [items, getItemsByVendor]);
+
+  // Business lines below their MOQ: the server refuses these orders, so stop before checkout.
+  const belowMoqItems = isBusiness
+    ? items.filter((item) => item.quantity < getWholesaleSpecs(item.id, item.price).moq)
+    : [];
+  const handleProceedToCheckout = (e) => {
+    if (belowMoqItems.length === 0) return;
+    e.preventDefault();
+    const first = belowMoqItems[0];
+    toast.error(
+      `${first.name} needs at least ${getWholesaleSpecs(first.id, first.price).moq} ${first.unit || "Piece"}s. Increase the quantity to continue.`,
+    );
+  };
 
   // Clear cart if logged out and items present
   useEffect(() => {
@@ -500,7 +513,7 @@ const Cart = () => {
                                     <span className="text-sm font-bold text-gray-700 dark:text-zinc-300">
                                       {formatPrice(item.price)}
                                       <span className="text-[11px] font-normal text-gray-500 dark:text-zinc-400 ml-1">
-                                        / {item.unit || "unit"}
+                                        / {unitLabel(item.unit)}
                                       </span>
                                     </span>
                                     {(() => {
@@ -781,7 +794,9 @@ const Cart = () => {
                     {/* Checkout CTA */}
                     <Link
                       to="/checkout"
-                      className="w-full py-4 bg-[#7B0A0A] hover:bg-[#AE020B] text-white rounded-xl font-bold text-base flex items-center justify-center gap-2 shadow-lg shadow-red-950/20 hover:shadow-red-950/40 hover:-translate-y-0.5 active:translate-y-0 transition-all duration-300"
+                      onClick={handleProceedToCheckout}
+                      aria-disabled={belowMoqItems.length > 0}
+                      className="w-full py-4 bg-[#7B0A0A] hover:bg-[#AE020B] aria-disabled:opacity-50 aria-disabled:cursor-not-allowed text-white rounded-xl font-bold text-base flex items-center justify-center gap-2 shadow-lg shadow-red-950/20 hover:shadow-red-950/40 hover:-translate-y-0.5 active:translate-y-0 transition-all duration-300"
                     >
                       <FiLock className="text-lg" />
                       <span>Proceed to Checkout</span>
