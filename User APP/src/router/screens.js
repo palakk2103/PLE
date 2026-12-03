@@ -89,6 +89,12 @@ export const SCREENS = {
   B2BProductRequestHistory: () => require('../user/b2b/B2BProductRequests').B2BProductRequestHistory,
   B2BProductRequestForm: () => require('../user/b2b/B2BProductRequests').B2BProductRequestForm,
   B2BProductRequestDetail: () => require('../user/b2b/B2BProductRequests').B2BProductRequestDetail,
+  B2BRFQs: () => require('../user/b2b/RFQs').B2BRFQs,
+  RFQList: () => require('../user/b2b/RFQs').RFQList,
+  B2BCreateRFQ: () => require('../user/b2b/CreateRFQ').CreateRFQ,
+  B2BRFQDetail: () => require('../user/b2b/RFQDetail').RFQDetail,
+  B2BQuotations: () => require('../user/b2b/Quotations').Quotations,
+  B2BRFQDiscussions: () => require('../user/b2b/RFQDiscussions').RFQDiscussions,
   /* legal and info */
   PortalPoliciesHub: () => require('../user/legal/PortalPoliciesHub').PortalPoliciesHub,
   LegalPage: () => require('../user/legal/LegalPage').LegalPage,
