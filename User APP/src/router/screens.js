@@ -18,6 +18,13 @@ export const SCREENS = {
   Wishlist: () => require('../user/account/Wishlist').Wishlist,
   Profile: () => require('../user/account/Profile').Profile,
 
+  /* catalogue */
+  ProductDetail: () => require('../user/catalog/ProductDetail').ProductDetail,
+
+  /* cart and checkout */
+  Cart: () => require('../user/shop/Cart').Cart,
+  Checkout: () => require('../user/shop/Checkout').Checkout,
+
   /* auth */
   Login: () => require('../user/auth/Login').Login,
   Register: () => require('../user/auth/Register').Register,
