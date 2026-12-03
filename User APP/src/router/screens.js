@@ -55,6 +55,17 @@ export const SCREENS = {
   SupportChat: () => require('../user/support/SupportChat').SupportChat,
   CustomerChatsList: () => require('../user/support/CustomerChatsList').CustomerChatsList,
   CustomerVendorChat: () => require('../user/support/CustomerVendorChat').CustomerVendorChat,
+  /* quotations */
+  RFQDetail: () => require('../user/rfq/RFQDetail').RFQDetail,
+  ConsumerRFQs: () => require('../user/rfq/ConsumerRFQ').ConsumerRFQs,
+  ConsumerRFQDetail: () => require('../user/rfq/ConsumerRFQ').ConsumerRFQDetail,
+  /* product (Source Now) requests: the same screens serve /b2b-dashboard/product-requests */
+  ProductRequestHistory: () => require('../user/requests/ProductRequestHistory').ProductRequestHistory,
+  ProductRequestForm: () => require('../user/requests/ProductRequestForm').ProductRequestForm,
+  ProductRequestDetail: () => require('../user/requests/ProductRequestDetail').ProductRequestDetail,
+  B2BProductRequestHistory: () => require('../user/requests/ProductRequestHistory').ProductRequestHistory,
+  B2BProductRequestForm: () => require('../user/requests/ProductRequestForm').ProductRequestForm,
+  B2BProductRequestDetail: () => require('../user/requests/ProductRequestDetail').ProductRequestDetail,
   /* legal and info */
   PortalPoliciesHub: () => require('../user/legal/PortalPoliciesHub').PortalPoliciesHub,
   LegalPage: () => require('../user/legal/LegalPage').LegalPage,
