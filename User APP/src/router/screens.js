@@ -63,9 +63,6 @@ export const SCREENS = {
   ProductRequestHistory: () => require('../user/requests/ProductRequestHistory').ProductRequestHistory,
   ProductRequestForm: () => require('../user/requests/ProductRequestForm').ProductRequestForm,
   ProductRequestDetail: () => require('../user/requests/ProductRequestDetail').ProductRequestDetail,
-  B2BProductRequestHistory: () => require('../user/requests/ProductRequestHistory').ProductRequestHistory,
-  B2BProductRequestForm: () => require('../user/requests/ProductRequestForm').ProductRequestForm,
-  B2BProductRequestDetail: () => require('../user/requests/ProductRequestDetail').ProductRequestDetail,
   /* catalogue browsing */
   Category: () => require('../user/catalog/Category').Category,
   Brand: () => require('../user/catalog/Brand').Brand,
@@ -80,6 +77,18 @@ export const SCREENS = {
   FlashSale: () => require('../user/deals/DealsListing').FlashSale,
   NewArrivals: () => require('../user/deals/NewArrivals').NewArrivals,
   CampaignSale: () => require('../user/deals/CampaignSale').CampaignSale,
+  /* B2B dashboard */
+  B2BOverview: () => require('../user/b2b/DashboardOverview').DashboardOverview,
+  B2BEmployees: () => require('../user/b2b/EmployeeManagement').EmployeeManagement,
+  B2BEmployeeProfile: () => require('../user/b2b/EmployeeProfile').EmployeeProfile,
+  B2BEmployeePurchases: () => require('../user/b2b/EmployeePurchases').EmployeePurchases,
+  B2BWalletRequests: () => require('../user/b2b/WalletRequests').WalletRequests,
+  B2BActivityLogs: () => require('../user/b2b/SimplePages').ActivityLogs,
+  B2BNotifications: () => require('../user/b2b/SimplePages').B2BNotifications,
+  B2BAdminProfile: () => require('../user/b2b/SimplePages').AdminProfile,
+  B2BProductRequestHistory: () => require('../user/b2b/B2BProductRequests').B2BProductRequestHistory,
+  B2BProductRequestForm: () => require('../user/b2b/B2BProductRequests').B2BProductRequestForm,
+  B2BProductRequestDetail: () => require('../user/b2b/B2BProductRequests').B2BProductRequestDetail,
   /* legal and info */
   PortalPoliciesHub: () => require('../user/legal/PortalPoliciesHub').PortalPoliciesHub,
   LegalPage: () => require('../user/legal/LegalPage').LegalPage,
