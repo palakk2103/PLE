@@ -99,6 +99,11 @@ export const SCREENS = {
   B2BPOSignatories: () => require('../user/b2b/POSignatories').POSignatories,
   B2BPORequests: () => require('../user/b2b/PORequests').PORequests,
   B2BCompanyPOs: () => require('../user/b2b/CompanyPOs').CompanyPOs,
+  B2BPurchaseOrders: () => require('../user/b2b/PurchaseOrders').PurchaseOrders,
+  B2BCompanyProfile: () => require('../user/b2b/CompanyProfile').CompanyProfile,
+  B2BLegalDocuments: () => require('../user/b2b/LegalDocuments').LegalDocuments,
+  B2BSettings: () => require('../user/b2b/B2BSettings').B2BSettings,
+  B2BSupportDesk: () => require('../user/b2b/SupportDesk').SupportDesk,
   /* legal and info */
   PortalPoliciesHub: () => require('../user/legal/PortalPoliciesHub').PortalPoliciesHub,
   LegalPage: () => require('../user/legal/LegalPage').LegalPage,
