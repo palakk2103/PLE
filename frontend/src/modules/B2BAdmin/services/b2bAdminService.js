@@ -22,6 +22,12 @@ export const getEmployeeOrders = (id, params) => api.get(`/b2b-user/admin/employ
 export const getEmployeeOrderDetail = (id, orderId) => api.get(`/b2b-user/admin/employees/${id}/orders/${encodeURIComponent(orderId)}`);
 export const getEmployeeReturns = (id, params) => api.get(`/b2b-user/admin/employees/${id}/returns`, { params });
 export const getEmployeeWalletTransactions = (id, params) => api.get(`/b2b-user/admin/employees/${id}/wallet-transactions`, { params });
+export const getEmployeeActivity = (id, params) => api.get(`/b2b-user/admin/employees/${id}/activity`, { params });
+export const getEmployeeRFQs = (id, params) => api.get(`/b2b-user/admin/employees/${id}/rfqs`, { params });
+export const getEmployeeSourceNow = (id, params) => api.get(`/b2b-user/admin/employees/${id}/source-now`, { params });
+export const getEmployeeShopChats = (id, params) => api.get(`/b2b-user/admin/employees/${id}/shop-chats`, { params });
+export const getEmployeeShopChatMessages = (id, threadId) => api.get(`/b2b-user/admin/employees/${id}/shop-chats/${threadId}/messages`);
+export const getMyB2BPermissions = () => api.get('/b2b-user/employee/me/permissions');
 
 // ─── Employee wallet requests ───────────────────────────────────────────────
 export const getWalletRequests = (params) => api.get('/b2b-user/admin/wallet-requests', { params });
@@ -43,6 +49,19 @@ export const uploadCompanyLegalDocument = (file, docType = 'acceptanceExecutionD
 };
 
 export const submitCompanyDocumentResubmission = () => api.post('/b2b-user/admin/company/submit-resubmission');
+
+// Company logo (one canonical logo for the whole company)
+export const uploadCompanyLogo = (file) => {
+  const formData = new FormData();
+  formData.append('logo', file);
+  return api.put('/b2b-user/admin/company/logo', formData, { headers: { 'Content-Type': 'multipart/form-data' } });
+};
+export const removeCompanyLogo = () => api.delete('/b2b-user/admin/company/logo');
+
+// Account Settings: company admin password change (current + new + confirm + Owner Secret Key, then email OTP)
+export const requestAdminPasswordChange = (data) => api.post('/b2b-user/admin/account/change-password', data);
+export const verifyAdminPasswordChange = (data) => api.post('/b2b-user/admin/account/change-password/verify', data);
+export const resendAdminPasswordChangeOTP = (data) => api.post('/b2b-user/admin/account/change-password/resend-otp', data);
 
 export const getAdminProfile = () => api.get('/b2b-user/admin/profile');
 export const updateAdminProfile = (data) => api.put('/b2b-user/admin/profile', data);

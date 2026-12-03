@@ -16,6 +16,7 @@ import toast from 'react-hot-toast';
 import Badge from '../../../shared/components/Badge';
 import { formatPrice } from '../../../shared/utils/helpers';
 import { useWalletStore } from '../../../shared/store/walletStore';
+import CompanyLogo from '../components/CompanyLogo';
 
 const COLORS = ['#D71920', '#D18B4A', '#6366f1', '#10b981', '#f59e0b', '#ef4444'];
 
@@ -143,13 +144,17 @@ const DashboardOverview = () => {
     >
       {/* Header */}
       <div className="flex items-start justify-between gap-4">
+        <div className="flex items-start gap-3">
+        <CompanyLogo size={48} />
         <div>
+          <p className="text-[11px] font-bold uppercase tracking-widest text-[#D71920]">Enterprise Dashboard</p>
           <h1 className="text-2xl font-black text-gray-900 tracking-tight">
             {data?.company?.name || 'RFQ Sourcing'} Analytics
           </h1>
           <p className="text-gray-500 text-sm mt-1">
             Live procurement overview — RFQs, spend, vendors & orders.
           </p>
+        </div>
         </div>
         <button
           onClick={() => fetchDashboardData(true)}

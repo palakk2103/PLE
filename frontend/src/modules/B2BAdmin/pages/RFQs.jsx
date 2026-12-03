@@ -22,6 +22,7 @@ import { formatPrice } from '../../../shared/utils/helpers';
 import api from '../../../shared/utils/api';
 import toast from 'react-hot-toast';
 import socketService from '../../../shared/utils/socket';
+import CompanyLogo from '../components/CompanyLogo';
 
 const RFQs = () => {
   const navigate = useNavigate();
@@ -414,7 +415,7 @@ const RFQs = () => {
       <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
         <div>
           <h1 className="text-2xl font-black text-gray-900 tracking-tight flex items-center gap-2">
-            <FiInbox className="text-[#C07A3D]" /> RFQ Sourcing Center
+            <CompanyLogo size={32} rounded="rounded-lg" /> RFQ Sourcing Center
           </h1>
           <p className="text-sm text-gray-500">
             Submit Requests for Quotation, track vendor bids, and issue Purchase Orders.

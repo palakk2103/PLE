@@ -3,6 +3,7 @@ import { Routes, Route, Navigate } from "react-router-dom";
 import B2BProtectedRoute from "../modules/B2BAdmin/components/B2BProtectedRoute";
 import B2BDashboardLayout from "../modules/B2BAdmin/components/Layout/B2BDashboardLayout";
 import { useB2BAdminStore } from "../modules/B2BAdmin/store/b2bAdminStore";
+import EmployeeAccessGuard from "../modules/B2BAdmin/components/EmployeeAccessGuard";
 
 // Lazy Loaded Pages
 const B2BDashboardOverview = lazy(() => import("../modules/B2BAdmin/pages/DashboardOverview"));
@@ -52,31 +53,31 @@ export default function B2BRoutes() {
       >
         <Route index element={<B2BIndexRoute />} />
         <Route path="overview" element={<B2BDashboardOverview />} />
-        <Route path="employees" element={<B2BEmployeeManagement />} />
-        <Route path="employees/:id" element={<B2BEmployeeProfile />} />
-        <Route path="employee-purchases" element={<B2BEmployeePurchases />} />
-        <Route path="wallet-requests" element={<B2BWalletRequests />} />
-        <Route path="rfqs" element={<B2BRFQs />} />
-        <Route path="rfqs/new" element={<B2BCreateRFQ />} />
-        <Route path="rfqs/:id" element={<B2BRFQDetail />} />
-        <Route path="rfqs/:id/edit" element={<B2BCreateRFQ />} />
-        <Route path="direct-rfqs/:id" element={<B2BRFQDetail />} />
-        <Route path="quotations" element={<B2BQuotations />} />
-        <Route path="discussions" element={<B2BRFQDiscussions />} />
-        <Route path="shop-chats" element={<ShopChats />} />
+        <Route path="employees" element={<EmployeeAccessGuard adminOnly><B2BEmployeeManagement /></EmployeeAccessGuard>} />
+        <Route path="employees/:id" element={<EmployeeAccessGuard adminOnly><B2BEmployeeProfile /></EmployeeAccessGuard>} />
+        <Route path="employee-purchases" element={<EmployeeAccessGuard adminOnly><B2BEmployeePurchases /></EmployeeAccessGuard>} />
+        <Route path="wallet-requests" element={<EmployeeAccessGuard adminOnly><B2BWalletRequests /></EmployeeAccessGuard>} />
+        <Route path="rfqs" element={<EmployeeAccessGuard permission="rfq"><B2BRFQs /></EmployeeAccessGuard>} />
+        <Route path="rfqs/new" element={<EmployeeAccessGuard permission="rfq"><B2BCreateRFQ /></EmployeeAccessGuard>} />
+        <Route path="rfqs/:id" element={<EmployeeAccessGuard permission="rfq"><B2BRFQDetail /></EmployeeAccessGuard>} />
+        <Route path="rfqs/:id/edit" element={<EmployeeAccessGuard permission="rfq"><B2BCreateRFQ /></EmployeeAccessGuard>} />
+        <Route path="direct-rfqs/:id" element={<EmployeeAccessGuard permission="rfq"><B2BRFQDetail /></EmployeeAccessGuard>} />
+        <Route path="quotations" element={<EmployeeAccessGuard permission="rfq"><B2BQuotations /></EmployeeAccessGuard>} />
+        <Route path="discussions" element={<EmployeeAccessGuard permission="rfq"><B2BRFQDiscussions /></EmployeeAccessGuard>} />
+        <Route path="shop-chats" element={<EmployeeAccessGuard permission="shopChats"><ShopChats /></EmployeeAccessGuard>} />
         <Route path="purchase-orders" element={<B2BPurchaseOrders />} />
-        <Route path="company-pos" element={<B2BCompanyPOs />} />
-        <Route path="po-signatories" element={<B2BPOSignatories />} />
+        <Route path="company-pos" element={<EmployeeAccessGuard adminOnly><B2BCompanyPOs /></EmployeeAccessGuard>} />
+        <Route path="po-signatories" element={<EmployeeAccessGuard adminOnly><B2BPOSignatories /></EmployeeAccessGuard>} />
         <Route path="company-profile" element={<B2BCompanyProfile />} />
         <Route path="legal-documents" element={<B2BLegalDocuments />} />
-        <Route path="admin-profile" element={<B2BAdminProfile />} />
+        <Route path="admin-profile" element={<EmployeeAccessGuard adminOnly><B2BAdminProfile /></EmployeeAccessGuard>} />
         <Route path="activity-logs" element={<B2BActivityLogs />} />
         <Route path="notifications" element={<B2BNotifications />} />
         <Route path="settings" element={<B2BDashboardSettings />} />
-        <Route path="product-requests" element={<UserProductRequestHistory />} />
-        <Route path="product-requests/new" element={<UserProductRequestForm />} />
-        <Route path="product-requests/:id" element={<UserProductRequestDetail />} />
-        <Route path="support" element={<AdminSupportDesk />} />
+        <Route path="product-requests" element={<EmployeeAccessGuard permission="sourceNow"><UserProductRequestHistory /></EmployeeAccessGuard>} />
+        <Route path="product-requests/new" element={<EmployeeAccessGuard permission="sourceNow"><UserProductRequestForm /></EmployeeAccessGuard>} />
+        <Route path="product-requests/:id" element={<EmployeeAccessGuard permission="sourceNow"><UserProductRequestDetail /></EmployeeAccessGuard>} />
+        <Route path="support" element={<EmployeeAccessGuard permission="supportDesk"><AdminSupportDesk /></EmployeeAccessGuard>} />
         <Route path="support-desk" element={<Navigate to="/b2b-dashboard/support" replace />} />
       </Route>
     </Routes>

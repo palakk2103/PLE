@@ -435,6 +435,11 @@ export const changePassword = asyncHandler(async (req, res) => {
         throw new ApiError(400, 'Current password and new password are required.');
     }
 
+    // Company admins have one password workflow that also requires the Owner Secret Key.
+    if (req.user?.role === 'b2bAdmin') {
+        throw new ApiError(403, 'Company admins change their password under Account Settings with the Owner Secret Key.');
+    }
+
     const user = await User.findById(req.user.id).select('+password');
     if (!user) throw new ApiError(404, 'User not found.');
 

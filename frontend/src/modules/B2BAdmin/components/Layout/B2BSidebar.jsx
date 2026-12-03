@@ -1,15 +1,39 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import { NavLink, useLocation, useNavigate } from 'react-router-dom';
 import { FiHome, FiUsers, FiBriefcase, FiUser, FiActivity, FiBell, FiSettings, FiLogOut, FiX, FiFileText, FiTrendingUp, FiMessageCircle, FiDollarSign, FiMessageSquare, FiCreditCard, FiArrowLeft, FiShoppingBag, FiHelpCircle } from 'react-icons/fi';
 import { useB2BAdminStore } from '../../store/b2bAdminStore';
 import { useB2bStore } from '../../../../shared/store/b2bStore';
 import { performUserLogout } from '../../../../shared/utils/userLogout';
+import CompanyLogo from '../CompanyLogo';
+import { getMyB2BPermissions } from '../../services/b2bAdminService';
+
+// Which employee permission unlocks each menu item (admins see everything).
+const EMPLOYEE_MENU_PERMISSION = {
+  'RFQs': 'rfq',
+  'Quotations': 'rfq',
+  'RFQ Discussions': 'rfq',
+  'Source Now': 'sourceNow',
+  'Shop Chats': 'shopChats',
+  'Support Desk': 'supportDesk',
+};
 
 const B2BSidebar = ({ isOpen, setIsOpen, isMobile }) => {
   const location = useLocation();
   const navigate = useNavigate();
   const { logout, adminProfile } = useB2BAdminStore();
   const isEmployee = adminProfile?.isEmployee || adminProfile?.role === 'b2bEmployee';
+  const companyName = useB2BAdminStore((s) => s.companyProfile?.companyName);
+  const [permissions, setPermissions] = useState(adminProfile?.b2bPermissions || null);
+
+  // Always ask the server: the admin may have changed this employee's access since sign-in.
+  useEffect(() => {
+    if (!isEmployee) return;
+    let alive = true;
+    getMyB2BPermissions()
+      .then((res) => { if (alive) setPermissions(res.data?.permissions || null); })
+      .catch(() => {});
+    return () => { alive = false; };
+  }, [isEmployee]);
 
   const handleBackToB2BApp = () => {
     try {
@@ -22,7 +46,7 @@ const B2BSidebar = ({ isOpen, setIsOpen, isMobile }) => {
   };
 
   const navItems = [
-    { name: 'Dashboard', path: '/b2b-dashboard/overview', icon: FiHome },
+    { name: 'Enterprise Dashboard', path: '/b2b-dashboard/overview', icon: FiHome },
     { name: 'Employees', path: '/b2b-dashboard/employees', icon: FiUsers },
     { name: 'Employee Purchases', path: '/b2b-dashboard/employee-purchases', icon: FiShoppingBag },
     { name: 'Wallet Requests', path: '/b2b-dashboard/wallet-requests', icon: FiDollarSign },
@@ -43,7 +67,8 @@ const B2BSidebar = ({ isOpen, setIsOpen, isMobile }) => {
     { name: 'Settings', path: '/b2b-dashboard/settings', icon: FiSettings },
   ].filter(item => {
     if (isEmployee) {
-      return ['RFQs', 'Quotations', 'Source Now', 'RFQ Discussions', 'Shop Chats', 'Support Desk'].includes(item.name);
+      const key = EMPLOYEE_MENU_PERMISSION[item.name];
+      return Boolean(key) && permissions?.[key] !== false;
     }
     return true;
   });
@@ -57,13 +82,12 @@ const B2BSidebar = ({ isOpen, setIsOpen, isMobile }) => {
       {/* Header Section */}
       <div className="h-16 flex items-center justify-between px-4 border-b border-white/[0.06] bg-black">
         <div className="flex items-center gap-3 flex-1 min-w-0">
-            <div className="w-10 h-10 bg-gradient-to-br from-[#D71920] to-[#B51218] rounded-xl flex items-center justify-center shadow-md flex-shrink-0">
-              <FiBriefcase className="text-white text-lg" />
-            </div>
+            <CompanyLogo size={40} className="shadow-md" />
             <div className="flex-1 min-w-0">
               <h2 className="font-semibold text-white text-sm truncate">
-                {isEmployee ? 'B2B Employee' : 'B2B Admin'}
+                {isEmployee ? 'Enterprise Employee' : 'Enterprise Admin'}
               </h2>
+              {companyName && <p className="text-[11px] text-gray-400 truncate">{companyName}</p>}
             </div>
         </div>
         {isMobile && (

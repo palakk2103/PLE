@@ -764,24 +764,30 @@ export const getPurchaseOrders = asyncHandler(async (req, res) => {
         }).select('_id');
         const userIds = companyUsers.map(u => u._id);
 
-        const directOrders = await Order.find({
-            $or: [
-                { userId: { $in: userIds } },
-                { orderType: 'b2b' }
-            ]
-        }).lean();
+        // Only this company's own orders (placed by its users, or stamped with its companyId),
+        // and only those that don't have a PO yet. Previously every B2B order on the platform
+        // was loaded and checked one by one, and orders were matched on shipping email, which
+        // could attribute another company's order to this one.
+        const candidateOrders = await Order.find({
+            $or: [{ userId: { $in: userIds } }, { companyId }],
+            'vendorItems.0': { $exists: true },
+        }).select('_id').lean();
+        const candidateIds = candidateOrders.map((o) => o._id);
+        const alreadyLinked = new Set((await PurchaseOrder.distinct('orderId', { orderId: { $in: candidateIds } })).map(String));
+        const missingIds = candidateIds.filter((id) => !alreadyLinked.has(String(id)));
+        const directOrders = missingIds.length ? await Order.find({ _id: { $in: missingIds } }).lean() : [];
+        const vendorCache = new Map();
+        const getVendor = async (vendorId) => {
+            const key = String(vendorId);
+            if (!vendorCache.has(key)) vendorCache.set(key, await Vendor.findById(vendorId).select('storeName name email phone').lean());
+            return vendorCache.get(key);
+        };
 
         for (const ord of directOrders) {
-            const isCompanyOrder = userIds.some(id => String(id) === String(ord.userId)) ||
-                (ord.shippingAddress?.email && company?.businessEmail && ord.shippingAddress.email.toLowerCase() === company.businessEmail.toLowerCase());
-            
-            if (!isCompanyOrder) continue;
-
-            const existingPo = await PurchaseOrder.findOne({ orderId: ord._id });
-            if (!existingPo && ord.vendorItems && ord.vendorItems.length > 0) {
+            if (ord.vendorItems?.length) {
                 for (const group of ord.vendorItems) {
                     for (const itm of group.items) {
-                        const vendorDoc = await Vendor.findById(group.vendorId);
+                        const vendorDoc = await getVendor(group.vendorId);
                         const poDateStr = (ord.createdAt ? new Date(ord.createdAt) : new Date()).toISOString().slice(0, 10).replace(/-/g, '');
                         const randomDigits = Math.floor(1000 + Math.random() * 9000);
                         const poNumber = `PO-${poDateStr}-${randomDigits}`;

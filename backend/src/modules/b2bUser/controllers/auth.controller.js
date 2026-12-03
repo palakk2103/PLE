@@ -1,4 +1,5 @@
 import asyncHandler from '../../../utils/asyncHandler.js';
+import { normalizePermissions } from '../../../services/b2bPermissions.service.js';
 import ApiResponse from '../../../utils/ApiResponse.js';
 import ApiError from '../../../utils/ApiError.js';
 import B2BCompany from '../../../models/B2BCompany.model.js';
@@ -288,7 +289,10 @@ export const registerB2BUser = asyncHandler(async (req, res) => {
 
 // POST /api/b2b-user/auth/login
 export const loginB2BUser = asyncHandler(async (req, res) => {
-    let { businessEmail, password } = req.body;
+    // Sign-in uses the person's own (admin/employee) email, not the company's business email.
+    // `businessEmail` is still accepted from older clients.
+    let { email, businessEmail, password } = req.body;
+    businessEmail = email || businessEmail;
 
     if (!businessEmail || !password) {
         throw new ApiError(400, 'Admin email and password are required.');
@@ -387,6 +391,7 @@ export const loginB2BUser = asyncHandler(async (req, res) => {
     adminObj.adminName = adminObj.name;
     if (isEmployee) {
         adminObj.isEmployee = true;
+        adminObj.b2bPermissions = normalizePermissions(adminObj.b2bPermissions);
     }
 
     res.cookie('b2bRefreshToken', refreshToken, {

@@ -20,6 +20,7 @@ import Badge from '../../../shared/components/Badge';
 import { formatPrice } from '../../../shared/utils/helpers';
 import api from '../../../shared/utils/api';
 import toast from 'react-hot-toast';
+import CompanyLogo from '../components/CompanyLogo';
 
 const PurchaseOrders = () => {
   const [pos, setPos] = useState([]);
@@ -217,7 +218,7 @@ const PurchaseOrders = () => {
       <div className="print:hidden space-y-6">
         <div>
           <h1 className="text-2xl font-black text-gray-900 tracking-tight flex items-center gap-2">
-            <FiFileText className="text-[#C07A3D]" /> Purchase Orders (PO)
+            <CompanyLogo size={32} rounded="rounded-lg" /> Purchase Orders (PO)
           </h1>
           <p className="text-sm text-gray-500">
             Auto-generated wholesale procurement contracts with specific vendor agreements.
@@ -332,6 +333,7 @@ const PurchaseOrders = () => {
                 {/* PO Header */}
                 <div className="flex justify-between items-start gap-4">
                   <div className="space-y-1.5">
+                    <CompanyLogo size={56} className="mb-2" />
                     <span className="text-[10px] font-black uppercase text-[#C07A3D] tracking-widest block">Wholesale Procurement PO</span>
                     <h1 className="text-2xl font-black text-gray-950 tracking-tight">{selectedPo.poNumber}</h1>
                     <p className="text-xs text-gray-400 font-bold font-mono">
@@ -366,12 +368,12 @@ const PurchaseOrders = () => {
                       <FiBriefcase className="text-[#C07A3D]" /> Sourcing Entity (Bill To)
                     </h3>
                     <div className="font-semibold text-gray-700 space-y-1">
-                      <p className="font-black text-gray-900 text-sm">{selectedPo.companyDetails.name}</p>
-                      <p>{selectedPo.companyDetails.address}</p>
-                      <p>Phone: {selectedPo.companyDetails.phone}</p>
-                      <p>Email: {selectedPo.companyDetails.email}</p>
-                      {selectedPo.companyDetails.gstin && (
-                        <p className="pt-1 text-[10px] font-mono font-bold text-[#C07A3D]">GSTIN: {selectedPo.companyDetails.gstin}</p>
+                      <p className="font-black text-gray-900 text-sm">{selectedPo.companyDetails?.name}</p>
+                      <p>{selectedPo.companyDetails?.address}</p>
+                      <p>Phone: {selectedPo.companyDetails?.phone}</p>
+                      <p>Email: {selectedPo.companyDetails?.email}</p>
+                      {selectedPo.companyDetails?.gstin && (
+                        <p className="pt-1 text-[10px] font-mono font-bold text-[#C07A3D]">GSTIN: {selectedPo.companyDetails?.gstin}</p>
                       )}
                     </div>
                   </div>
@@ -382,10 +384,10 @@ const PurchaseOrders = () => {
                       <FiUser className="text-[#C07A3D]" /> Sourced Vendor (Ship From)
                     </h3>
                     <div className="font-semibold text-gray-700 space-y-1">
-                      <p className="font-black text-gray-900 text-sm">{selectedPo.vendorDetails.storeName}</p>
-                      <p>Representative: {selectedPo.vendorDetails.name}</p>
-                      <p>Phone: {selectedPo.vendorDetails.phone}</p>
-                      <p>Email: {selectedPo.vendorDetails.email}</p>
+                      <p className="font-black text-gray-900 text-sm">{selectedPo.vendorDetails?.storeName}</p>
+                      <p>Representative: {selectedPo.vendorDetails?.name}</p>
+                      <p>Phone: {selectedPo.vendorDetails?.phone}</p>
+                      <p>Email: {selectedPo.vendorDetails?.email}</p>
                     </div>
                   </div>
                 </div>
@@ -406,12 +408,12 @@ const PurchaseOrders = () => {
                       <tbody>
                         <tr className="font-semibold text-gray-800 border-b border-gray-100 last:border-none">
                           <td className="p-4">
-                            <span className="font-bold text-gray-900 text-sm block">{selectedPo.productDetails.name}</span>
+                            <span className="font-bold text-gray-900 text-sm block">{selectedPo.productDetails?.name}</span>
                             <span className="text-[10px] text-gray-400 mt-0.5">Ref ID: {selectedPo.productId || 'Custom Catalog Item'}</span>
                           </td>
-                          <td className="p-4 text-center text-base font-black text-gray-800">{selectedPo.productDetails.qty.toLocaleString()}</td>
-                          <td className="p-4 text-right text-base font-extrabold text-gray-900">{formatPrice(selectedPo.productDetails.unitPrice)}</td>
-                          <td className="p-4 text-right text-base font-black text-gray-900">{formatPrice(selectedPo.pricing.subtotal)}</td>
+                          <td className="p-4 text-center text-base font-black text-gray-800">{(selectedPo.productDetails?.qty ?? 0).toLocaleString()}</td>
+                          <td className="p-4 text-right text-base font-extrabold text-gray-900">{formatPrice(selectedPo.productDetails?.unitPrice)}</td>
+                          <td className="p-4 text-right text-base font-black text-gray-900">{formatPrice(selectedPo.pricing?.subtotal)}</td>
                         </tr>
                       </tbody>
                     </table>
@@ -426,7 +428,7 @@ const PurchaseOrders = () => {
                       <FiTruck className="w-4 h-4 text-[#C07A3D] shrink-0 mt-0.5" />
                       <div>
                         <p className="font-extrabold text-[#C07A3D] uppercase text-[9px] tracking-wider">Shipment Destination Address</p>
-                        <p className="mt-1 font-bold text-gray-800 leading-relaxed">{selectedPo.deliveryInformation.shippingAddress}</p>
+                        <p className="mt-1 font-bold text-gray-800 leading-relaxed">{selectedPo.deliveryInformation?.shippingAddress}</p>
                       </div>
                     </div>
                     
@@ -435,8 +437,8 @@ const PurchaseOrders = () => {
                       <div>
                         <p className="font-extrabold text-[#C07A3D] uppercase text-[9px] tracking-wider">Target Sourcing Timeline</p>
                         <p className="mt-1 font-bold text-gray-850">
-                          {selectedPo.deliveryInformation.expectedDeliveryDate 
-                            ? new Date(selectedPo.deliveryInformation.expectedDeliveryDate).toLocaleDateString('en-IN', {
+                          {selectedPo.deliveryInformation?.expectedDeliveryDate 
+                            ? new Date(selectedPo.deliveryInformation?.expectedDeliveryDate).toLocaleDateString('en-IN', {
                                 weekday: 'long', day: 'numeric', month: 'long', year: 'numeric'
                               })
                             : 'Flexible / Per Sourcing Bid Terms'}
@@ -449,16 +451,16 @@ const PurchaseOrders = () => {
                   <div className="bg-gray-50 rounded-2xl p-6 border border-gray-150 space-y-3.5 text-xs text-gray-650">
                     <div className="flex justify-between">
                       <span className="font-bold">Items subtotal:</span>
-                      <span className="font-bold text-gray-900">{formatPrice(selectedPo.pricing.subtotal)}</span>
+                      <span className="font-bold text-gray-900">{formatPrice(selectedPo.pricing?.subtotal)}</span>
                     </div>
                     <div className="flex justify-between">
                       <span className="font-bold">Estimated Sourcing Tax (GST):</span>
-                      <span className="font-bold text-gray-900">{formatPrice(selectedPo.pricing.tax || 0)}</span>
+                      <span className="font-bold text-gray-900">{formatPrice(selectedPo.pricing?.tax || 0)}</span>
                     </div>
                     <hr className="border-gray-200" />
                     <div className="flex justify-between text-base font-black text-gray-900">
                       <span>Total Contract Value:</span>
-                      <span className="text-[#C07A3D]">{formatPrice(selectedPo.pricing.total)}</span>
+                      <span className="text-[#C07A3D]">{formatPrice(selectedPo.pricing?.total)}</span>
                     </div>
                     {selectedPo.paymentStatus === 'Paid' && selectedPo.paymentDetails && (
                       <div className="mt-4 p-4 bg-emerald-50 rounded-2xl border border-emerald-100 text-xs font-semibold text-emerald-900 space-y-1 text-left">
@@ -531,7 +533,7 @@ const PurchaseOrders = () => {
               <div className="space-y-4">
                 <div className="flex justify-between items-center bg-gray-50 p-4 rounded-2xl border border-gray-100 text-xs font-semibold">
                   <span className="font-bold text-gray-500">Contract Total:</span>
-                  <span className="font-extrabold text-[#C07A3D] text-base">{formatPrice(selectedPo.pricing.total)}</span>
+                  <span className="font-extrabold text-[#C07A3D] text-base">{formatPrice(selectedPo.pricing?.total)}</span>
                 </div>
 
                 <div className="flex gap-2 p-1 bg-gray-100 rounded-xl">

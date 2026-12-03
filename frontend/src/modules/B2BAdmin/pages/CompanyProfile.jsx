@@ -9,8 +9,15 @@ import {
   FiDownload, 
   FiAlertCircle, 
   FiFileText,
-  FiLock
+  FiLock,
+  FiImage,
+  FiTrash2,
+  FiUser
 } from 'react-icons/fi';
+import CompanyLogo from '../components/CompanyLogo';
+
+const LOGO_TYPES = ['image/png', 'image/jpeg', 'image/webp'];
+const LOGO_MAX_BYTES = 2 * 1024 * 1024;
 import { useB2BAdminStore } from '../store/b2bAdminStore';
 import toast from 'react-hot-toast';
 import { getDownloadUrl } from '../../../shared/utils/documentUrl';
@@ -37,8 +44,44 @@ const CompanyProfile = () => {
     fetchCompanyProfile, 
     updateCompanyProfile, 
     uploadCompanyLegalDocument, 
+    uploadCompanyLogo,
+    removeCompanyLogo,
     isLoading 
   } = useB2BAdminStore();
+  const [logoBusy, setLogoBusy] = useState(false);
+  const [logoPreview, setLogoPreview] = useState(null);
+
+  useEffect(() => () => { if (logoPreview?.url) URL.revokeObjectURL(logoPreview.url); }, [logoPreview]);
+
+  const handleLogoPick = (e) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    if (!LOGO_TYPES.includes(file.type)) {
+      toast.error('Logo must be a PNG, JPG or WEBP image.');
+      return;
+    }
+    if (file.size > LOGO_MAX_BYTES) {
+      toast.error('Logo must be 2 MB or smaller.');
+      return;
+    }
+    setLogoPreview({ file, url: URL.createObjectURL(file) });
+  };
+
+  const handleLogoSave = async () => {
+    if (!logoPreview) return;
+    setLogoBusy(true);
+    const ok = await uploadCompanyLogo(logoPreview.file);
+    setLogoBusy(false);
+    if (ok) setLogoPreview(null);
+  };
+
+  const handleLogoRemove = async () => {
+    if (!window.confirm('Remove the company logo? It will disappear from the dashboard, RFQs and purchase orders.')) return;
+    setLogoBusy(true);
+    await removeCompanyLogo();
+    setLogoBusy(false);
+  };
 
   const [formData, setFormData] = useState({
     companyName: '',
@@ -226,6 +269,53 @@ const CompanyProfile = () => {
         )}
       </div>
 
+      {/* Company Logo: one canonical logo used across the Enterprise panel */}
+      <div className="bg-white rounded-xl shadow-sm border border-gray-100 p-6">
+        <div className="border-b border-gray-100 pb-4 mb-4">
+          <h2 className="text-lg font-semibold text-gray-800 flex items-center gap-2"><FiImage className="text-[#D71920]" /> Company Logo</h2>
+          <p className="text-xs text-gray-500 mt-0.5">Upload once. The same logo is shown on the Enterprise Dashboard, RFQs and quotations, purchase orders and company documents.</p>
+        </div>
+        <div className="flex flex-col sm:flex-row sm:items-center gap-5">
+          {logoPreview ? (
+            <img src={logoPreview.url} alt="New logo preview" className="w-24 h-24 object-contain rounded-xl border border-dashed border-[#D71920] bg-white" />
+          ) : (
+            <CompanyLogo size={96} />
+          )}
+          <div className="flex-1 space-y-2">
+            {logoPreview ? (
+              <p className="text-sm text-gray-700">Preview of <span className="font-medium">{logoPreview.file.name}</span>. Save to use it everywhere.</p>
+            ) : companyProfile?.companyLogo?.url ? (
+              <p className="text-sm text-gray-700">{companyProfile.companyLogo.fileName || 'Logo'} · uploaded {companyProfile.companyLogo.uploadedAt ? new Date(companyProfile.companyLogo.uploadedAt).toLocaleDateString('en-IN') : ''}</p>
+            ) : (
+              <p className="text-sm text-gray-500">No logo uploaded yet.</p>
+            )}
+            <p className="text-xs text-gray-500">PNG, JPG or WEBP · max 2 MB · a square image works best.</p>
+            <div className="flex flex-wrap gap-2">
+              {logoPreview ? (
+                <>
+                  <button type="button" onClick={handleLogoSave} disabled={logoBusy} className="px-4 py-2 bg-[#D71920] text-white rounded-lg text-sm font-medium hover:bg-[#B51218] disabled:opacity-50">
+                    {logoBusy ? 'Saving…' : 'Save logo'}
+                  </button>
+                  <button type="button" onClick={() => setLogoPreview(null)} disabled={logoBusy} className="px-4 py-2 bg-gray-100 text-gray-700 rounded-lg text-sm font-medium hover:bg-gray-200">Cancel</button>
+                </>
+              ) : (
+                <>
+                  <label className={`px-4 py-2 rounded-lg text-sm font-medium cursor-pointer flex items-center gap-2 ${logoBusy ? 'bg-gray-100 text-gray-400' : 'bg-gray-900 text-white hover:bg-black'}`}>
+                    <FiUploadCloud /> {companyProfile?.companyLogo?.url ? 'Replace logo' : 'Upload logo'}
+                    <input type="file" accept="image/png,image/jpeg,image/webp" className="hidden" disabled={logoBusy} onChange={handleLogoPick} data-testid="company-logo-input" />
+                  </label>
+                  {companyProfile?.companyLogo?.url && (
+                    <button type="button" onClick={handleLogoRemove} disabled={logoBusy} className="px-4 py-2 border border-red-200 text-red-600 rounded-lg text-sm font-medium hover:bg-red-50 flex items-center gap-2">
+                      <FiTrash2 /> Remove
+                    </button>
+                  )}
+                </>
+              )}
+            </div>
+          </div>
+        </div>
+      </div>
+
       {/* 1. General Company Profile */}
       <div className="bg-white rounded-xl shadow-sm border border-gray-100 p-6">
         <form onSubmit={handleGeneralSubmit} className="space-y-6">
@@ -283,7 +373,7 @@ const CompanyProfile = () => {
             <div>
               <label className="block text-sm font-medium text-gray-700 mb-1">Business Email</label>
               <input type="email" disabled value={formData.businessEmail} className="w-full px-4 py-2 border border-gray-300 rounded-lg bg-gray-50 text-gray-500 cursor-not-allowed text-sm" />
-              <p className="text-xs text-gray-500 mt-1">Business email cannot be changed.</p>
+              <p className="text-xs text-gray-500 mt-1">Company communication address. Separate from the admin's sign-in email; contact PLE support to change it.</p>
             </div>
 
             <div>
@@ -297,29 +387,14 @@ const CompanyProfile = () => {
             <textarea rows="3" value={formData.companyAddress} onChange={(e) => setFormData({...formData, companyAddress: e.target.value})} className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#D71920] outline-none text-sm"></textarea>
           </div>
 
-          {/* Company Admin Details */}
-          <div className="border-t border-gray-100 pt-6 mt-6">
-            <div className="pb-4 mb-4">
-              <h2 className="text-lg font-semibold text-gray-800">Company Admin Details</h2>
-              <p className="text-xs text-gray-500 mt-1">Super administrator registered for this corporate account.</p>
+          {/* The administrator's own identity is kept separately, in Admin Profile */}
+          <div className="border-t border-gray-100 pt-6 mt-6 flex flex-col sm:flex-row sm:items-center gap-3">
+            <div className="w-10 h-10 rounded-xl bg-gray-50 text-gray-500 flex items-center justify-center flex-shrink-0"><FiUser /></div>
+            <div className="flex-1">
+              <p className="text-sm font-semibold text-gray-800">Company administrator: {formData.adminName || '—'}</p>
+              <p className="text-xs text-gray-500">The administrator's own email, phone and password are personal account details, kept separate from the company's Business Email above.</p>
             </div>
-            
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">Admin Name</label>
-                <input type="text" disabled value={formData.adminName} className="w-full px-4 py-2 border border-gray-300 rounded-lg bg-gray-50 text-gray-500 cursor-not-allowed text-sm" />
-              </div>
-              
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">Admin Email</label>
-                <input type="email" disabled value={formData.adminEmail} className="w-full px-4 py-2 border border-gray-300 rounded-lg bg-gray-50 text-gray-500 cursor-not-allowed text-sm" />
-              </div>
-
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">Admin Phone</label>
-                <input type="text" disabled value={formData.adminPhone} className="w-full px-4 py-2 border border-gray-300 rounded-lg bg-gray-50 text-gray-500 cursor-not-allowed text-sm" />
-              </div>
-            </div>
+            <Link to="/b2b-dashboard/admin-profile" className="text-sm font-semibold text-[#D71920] hover:underline whitespace-nowrap">Open Admin Profile &rarr;</Link>
           </div>
 
           <div className="flex justify-end pt-4 border-t border-gray-100">

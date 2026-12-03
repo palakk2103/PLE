@@ -125,8 +125,8 @@ const Settings = () => {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(settings));
 
       // 2. Persist to backend DB via company profile
-      await updateCompanyProfile({ settings });
-      toast.success('B2B Dashboard settings saved successfully!');
+      const saved = await updateCompanyProfile({ settings });
+      if (saved) toast.success('Enterprise Dashboard settings saved successfully!');
     } catch (e) {
       console.error('Error saving settings:', e);
       toast.success('Settings saved to browser session.');
@@ -168,7 +168,7 @@ const Settings = () => {
   ];
 
   const companyName = companyProfile?.companyName || 'Registered Enterprise';
-  const roleName = adminProfile?.isEmployee || adminProfile?.role === 'b2bEmployee' ? 'B2B Employee' : 'B2B Admin / Owner';
+  const roleName = adminProfile?.isEmployee || adminProfile?.role === 'b2bEmployee' ? 'Enterprise Employee' : 'Enterprise Admin / Owner';
 
   return (
     <motion.div
@@ -185,7 +185,7 @@ const Settings = () => {
               <FiSettings className="w-5 h-5" />
             </span>
             <h1 className="text-xl sm:text-2xl font-bold text-gray-800 dark:text-white">
-              B2B Dashboard Settings
+              Enterprise Dashboard Settings
             </h1>
           </div>
           <p className="text-xs sm:text-sm text-gray-500 dark:text-gray-400">
@@ -272,7 +272,7 @@ const Settings = () => {
                 Theme & Interface Appearance
               </h2>
               <p className="text-xs text-gray-500 dark:text-gray-400">
-                Choose how your B2B workspace looks across desktop and mobile devices.
+                Choose how your Enterprise workspace looks across desktop and mobile devices.
               </p>
             </div>
 
@@ -718,15 +718,23 @@ const Settings = () => {
                     Admin Credentials & Password
                   </h4>
                   <p className="text-xs text-gray-500 dark:text-gray-400 mb-4">
-                    Change admin account password, update authorized email or phone number.
+                    Passwords are changed in Account Settings (current password, new password, confirmation and Owner Secret Key). Your name, admin email and phone are in Admin Profile.
                   </p>
                 </div>
-                <button
-                  onClick={() => navigate('/b2b-dashboard/admin-profile')}
-                  className="px-4 py-2 bg-white dark:bg-[#1A1A1A] border border-gray-300 dark:border-white/15 text-gray-800 dark:text-white rounded-lg text-xs font-bold hover:bg-gray-100 transition-colors self-start cursor-pointer"
-                >
-                  Manage Admin Profile
-                </button>
+                <div className="flex flex-wrap gap-2">
+                  <button
+                    onClick={() => navigate('/settings?section=password')}
+                    className="px-4 py-2 bg-[#D71920] text-white rounded-lg text-xs font-bold hover:bg-[#B51218] transition-colors cursor-pointer"
+                  >
+                    Change Password
+                  </button>
+                  <button
+                    onClick={() => navigate('/b2b-dashboard/admin-profile')}
+                    className="px-4 py-2 bg-white dark:bg-[#1A1A1A] border border-gray-300 dark:border-white/15 text-gray-800 dark:text-white rounded-lg text-xs font-bold hover:bg-gray-100 transition-colors cursor-pointer"
+                  >
+                    Manage Admin Profile
+                  </button>
+                </div>
               </div>
 
               <div className="p-4 rounded-xl border border-gray-200 dark:border-white/10 bg-gray-50 dark:bg-white/5 flex flex-col justify-between">

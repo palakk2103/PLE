@@ -16,8 +16,15 @@ import {
     verifyAdminProfileOTP,
     resendAdminProfileOTP,
     uploadLegalDocument,
-    submitDocumentResubmission
+    submitDocumentResubmission,
+    uploadCompanyLogo,
+    removeCompanyLogo,
+    requestAdminPasswordChange,
+    verifyAdminPasswordChange
 } from '../controllers/profile.controller.js';
+import * as employeeActivity from '../controllers/employeeActivity.controller.js';
+import { requireEmployeePermission } from '../../../services/b2bPermissions.service.js';
+import { authLimiter, otpLimiter } from '../../../middlewares/rateLimiter.js';
 import * as rfqController from '../controllers/rfq.controller.js';
 import * as employeePurchase from '../controllers/employeePurchase.controller.js';
 import * as companyPO from '../controllers/companyPO.controller.js';
@@ -25,7 +32,7 @@ import * as poSignatory from '../controllers/poSignatory.controller.js';
 import * as notificationController from '../../user/controllers/notification.controller.js';
 import { authenticate } from '../../../middlewares/authenticate.js';
 import { authorize } from '../../../middlewares/authorize.js';
-import { uploadDocumentSingle } from '../../../middlewares/upload.js';
+import { uploadDocumentSingle, uploadSingle } from '../../../middlewares/upload.js';
 
 const router = express.Router();
 
@@ -42,12 +49,19 @@ router.get('/company', getCompanyProfile);
 router.put('/company', requireAdmin, updateCompanyProfile);
 router.put('/company/legal-document', requireAdmin, uploadDocumentSingle('file'), uploadLegalDocument);
 router.post('/company/submit-resubmission', requireAdmin, submitDocumentResubmission);
+router.put('/company/logo', requireAdmin, uploadSingle('logo'), uploadCompanyLogo);
+router.delete('/company/logo', requireAdmin, removeCompanyLogo);
 
 // Admin Profile (Admin only)
 router.get('/profile', requireAdmin, getAdminProfile);
 router.put('/profile', requireAdmin, updateAdminProfile);
 router.post('/profile/verify-otp', requireAdmin, verifyAdminProfileOTP);
-router.post('/profile/resend-otp', requireAdmin, resendAdminProfileOTP);
+router.post('/profile/resend-otp', requireAdmin, otpLimiter, resendAdminProfileOTP);
+
+// Account Settings: the one password-change workflow for company admins
+router.post('/account/change-password', requireAdmin, authLimiter, requestAdminPasswordChange);
+router.post('/account/change-password/verify', requireAdmin, authLimiter, verifyAdminPasswordChange);
+router.post('/account/change-password/resend-otp', requireAdmin, otpLimiter, resendAdminProfileOTP);
 
 // Employee purchase visibility (Admin only). Registered before the /employees/:id routes.
 router.get('/employees/purchases/summary', requireAdmin, employeePurchase.getPurchaseSummary);
@@ -56,6 +70,11 @@ router.get('/employees/:id/orders', requireAdmin, employeePurchase.getEmployeeOr
 router.get('/employees/:id/orders/:orderId', requireAdmin, employeePurchase.getEmployeeOrderDetail);
 router.get('/employees/:id/returns', requireAdmin, employeePurchase.getEmployeeReturns);
 router.get('/employees/:id/wallet-transactions', requireAdmin, employeePurchase.getEmployeeWalletTransactions);
+router.get('/employees/:id/activity', requireAdmin, employeeActivity.getEmployeeActivity);
+router.get('/employees/:id/rfqs', requireAdmin, employeeActivity.getEmployeeRFQs);
+router.get('/employees/:id/source-now', requireAdmin, employeeActivity.getEmployeeSourceNow);
+router.get('/employees/:id/shop-chats', requireAdmin, employeeActivity.getEmployeeShopChats);
+router.get('/employees/:id/shop-chats/:threadId/messages', requireAdmin, employeeActivity.getEmployeeShopChatMessages);
 
 // Employees (Admin only)
 router.get('/employees', requireAdmin, getEmployees);
@@ -72,7 +91,8 @@ router.post('/wallet-requests/:id/reject', requireAdmin, walletRequest.rejectWal
 // Vendors for dropdowns
 router.get('/vendors', rfqController.getVendorsForSourcing);
 
-// RFQ Sourcing
+// RFQ Sourcing (employees need the RFQ permission)
+router.use('/rfq', requireEmployeePermission('rfq'));
 router.get('/rfq', rfqController.getRFQs);
 router.get('/rfq/stats', rfqController.getRFQStats);
 router.post('/rfq', rfqController.createRFQ);

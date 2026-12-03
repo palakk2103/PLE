@@ -14,6 +14,7 @@ import {
   getEmployees,
 } from '../services/b2bAdminService';
 import { money, fmtDate, humanize, StatusPill, StatCard, Pager, EmptyRow, inputCls } from '../components/purchases/purchaseUi';
+import CompanyLogo from '../components/CompanyLogo';
 
 const errMsg = (e, fallback) => e?.response?.data?.message || e?.message || fallback;
 
@@ -164,7 +165,7 @@ const CompanyPOs = () => {
     <div className="space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-xl font-bold text-gray-900">Company Purchase Orders</h1>
+          <h1 className="text-xl font-bold text-gray-900 flex items-center gap-2"><CompanyLogo size={32} rounded="rounded-lg" /> Company Purchase Orders</h1>
           <p className="text-sm text-gray-500">Register your POs once, track their balance, and let employees use them at checkout.</p>
         </div>
         <button onClick={() => setShowAdd(true)} className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-[#D71920] text-white text-sm font-semibold hover:bg-[#B51218]">
