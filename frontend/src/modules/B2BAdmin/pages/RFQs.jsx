@@ -322,7 +322,7 @@ const RFQs = () => {
     },
     {
       key: 'quotations',
-      label: 'Recommended Bid',
+      label: 'Quotation',
       sortable: true,
       render: (value, row) => {
         const hasRecommended = ['Awaiting B2B Approval', 'Vendor Selected', 'Purchase Order Generated', 'Completed'].includes(row.status);
@@ -418,7 +418,7 @@ const RFQs = () => {
             <CompanyLogo size={32} rounded="rounded-lg" /> RFQ Sourcing Center
           </h1>
           <p className="text-sm text-gray-500">
-            Submit Requests for Quotation, track vendor bids, and issue Purchase Orders.
+            Submit Requests for Quotation, track vendor bids, and place orders.
           </p>
         </div>
         <div className="flex items-center gap-2 w-full sm:w-auto">

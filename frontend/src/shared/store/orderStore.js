@@ -1,7 +1,6 @@
 import { create } from "zustand";
 import { persist, createJSONStorage } from "zustand/middleware";
 import api from "../utils/api";
-import mockOrders from "../../data/orders";
 
 const isMongoId = (value) => /^[a-fA-F0-9]{24}$/.test(String(value || ""));
 
@@ -51,6 +50,7 @@ const buildIdempotencyKey = (payload, userId = null) => {
     paymentMethod: payload?.paymentMethod || "",
     couponCode: payload?.couponCode || "",
     shippingOption: payload?.shippingOption || "standard",
+    companyPoId: payload?.companyPoId || "",
   });
 
   let hash = 0;
@@ -104,6 +104,7 @@ export const useOrderStore = create(
             couponCode: orderData.couponCode || undefined,
             shippingOption: orderData.shippingOption || "standard",
             loyaltyPointsToRedeem: orderData.loyaltyPointsToRedeem || undefined,
+            companyPoId: orderData.companyPoId || undefined,
           };
           const idempotencyKey = buildIdempotencyKey(payload, orderData.userId);
 
@@ -168,24 +169,13 @@ export const useOrderStore = create(
 
           return { orders: list, pagination };
         } catch (error) {
-          // Use mock data as fallback
-          const list = mockOrders.map(normalizeOrder);
-          const pagination = {
-            total: list.length,
-            page: 1,
-            pages: 1,
-            limit: limit,
-          };
-          
+          // Keep the orders already loaded. hasFetched stops ensureHydrated() retrying in a loop.
           set({
-            orders: list,
             hasFetched: true,
             isLoading: false,
-            lastError: null,
-            orderPagination: pagination,
+            lastError: error?.message || "Failed to load orders.",
           });
-
-          return { orders: list, pagination };
+          throw error;
         }
       },
 
@@ -211,21 +201,6 @@ export const useOrderStore = create(
             (order) => String(order.id) === String(orderId) || String(order.orderId) === String(orderId),
           );
           if (existing) return existing;
-          // Use mock data as fallback
-          const mockOrder = mockOrders.find(o => String(o.id) === String(orderId));
-          if (mockOrder) {
-            const normalized = normalizeOrder(mockOrder);
-            set((state) => ({
-              orders: [
-                normalized,
-                ...state.orders.filter(
-                  (o) => String(o.id) !== String(normalized.id),
-                ),
-              ],
-              lastError: null,
-            }));
-            return normalized;
-          }
           set({ lastError: error?.message || "Failed to fetch order." });
           return null;
         }

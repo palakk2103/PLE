@@ -17,6 +17,8 @@ const userSchema = new mongoose.Schema(
         b2bRole: { type: String, enum: ['Admin', 'Manager', 'Staff'], default: 'Staff' },
         designation: { type: String, trim: true },
         department: { type: String, trim: true },
+        // Company PO permission given by the company admin (see poRequest.controller.js).
+        procurementRole: { type: String, enum: ['', 'procurement_admin', 'department_admin'], default: '' },
         address: { type: String, trim: true },
         firstName: { type: String, trim: true },
         lastName: { type: String, trim: true },

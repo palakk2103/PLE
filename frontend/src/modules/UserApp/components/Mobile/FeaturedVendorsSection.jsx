@@ -8,7 +8,8 @@ const FeaturedVendorsSection = ({ vendors = null }) => {
     ? vendors
     : getApprovedVendors();
   const featuredVendors = approvedVendors
-    .filter(v => v.isVerified)
+    // A store with nothing to sell is not a "best seller".
+    .filter(v => v.isVerified && Number(v.totalProducts) > 0)
     .sort((a, b) => (b.rating || 0) - (a.rating || 0))
     .slice(0, 10);
 

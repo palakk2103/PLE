@@ -120,6 +120,46 @@ export const uploadLocalFileToCloudinaryAndCleanupWithType = async (
 };
 
 /**
+ * Upload a sensitive document (company PO, signatory evidence). It is stored as an
+ * 'authenticated' asset: it has no public address and is read through privateDocumentLink().
+ */
+export const uploadPrivateDocumentAndCleanup = async (localFilePath, folder) => {
+    try {
+        const options = { ...buildUploadOptions(localFilePath, folder, 'auto'), type: 'authenticated' };
+        let result;
+        try {
+            result = await cloudinary.uploader.upload(localFilePath, options);
+        } catch (error) {
+            throw toUploadError(error);
+        }
+        return {
+            url: result.secure_url,
+            publicId: result.public_id,
+            resourceType: result.resource_type,
+            format: result.format,
+            deliveryType: 'authenticated',
+        };
+    } finally {
+        await cleanupLocalFile(localFilePath);
+    }
+};
+
+export const PRIVATE_LINK_SECONDS = 300;
+
+/** Short-lived download link. Documents uploaded before private storage only have their old public URL. */
+export const privateDocumentLink = (doc) => {
+    if (doc.deliveryType !== 'authenticated') return { url: doc.url, expiresAt: null };
+    const expires = Math.floor(Date.now() / 1000) + PRIVATE_LINK_SECONDS;
+    // Raw files keep their extension inside the public id, so they take no separate format.
+    const url = cloudinary.utils.private_download_url(doc.publicId, doc.resourceType === 'raw' ? '' : doc.format, {
+        resource_type: doc.resourceType,
+        type: 'authenticated',
+        expires_at: expires,
+    });
+    return { url, expiresAt: new Date(expires * 1000) };
+};
+
+/**
  * Delete a file from Cloudinary by public ID
  */
 export const deleteFromCloudinary = async (publicId, resourceType) => {

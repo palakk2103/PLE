@@ -1,3 +1,6 @@
+import { poLineUsage } from '../../../services/companyPoMatch.service.js';
+import { readPoItems } from '../../../services/companyPoMatch.service.js';
+import Order from '../../../models/Order.model.js';
 import mongoose from 'mongoose';
 import asyncHandler from '../../../utils/asyncHandler.js';
 import ApiResponse from '../../../utils/ApiResponse.js';
@@ -5,7 +8,7 @@ import ApiError from '../../../utils/ApiError.js';
 import User from '../../../models/User.model.js';
 import POSignatory from '../../../models/POSignatory.model.js';
 import CompanyPO, { PO_TYPES, USAGE_POLICIES } from '../../../models/CompanyPO.model.js';
-import { uploadLocalFileToCloudinaryAndCleanupWithType, cleanupLocalFiles } from '../../../services/upload.service.js';
+import { uploadPrivateDocumentAndCleanup, privateDocumentLink, cleanupLocalFiles } from '../../../services/upload.service.js';
 import { getCompanyId } from './employee.controller.js';
 import {
     round2,
@@ -18,6 +21,7 @@ import {
     activationProblems,
     assertNoProblems,
     signatoryProblems,
+    assertPoDocumentType,
 } from '../../../services/companyPO.service.js';
 
 const SUPPORTED_CURRENCIES = ['INR']; // other currencies only once conversion policy exists (spec section 12)
@@ -36,6 +40,7 @@ const toView = (po, { withHistory = false } = {}) => {
         storedLifecycleStatus: po.lifecycleStatus,
     };
     delete view.__v;
+    view.documents = (view.documents || []).map(({ url, publicId, resourceType, format, deliveryType, ...meta }) => meta);
     if (!withHistory) delete view.history;
     return view;
 };
@@ -201,7 +206,21 @@ export const getCompanyPOStats = asyncHandler(async (req, res) => {
 
 export const getCompanyPO = asyncHandler(async (req, res) => {
     const { po } = await findOwn(req, { populate: true });
-    res.status(200).json(new ApiResponse(200, toView(po, { withHistory: true }), 'Purchase order fetched.'));
+    const orders = await Order.find({ 'companyPo.poId': po._id, isDeleted: { $ne: true } })
+        .select('orderId userId total status companyPo createdAt').populate('userId', 'name').sort({ createdAt: -1 }).limit(200).lean();
+    const lineUsage = await poLineUsage(po);
+    const linkedOrders = orders.map((o) => ({
+        id: String(o._id),
+        orderId: o.orderId,
+        buyerName: o.userId?.name,
+        total: o.total,
+        status: o.status,
+        reviewStatus: o.companyPo.reviewStatus,
+        reservedAmount: o.companyPo.reservedAmount,
+        consumedAmount: o.companyPo.consumedAmount,
+        createdAt: o.createdAt,
+    }));
+    res.status(200).json(new ApiResponse(200, { ...toView(po, { withHistory: true }), linkedOrders, lineUsage }, 'Purchase order fetched.'));
 });
 
 /* ───────────────────────────── create / edit ───────────────────────────── */
@@ -216,8 +235,15 @@ export const createCompanyPO = asyncHandler(async (req, res) => {
     if (!SUPPORTED_CURRENCIES.includes(currency)) throw new ApiError(400, `Currency ${currency} is not supported yet.`);
 
     const poNumber = cleanText(b.poNumber, { min: 1, max: 80, label: 'PO number' });
-    const duplicate = await CompanyPO.findOne({ companyId, poNumber }).select('_id');
-    if (duplicate) throw new ApiError(409, `PO number "${poNumber}" is already registered in your company.`);
+    const sameNumber = await CompanyPO.countDocuments({ companyId, poNumber });
+    let duplicateReason;
+    if (sameNumber) {
+        // Only the company admin reaches this route; an exception also needs a written reason.
+        if (b.allowDuplicate !== true) {
+            throw new ApiError(409, `PO number "${poNumber}" is already registered in your company. To register it again, allow the duplicate and give a reason.`);
+        }
+        duplicateReason = cleanText(b.duplicateReason, { min: 10, max: 300, label: 'A reason of at least 10 characters for the duplicate PO number' });
+    }
 
     const issueDate = parseDate(b.issueDate, 'Issue date');
     if (issueDate > new Date()) throw new ApiError(400, 'Issue date cannot be in the future.');
@@ -231,6 +257,8 @@ export const createCompanyPO = asyncHandler(async (req, res) => {
         companyId,
         plePoId: newPlePoId(),
         poNumber,
+        duplicateSequence: sameNumber,
+        duplicateReason,
         title: cleanText(b.title, { min: 2, max: 200, label: 'PO title' }),
         poType: b.poType,
         department: cleanText(b.department, { max: 120, label: 'Department' }),
@@ -242,12 +270,14 @@ export const createCompanyPO = asyncHandler(async (req, res) => {
         signatoryId: signatory?._id || null,
         usagePolicy: b.usagePolicy,
         allocation,
+        items: readPoItems(b.items, Number(b.originalValue)),
         purchaseScope: readScope(b.purchaseScope),
         paymentTerms: cleanText(b.paymentTerms, { max: 300, label: 'Payment terms' }),
         lifecycleStatus: 'draft',
         createdBy: req.user.id,
     });
     pushHistory(po, 'PO_CREATED', req, { after: { poNumber, originalValue: po.originalValue, poType: po.poType } });
+    if (duplicateReason) pushHistory(po, 'PO_DUPLICATE_NUMBER_ALLOWED', req, { note: duplicateReason });
     try {
         await po.save();
     } catch (err) {
@@ -264,7 +294,7 @@ export const updateCompanyPO = asyncHandler(async (req, res) => {
     const b = req.body || {};
 
     const allowed = isDraft
-        ? [...LIVE_EDITABLE, 'poNumber', 'poType', 'issueDate', 'expiryDate', 'originalValue', 'currency', 'signatoryId', 'usagePolicy']
+        ? [...LIVE_EDITABLE, 'poNumber', 'poType', 'issueDate', 'expiryDate', 'originalValue', 'currency', 'signatoryId', 'usagePolicy', 'items']
         : LIVE_EDITABLE;
     const blocked = Object.keys(b).filter((k) => !allowed.includes(k) && !['allocation'].includes(k) && b[k] !== undefined);
     if (blocked.length) {
@@ -321,6 +351,9 @@ export const updateCompanyPO = asyncHandler(async (req, res) => {
             const s = await loadSignatory(companyId, b.signatoryId);
             set('signatoryId', s?._id || null);
         }
+        // Checked against the value as it will be saved, whether or not either one changed.
+        const items = readPoItems(b.items !== undefined ? b.items : po.toObject().items, po.originalValue);
+        if (b.items !== undefined) set('items', items);
         if (po.issueDate > new Date()) throw new ApiError(400, 'Issue date cannot be in the future.');
         if (po.expiryDate && po.expiryDate <= po.issueDate) throw new ApiError(400, 'Expiry date must be after the issue date.');
     }
@@ -344,12 +377,13 @@ export const uploadPODocument = asyncHandler(async (req, res) => {
     try {
         const { po } = await findOwn(req);
         if (['revoked', 'closed'].includes(po.lifecycleStatus)) throw new ApiError(400, `A ${po.lifecycleStatus} PO cannot take new documents.`);
+        assertPoDocumentType(req.file);
         const sha256 = await sha256OfFile(req.file.path);
-        const uploaded = await uploadLocalFileToCloudinaryAndCleanupWithType(req.file.path, 'b2b/po/documents', 'auto');
+        const uploaded = await uploadPrivateDocumentAndCleanup(req.file.path, 'b2b/po/documents');
         const version = (po.documents.at(-1)?.version || 0) + 1;
         po.documents.push({
             version,
-            url: uploaded.url,
+            ...uploaded,
             fileName: req.file.originalname,
             mimeType: req.file.mimetype,
             size: req.file.size,
@@ -366,9 +400,18 @@ export const uploadPODocument = asyncHandler(async (req, res) => {
     }
 });
 
+/** A short-lived link to one version of the PO document, for this company's admin only. */
+export const getPODocumentLink = asyncHandler(async (req, res) => {
+    const { po } = await findOwn(req);
+    const doc = po.documents.find((d) => String(d.version) === String(req.params.version));
+    if (!doc) throw new ApiError(404, 'Document not found.');
+    res.status(200).json(new ApiResponse(200, privateDocumentLink(doc), 'Document link created.'));
+});
+
 export const activateCompanyPO = asyncHandler(async (req, res) => {
     const { companyId, po } = await findOwn(req);
     if (po.lifecycleStatus === 'active') throw new ApiError(400, 'This PO is already active.');
+    if (po.submittedByEmployee) throw new ApiError(400, 'This PO was submitted by an employee. Approve or reject it under PO Requests.');
     if (!['draft', 'pending_company_approval', 'awaiting_signature'].includes(po.lifecycleStatus)) {
         throw new ApiError(400, `A ${po.lifecycleStatus} PO cannot be activated.`);
     }

@@ -17,6 +17,8 @@ const EMPLOYEE_MENU_PERMISSION = {
   'Support Desk': 'supportDesk',
 };
 
+const EMPLOYEE_ALWAYS_VISIBLE = ['Order Confirmations', 'PO Requests'];
+
 const B2BSidebar = ({ isOpen, setIsOpen, isMobile }) => {
   const location = useLocation();
   const navigate = useNavigate();
@@ -55,8 +57,9 @@ const B2BSidebar = ({ isOpen, setIsOpen, isMobile }) => {
     { name: 'Source Now', path: '/b2b-dashboard/product-requests', icon: FiBriefcase },
     { name: 'RFQ Discussions', path: '/b2b-dashboard/discussions', icon: FiMessageCircle },
     { name: 'Shop Chats', path: '/b2b-dashboard/shop-chats', icon: FiMessageSquare },
-    { name: 'Purchase Orders', path: '/b2b-dashboard/purchase-orders', icon: FiDollarSign },
+    { name: 'Order Confirmations', path: '/b2b-dashboard/purchase-orders', icon: FiDollarSign },
     { name: 'Company POs', path: '/b2b-dashboard/company-pos', icon: FiFileText },
+    { name: 'PO Requests', path: '/b2b-dashboard/po-requests', icon: FiFileText },
     { name: 'PO Signatories', path: '/b2b-dashboard/po-signatories', icon: FiUser },
     { name: 'Business Wallet', path: '/wallet', icon: FiCreditCard },
     { name: 'Company Profile', path: '/b2b-dashboard/company-profile', icon: FiBriefcase },
@@ -67,6 +70,8 @@ const B2BSidebar = ({ isOpen, setIsOpen, isMobile }) => {
     { name: 'Settings', path: '/b2b-dashboard/settings', icon: FiSettings },
   ].filter(item => {
     if (isEmployee) {
+      // Company PO pages every employee uses (each checks the caller's rights itself).
+      if (EMPLOYEE_ALWAYS_VISIBLE.includes(item.name)) return true;
       const key = EMPLOYEE_MENU_PERMISSION[item.name];
       return Boolean(key) && permissions?.[key] !== false;
     }

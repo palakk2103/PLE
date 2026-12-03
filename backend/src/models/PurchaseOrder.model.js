@@ -15,7 +15,9 @@ const purchaseOrderSchema = new mongoose.Schema(
             address: { type: String, required: true },
             gstin: { type: String }
         },
-        vendorId: { type: mongoose.Schema.Types.ObjectId, ref: 'Vendor', required: true, index: true },
+        // 'admin' = PLE itself is the seller, so there is no vendor.
+        sellerType: { type: String, enum: ['vendor', 'admin'], default: 'vendor' },
+        vendorId: { type: mongoose.Schema.Types.ObjectId, ref: 'Vendor', required: function () { return this.sellerType !== 'admin'; }, index: true },
         vendorDetails: {
             storeName: { type: String, required: true },
             name: { type: String, required: true },

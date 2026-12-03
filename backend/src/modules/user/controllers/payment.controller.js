@@ -9,6 +9,7 @@ import { generateInvoiceForOrder, sendOrderInvoiceEmail } from '../../../service
 import { handleOrderStatusTransition } from '../../../services/orderStatus.service.js';
 import { sendAdminFinanceAlert } from '../../../services/adminNotification.service.js';
 import { createRazorpayOrder, isValidRazorpaySignature, fetchRazorpayPayment } from '../../../services/razorpay.service.js';
+import { syncPurchaseOrdersAfterPayment } from '../../../services/directPurchasePo.service.js';
 import ProductRequest from '../../../models/ProductRequest.model.js';
 import { processOrderCancellationRefund } from '../../../services/refund.service.js';
 
@@ -150,6 +151,12 @@ export const verifyPayment = asyncHandler(async (req, res) => {
         await completeProductRequestAfterPayment(order);
     } catch (prErr) {
         console.error('Failed to mark sourcing request confirmed after payment:', prErr?.message);
+    }
+
+    try {
+        await syncPurchaseOrdersAfterPayment(order);
+    } catch (poErr) {
+        console.error('Failed to update Purchase Orders after payment:', poErr?.message);
     }
 
     // Trigger Notifications & Real-Time Socket updates (mimicking main order placement notification logic)

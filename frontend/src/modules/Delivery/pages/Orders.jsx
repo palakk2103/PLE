@@ -6,7 +6,6 @@ import PageTransition from '../../../shared/components/PageTransition';
 import { formatPrice } from '../../../shared/utils/helpers';
 import toast from 'react-hot-toast';
 import { useDeliveryAuthStore } from '../store/deliveryStore';
-import { initialDeliveryOrders } from '../../../shared/data/deliveryMockData';
 
 const DeliveryOrders = () => {
   const navigate = useNavigate();
@@ -28,7 +27,6 @@ const DeliveryOrders = () => {
   const [searchQuery, setSearchQuery] = useState('');
   const [shipmentCategory, setShipmentCategory] = useState('all'); // all, express, standard, bulk
   const [slaUrgency, setSlaUrgency] = useState('all'); // all, priority, delayed, on-time
-  const [localOrders, setLocalOrders] = useState([]);
 
   const getBackendStatusFilter = (value) => {
     if (value === 'all') return undefined;
@@ -47,24 +45,13 @@ const DeliveryOrders = () => {
         status: getBackendStatusFilter(activeFilter),
       });
     } catch {
-      // Graceful fallback to initial mock orders so the driver UI works beautifully
-      setLoadFailed(false);
-      setLocalOrders(initialDeliveryOrders);
+      setLoadFailed(true);
     }
   };
 
   useEffect(() => {
     loadOrders(currentPage, filter);
   }, [fetchOrders, currentPage, filter]);
-
-  useEffect(() => {
-    if (orders && orders.length > 0) {
-      setLocalOrders(orders);
-    } else if (!isLoadingOrders) {
-      // Fallback if backend returned empty array
-      setLocalOrders(initialDeliveryOrders);
-    }
-  }, [orders, isLoadingOrders]);
 
   const getStatusColor = (status) => {
     switch (status) {
@@ -130,7 +117,8 @@ const DeliveryOrders = () => {
   };
 
   // Filter logic
-  const filteredOrders = localOrders.filter(order => {
+  // After a failed load, show the error instead of orders left over from an earlier request
+  const filteredOrders = (loadFailed ? [] : orders).filter(order => {
     // 1. Status Filter (from top tabs)
     if (filter !== 'all') {
       if (filter === 'pending' && order.status !== 'pending') return false;
@@ -312,7 +300,7 @@ const DeliveryOrders = () => {
                 slaBadge = <span className="bg-red-50 text-red-700 border border-red-200 px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider flex items-center gap-1"><FiAlertTriangle className="animate-pulse" /> Delayed SLA</span>;
               } else if (order.delivery?.priority) {
                 slaBadge = <span className="bg-amber-50 text-amber-700 border border-amber-200 px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider flex items-center gap-1">⏱️ Priority SLA</span>;
-              } else {
+              } else if (order.delivery?.slaStatus === 'on-time') {
                 slaBadge = <span className="bg-green-50 text-green-700 border border-green-200 px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider">✓ On Time SLA</span>;
               }
 

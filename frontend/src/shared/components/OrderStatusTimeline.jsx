@@ -131,7 +131,20 @@ const OrderStatusTimeline = ({ order, returnRequest = null, showTrackingLink = t
 
   // Active steps based on viewMode
   const isShowingReturn = isReturned && viewMode === 'return';
-  const activeSteps = isShowingReturn ? RETURN_STEPS : DELIVERY_STEPS;
+  // An order waiting on its company PO is placed, not confirmed.
+  const poReview = order.companyPo?.reviewStatus;
+  const deliverySteps = poReview && poReview !== 'accepted' && !isCancelled
+    ? [
+        {
+          ...DELIVERY_STEPS[0],
+          label: poReview === 'rejected' ? 'PO Rejected' : 'On Hold',
+          description: poReview === 'rejected' ? 'PLE rejected the company PO' : 'Waiting for PLE to verify the company PO',
+          icon: FiClock,
+        },
+        ...DELIVERY_STEPS.slice(1),
+      ]
+    : DELIVERY_STEPS;
+  const activeSteps = isShowingReturn ? RETURN_STEPS : deliverySteps;
   const activeIndex = isShowingReturn ? returnIndex : deliveryIndex;
 
   // Helper to extract timestamp from order field or statusHistory

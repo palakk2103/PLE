@@ -1,6 +1,7 @@
 import Joi from 'joi';
 
 export const placeOrderSchema = Joi.object({
+    companyPoId: Joi.string().hex().length(24).optional().allow(null, ''),
     items: Joi.array().items(
         Joi.object({
             productId: Joi.string().required(),

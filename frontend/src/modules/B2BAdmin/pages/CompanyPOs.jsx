@@ -6,13 +6,21 @@ import {
   getCompanyPOStats,
   getCompanyPO,
   createCompanyPO,
+  updateCompanyPO,
   activateCompanyPO,
   revokeCompanyPO,
   closeCompanyPO,
   uploadCompanyPODocument,
+  getCompanyPODocumentLink,
+  getPoSettings,
+  updatePoSettings,
   getPOSignatories,
   getEmployees,
 } from '../services/b2bAdminService';
+import PoRequiredSetting from '../components/purchases/PoRequiredSetting';
+import PoLineUsage from '../components/purchases/PoLineUsage';
+import PoItemsEditor, { cleanPoItems } from '../components/purchases/PoItemsEditor';
+import { openPrivateDocument } from '../utils/openPrivateDocument';
 import { money, fmtDate, humanize, StatusPill, StatCard, Pager, EmptyRow, inputCls } from '../components/purchases/purchaseUi';
 import CompanyLogo from '../components/CompanyLogo';
 
@@ -30,8 +38,24 @@ const REVIEW_TONE = { accepted: 'green', rejected: 'red', pending_verification: 
 
 const emptyForm = () => ({
   poNumber: '', title: '', poType: 'standard', department: '', issueDate: new Date().toISOString().slice(0, 10), expiryDate: '',
-  originalValue: '', usagePolicy: 'multi_use', signatoryId: '', paymentTerms: '', scopeNotes: '',
+  originalValue: '', usagePolicy: 'multi_use', signatoryId: '', paymentTerms: '', scopeNotes: '', items: [], allowDuplicate: false, duplicateReason: '',
   allocMode: 'company', allocDepartments: '', allocUserIds: [],
+});
+
+const idOf = (v) => (v && typeof v === 'object' ? String(v._id || v.id || '') : String(v || ''));
+const dateInput = (d) => (d ? new Date(d).toISOString().slice(0, 10) : '');
+
+/** The add/edit form, filled from a saved PO. */
+const formFromPo = (po) => ({
+  ...emptyForm(),
+  poNumber: po.poNumber || '', title: po.title || '', poType: po.poType || 'standard', department: po.department || '',
+  issueDate: dateInput(po.issueDate), expiryDate: dateInput(po.expiryDate),
+  originalValue: po.originalValue ?? '', usagePolicy: po.usagePolicy || 'multi_use', signatoryId: idOf(po.signatoryId),
+  paymentTerms: po.paymentTerms || '', scopeNotes: po.purchaseScope?.notes || '',
+  items: (po.items || []).map((i) => ({ description: i.description || '', sku: i.sku || '', quantity: i.quantity ?? '', unitPrice: i.unitPrice ?? '' })),
+  allocMode: po.allocation?.mode || 'company',
+  allocDepartments: (po.allocation?.departments || []).join(', '),
+  allocUserIds: (po.allocation?.userIds || []).map(idOf),
 });
 
 const Field = ({ label, hint, children }) => (
@@ -75,7 +99,16 @@ const CompanyPOs = () => {
   const [form, setForm] = useState(emptyForm());
   const [busy, setBusy] = useState(false);
   const [detail, setDetail] = useState(null);
+  // When set, the form edits this saved PO instead of registering a new one.
+  const [editing, setEditing] = useState(null);
   const docRef = useRef(null);
+  const isEdit = Boolean(editing);
+  // Once a PO is live, only these fields may change (the server enforces the same list).
+  const lockedField = isEdit && editing.storedLifecycleStatus !== 'draft';
+
+  const openAdd = () => { setEditing(null); setForm(emptyForm()); setShowAdd(true); };
+  const closeForm = () => { setShowAdd(false); setEditing(null); setForm(emptyForm()); };
+  const openEdit = (po) => { setEditing(po); setForm(formFromPo(po)); setDetail(null); setShowAdd(true); };
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -121,6 +154,9 @@ const CompanyPOs = () => {
       issueDate: form.issueDate, expiryDate: form.expiryDate || null, originalValue: Number(form.originalValue),
       usagePolicy: form.usagePolicy, signatoryId: form.signatoryId || null, paymentTerms: form.paymentTerms,
       purchaseScope: { notes: form.scopeNotes },
+      items: cleanPoItems(form.items),
+      allowDuplicate: form.allowDuplicate || undefined,
+      duplicateReason: form.allowDuplicate ? form.duplicateReason : undefined,
       allocation: {
         mode: form.allocMode,
         departments: form.allocDepartments.split(',').map((x) => x.trim()).filter(Boolean),
@@ -128,10 +164,23 @@ const CompanyPOs = () => {
       },
     };
     try {
+      if (isEdit) {
+        // Send only what the server lets this PO change; it rejects anything else.
+        const live = ['title', 'department', 'paymentTerms', 'purchaseScope', 'allocation'];
+        const draftOnly = ['poNumber', 'poType', 'issueDate', 'expiryDate', 'originalValue', 'usagePolicy', 'signatoryId', 'items'];
+        const keys = lockedField ? live : [...live, ...draftOnly];
+        const update = Object.fromEntries(keys.map((k) => [k, payload[k]]));
+        await updateCompanyPO(editing.id, update);
+        toast.success('PO updated');
+        const id = editing.id;
+        closeForm();
+        load();
+        openDetail(id);
+        return;
+      }
       const r = await createCompanyPO(payload);
       toast.success('PO saved as draft. Upload the document, then activate it.');
-      setShowAdd(false);
-      setForm(emptyForm());
+      closeForm();
       setPage(1);
       load();
       if (r?.data?.id) openDetail(r.data.id);
@@ -166,12 +215,14 @@ const CompanyPOs = () => {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="text-xl font-bold text-gray-900 flex items-center gap-2"><CompanyLogo size={32} rounded="rounded-lg" /> Company Purchase Orders</h1>
-          <p className="text-sm text-gray-500">Register your POs once, track their balance, and let employees use them at checkout.</p>
+          <p className="text-sm text-gray-500">Register your POs once and track their balance. Allowed employees can choose an active PO at checkout; PLE verifies each such order.</p>
         </div>
-        <button onClick={() => setShowAdd(true)} className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-[#D71920] text-white text-sm font-semibold hover:bg-[#B51218]">
+        <button onClick={openAdd} className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-[#D71920] text-white text-sm font-semibold hover:bg-[#B51218]">
           <FiPlus /> Register PO
         </button>
       </div>
+
+      <PoRequiredSetting load={getPoSettings} save={updatePoSettings} />
 
       {stats && (
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
@@ -238,31 +289,36 @@ const CompanyPOs = () => {
       </div>
 
       {showAdd && (
-        <div className="fixed inset-0 z-[20000] bg-black/50 flex items-center justify-center p-4" onClick={() => setShowAdd(false)}>
+        <div className="fixed inset-0 z-[20000] bg-black/50 flex items-center justify-center p-4" onClick={closeForm}>
           <form onSubmit={submitAdd} onClick={(e) => e.stopPropagation()} className="bg-white rounded-2xl w-full max-w-3xl max-h-[90vh] overflow-y-auto p-6 space-y-4">
             <div className="flex items-center justify-between">
-              <h2 className="text-lg font-bold">Register a Purchase Order</h2>
-              <button type="button" onClick={() => setShowAdd(false)} className="p-1 text-gray-500 hover:text-gray-900"><FiX /></button>
+              <h2 className="text-lg font-bold">{isEdit ? `Edit ${editing.poNumber}` : 'Register a Purchase Order'}</h2>
+              <button type="button" onClick={closeForm} className="p-1 text-gray-500 hover:text-gray-900"><FiX /></button>
             </div>
+            {lockedField && (
+              <p className="text-xs text-amber-700 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2">
+                This PO is live, so only the title, department, payment terms, scope and who can use it can be changed. Register an amended PO to change anything else.
+              </p>
+            )}
             <div className="grid sm:grid-cols-2 gap-4">
-              <Field label="PO number *" hint="Must be unique in your company"><input required className={`${inputCls} w-full`} value={form.poNumber} onChange={(e) => setForm({ ...form, poNumber: e.target.value })} /></Field>
+              <Field label="PO number *" hint="Must be unique in your company"><input required className={`${inputCls} w-full`} disabled={lockedField} value={form.poNumber} onChange={(e) => setForm({ ...form, poNumber: e.target.value })} /></Field>
               <Field label="Title *"><input required className={`${inputCls} w-full`} placeholder="Laptop refresh – Q4" value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} /></Field>
               <Field label="PO type *">
-                <select className={`${inputCls} w-full`} value={form.poType} onChange={(e) => setForm({ ...form, poType: e.target.value })}>
+                <select className={`${inputCls} w-full`} disabled={lockedField} value={form.poType} onChange={(e) => setForm({ ...form, poType: e.target.value })}>
                   {PO_TYPES.map((t) => <option key={t} value={t}>{humanize(t)}</option>)}
                 </select>
               </Field>
               <Field label="Usage policy *">
-                <select className={`${inputCls} w-full`} value={form.usagePolicy} onChange={(e) => setForm({ ...form, usagePolicy: e.target.value })}>
+                <select className={`${inputCls} w-full`} disabled={lockedField} value={form.usagePolicy} onChange={(e) => setForm({ ...form, usagePolicy: e.target.value })}>
                   {USAGE_POLICIES.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
                 </select>
               </Field>
-              <Field label="Original authorized value (₹) *"><input required type="number" min="1" step="0.01" className={`${inputCls} w-full`} value={form.originalValue} onChange={(e) => setForm({ ...form, originalValue: e.target.value })} /></Field>
+              <Field label="Original authorized value (₹) *"><input required type="number" min="1" step="0.01" className={`${inputCls} w-full`} disabled={lockedField} value={form.originalValue} onChange={(e) => setForm({ ...form, originalValue: e.target.value })} /></Field>
               <Field label="Department / cost centre"><input className={`${inputCls} w-full`} value={form.department} onChange={(e) => setForm({ ...form, department: e.target.value })} /></Field>
-              <Field label="Issue date *"><input required type="date" max={new Date().toISOString().slice(0, 10)} className={`${inputCls} w-full`} value={form.issueDate} onChange={(e) => setForm({ ...form, issueDate: e.target.value })} /></Field>
-              <Field label="Expiry date" hint="Leave empty if the PO has no end date"><input type="date" className={`${inputCls} w-full`} value={form.expiryDate} onChange={(e) => setForm({ ...form, expiryDate: e.target.value })} /></Field>
+              <Field label="Issue date *"><input required type="date" max={new Date().toISOString().slice(0, 10)} className={`${inputCls} w-full`} disabled={lockedField} value={form.issueDate} onChange={(e) => setForm({ ...form, issueDate: e.target.value })} /></Field>
+              <Field label="Expiry date" hint="Leave empty if the PO has no end date"><input type="date" className={`${inputCls} w-full`} disabled={lockedField} value={form.expiryDate} onChange={(e) => setForm({ ...form, expiryDate: e.target.value })} /></Field>
               <Field label="Authorized signatory" hint="Must be verified and within limit before the PO can be activated">
-                <select className={`${inputCls} w-full`} value={form.signatoryId} onChange={(e) => setForm({ ...form, signatoryId: e.target.value })}>
+                <select className={`${inputCls} w-full`} disabled={lockedField} value={form.signatoryId} onChange={(e) => setForm({ ...form, signatoryId: e.target.value })}>
                   <option value="">Select later</option>
                   {signatories.filter((s) => !['revoked'].includes(s.verificationStatus)).map((s) => <option key={s.id} value={s.id}>{s.fullName} ({humanize(s.effectiveStatus)})</option>)}
                 </select>
@@ -270,6 +326,20 @@ const CompanyPOs = () => {
               <Field label="Payment terms" hint="As stated on the PO. This is not a credit facility from PLE"><input className={`${inputCls} w-full`} placeholder="NET 30" value={form.paymentTerms} onChange={(e) => setForm({ ...form, paymentTerms: e.target.value })} /></Field>
             </div>
             <Field label="Purchase scope / restrictions"><textarea rows={2} className={`${inputCls} w-full`} value={form.scopeNotes} onChange={(e) => setForm({ ...form, scopeNotes: e.target.value })} /></Field>
+            {lockedField ? (
+              <p className="text-xs text-gray-500">Line items cannot be changed on a live PO.</p>
+            ) : (
+              <PoItemsEditor items={form.items} onChange={(items) => setForm({ ...form, items })} />
+            )}
+            {!isEdit && <div className="space-y-2 border border-amber-200 bg-amber-50/50 rounded-lg p-3">
+              <label className="flex items-center gap-2 text-xs font-semibold text-gray-700">
+                <input type="checkbox" checked={form.allowDuplicate} onChange={(e) => setForm({ ...form, allowDuplicate: e.target.checked })} />
+                This PO number is already registered and must be registered again (exception)
+              </label>
+              {form.allowDuplicate && (
+                <input aria-label="Reason for duplicate PO number" placeholder="Reason (at least 10 characters). It is kept in the audit history." maxLength={300} className={`${inputCls} w-full`} value={form.duplicateReason} onChange={(e) => setForm({ ...form, duplicateReason: e.target.value })} />
+              )}
+            </div>}
             <div className="grid sm:grid-cols-2 gap-4">
               <Field label="Who can use this PO">
                 <select className={`${inputCls} w-full`} value={form.allocMode} onChange={(e) => setForm({ ...form, allocMode: e.target.value })}>
@@ -291,8 +361,8 @@ const CompanyPOs = () => {
               )}
             </div>
             <div className="flex justify-end gap-2 pt-2">
-              <button type="button" onClick={() => setShowAdd(false)} className="px-4 py-2 rounded-lg border border-gray-200 text-sm">Cancel</button>
-              <button disabled={busy} className="px-4 py-2 rounded-lg bg-[#D71920] text-white text-sm font-semibold disabled:opacity-50">{busy ? 'Saving…' : 'Save as draft'}</button>
+              <button type="button" onClick={closeForm} className="px-4 py-2 rounded-lg border border-gray-200 text-sm">Cancel</button>
+              <button disabled={busy} className="px-4 py-2 rounded-lg bg-[#D71920] text-white text-sm font-semibold disabled:opacity-50">{busy ? 'Saving…' : isEdit ? 'Save changes' : 'Save as draft'}</button>
             </div>
           </form>
         </div>
@@ -330,6 +400,28 @@ const CompanyPOs = () => {
               <div><dt className="text-xs text-gray-500">Payment terms</dt><dd>{detail.paymentTerms || '—'}</dd></div>
             </dl>
 
+            <PoLineUsage rows={detail.lineUsage} />
+
+            <div data-testid="po-linked-orders">
+              <h3 className="text-sm font-bold mb-2">Linked orders</h3>
+              {detail.linkedOrders?.length ? (
+                <ul className="space-y-1.5">
+                  {detail.linkedOrders.map((o) => (
+                    <li key={o.id} className="text-xs border border-gray-100 rounded-lg px-3 py-2">
+                      <div className="flex justify-between gap-2">
+                        <span className="font-semibold truncate">{o.orderId}</span>
+                        <span className="font-semibold whitespace-nowrap">{money(o.total)}</span>
+                      </div>
+                      <p className="text-gray-500">
+                        {o.buyerName || 'Buyer'} · {fmtDate(o.createdAt)} · Order: {humanize(o.status)} · PLE: {humanize(o.reviewStatus)}
+                      </p>
+                      <p className="text-gray-500">Reserved {money(o.reservedAmount)} · Used {money(o.consumedAmount)}</p>
+                    </li>
+                  ))}
+                </ul>
+              ) : <p className="text-xs text-gray-500">No order has used this PO yet.</p>}
+            </div>
+
             <div>
               <div className="flex items-center justify-between mb-2">
                 <h3 className="text-sm font-bold">Documents</h3>
@@ -341,7 +433,7 @@ const CompanyPOs = () => {
                 <ul className="space-y-1.5">
                   {[...detail.documents].reverse().map((d) => (
                     <li key={d.version} className="flex items-center justify-between text-xs border border-gray-100 rounded-lg px-3 py-2">
-                      <a href={d.url} target="_blank" rel="noreferrer" className="text-[#D71920] underline truncate">v{d.version} · {d.fileName || 'document'}</a>
+                      <button type="button" onClick={() => openPrivateDocument(() => getCompanyPODocumentLink(detail.id, d.version))} className="text-[#D71920] underline truncate">v{d.version} · {d.fileName || 'document'}</button>
                       <span className="text-gray-400 ml-2 whitespace-nowrap">{fmtDate(d.uploadedAt)}</span>
                     </li>
                   ))}
@@ -350,6 +442,9 @@ const CompanyPOs = () => {
             </div>
 
             <div className="flex flex-wrap gap-2">
+              {!['revoked', 'closed'].includes(detail.storedLifecycleStatus) && (
+                <button onClick={() => openEdit(detail)} className="px-4 py-2 rounded-lg border border-gray-200 text-sm font-semibold hover:bg-gray-50">Edit</button>
+              )}
               {['draft', 'pending_company_approval', 'awaiting_signature'].includes(detail.storedLifecycleStatus) && (
                 <button onClick={() => act(() => activateCompanyPO(detail.id), 'PO is now active')} className="px-4 py-2 rounded-lg bg-green-600 text-white text-sm font-semibold hover:bg-green-700">Activate</button>
               )}

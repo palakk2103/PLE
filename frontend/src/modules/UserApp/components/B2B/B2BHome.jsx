@@ -116,7 +116,7 @@ const B2BHome = ({
 
   const displayRole =
     isB2BAdmin
-      ? "Super Admin"
+      ? "Company Admin"
       : isB2BEmployee
       ? (user?.designation || "B2B Member")
       : user?.role === "customer"

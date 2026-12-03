@@ -63,6 +63,13 @@ const SearchBar = ({ variant = 'default' }) => {
 
   // Check if we're in the mobile app section
   const isMobileApp = location.pathname.startsWith('/app');
+
+  // On the results page, show the search the buyer ran so they can see and refine it.
+  useEffect(() => {
+    if (location.pathname.endsWith('/search')) {
+      setSearchQuery(new URLSearchParams(location.search).get('q') || '');
+    }
+  }, [location.pathname, location.search]);
   const searchRef = useRef(null);
   const suggestionsRef = useRef(null);
   const inputRef = useRef(null);

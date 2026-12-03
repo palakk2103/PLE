@@ -3,7 +3,7 @@ import { motion } from "framer-motion";
 import { FiShoppingBag, FiHeart, FiTrash2 } from "react-icons/fi";
 import { useCartStore, useUIStore } from "../../../../shared/store/useStore";
 import { useWishlistStore } from "../../../../shared/store/wishlistStore";
-import { formatPrice } from "../../../../shared/utils/helpers";
+import { formatPrice, unitLabel } from "../../../../shared/utils/helpers";
 import toast from "react-hot-toast";
 import LazyImage from '../../../../shared/components/LazyImage';
 import VendorBadge from "../../../Vendor/components/VendorBadge";
@@ -113,7 +113,7 @@ const ProductListItem = ({ product, index, isFlashSale = false }) => {
               }}
             />
           </div>
-          {product.originalPrice && (
+          {Number(product.originalPrice) > Number(product.price) && (
             <div className="absolute top-1 left-1 bg-red-500 dark:bg-[#7B0A0A] text-white text-[9px] font-bold px-1.5 py-0.5 rounded-lg shadow-sm">
               {Math.round(((product.originalPrice - product.price) / product.originalPrice) * 100)}% OFF
             </div>
@@ -148,7 +148,7 @@ const ProductListItem = ({ product, index, isFlashSale = false }) => {
                 <span className="text-[9px] text-gray-400 font-medium ml-1">({product.reviewCount || 0})</span>
               </div>
             )}
-            <span className="text-[10px] md:text-xs text-gray-500 border-l border-gray-200 pl-2">{product.unit}</span>
+            <span className="text-[10px] md:text-xs text-gray-500 border-l border-gray-200 pl-2">{unitLabel(product.unit)}</span>
           </div>
 
           {/* Vendor */}
@@ -176,7 +176,7 @@ const ProductListItem = ({ product, index, isFlashSale = false }) => {
               <span className="text-base md:text-xl font-black text-gray-900 leading-none">
                 {formatPrice(product.price)}
               </span>
-              {product.originalPrice && (
+              {Number(product.originalPrice) > Number(product.price) && (
                 <span className="text-[10px] md:text-xs text-gray-400 line-through font-medium mt-0.5">
                   {formatPrice(product.originalPrice)}
                 </span>

@@ -17,8 +17,6 @@ import { formatPrice } from '../../../shared/utils/helpers';
 import toast from 'react-hot-toast';
 import { useDeliveryAuthStore } from '../store/deliveryStore';
 
-import { initialDeliveryOrders } from '../../../shared/data/deliveryMockData';
-
 const DeliveryOrderDetail = () => {
   const { id } = useParams();
   const navigate = useNavigate();
@@ -41,15 +39,8 @@ const DeliveryOrderDetail = () => {
         throw new Error("Empty response");
       }
     } catch {
-      // Graceful fallback to rich mock logistics data
-      const fallback = initialDeliveryOrders.find(o => String(o.id) === String(id));
-      if (fallback) {
-        setLoadFailed(false);
-        setOrder(fallback);
-      } else {
-        setLoadFailed(true);
-        setOrder(null);
-      }
+      setLoadFailed(true);
+      setOrder(null);
     }
   };
 

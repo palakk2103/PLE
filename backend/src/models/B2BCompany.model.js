@@ -183,6 +183,8 @@ const b2bCompanySchema = new mongoose.Schema(
             size: { type: Number },
             uploadedAt: { type: Date }
         },
+        // When on, every purchase by this company's users must be placed against a company PO.
+        poRequired: { type: Boolean, default: false },
         settings: {
             type: mongoose.Schema.Types.Mixed,
             default: {}

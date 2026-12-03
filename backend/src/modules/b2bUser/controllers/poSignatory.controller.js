@@ -5,7 +5,7 @@ import ApiError from '../../../utils/ApiError.js';
 import POSignatory from '../../../models/POSignatory.model.js';
 import CompanyPO from '../../../models/CompanyPO.model.js';
 import { PO_TYPES } from '../../../models/CompanyPO.model.js';
-import { uploadLocalFileToCloudinaryAndCleanupWithType, cleanupLocalFiles } from '../../../services/upload.service.js';
+import { uploadPrivateDocumentAndCleanup, privateDocumentLink, cleanupLocalFiles } from '../../../services/upload.service.js';
 import { getCompanyId } from './employee.controller.js';
 import { cleanText, parseDate, parseMoney, pushHistory, sha256OfFile } from '../../../services/companyPO.service.js';
 
@@ -15,6 +15,10 @@ const ADMIN_SETTABLE_STATUSES = ['unverified', 'pending_verification', 'verified
 
 const toView = (s) => {
     const o = s.toObject();
+    if (o.evidenceDocument) {
+        const { url, publicId, resourceType, format, deliveryType, ...meta } = o.evidenceDocument;
+        o.evidenceDocument = { ...meta, hasFile: !!url };
+    }
     return { ...o, id: String(o._id), effectiveStatus: s.effectiveStatus() };
 };
 
@@ -139,9 +143,9 @@ export const uploadEvidence = asyncHandler(async (req, res) => {
     try {
         ({ signatory } = await findOwn(req));
         const sha256 = await sha256OfFile(req.file.path);
-        const uploaded = await uploadLocalFileToCloudinaryAndCleanupWithType(req.file.path, 'b2b/po/signatory-evidence', 'auto');
+        const uploaded = await uploadPrivateDocumentAndCleanup(req.file.path, 'b2b/po/signatory-evidence');
         signatory.evidenceDocument = {
-            url: uploaded.url,
+            ...uploaded,
             fileName: req.file.originalname,
             mimeType: req.file.mimetype,
             size: req.file.size,
@@ -158,6 +162,12 @@ export const uploadEvidence = asyncHandler(async (req, res) => {
         await cleanupLocalFiles([req.file?.path]).catch(() => null);
         throw err;
     }
+});
+
+export const getEvidenceLink = asyncHandler(async (req, res) => {
+    const { signatory } = await findOwn(req);
+    if (!signatory.evidenceDocument?.url) throw new ApiError(404, 'No evidence document uploaded.');
+    res.status(200).json(new ApiResponse(200, privateDocumentLink(signatory.evidenceDocument), 'Document link created.'));
 });
 
 /**

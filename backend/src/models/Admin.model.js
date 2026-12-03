@@ -8,6 +8,8 @@ const adminSchema = new mongoose.Schema(
         password: { type: String, required: true, select: false },
         role: { type: String, enum: ['admin', 'superadmin', 'account_team'], default: 'admin' },
         avatar: { type: String },
+        // Lets an account team member review company POs (admins and super admins always can).
+        poReviewer: { type: Boolean, default: false },
         isActive: { type: Boolean, default: true },
         // Organizational Identity fields
         identityId: { type: String, unique: true, sparse: true, trim: true, uppercase: true },

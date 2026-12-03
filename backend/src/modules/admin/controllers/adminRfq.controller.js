@@ -9,6 +9,7 @@ import Vendor from '../../../models/Vendor.model.js';
 import { createNotification } from '../../../services/notification.service.js';
 import { rfqForViewer } from '../../../utils/rfqVisibility.js';
 import { assertTextLength, sanitizeAttachments } from '../../../utils/chatLimits.js';
+import { OWNER_QUOTABLE_STATUSES, sendOwnerQuoteForApproval, notifyCompanyOfOwnerQuote } from '../../../services/rfqRouting.service.js';
 
 // GET /api/admin/rfq
 export const getAdminRFQs = asyncHandler(async (req, res) => {
@@ -18,6 +19,7 @@ export const getAdminRFQs = asyncHandler(async (req, res) => {
         .populate('companyId', 'companyName businessEmail')
         .populate('buyerId', 'name email phone companyName businessAddress gstNumber')
         .populate('assignedVendorIds', 'storeName name email phone')
+        .populate('sellerId', 'storeName name email phone')
         .sort({ createdAt: -1 });
 
     res.status(200).json(new ApiResponse(200, rfqs.map((r) => rfqForViewer(r, 'admin')), 'All RFQs fetched successfully.'));
@@ -143,6 +145,74 @@ export const updateRFQStatus = asyncHandler(async (req, res) => {
     res.status(200).json(new ApiResponse(200, rfq, `RFQ status updated to ${status} successfully.`));
 });
 
+// POST /api/admin/rfq/:id/quote
+// PLE's own quotation, only for an RFQ on a PLE-owned product.
+export const sendAdminQuote = asyncHandler(async (req, res) => {
+    const { unitPrice, totalPrice, deliveryTime, warranty, taxDetails, additionalNotes, paymentTerms, shippingTerms } = req.body;
+    if ([paymentTerms, shippingTerms].some((t) => String(t || '').trim().length > 200)) {
+        throw new ApiError(400, 'Payment and shipping terms can be at most 200 characters.');
+    }
+    if (!unitPrice || !totalPrice || !String(deliveryTime || '').trim()) {
+        throw new ApiError(400, 'Unit price, total price, and delivery time are required.');
+    }
+    if (!(Number(unitPrice) > 0) || !(Number(totalPrice) > 0) || !Number.isFinite(Number(unitPrice)) || !Number.isFinite(Number(totalPrice))) {
+        throw new ApiError(400, 'Unit price and total price must be positive numbers.');
+    }
+
+    const rfq = await RFQ.findOne({ _id: req.params.id, rfqType: { $ne: 'consumer' } });
+    if (!rfq) {
+        throw new ApiError(404, 'RFQ not found.');
+    }
+    if (rfq.targetType !== 'admin') {
+        throw new ApiError(403, 'You can only quote on an RFQ for a PLE product.');
+    }
+    if (!OWNER_QUOTABLE_STATUSES.includes(rfq.status)) {
+        throw new ApiError(409, `A quotation cannot be sent while the RFQ is ${rfq.status}.`);
+    }
+
+    const minimumTotal = Math.round(Number(unitPrice) * Number(rfq.quantity || 0) * 100) / 100;
+    if (Number(totalPrice) + 0.01 < minimumTotal) {
+        throw new ApiError(400, `Total price cannot be less than unit price x quantity (₹${minimumTotal.toLocaleString('en-IN')} for ${rfq.quantity} units).`);
+    }
+
+    const quoteData = {
+        isPlatform: true,
+        quotedByAdminId: req.user.id,
+        vendorName: 'PLE (Admin)',
+        unitPrice: Number(unitPrice),
+        totalPrice: Number(totalPrice),
+        deliveryTime: String(deliveryTime).trim(),
+        warranty,
+        taxDetails,
+        paymentTerms,
+        shippingTerms,
+        additionalNotes,
+        status: 'Selected'
+    };
+    const existingIndex = rfq.quotations.findIndex(q => q.isPlatform);
+    if (existingIndex > -1) {
+        rfq.quotations[existingIndex] = quoteData;
+    } else {
+        rfq.quotations.push(quoteData);
+    }
+
+    sendOwnerQuoteForApproval(rfq);
+    rfq.approvalHistory.push({
+        status: rfq.status,
+        action: existingIndex > -1 ? 'PLE Quotation Updated' : 'PLE Quotation Submitted',
+        updatedBy: req.user.id,
+        updaterType: 'SuperAdmin',
+        notes: `PLE quoted Rs. ${quoteData.totalPrice} (unit rate: Rs. ${quoteData.unitPrice}).`
+    });
+
+    await rfq.save();
+
+    getIO().to(`rfq_${rfq._id}`).emit('status_update', { rfqId: rfq._id, status: rfq.status });
+    await notifyCompanyOfOwnerQuote(rfq, quoteData.vendorName);
+
+    res.status(200).json(new ApiResponse(200, rfq, 'Quotation sent for B2B Admin approval.'));
+});
+
 // POST /api/admin/rfq/:id/assign-vendors
 export const assignVendors = asyncHandler(async (req, res) => {
     const { vendorIds } = req.body;
@@ -155,6 +225,9 @@ export const assignVendors = asyncHandler(async (req, res) => {
         throw new ApiError(404, 'RFQ not found.');
     }
 
+    if (rfq.targetType) {
+        throw new ApiError(400, 'This RFQ is for a catalogue product, so it goes only to the product owner. Vendors can be invited for custom items only.');
+    }
     if (['Completed', 'Purchase Order Generated', 'Rejected'].includes(rfq.status)) {
         throw new ApiError(400, `Vendors cannot be assigned to an RFQ that is ${rfq.status}.`);
     }

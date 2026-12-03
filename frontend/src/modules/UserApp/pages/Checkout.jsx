@@ -1,3 +1,4 @@
+import CompanyPoSelector from "../components/Checkout/CompanyPoSelector";
 import { useState, useEffect, useMemo, useRef } from "react";
 import { createPortal } from "react-dom";
 import { useNavigate, useLocation } from "react-router-dom";
@@ -91,6 +92,7 @@ const MobileCheckout = () => {
   const [appliedPoints, setAppliedPoints] = useState(0);
   
   const { isBusiness } = useBusinessBuyer();
+  const [companyPoId, setCompanyPoId] = useState("");
   const { balance: walletBalance, fetchWallet } = useWalletStore();
   const [useWallet, setUseWallet] = useState(false);
 
@@ -771,7 +773,7 @@ const MobileCheckout = () => {
           couponCode: appliedCoupon ? (appliedCoupon.code || couponCode.trim().toUpperCase()) : null,
           shippingOption,
           loyaltyPointsToRedeem: appliedPoints > 0 ? appliedPoints : undefined,
-
+          companyPoId: companyPoId || undefined,
         });
 
         if (order.razorpayOrder) {
@@ -872,7 +874,7 @@ const MobileCheckout = () => {
         total: finalTotal,
         couponCode: appliedCoupon ? (appliedCoupon.code || couponCode.trim().toUpperCase()) : null,
         shippingOption,
-
+        companyPoId: companyPoId || undefined,
       });
 
       if (appliedPoints > 0) {
@@ -1231,6 +1233,15 @@ const MobileCheckout = () => {
                       <FiCreditCard className="text-brand-600" />
                       Payment Method
                     </h2>
+
+                      {isBusiness && ["b2bAdmin", "b2bEmployee"].includes(user?.role) && (
+                        <CompanyPoSelector
+                          amount={Math.round(finalTotal * 100) / 100}
+                          productIds={items.map((item) => String(item.id))}
+                          value={companyPoId}
+                          onChange={setCompanyPoId}
+                        />
+                      )}
 
                       {isBusiness && (
                         <div className="bg-blue-50 border border-blue-100 rounded-2xl p-5 mb-6 space-y-3">

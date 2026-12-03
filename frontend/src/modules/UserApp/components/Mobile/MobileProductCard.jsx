@@ -7,6 +7,7 @@ import { useWishlistStore } from "../../../../shared/store/wishlistStore";
 import {
   formatPrice,
   getPlaceholderImage,
+  unitLabel,
 } from "../../../../shared/utils/helpers";
 import toast from "react-hot-toast";
 import LazyImage from "../../../../shared/components/LazyImage";
@@ -230,7 +231,7 @@ const MobileProductCard = memo(({ product }) => {
               </button>
             </div>
 
-            <p className="text-xs text-gray-500 mb-2">{product?.unit}</p>
+            <p className="text-xs text-gray-500 mb-2">{unitLabel(product?.unit)}</p>
 
             {/* Vendor Badge */}
             {vendor && (

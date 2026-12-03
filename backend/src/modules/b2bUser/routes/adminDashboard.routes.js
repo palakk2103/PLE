@@ -1,3 +1,5 @@
+import { updatePoSettings } from '../controllers/checkoutPO.controller.js';
+import { setProcurementRole } from '../controllers/poRequest.controller.js';
 import * as walletRequest from '../controllers/walletRequest.controller.js';
 import express from 'express';
 import { getDashboardOverview } from '../controllers/dashboard.controller.js';
@@ -111,15 +113,19 @@ router.post('/rfq/:id/request-renegotiation', requireAdmin, rfqController.reques
 router.get('/po-signatories', requireAdmin, poSignatory.listSignatories);
 router.post('/po-signatories', requireAdmin, poSignatory.createSignatory);
 router.get('/po-signatories/:id', requireAdmin, poSignatory.getSignatory);
+router.get('/po-signatories/:id/evidence/link', requireAdmin, poSignatory.getEvidenceLink);
 router.put('/po-signatories/:id', requireAdmin, poSignatory.updateSignatory);
 router.post('/po-signatories/:id/evidence', requireAdmin, uploadDocumentSingle('file'), poSignatory.uploadEvidence);
 router.patch('/po-signatories/:id/verification', requireAdmin, poSignatory.setVerificationStatus);
 router.post('/po-signatories/:id/revoke', requireAdmin, poSignatory.revokeSignatory);
 
+router.put('/po-settings', requireAdmin, updatePoSettings);
+router.put('/employees/:id/procurement-role', requireAdmin, setProcurementRole);
 router.get('/company-pos', requireAdmin, companyPO.listCompanyPOs);
 router.get('/company-pos/stats', requireAdmin, companyPO.getCompanyPOStats);
 router.post('/company-pos', requireAdmin, companyPO.createCompanyPO);
 router.get('/company-pos/:id', requireAdmin, companyPO.getCompanyPO);
+router.get('/company-pos/:id/documents/:version/link', requireAdmin, companyPO.getPODocumentLink);
 router.put('/company-pos/:id', requireAdmin, companyPO.updateCompanyPO);
 router.post('/company-pos/:id/document', requireAdmin, uploadDocumentSingle('file'), companyPO.uploadPODocument);
 router.get('/company-pos/:id/readiness', requireAdmin, companyPO.checkCompanyPOReadiness);

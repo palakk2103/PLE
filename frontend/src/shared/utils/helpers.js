@@ -4,7 +4,22 @@
 export const formatPrice = (price, currency = "₹") => {
   const numPrice = Number(price ?? 0) || 0;
   // Money is shown to at most 2 decimals (avoids values like ₹6,189.333).
-  return `${currency}${numPrice.toLocaleString("en-IN", { maximumFractionDigits: 2 })}`;
+  // Whole rupees stay as ₹480; anything with paise always shows two digits (₹566.40, not ₹566.4).
+  const hasPaise = Math.round(numPrice * 100) % 100 !== 0;
+  return `${currency}${numPrice.toLocaleString("en-IN", {
+    minimumFractionDigits: hasPaise ? 2 : 0,
+    maximumFractionDigits: 2,
+  })}`;
+};
+
+/**
+ * Product unit for display ("Piece", "Pair", "Kg"). A missing or numeric unit
+ * (e.g. a vendor typed "1") shows as "Piece". plural=true gives "Pieces".
+ */
+export const unitLabel = (unit, plural = false) => {
+  const raw = String(unit ?? "").trim();
+  const name = !raw || /^[\d.,\s]+$/.test(raw) ? "Piece" : raw;
+  return plural && !/s$/i.test(name) ? `${name}s` : name;
 };
 
 /**

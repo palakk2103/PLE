@@ -406,7 +406,8 @@ export const settleCash = asyncHandler(async (req, res) => {
     }
 
     const baseFilter = {
-        deliveryBoyId: req.params.id,
+        // Must be an ObjectId: aggregate() does not cast a string, so it would match nothing.
+        deliveryBoyId: boy._id,
         status: 'delivered',
         paymentMethod: { $in: ['cod', 'cash'] },
         isCashSettled: { $ne: true },

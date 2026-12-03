@@ -35,6 +35,16 @@ export const pushHistory = (doc, action, req, { note, before, after } = {}) => {
     });
 };
 
+const PO_DOCUMENT_TYPES = { '.pdf': 'application/pdf', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.png': 'image/png' };
+
+/** A PO document is a signed PDF or scan (spec section 6): the extension and the file type must agree. */
+export const assertPoDocumentType = (file) => {
+    const extension = String(file?.originalname || '').toLowerCase().match(/\.[a-z0-9]+$/)?.[0];
+    if (!PO_DOCUMENT_TYPES[extension] || PO_DOCUMENT_TYPES[extension] !== file.mimetype) {
+        throw new ApiError(400, 'A PO document must be a PDF, JPG or PNG file.');
+    }
+};
+
 export const parseDate = (value, label) => {
     const d = new Date(value);
     if (Number.isNaN(d.getTime())) throw new ApiError(400, `${label} is not a valid date.`);

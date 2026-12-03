@@ -32,7 +32,7 @@ const productBaseSchema = {
     description: Joi.string().allow('').optional(),
     price: Joi.number().min(0),
     originalPrice: Joi.number().min(0).allow(null).optional(),
-    unit: Joi.string().trim().allow('').optional(),
+    unit: Joi.string().trim().pattern(/[A-Za-z]/).allow('').optional().messages({ 'string.pattern.base': 'Unit must be a word such as Piece, Pair, Box or Kg, not a number.' }),
     images: Joi.array().items(Joi.string().trim()).optional(),
     image: Joi.string().trim().allow('').optional(),
     categoryId: objectId,

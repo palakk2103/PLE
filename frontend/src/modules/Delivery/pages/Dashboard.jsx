@@ -6,7 +6,6 @@ import { useNavigate } from 'react-router-dom';
 import PageTransition from '../../../shared/components/PageTransition';
 import toast from 'react-hot-toast';
 import { formatPrice } from '../../../shared/utils/helpers';
-import { initialDeliveryOrders } from '../../../shared/data/deliveryMockData';
 
 const DeliveryDashboard = () => {
   const { deliveryBoy, updateStatus, fetchProfile, fetchDashboardSummary, isUpdatingStatus } = useDeliveryAuthStore();
@@ -21,9 +20,7 @@ const DeliveryDashboard = () => {
     totalOrders: 0,
     completedToday: 0,
     openOrders: 0,
-    earnings: 0,
-    slaTarget: "98.0%",
-    slaCurrent: "99.2%"
+    earnings: 0
   });
   
   const statCards = [
@@ -58,22 +55,6 @@ const DeliveryDashboard = () => {
       color: 'bg-purple-500',
       bgColor: 'bg-purple-50',
       textColor: 'text-purple-700',
-    },
-    {
-      icon: FiClock,
-      label: 'SLA Target Rate',
-      value: stats.slaTarget,
-      color: 'bg-indigo-500',
-      bgColor: 'bg-indigo-50',
-      textColor: 'text-indigo-700',
-    },
-    {
-      icon: FiCheckCircle,
-      label: "Current SLA On-Time",
-      value: stats.slaCurrent,
-      color: 'bg-emerald-500',
-      bgColor: 'bg-emerald-50',
-      textColor: 'text-emerald-700',
     }
   ];
 
@@ -83,27 +64,15 @@ const DeliveryDashboard = () => {
       setIsDashboardLoading(true);
       await fetchProfile();
       const summary = await fetchDashboardSummary();
-      setRecentOrders(summary.recentOrders && summary.recentOrders.length > 0 ? summary.recentOrders : initialDeliveryOrders);
+      setRecentOrders(summary.recentOrders);
       setStats({
-        totalOrders: Number(summary.totalOrders || initialDeliveryOrders.length),
-        completedToday: Number(summary.completedToday || 1),
-        openOrders: Number(summary.openOrders || initialDeliveryOrders.filter(o => o.status !== "completed").length),
-        earnings: Number(summary.earnings || 450),
-        slaTarget: "98.0%",
-        slaCurrent: "99.2%"
+        totalOrders: summary.totalOrders,
+        completedToday: summary.completedToday,
+        openOrders: summary.openOrders,
+        earnings: summary.earnings
       });
     } catch {
-      // Fallback to rich mock logistics data for premium design verification
-      setLoadFailed(false);
-      setRecentOrders(initialDeliveryOrders);
-      setStats({
-        totalOrders: initialDeliveryOrders.length,
-        completedToday: 1,
-        openOrders: initialDeliveryOrders.filter(o => o.status !== "completed").length,
-        earnings: 450,
-        slaTarget: "98.0%",
-        slaCurrent: "99.2%"
-      });
+      setLoadFailed(true);
     } finally {
       setIsDashboardLoading(false);
     }
@@ -262,7 +231,7 @@ const DeliveryDashboard = () => {
                 </div>
                 <p className={`${stat.textColor} text-xs font-medium mb-1`}>{stat.label}</p>
                 <p className={`${stat.textColor} text-xl font-bold`}>
-                  {isDashboardLoading ? <span className="inline-block h-6 w-16 rounded bg-white/60 animate-pulse" /> : stat.value}
+                  {isDashboardLoading ? <span className="inline-block h-6 w-16 rounded bg-white/60 animate-pulse" /> : loadFailed ? '-' : stat.value}
                 </p>
               </motion.div>
             );
@@ -364,7 +333,9 @@ const DeliveryDashboard = () => {
             {!isDashboardLoading && displayOrders.filter(order => activeTab === 'all' || order.delivery?.type === activeTab).length === 0 && (
               <div className="text-sm text-gray-500 py-8 text-center bg-gray-50 rounded-xl border border-dashed border-gray-200">
                 <FiPackage className="text-3xl mx-auto mb-2 text-gray-400" />
-                No assignments found in <span className="font-semibold text-gray-700">{activeTab}</span> queue.
+                {loadFailed
+                  ? 'Could not load your orders. Please tap Retry.'
+                  : <>No assignments found in <span className="font-semibold text-gray-700">{activeTab}</span> queue.</>}
               </div>
             )}
 
@@ -385,7 +356,7 @@ const DeliveryDashboard = () => {
                 slaBadge = <span className="bg-red-50 text-red-700 border border-red-200 px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider flex items-center gap-1"><FiAlertTriangle className="animate-pulse" /> Delayed SLA</span>;
               } else if (order.delivery?.priority) {
                 slaBadge = <span className="bg-amber-50 text-amber-700 border border-amber-200 px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider flex items-center gap-1">⏱️ Priority SLA</span>;
-              } else {
+              } else if (order.delivery?.slaStatus === 'on-time') {
                 slaBadge = <span className="bg-green-50 text-green-700 border border-green-200 px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider">✓ On Time SLA</span>;
               }
 

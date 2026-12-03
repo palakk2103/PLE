@@ -31,6 +31,12 @@ const deriveTopLevelOrderStatus = (vendorItems = [], fallback = 'pending') => {
     return String(fallback || 'pending').toLowerCase();
 };
 
+// A seller needs to know that an order is on hold, not the buyer's PO number or amounts.
+const forSeller = (order) => {
+    const o = typeof order?.toObject === 'function' ? order.toObject() : order;
+    return o?.companyPo ? { ...o, companyPo: { reviewStatus: o.companyPo.reviewStatus } } : o;
+};
+
 // GET /api/vendor/orders
 export const getVendorOrders = asyncHandler(async (req, res) => {
     const { status, page = 1, limit = 20 } = req.query;
@@ -52,7 +58,7 @@ export const getVendorOrders = asyncHandler(async (req, res) => {
         .skip(skip)
         .limit(numericLimit);
     const total = await Order.countDocuments(filter);
-    res.status(200).json(new ApiResponse(200, { orders, total, page: numericPage, pages: Math.ceil(total / numericLimit) }, 'Orders fetched.'));
+    res.status(200).json(new ApiResponse(200, { orders: orders.map(forSeller), total, page: numericPage, pages: Math.ceil(total / numericLimit) }, 'Orders fetched.'));
 });
 
 // GET /api/vendor/orders/:id
@@ -73,7 +79,7 @@ export const getVendorOrderById = asyncHandler(async (req, res) => {
     }).populate('userId', 'name email phone');
     if (!order) throw new ApiError(404, 'Order not found.');
 
-    res.status(200).json(new ApiResponse(200, order, 'Order fetched.'));
+    res.status(200).json(new ApiResponse(200, forSeller(order), 'Order fetched.'));
 });
 
 // PATCH /api/vendor/orders/:id/status
@@ -145,6 +151,9 @@ export const updateOrderStatus = asyncHandler(async (req, res) => {
             note: `Vendor updated status to ${status}`,
             notifyCustomer: true,
         });
+        // The transition returns early without saving when the order has been at this status before
+        // (e.g. back to 'pending' while another seller has not started). This seller's update must still be saved.
+        if (order.isModified()) await order.save();
     } else {
         await order.save();
     }
@@ -190,7 +199,7 @@ export const updateOrderStatus = asyncHandler(async (req, res) => {
         stage: status === 'processing' ? 'packed' : (status === 'shipped' ? 'picked_up' : status),
     }).catch(err => console.error('[VendorNotification] Progress email error:', err.message));
 
-    res.status(200).json(new ApiResponse(200, order, 'Order status updated.'));
+    res.status(200).json(new ApiResponse(200, forSeller(order), 'Order status updated.'));
 });
 
 // GET /api/vendor/earnings

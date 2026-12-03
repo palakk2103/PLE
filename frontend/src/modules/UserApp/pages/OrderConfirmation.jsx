@@ -1,3 +1,4 @@
+import CompanyPoOrderStatus from "../components/Checkout/CompanyPoOrderStatus";
 import { useEffect, useState } from 'react';
 import { useParams, useNavigate, Link } from 'react-router-dom';
 import { FiCheckCircle, FiTruck, FiEye, FiFileText, FiDownload } from 'react-icons/fi';
@@ -153,6 +154,8 @@ const MobileOrderConfirmation = () => {
                 </div>
               </motion.div>
             )}
+
+            <CompanyPoOrderStatus orderId={displayOrderId} />
 
             {/* Order Details */}
             <div className="glass-card rounded-2xl p-6 mb-4">

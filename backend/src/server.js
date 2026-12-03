@@ -49,6 +49,8 @@ const startServer = async () => {
     // Give back stock held by online orders that were never paid (every 5 minutes)
     const { startAbandonedPaymentService } = await import('./services/abandonedPayment.service.js');
     startAbandonedPaymentService();
+    const { startPoReservationAlertService } = await import('./services/poReservationAlert.service.js');
+    startPoReservationAlertService();
     
     const server = http.createServer(app);
     initSocket(server);

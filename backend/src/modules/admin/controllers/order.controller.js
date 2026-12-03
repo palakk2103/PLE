@@ -531,5 +531,13 @@ export const updatePurchaseOrderPayment = asyncHandler(async (req, res) => {
     );
     if (!po) throw new ApiError(404, 'Purchase Order not found.');
 
+    if (po.orderId) {
+        const order = await Order.findById(po.orderId);
+        if (order?.paymentMethod === 'bank') {
+            order.paymentStatus = paymentStatus === 'Paid' ? 'paid' : 'pending';
+            await order.save();
+        }
+    }
+
     res.status(200).json(new ApiResponse(200, po, 'Purchase Order payment status updated.'));
 });

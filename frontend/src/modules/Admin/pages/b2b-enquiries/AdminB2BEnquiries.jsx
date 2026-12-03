@@ -61,7 +61,12 @@ const mapDbRfqToAdminEnquiry = (rfq) => {
       let sellerIds = [];
       let vendors = [];
 
-      if (rfq.sellerId) {
+      if (rfq.targetType === "admin") {
+        // A PLE product: PLE itself is the seller.
+        sellerId = "ple-admin";
+        sellerName = "PLE (Admin)";
+        storeName = "PLE (Admin)";
+      } else if (rfq.sellerId) {
         sellerId = rfq.sellerId._id || rfq.sellerId;
         sellerName = rfq.sellerId.name || "Vendor Rep";
         storeName = rfq.sellerId.storeName || "Vendor Store";
@@ -153,11 +158,11 @@ const AdminB2BEnquiries = () => {
       if (res && res.data && res.data.length > 0) {
         setSelectedPo(res.data[0]);
       } else {
-        toast.error("Purchase Order details not found for this RFQ.");
+        toast.error("Order confirmation not found for this RFQ.");
       }
     } catch (err) {
       console.error(err);
-      toast.error(err?.response?.data?.message || "Failed to fetch Purchase Order details.");
+      toast.error(err?.response?.data?.message || "Failed to fetch the order confirmation.");
     } finally {
       setLoading(false);
     }
@@ -621,7 +626,7 @@ const AdminB2BEnquiries = () => {
                   { value: "Under Review", label: "Under Review" },
                   { value: "Vendor Negotiation", label: "Negotiations" },
                   { value: "Sent To Vendors", label: "Vendor RFQs" },
-                  { value: "Purchase Order Generated", label: "Purchase Orders" },
+                  { value: "Purchase Order Generated", label: "Order Placed" },
                   { value: "Rejected", label: "Rejected" }
                 ]}
                 className="w-full sm:w-auto min-w-[145px]"
@@ -1164,7 +1169,7 @@ const AdminB2BEnquiries = () => {
                   <div className="bg-amber-50/50 p-4 rounded-xl border border-amber-100 mt-2 text-amber-900">
                     <p className="font-bold uppercase text-[9px] tracking-wide">Purchase Agreement Terms</p>
                     <p className="mt-1 font-medium">
-                      {selectedPo.terms?.termsConditions || 'This Purchase Order represents a binding sourcing contract between the B2B Entity and the Vendor. Delivery timeline commitments, quality tolerances, and dispute resolution parameters default to terms agreed upon inside the RFQ selection sheet.'}
+                      {selectedPo.terms?.termsConditions || 'This Order Confirmation represents a binding sourcing contract between the B2B Entity and the Vendor. Delivery timeline commitments, quality tolerances, and dispute resolution parameters default to terms agreed upon inside the RFQ selection sheet.'}
                     </p>
                   </div>
                 </div>

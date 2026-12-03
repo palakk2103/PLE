@@ -20,11 +20,16 @@ import toast from "react-hot-toast";
 
 const B2BQuoteDetail = () => {
   const { id, quoteId } = useParams();
-  const { getEnquiryById, updateQuote, updateEnquiryStatus, enquiries } = useVendorB2BStore();
+  const { getEnquiryById, updateQuote, updateEnquiryStatus, enquiries, fetchEnquiries, isLoading } = useVendorB2BStore();
 
   const [enquiry, setEnquiry] = useState(null);
   const [quote, setQuote] = useState(null);
   const [loading, setLoading] = useState(true);
+
+  // On a refresh or a direct link the store is still empty, so load it.
+  useEffect(() => {
+    if (id && !getEnquiryById(id)) fetchEnquiries();
+  }, [id, getEnquiryById, fetchEnquiries]);
 
   useEffect(() => {
     if (!id || !quoteId) return;
@@ -63,7 +68,7 @@ const B2BQuoteDetail = () => {
     }
   };
 
-  if (loading) {
+  if (loading || (isLoading && !quote)) {
     return (
       <div className="p-6 text-center">
         <p className="text-gray-500">Loading quotation details...</p>
@@ -87,7 +92,7 @@ const B2BQuoteDetail = () => {
 
   const getQuoteStatusVariant = (status) => {
     const map = {
-      submitted: "warning",
+      pending: "warning",
       accepted: "success",
       rejected: "error",
     };
@@ -114,8 +119,8 @@ const B2BQuoteDetail = () => {
               <h1 className="text-2xl font-bold text-gray-800">
                 Quotation #{quote.id}
               </h1>
-              <Badge variant={getQuoteStatusVariant(quote.status)}>
-                {quote.status.toUpperCase()}
+              <Badge variant={getQuoteStatusVariant(quote.outcome)}>
+                {quote.statusLabel}
               </Badge>
             </div>
             <p className="text-sm text-gray-500 flex items-center gap-1.5 mt-0.5">
@@ -270,33 +275,29 @@ const B2BQuoteDetail = () => {
           )}
 
           {/* Status Feedback */}
-          {quote.status !== "submitted" && (
+          {quote.outcome !== "pending" && (
             <div className="bg-white rounded-xl shadow-sm border border-gray-200 p-5 space-y-3">
               <h3 className="font-semibold text-gray-800 text-sm uppercase tracking-wider text-center border-b border-gray-100 pb-2">
                 Buyer Feedback
               </h3>
-              {quote.status === "accepted" ? (
+              {quote.outcome === "accepted" ? (
                 <div className="text-center space-y-2 py-3">
                   <FiCheckCircle className="mx-auto text-4xl text-green-500" />
                   <p className="text-sm font-bold text-gray-800">Quotation Approved!</p>
-                  <p className="text-xs text-gray-500">
-                    Accepted on: {quote.acceptedAt ? new Date(quote.acceptedAt).toLocaleString() : new Date().toLocaleDateString()}
-                  </p>
                   <div className="bg-green-50 p-2.5 rounded-lg border border-green-100 text-xs text-green-800 leading-normal">
-                    System has automatically initiated B2B invoice generation and warehouse packing processes.
+                    The buyer approved this quotation and the order has been placed.
                   </div>
                 </div>
               ) : (
                 <div className="text-center space-y-2 py-3">
                   <FiXCircle className="mx-auto text-4xl text-red-500" />
                   <p className="text-sm font-bold text-gray-800">Quotation Rejected</p>
-                  <p className="text-xs text-gray-500">
-                    Date: {quote.rejectedAt ? new Date(quote.rejectedAt).toLocaleString() : new Date().toLocaleDateString()}
-                  </p>
-                  <div className="bg-red-50 p-2.5 rounded-lg border border-red-100 text-xs text-red-800 leading-normal text-left">
-                    <span className="font-bold block">Reason:</span>
-                    {quote.rejectionReason || "Price not matching buyer target price requirements."}
-                  </div>
+                  {quote.rejectionReason && (
+                    <div className="bg-red-50 p-2.5 rounded-lg border border-red-100 text-xs text-red-800 leading-normal text-left">
+                      <span className="font-bold block">Reason:</span>
+                      {quote.rejectionReason}
+                    </div>
+                  )}
                 </div>
               )}
             </div>
