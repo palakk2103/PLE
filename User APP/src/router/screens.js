@@ -1,0 +1,36 @@
+/**
+ * Which screens of routes.js are ported. A screen listed here opens its
+ * native component; any other route opens the placeholder, which names the
+ * web page still to port. Release builds must have every route listed:
+ * `scripts/check-screens.js` fails otherwise.
+ *
+ * `require` inside a function so each screen's code loads on first open.
+ */
+export const SCREENS = {
+  /* entry */
+  PortalSelection: () => require('../user/portal/PortalSelection').PortalSelection,
+  PortalWelcome: () => require('../user/portal/PortalWelcome').PortalWelcome,
+
+  /* auth */
+  Login: () => require('../user/auth/Login').Login,
+  Register: () => require('../user/auth/Register').Register,
+  Verification: () => require('../user/auth/Verification').Verification,
+  ForgotPassword: () => require('../user/auth/ForgotPassword').ForgotPassword,
+  ResetPassword: () => require('../user/auth/ResetPassword').ResetPassword,
+  B2BApplicationStatus: () => require('../user/auth/B2BApplicationStatus').B2BApplicationStatus,
+
+  /* legal and info */
+  PortalPoliciesHub: () => require('../user/legal/PortalPoliciesHub').PortalPoliciesHub,
+  LegalPage: () => require('../user/legal/LegalPage').LegalPage,
+  AboutUs: () => require('../user/legal/AboutUs').AboutUs,
+  PrivacyPolicy: () => require('../user/legal/Policies').PrivacyPolicy,
+  TermsConditions: () => require('../user/legal/Policies').TermsConditions,
+  UserAgreement: () => require('../user/legal/Policies').UserAgreement,
+  ReturnPolicy: () => require('../user/legal/Policies').ReturnPolicy,
+  WarrantyPolicy: () => require('../user/legal/Policies').WarrantyPolicy,
+  ShippingDeliveryPolicy: () => require('../user/legal/Policies').ShippingDeliveryPolicy,
+  BusinessOnboardingPolicy: () => require('../user/legal/Policies').BusinessOnboardingPolicy,
+  ExecutionAcceptancePolicy: () => require('../user/legal/Policies').ExecutionAcceptancePolicy,
+};
+
+export default SCREENS;

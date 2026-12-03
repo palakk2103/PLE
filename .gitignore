@@ -11,3 +11,19 @@ node_modules
 
 # Exported WhatsApp chat with the client (contains credentials and private data)
 WhatsApp Chat with */
+
+# Old Flutter/PWA app source (contains signing keys and Firebase config) - never commit
+old PWA apk/
+
+# Play Store release builds and signing backup (local only)
+PlayStore-Release/
+
+# Signing keys, app secrets and signed builds anywhere in the repo - never commit
+*.jks
+*.keystore
+!debug.keystore
+key.properties
+keystore.properties
+google-services.json
+*.apk
+*.aab
