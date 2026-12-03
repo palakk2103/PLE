@@ -11,6 +11,7 @@ import { useAuthStore } from '../../shared/store/authStore';
 import { useB2BAdminStore } from '../../modules/B2BAdmin/store/b2bAdminStore';
 
 const pleLogo = require('../../assets/web/PLEwhite.png');
+const mascot = require('../../assets/splash/mascot-happy.png');
 const RED = '#AE020B';
 
 /**
@@ -149,7 +150,19 @@ export function PortalSelection() {
           </Pressable>
         </View>
 
-        <View className="gap-3.5 my-auto">
+        {/* Hero: the web centres the cards (my-auto), which leaves an empty band on tall
+            phones; the app fills it with the PLE mascot and a short welcome. */}
+        <View className="flex-1 justify-center gap-4">
+        <View className="items-center">
+          <Image source={mascot} style={{ width: 132, height: 132 }} resizeMode="contain" accessibilityIgnoresInvertColors />
+          <Text className={`text-xl font-black mt-1 ${dark ? 'text-zinc-50' : 'text-zinc-900'}`}>
+            Welcome to <Text className="text-xl font-black text-[#AE020B]">PLE</Text>
+          </Text>
+          <Text className={`text-xs text-center mt-1 px-6 ${dark ? 'text-zinc-400' : 'text-zinc-500'}`}>
+            Peoples League of Electronics. Choose how you would like to shop today.
+          </Text>
+        </View>
+        <View className="gap-3.5">
           <PortalCard
             dark={dark}
             icon={ShoppingBag}
@@ -190,6 +203,7 @@ export function PortalSelection() {
             cta="Business Onboarding"
             onEnter={handleSelectB2B}
           />
+        </View>
         </View>
       </ScrollView>
     </Screen>

@@ -11,6 +11,7 @@ import { useAuthStore } from '../../shared/store/authStore';
 import { useB2BAdminStore } from '../../modules/B2BAdmin/store/b2bAdminStore';
 
 const pleLogo = require('../../assets/web/PLEwhite.png');
+const MASCOT = { retail: require('../../assets/splash/mascot-helpful.png'), business: require('../../assets/splash/mascot-confident.png') };
 
 /**
  * Port of UserApp/pages/PortalWelcome.jsx: the Retail (/retail) or Business
@@ -68,7 +69,10 @@ export function PortalWelcome() {
           <Text className={`font-bold text-xs ${dark ? 'text-zinc-300' : 'text-gray-700'}`}>Back</Text>
         </Pressable>
 
-        <View className={`w-full max-w-sm p-5 rounded-2xl border items-center ${dark ? 'bg-zinc-900/60 border-zinc-800/80' : 'bg-white/80 border-gray-200/80'}`}
+        {/* The web centres a lone card, which leaves an empty band above it on tall phones;
+            the PLE mascot fills it and stands on the card's top edge. */}
+        <Image source={isB2B ? MASCOT.business : MASCOT.retail} style={{ width: 150, height: 150, marginBottom: -18, zIndex: 1 }} resizeMode="contain" accessibilityIgnoresInvertColors />
+        <View className={`w-full max-w-sm p-5 pt-7 rounded-2xl border items-center ${dark ? 'bg-zinc-900/60 border-zinc-800/80' : 'bg-white/80 border-gray-200/80'}`}
           style={{ elevation: 6, shadowColor: '#9CA3AF', shadowOpacity: 0.25, shadowRadius: 20, shadowOffset: { width: 0, height: 8 } }}
         >
           <View className={`w-16 h-16 mb-3.5 rounded-full p-1 items-center justify-center border ${dark ? 'bg-zinc-800 border-zinc-700' : 'bg-white border-gray-100'}`}>
