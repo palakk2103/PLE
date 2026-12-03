@@ -152,6 +152,22 @@ const defaultSettings = {
   },
 };
 
+const SMTP_PASSWORD_MASK = "••••••••";
+
+// The SMTP password must never be written to browser storage. Drop it from the
+// email settings before anything is persisted; the backend keeps the real value.
+const stripSecrets = (settings) => {
+  if (!settings || typeof settings !== "object" || !settings.email) return settings;
+  const { smtpPassword, ...email } = settings.email;
+  return { ...settings, email: { ...email, smtpPassword: "" } };
+};
+
+const writeAdminSettings = (settings) => {
+  try {
+    localStorage.setItem("admin-settings", JSON.stringify(stripSecrets(settings)));
+  } catch (_) {}
+};
+
 export const useSettingsStore = create(
   persist(
     (set, get) => ({
@@ -191,17 +207,14 @@ export const useSettingsStore = create(
           console.warn("Failed to parse admin-settings from localStorage", e);
         }
 
+        // Also scrubs any password saved by older versions of this page
+        loadedSettings = stripSecrets(loadedSettings);
         set({ settings: loadedSettings });
         try {
           applyThemeToDom();
         } catch (_) {}
 
-        try {
-          localStorage.setItem(
-            "admin-settings",
-            JSON.stringify(loadedSettings)
-          );
-        } catch (_) {}
+        writeAdminSettings(loadedSettings);
 
         // 2. Async fetch from backend to sync admin general, email, and notifications settings.
         // These endpoints are admin-only, so skip them for vendors / customers / guests (they would 401).
@@ -228,9 +241,7 @@ export const useSettingsStore = create(
             if (notifRes.status === 'fulfilled' && notifRes.value?.data) {
               updated.notifications = { ...updated.notifications, ...notifRes.value.data };
             }
-            try {
-              localStorage.setItem("admin-settings", JSON.stringify(updated));
-            } catch (_) {}
+            writeAdminSettings(updated);
             return { settings: updated };
           });
         } catch (error) {
@@ -249,35 +260,49 @@ export const useSettingsStore = create(
       },
 
       // Update settings
-      updateSettings: async (category, settingsData) => {
+      // options.silent: skip the per-call toast (the caller shows one message for a batch)
+      updateSettings: async (category, settingsData, options = {}) => {
+        const { silent = false } = options;
         set({ isLoading: true });
         try {
-          const currentSettings = get().settings;
-          const updatedSettings = {
-            ...currentSettings,
-            [category]: {
-              ...currentSettings[category],
-              ...settingsData,
-            },
+          let categoryValue = {
+            ...get().settings[category],
+            ...settingsData,
           };
-          
-          if (['general', 'email', 'notifications', 'seo'].includes(category)) {
-            await api.put(`/admin/settings/${category}`, updatedSettings[category]);
-          }
-          
-          set({ settings: updatedSettings, isLoading: false });
-          try {
-            localStorage.setItem(
-              "admin-settings",
-              JSON.stringify(updatedSettings)
-            );
-          } catch (_) {}
 
-          toast.success("Settings updated successfully");
+          let saved = null;
+          if (['general', 'email', 'notifications', 'seo'].includes(category)) {
+            saved = await api.put(`/admin/settings/${category}`, categoryValue);
+          }
+
+          if (category === 'email') {
+            // Keep only the mask in memory once the password has been saved.
+            // The server's answer says whether a password is stored.
+            const hasPassword = typeof saved?.data?.hasPassword === 'boolean'
+              ? saved.data.hasPassword
+              : Boolean(categoryValue.smtpPassword) && !categoryValue.clearSmtpPassword;
+            const { clearSmtpPassword, ...rest } = categoryValue;
+            categoryValue = {
+              ...rest,
+              smtpPassword: hasPassword ? SMTP_PASSWORD_MASK : "",
+              hasPassword,
+            };
+          }
+
+          // Merge into the latest state, not a snapshot taken before the request,
+          // so several categories saved at the same time don't overwrite each other.
+          let updatedSettings;
+          set((state) => {
+            updatedSettings = { ...state.settings, [category]: categoryValue };
+            return { settings: updatedSettings, isLoading: false };
+          });
+          writeAdminSettings(updatedSettings);
+
+          if (!silent) toast.success("Settings updated successfully");
           return updatedSettings;
         } catch (error) {
           set({ isLoading: false });
-          toast.error("Failed to update settings");
+          if (!silent) toast.error("Failed to update settings");
           throw error;
         }
       },
@@ -285,6 +310,7 @@ export const useSettingsStore = create(
     {
       name: "settings-storage",
       storage: createJSONStorage(() => localStorage),
+      partialize: (state) => ({ ...state, settings: stripSecrets(state.settings) }),
     }
   )
 );

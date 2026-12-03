@@ -196,6 +196,7 @@ export const createEmployee = asyncHandler(async (req, res) => {
             subject: 'Your B2B Employee Account Credentials',
             text: emailHtml.replace(/<[^>]+>/g, ''),
             html: emailHtml,
+            retryable: false,
         });
     } catch (error) {
         console.error('Failed to send employee credentials email:', error);

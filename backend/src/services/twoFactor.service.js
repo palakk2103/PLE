@@ -100,9 +100,10 @@ export const send2FAOtp = async (user, role = 'customer') => {
 
         await sendEmail({
             to: email,
-            subject: `Your 2FA Login Security Code - ${otp}`,
+            subject: 'Your 2FA Login Security Code',
             text: `Your 2FA verification code is ${otp}. It will expire in 5 minutes.`,
             html,
+            retryable: false,
         });
     } catch (err) {
         console.warn(`[2FA OTP] Email delivery failed for ${email}: ${err.message}`);

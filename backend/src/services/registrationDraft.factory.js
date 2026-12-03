@@ -87,6 +87,7 @@ export const createRegistrationDraftHandlers = (cfg) => {
             html: `<p>Your ${label}${name ? ` for <strong>${esc(name)}</strong>` : ''} is saved at <strong>${esc(where)}</strong>.</p>`
                 + `<p><a href="${esc(url)}" style="display:inline-block;padding:10px 18px;background:${brandColor};color:#fff;border-radius:8px;text-decoration:none;font-weight:bold">Continue registration</a></p>`
                 + `<p style="font-size:12px;color:#666">This link works once and is valid until ${esc(until)}. For security, ${esc(notSaved)} are not saved, so you'll re-enter them. If you didn't start this registration, ignore this email.</p>`,
+            retryable: false,
         })).catch((err) => console.error('Failed to send draft resume link:', err?.message));
         return { token, url };
     };
@@ -154,7 +155,8 @@ export const createRegistrationDraftHandlers = (cfg) => {
             await sendEmail({
                 to: email,
                 subject: `Your ${label} resume code`,
-                html: `<p>Your verification code to resume your ${label} is <strong>${otp}</strong>.</p><p>It expires in 10 minutes. If you did not request this, ignore this email.</p>`
+                html: `<p>Your verification code to resume your ${label} is <strong>${otp}</strong>.</p><p>It expires in 10 minutes. If you did not request this, ignore this email.</p>`,
+                retryable: false,
             });
         } catch (err) {
             console.error('Failed to send draft OTP email:', err.message);

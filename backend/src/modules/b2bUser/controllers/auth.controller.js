@@ -270,6 +270,7 @@ export const registerB2BUser = asyncHandler(async (req, res) => {
                     subject: 'Your B2B Employee Account Credentials',
                     text: emailHtml.replace(/<[^>]+>/g, ''),
                     html: emailHtml,
+                    retryable: false,
                 });
             } catch (err) {
                 console.error('Failed to send employee credentials email:', err);

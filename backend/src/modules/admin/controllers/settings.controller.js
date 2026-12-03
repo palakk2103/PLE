@@ -1,7 +1,17 @@
 import asyncHandler from '../../../utils/asyncHandler.js';
 import ApiResponse from '../../../utils/ApiResponse.js';
 import Settings from '../../../models/Settings.model.js';
-import { clearTransporterCache, testSmtpConnection } from '../../../services/email.service.js';
+import {
+    clearTransporterCache,
+    testSmtpConnection,
+    getEffectiveEmailConfig,
+    defaultSmtpPort,
+} from '../../../services/email.service.js';
+
+const PASSWORD_MASK = '••••••••';
+
+const normalizeHost = (host) => String(host || '').trim().toLowerCase();
+const normalizeUser = (user) => String(user || '').trim().toLowerCase();
 
 /**
  * @desc    Get specific settings by key
@@ -40,21 +50,31 @@ export const updateSettings = asyncHandler(async (req, res) => {
     let setting = await Settings.findOne({ key });
     
     if (key === 'email' && value && typeof value === 'object') {
+        value = { ...value };
         const existingVal = setting ? setting.value : {};
-        // If password is submitted as mask or empty, preserve the existing DB password
-        if (value.smtpPassword === '••••••••' || !value.smtpPassword) {
-            value.smtpPassword = existingVal?.smtpPassword || process.env.SMTP_PASS || '';
+        if (value.clearSmtpPassword === true) {
+            // Explicit removal: fall back to SMTP_PASS from the environment at send time
+            value.smtpPassword = '';
+        } else if (value.smtpPassword === PASSWORD_MASK || !value.smtpPassword) {
+            // Masked or empty field means "unchanged": keep the stored password.
+            // The env password is not copied into the DB; it is used as a fallback at send time.
+            value.smtpPassword = existingVal?.smtpPassword || '';
         }
+        delete value.clearSmtpPassword;
         delete value.hasPassword;
-        // Invalidate transporter cache so updated credentials/host take effect immediately
-        clearTransporterCache();
     }
-    
+
     if (setting) {
         setting.value = value;
         await setting.save();
     } else {
         setting = await Settings.create({ key, value });
+    }
+
+    if (key === 'email') {
+        // Cleared only after the save, so a send that races this request cannot
+        // re-cache a transporter built from the old settings.
+        clearTransporterCache();
     }
     
     // Return sanitized response with password masked
@@ -62,8 +82,10 @@ export const updateSettings = asyncHandler(async (req, res) => {
     if (key === 'email' && returnVal && typeof returnVal === 'object') {
         returnVal = { ...returnVal };
         if (returnVal.smtpPassword) {
-            returnVal.smtpPassword = '••••••••';
+            returnVal.smtpPassword = PASSWORD_MASK;
             returnVal.hasPassword = true;
+        } else {
+            returnVal.hasPassword = false;
         }
     }
     
@@ -78,20 +100,35 @@ export const updateSettings = asyncHandler(async (req, res) => {
 export const testEmailSettings = asyncHandler(async (req, res) => {
     const { smtpHost, smtpPort, smtpUser, smtpPassword, testRecipient, fromEmail, fromName } = req.body;
 
+    const saved = await getEffectiveEmailConfig();
+    const host = String(smtpHost || saved.host || '').trim();
+    const user = String(smtpUser || saved.user || '').trim();
+    const port = Number(smtpPort) || (normalizeHost(host) === normalizeHost(saved.host) ? saved.port : defaultSmtpPort(host));
+
     let resolvedPassword = smtpPassword;
-    if (!resolvedPassword || resolvedPassword === '••••••••') {
-        const existingSetting = await Settings.findOne({ key: 'email' }).lean();
-        resolvedPassword = existingSetting?.value?.smtpPassword || process.env.SMTP_PASS || '';
+    if (!resolvedPassword || resolvedPassword === PASSWORD_MASK) {
+        // The stored password may only be sent to the server and account it was saved for.
+        // Otherwise a request with a different host would hand the secret to that host.
+        const sameTarget = normalizeHost(host) === normalizeHost(saved.host)
+            && normalizeUser(user) === normalizeUser(saved.user);
+        if (!sameTarget) {
+            return res.status(400).json(new ApiResponse(
+                400,
+                null,
+                'SMTP host or username differs from the saved settings. Enter the password to test these settings.'
+            ));
+        }
+        resolvedPassword = saved.pass;
     }
 
     const testConfig = {
-        smtpHost: smtpHost || process.env.SMTP_HOST || 'smtp.gmail.com',
-        smtpPort: Number(smtpPort) || Number(process.env.SMTP_PORT) || 587,
-        smtpUser: smtpUser || process.env.SMTP_USER || '',
+        smtpHost: host,
+        smtpPort: port,
+        smtpUser: user,
         smtpPassword: resolvedPassword,
-        fromEmail: fromEmail || process.env.FROM_EMAIL || smtpUser,
-        fromName: fromName || process.env.FROM_NAME || 'Peoples League of Electronics',
-        recipientEmail: testRecipient || req.user?.email || smtpUser || process.env.SMTP_USER,
+        fromEmail: fromEmail || saved.fromEmail || user,
+        fromName: fromName || saved.fromName,
+        recipientEmail: testRecipient || req.user?.email || user,
     };
 
     try {

@@ -37,6 +37,7 @@ export const initiateProfileUpdateOTP = async ({ userId, userModel, role, email,
             subject: 'Verify your profile update',
             text: `Your verification OTP for updating your profile is ${otp}. It expires in 5 minutes.`,
             html: `<p>Your verification OTP for updating your profile is <strong>${otp}</strong>. It expires in 5 minutes.</p>`,
+            retryable: false,
         });
     } catch (err) {
         console.warn(`[Profile OTP] Email delivery failed for ${email}: ${err.message}`);
@@ -82,6 +83,7 @@ export const resendProfileUpdateOTP = async (pendingUpdateId, email) => {
             subject: 'Verify your profile update (Resend)',
             text: `Your new verification OTP for updating your profile is ${otp}. It expires in 5 minutes.`,
             html: `<p>Your new verification OTP for updating your profile is <strong>${otp}</strong>. It expires in 5 minutes.</p>`,
+            retryable: false,
         });
     } catch (err) {
         console.warn(`[Profile OTP Resend] Email delivery failed for ${email}: ${err.message}`);

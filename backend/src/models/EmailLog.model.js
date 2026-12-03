@@ -56,6 +56,13 @@ const emailLogSchema = new mongoose.Schema(
             type: Date,
             default: null,
         },
+        // Body of a failed email, kept so it can be retried. Cleared once sent.
+        // Not returned by default queries.
+        retryPayload: {
+            type: mongoose.Schema.Types.Mixed,
+            default: undefined,
+            select: false,
+        },
     },
     {
         timestamps: true,

@@ -272,9 +272,10 @@ export const forgotPassword = asyncHandler(async (req, res) => {
 
         await sendEmail({
             to: user.email,
-            subject: `Password Reset OTP - ${otp}`,
+            subject: 'Your Password Reset OTP',
             text: `Your password reset OTP is ${otp}. It expires in 10 minutes.`,
             html,
+            retryable: false,
         });
     } catch (err) {
         console.warn(`[User Forgot Password] Email send failed for ${user.email}: ${err.message}`);
