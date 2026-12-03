@@ -36,4 +36,20 @@ export async function downloadAndShare(path, filename, type = 'application/pdf',
   }
 }
 
+/** Offer text the app built itself (a CSV statement) through the same share sheet. */
+export async function shareTextFile(text, filename, type = 'text/csv') {
+  const buffer = new TextEncoder().encode(String(text)).buffer;
+  try {
+    await Share.open({
+      url: `data:${type};base64,${toBase64(buffer)}`,
+      filename: filename.replace(/\.[a-z0-9]+$/i, ''),
+      type,
+      failOnCancel: false,
+      saveToFiles: true,
+    });
+  } catch (err) {
+    if (!/cancel/i.test(String(err?.message || ''))) throw err;
+  }
+}
+
 export default downloadAndShare;

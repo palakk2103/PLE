@@ -38,6 +38,16 @@ export const SCREENS = {
   OrderConfirmation: () => require('../user/orders/OrderConfirmation').OrderConfirmation,
   OrderDetail: () => require('../user/orders/OrderDetail').OrderDetail,
   TrackOrder: () => require('../user/orders/TrackOrder').TrackOrder,
+  /* returns */
+  Returns: () => require('../user/returns/Returns').Returns,
+  ReturnRequestForm: () => require('../user/returns/ReturnRequestForm').ReturnRequestForm,
+  ReturnDetail: () => require('../user/returns/ReturnDetail').ReturnDetail,
+  /* account */
+  Addresses: () => require('../user/account/Addresses').Addresses,
+  Notifications: () => require('../user/account/Notifications').Notifications,
+  LoyaltyHistory: () => require('../user/account/LoyaltyHistory').LoyaltyHistory,
+  Wallet: () => require('../user/account/Wallet').Wallet,
+  Settings: () => require('../user/account/Settings').Settings,
   /* legal and info */
   PortalPoliciesHub: () => require('../user/legal/PortalPoliciesHub').PortalPoliciesHub,
   LegalPage: () => require('../user/legal/LegalPage').LegalPage,
