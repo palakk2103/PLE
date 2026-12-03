@@ -162,6 +162,18 @@ gradle.taskGraph.whenReady { graph ->
     if (releaseTask && !keystorePropertiesFile.exists()) {
         throw new GradleException("Release signing is not set up: ${keystorePropertiesFile} is missing. Add it (see PLAY-STORE-GUIDE.md) before building a release.")
     }
+    // A release must carry every user / B2B screen of the web app: scripts/check-screens.js
+    // fails while any route still has no native screen.
+    if (releaseTask) {
+        def appRoot = rootProject.projectDir.parentFile
+        def proc = ["node", "scripts/check-screens.js"].execute(null, appRoot)
+        def out = new StringBuilder(), err = new StringBuilder()
+        proc.waitForProcessOutput(out, err)
+        if (proc.exitValue() != 0) {
+            throw new GradleException("Screen check failed, release stopped:\n${out}${err}")
+        }
+        println out.toString().readLines().find { it.contains('screens ported') } ?: 'Screen check passed'
+    }
 }
 
 dependencies {
