@@ -33,6 +33,11 @@ export const SCREENS = {
   ResetPassword: () => require('../user/auth/ResetPassword').ResetPassword,
   B2BApplicationStatus: () => require('../user/auth/B2BApplicationStatus').B2BApplicationStatus,
 
+  /* orders */
+  Orders: () => require('../user/orders/Orders').Orders,
+  OrderConfirmation: () => require('../user/orders/OrderConfirmation').OrderConfirmation,
+  OrderDetail: () => require('../user/orders/OrderDetail').OrderDetail,
+  TrackOrder: () => require('../user/orders/TrackOrder').TrackOrder,
   /* legal and info */
   PortalPoliciesHub: () => require('../user/legal/PortalPoliciesHub').PortalPoliciesHub,
   LegalPage: () => require('../user/legal/LegalPage').LegalPage,
