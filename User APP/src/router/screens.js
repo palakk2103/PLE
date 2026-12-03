@@ -95,6 +95,10 @@ export const SCREENS = {
   B2BRFQDetail: () => require('../user/b2b/RFQDetail').RFQDetail,
   B2BQuotations: () => require('../user/b2b/Quotations').Quotations,
   B2BRFQDiscussions: () => require('../user/b2b/RFQDiscussions').RFQDiscussions,
+  B2BShopChats: () => require('../user/b2b/ShopChats').ShopChats,
+  B2BPOSignatories: () => require('../user/b2b/POSignatories').POSignatories,
+  B2BPORequests: () => require('../user/b2b/PORequests').PORequests,
+  B2BCompanyPOs: () => require('../user/b2b/CompanyPOs').CompanyPOs,
   /* legal and info */
   PortalPoliciesHub: () => require('../user/legal/PortalPoliciesHub').PortalPoliciesHub,
   LegalPage: () => require('../user/legal/LegalPage').LegalPage,
