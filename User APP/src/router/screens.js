@@ -11,6 +11,13 @@ export const SCREENS = {
   PortalSelection: () => require('../user/portal/PortalSelection').PortalSelection,
   PortalWelcome: () => require('../user/portal/PortalWelcome').PortalWelcome,
 
+  /* tabs */
+  Home: () => require('../user/home/Home').Home,
+  Categories: () => require('../user/catalog/Categories').Categories,
+  Search: () => require('../user/catalog/Search').Search,
+  Wishlist: () => require('../user/account/Wishlist').Wishlist,
+  Profile: () => require('../user/account/Profile').Profile,
+
   /* auth */
   Login: () => require('../user/auth/Login').Login,
   Register: () => require('../user/auth/Register').Register,

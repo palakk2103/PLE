@@ -17,6 +17,8 @@ class MainApplication : Application(), ReactApplication {
       context = applicationContext,
       packageList =
         PackageList(this).packages.apply {
+          // Voice search and invoice printing (AppPackage.kt).
+          add(AppPackage())
         },
     )
   }
