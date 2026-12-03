@@ -48,6 +48,13 @@ export const SCREENS = {
   LoyaltyHistory: () => require('../user/account/LoyaltyHistory').LoyaltyHistory,
   Wallet: () => require('../user/account/Wallet').Wallet,
   Settings: () => require('../user/account/Settings').Settings,
+  /* support and chat */
+  HelpSupport: () => require('../user/support/HelpSupport').HelpSupport,
+  Support: () => require('../user/support/Support').Support,
+  MySupportTickets: () => require('../user/support/MySupportTickets').MySupportTickets,
+  SupportChat: () => require('../user/support/SupportChat').SupportChat,
+  CustomerChatsList: () => require('../user/support/CustomerChatsList').CustomerChatsList,
+  CustomerVendorChat: () => require('../user/support/CustomerVendorChat').CustomerVendorChat,
   /* legal and info */
   PortalPoliciesHub: () => require('../user/legal/PortalPoliciesHub').PortalPoliciesHub,
   LegalPage: () => require('../user/legal/LegalPage').LegalPage,
