@@ -289,7 +289,7 @@ export function MobileCategoryGrid() {
 }
 
 /** VendorShowcaseCard */
-function VendorCard({ vendor }) {
+export function VendorCard({ vendor }) {
   const navigate = useNavigate();
   const name = vendor.storeName || vendor.name || '';
   return (

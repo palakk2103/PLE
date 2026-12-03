@@ -66,6 +66,20 @@ export const SCREENS = {
   B2BProductRequestHistory: () => require('../user/requests/ProductRequestHistory').ProductRequestHistory,
   B2BProductRequestForm: () => require('../user/requests/ProductRequestForm').ProductRequestForm,
   B2BProductRequestDetail: () => require('../user/requests/ProductRequestDetail').ProductRequestDetail,
+  /* catalogue browsing */
+  Category: () => require('../user/catalog/Category').Category,
+  Brand: () => require('../user/catalog/Brand').Brand,
+  Seller: () => require('../user/catalog/Seller').Seller,
+  AllSellers: () => require('../user/catalog/AllSellers').AllSellers,
+  Compare: () => require('../user/catalog/Compare').Compare,
+  RefurbishedCatalog: () => require('../user/catalog/RefurbishedCatalog').RefurbishedCatalog,
+  /* deals and campaigns */
+  Offers: () => require('../user/deals/Offers').Offers,
+  FestivalLandingPage: () => require('../user/deals/FestivalLandingPage').FestivalLandingPage,
+  DailyDeals: () => require('../user/deals/DealsListing').DailyDeals,
+  FlashSale: () => require('../user/deals/DealsListing').FlashSale,
+  NewArrivals: () => require('../user/deals/NewArrivals').NewArrivals,
+  CampaignSale: () => require('../user/deals/CampaignSale').CampaignSale,
   /* legal and info */
   PortalPoliciesHub: () => require('../user/legal/PortalPoliciesHub').PortalPoliciesHub,
   LegalPage: () => require('../user/legal/LegalPage').LegalPage,
