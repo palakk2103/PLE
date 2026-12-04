@@ -4,6 +4,9 @@ import { Pressable, StatusBar, Text, View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { KeyboardProvider } from 'react-native-keyboard-controller';
 import BootSplash from 'react-native-bootsplash';
+import { useColorScheme } from 'nativewind';
+// The saved light/dark choice (light by default, as on the web) applies from the first screen, login included.
+import './src/shared/store/themeStore';
 import { PortalProvider, PortalHost } from './src/kit/Portal';
 import { VendorToastProvider, VendorToastHost } from './src/kit/VendorToast';
 import { useToast } from './src/kit/toastContext';
@@ -82,6 +85,17 @@ function PushTaps() {
   return null;
 }
 
+/** Status-bar icons that stay readable: dark on the white splash and light screens, light on dark screens. */
+function ThemedStatusBar({ overSplash, refresh }) {
+  const { colorScheme } = useColorScheme();
+  const style = colorScheme === 'dark' && !overSplash ? 'light-content' : 'dark-content';
+  // Hiding the launch screen applies the Android theme, which resets the icons
+  // to dark behind React's back; React only re-sends a style that changed, so
+  // set it again whenever the launch screen or the splash goes away.
+  useEffect(() => { StatusBar.setBarStyle(style, false); }, [style, refresh]);
+  return <StatusBar barStyle={style} backgroundColor="transparent" translucent />;
+}
+
 /** Signed in → the dashboard; first launch → the onboarding slides; otherwise the login. */
 const firstScreen = () => {
   if (hasVendorSession()) return 'Main';
@@ -96,8 +110,9 @@ export default function App() {
   const [navReady, setNavReady] = useState(false);
   const [introDone, setIntroDone] = useState(initialRoute === 'Main');
 
+  const [barsRefresh, setBarsRefresh] = useState(0);
   useEffect(() => {
-    if (navReady) BootSplash.hide({ fade: true }).catch(() => {});
+    if (navReady) BootSplash.hide({ fade: true }).catch(() => {}).finally(() => setBarsRefresh((n) => n + 1));
   }, [navReady]);
 
   return (
@@ -106,7 +121,7 @@ export default function App() {
         <PortalProvider>
           <VendorToastProvider>
             <ToastBridge />
-            <StatusBar barStyle="dark-content" backgroundColor="transparent" translucent />
+            <ThemedStatusBar overSplash={!introDone} refresh={barsRefresh} />
             <View style={{ flex: 1, backgroundColor: '#FFFFFF' }}>
               <ErrorBoundary>
                 <AppNavigator
