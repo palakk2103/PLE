@@ -68,6 +68,16 @@ export const SCREENS = {
   VendorConsumerRFQDetail: () => require('../vendor/rfq/ConsumerRFQs').VendorConsumerRFQDetail,
   VendorDirectRFQs: () => require('../vendor/rfq/DirectRFQs').VendorDirectRFQs,
   VendorDirectRFQDetail: () => require('../vendor/rfq/DirectRFQs').VendorDirectRFQDetail,
+
+  /* B2B */
+  VendorB2BSellerApplication: () => require('../vendor/b2b/SellerApplication').VendorB2BSellerApplication,
+  VendorB2BEnquiries: () => require('../vendor/b2b/Enquiries').VendorB2BEnquiries,
+  VendorB2BOrders: () => require('../vendor/b2b/Orders').VendorB2BOrders,
+  VendorB2BAnalytics: () => require('../vendor/b2b/AnalyticsSettings').VendorB2BAnalytics,
+  VendorB2BSettings: () => require('../vendor/b2b/AnalyticsSettings').VendorB2BSettings,
+  VendorB2BEnquiryDetail: () => require('../vendor/b2b/EnquiryDetail').VendorB2BEnquiryDetail,
+  VendorB2BCreateQuote: () => require('../vendor/b2b/CreateQuote').VendorB2BCreateQuote,
+  VendorB2BQuoteDetail: () => require('../vendor/b2b/QuoteDetail').VendorB2BQuoteDetail,
 };
 
 export default SCREENS;
