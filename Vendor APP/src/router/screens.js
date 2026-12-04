@@ -24,6 +24,11 @@ export const SCREENS = {
   VendorEarnings: () => require('../vendor/earnings/Earnings').VendorEarnings,
   VendorEarningsSection: () => require('../vendor/earnings/Earnings').VendorEarnings,
 
+  /* products */
+  VendorManageProducts: () => require('../vendor/products/ManageProducts').VendorManageProducts,
+  VendorAddProduct: () => require('../vendor/products/ProductEditor').VendorAddProduct,
+  VendorProductForm: () => require('../vendor/products/ProductEditor').VendorProductForm,
+
   /* orders */
   VendorAllOrders: () => require('../vendor/orders/AllOrders').VendorAllOrders,
   VendorOrderDetail: () => require('../vendor/orders/OrderDetail').VendorOrderDetail,

@@ -14,4 +14,20 @@ export async function pickImageDataUrl({ maxBytes = 2 * 1024 * 1024, tooBig = 'I
   return `data:${a.type || 'image/jpeg'};base64,${a.base64}`;
 }
 
+/**
+ * The web's `<input type="file" accept="image/*" [multiple]>` for uploads
+ * sent as multipart: resolves to `[{ uri, name, type, size }]` (FormData
+ * parts), skipping any image over `maxBytes`, or [] when cancelled.
+ */
+export async function pickImageFiles({ multiple = false, maxBytes = 5 * 1024 * 1024, tooBig = (name) => `${name} size should be less than 5MB` } = {}) {
+  const res = await launchImageLibrary({ mediaType: 'photo', selectionLimit: multiple ? 0 : 1, quality: 0.85, maxWidth: 2000, maxHeight: 2000 });
+  if (res?.didCancel || !res?.assets?.length) return [];
+  return res.assets
+    .filter((a) => {
+      if (maxBytes && (a.fileSize || 0) > maxBytes) { toast.error(tooBig(a.fileName || 'Image')); return false; }
+      return Boolean(a.uri);
+    })
+    .map((a) => ({ uri: a.uri, name: a.fileName || `image-${Date.now()}.jpg`, type: a.type || 'image/jpeg', size: a.fileSize || 0 }));
+}
+
 export default pickImageDataUrl;
