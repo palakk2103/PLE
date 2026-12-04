@@ -62,6 +62,12 @@ export const SCREENS = {
   /* chat */
   VendorChat: () => require('../vendor/chat/Chat').VendorChat,
   VendorAdminChat: () => require('../vendor/chat/AdminChat').VendorAdminChat,
+
+  /* RFQs */
+  VendorConsumerRFQs: () => require('../vendor/rfq/ConsumerRFQs').VendorConsumerRFQs,
+  VendorConsumerRFQDetail: () => require('../vendor/rfq/ConsumerRFQs').VendorConsumerRFQDetail,
+  VendorDirectRFQs: () => require('../vendor/rfq/DirectRFQs').VendorDirectRFQs,
+  VendorDirectRFQDetail: () => require('../vendor/rfq/DirectRFQs').VendorDirectRFQDetail,
 };
 
 export default SCREENS;
