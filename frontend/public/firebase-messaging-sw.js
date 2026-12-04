@@ -4,13 +4,13 @@ importScripts('https://www.gstatic.com/firebasejs/9.0.0/firebase-messaging-compa
 
 // Firebase configuration (from project credentials)
 const firebaseConfig = {
-  apiKey: "AIzaSyBqT8QRQJuljNV1W5-XGK-plhSwLzwUJW4",
-  authDomain: "appzeto-quick-commerce.firebaseapp.com",
-  projectId: "appzeto-quick-commerce",
-  storageBucket: "appzeto-quick-commerce.firebasestorage.app",
-  messagingSenderId: "477007016819",
-  appId: "1:477007016819:web:cc5fafe34a8b25b24a8b06",
-  measurementId: "G-NKHFJRKT0Z"
+  apiKey: "AIzaSyC_36-RB_HPBTfo6GPDfsXaY4sL6-EJLqI",
+  authDomain: "peoplesleagueofelectroni-6a877.firebaseapp.com",
+  projectId: "peoplesleagueofelectroni-6a877",
+  storageBucket: "peoplesleagueofelectroni-6a877.firebasestorage.app",
+  messagingSenderId: "756176513268",
+  appId: "1:756176513268:web:ca8bc0aad60ea8b6de16a1",
+  measurementId: "G-6WH5XBJG2Q"
 };
 
 // Initialize Firebase
