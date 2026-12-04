@@ -47,6 +47,10 @@ export const SCREENS = {
   VendorShippingManagement: () => require('../vendor/settings/ShippingManagement').VendorShippingManagement,
   VendorWalletHistory: () => require('../vendor/earnings/WalletHistory').VendorWalletHistory,
   VendorNotifications: () => require('../vendor/account/Notifications').VendorNotifications,
+  VendorAnalytics: () => require('../vendor/reports/Analytics').VendorAnalytics,
+  VendorReports: () => require('../vendor/reports/Reports').VendorReports,
+  VendorPerformanceMetrics: () => require('../vendor/reports/PerformanceMetrics').VendorPerformanceMetrics,
+  VendorFestivalCampaigns: () => require('../vendor/reports/FestivalCampaigns').VendorFestivalCampaigns,
 };
 
 export default SCREENS;

@@ -1,11 +1,11 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Pressable, RefreshControl, ScrollView, View } from 'react-native';
+import { Pressable, RefreshControl, View } from 'react-native';
 import { Package, ShoppingBag, TrendingUp, IndianRupee, ArrowRight, BarChart2, CreditCard, AlertCircle } from 'lucide-react-native';
 import { useNavigate } from '../../router';
 import { Text } from '../../kit/Text';
-import { VBarChart } from '../../kit/charts';
 import { VendorShell } from '../layout/VendorShell';
 import { BankDetailsSheet } from '../components/BankDetailsSheet';
+import { SeriesChart, shortMoney } from '../components/charts';
 import { Card, Chips, Pill, Thumb, money, fmtDate } from '../components/ui';
 import { useVendorAuthStore } from '../../modules/Vendor/store/vendorAuthStore';
 import { useVendorProductStore } from '../../modules/Vendor/store/vendorProductStore';
@@ -45,21 +45,6 @@ function StatCard({ icon: Icon, label, value, tone, onPress, badge, loading }) {
     </Pressable>
   );
 }
-
-/** Bars for a time series, scrolling sideways when there are many points. */
-function SeriesChart({ data, valueKey, color, format }) {
-  if (!data.length) return <Text className="text-xs text-gray-400 text-center py-8">No data for this period</Text>;
-  const width = Math.max(300, data.length * 34);
-  return (
-    <ScrollView horizontal showsHorizontalScrollIndicator={false}>
-      <View style={{ width }}>
-        <VBarChart data={data} valueKey={valueKey} labelKey="dateLabel" colors={[color]} height={130} format={format} />
-      </View>
-    </ScrollView>
-  );
-}
-
-const shortMoney = (v) => (v >= 100000 ? `₹${(v / 100000).toFixed(1)}L` : v >= 1000 ? `₹${(v / 1000).toFixed(1)}k` : `₹${Math.round(v)}`);
 
 /** Port of Vendor/pages/Dashboard. Recharts line/bar charts become simple bar charts. */
 export function VendorDashboard() {
