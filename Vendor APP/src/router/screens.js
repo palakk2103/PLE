@@ -28,6 +28,10 @@ export const SCREENS = {
   VendorManageProducts: () => require('../vendor/products/ManageProducts').VendorManageProducts,
   VendorAddProduct: () => require('../vendor/products/ProductEditor').VendorAddProduct,
   VendorProductForm: () => require('../vendor/products/ProductEditor').VendorProductForm,
+  VendorStockManagement: () => require('../vendor/products/StockManagement').VendorStockManagement,
+  VendorInventoryReports: () => require('../vendor/products/InventoryReports').VendorInventoryReports,
+  VendorProductReviews: () => require('../vendor/products/ProductReviews').VendorProductReviews,
+  VendorProductEnquiries: () => require('../vendor/products/ProductEnquiries').VendorProductEnquiries,
 
   /* orders */
   VendorAllOrders: () => require('../vendor/orders/AllOrders').VendorAllOrders,
