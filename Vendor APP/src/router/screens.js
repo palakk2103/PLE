@@ -40,6 +40,10 @@ export const SCREENS = {
   VendorOrderDetail: () => require('../vendor/orders/OrderDetail').VendorOrderDetail,
   VendorOrderTracking: () => require('../vendor/orders/OrderTracking').VendorOrderTracking,
   VendorBulkOrders: () => require('../vendor/orders/BulkOrders').VendorBulkOrders,
+  VendorReturnRequests: () => require('../vendor/returns/ReturnRequests').VendorReturnRequests,
+  VendorReturnRequestDetail: () => require('../vendor/returns/ReturnRequestDetail').VendorReturnRequestDetail,
+  VendorCustomers: () => require('../vendor/customers/Customers').VendorCustomers,
+  VendorCustomerDetail: () => require('../vendor/customers/Customers').VendorCustomerDetail,
 };
 
 export default SCREENS;

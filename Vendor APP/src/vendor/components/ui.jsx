@@ -152,3 +152,22 @@ export async function shareCsv(rows, headers, filename) {
   const body = rows.map((row) => headers.map((h) => cell(h.accessor(row))).join(','));
   await shareTextFile([head, ...body].join('\n'), `${filename}_${new Date().toISOString().split('T')[0]}.csv`);
 }
+
+/** Previous / Page x of y / Next, for server-paginated lists. */
+export function Pager({ page, pages, onChange, note }) {
+  if (!pages || pages <= 1) return note ? <Text className="text-[11px] text-gray-400 text-center">{note}</Text> : null;
+  return (
+    <View className="gap-1.5 items-center py-2">
+      {note ? <Text className="text-[11px] text-gray-400">{note}</Text> : null}
+      <View className="flex-row items-center gap-3">
+        <Pressable disabled={page <= 1} onPress={() => onChange(page - 1)} className={`px-4 h-9 rounded-lg border border-gray-300 dark:border-white/20 justify-center ${page <= 1 ? 'opacity-40' : ''}`}>
+          <Text className="text-xs font-semibold text-gray-700 dark:text-gray-200">Previous</Text>
+        </Pressable>
+        <Text className="text-xs text-gray-500">Page {page} / {pages}</Text>
+        <Pressable disabled={page >= pages} onPress={() => onChange(page + 1)} className={`px-4 h-9 rounded-lg border border-gray-300 dark:border-white/20 justify-center ${page >= pages ? 'opacity-40' : ''}`}>
+          <Text className="text-xs font-semibold text-gray-700 dark:text-gray-200">Next</Text>
+        </Pressable>
+      </View>
+    </View>
+  );
+}
