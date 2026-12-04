@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Pressable, RefreshControl, Share, TextInput, View } from 'react-native';
-import { Search, Eye, Download, Briefcase, User, Truck, Calendar, File, Share2 } from 'lucide-react-native';
+import { Pressable, RefreshControl, TextInput, View } from 'react-native';
+import { Search, Eye, Download, Briefcase, User, Truck, Calendar, File, Printer } from 'lucide-react-native';
 import toast from 'react-hot-toast';
 import { Text } from '../../kit/Text';
 import { Spinner } from '../../kit/Spinner';
@@ -9,6 +9,7 @@ import { VendorShell } from '../layout/VendorShell';
 import { Empty, Pager, shareCsv } from '../components/ui';
 import { formatPrice } from '../../shared/utils/helpers';
 import api from '../../shared/utils/api';
+import { printHtml, escapeHtml } from '../../services/print';
 import { box } from './shared';
 
 const PAGE = 10;
@@ -16,23 +17,36 @@ const longDate = (d, extra) => new Date(d).toLocaleDateString('en-IN', { day: 'n
 const payTone = (v) => (v === 'Paid' ? ['bg-green-100', 'text-green-700'] : v === 'Pending' ? ['bg-blue-100', 'text-blue-700'] : ['bg-amber-100', 'text-amber-700']);
 const Badge = ({ label, tone }) => <View className={`self-start px-2 py-0.5 rounded-full ${tone[0]}`}><Text className={`text-[10px] font-bold ${tone[1]}`}>{label}</Text></View>;
 
-/** The PO as plain text: what the web's Print / PDF becomes on a phone (the share sheet). */
-const poText = (po) => [
-  `Wholesale Procurement PO ${po.poNumber}`,
-  `Linked RFQ ID: ${po.rfqId?.rfqId || 'N/A'}`,
-  `Date Issued: ${longDate(po.createdAt)}`,
-  `Status: ${po.status} · Payment: ${po.paymentStatus || 'Unpaid'}`,
-  '',
-  `Bill To: ${po.companyDetails?.name}, ${po.companyDetails?.address || ''}${po.companyDetails?.gstin ? ` (GSTIN ${po.companyDetails.gstin})` : ''}`,
-  `Ship From: ${po.vendorDetails?.storeName}`,
-  '',
-  `${po.productDetails?.name}: ${po.productDetails?.qty} × ${formatPrice(po.productDetails?.unitPrice)} = ${formatPrice(po.pricing?.subtotal)}`,
-  `GST: ${formatPrice(po.pricing?.tax || 0)}`,
-  `Total Contract Value: ${formatPrice(po.pricing?.total)}`,
-  '',
-  `Ship to: ${po.deliveryInformation?.shippingAddress || '-'}`,
-  `Payment terms: ${po.terms?.paymentTerms || 'NET 30 Days'} · Fulfillment: ${po.terms?.deliveryTerms || 'FOB Destination / Origin'} · Warranty: ${po.terms?.warranty || '1 Year Standard'}`,
-].join('\n');
+/** The PO as a printable page: the web's Print / PDF, through Android's print service (which can also save a PDF). */
+const poHtml = (po) => {
+  const e = escapeHtml;
+  const c = po.companyDetails || {};
+  const v = po.vendorDetails || {};
+  const row = (k, val) => `<tr><td>${e(k)}</td><td style="text-align:right">${e(val)}</td></tr>`;
+  return `<html><head><meta charset="utf-8"><style>
+    body{font-family:sans-serif;color:#111;padding:8px;font-size:12px} h1{margin:4px 0;font-size:22px} .muted{color:#666}
+    table{width:100%;border-collapse:collapse;margin-top:8px} td,th{padding:6px;border-bottom:1px solid #ddd;text-align:left}
+    .grid{display:flex;gap:16px;margin-top:12px} .grid div{flex:1;background:#f6f6f6;padding:10px;border-radius:8px}
+    .total td{font-weight:bold;font-size:14px;color:#AE020B}
+  </style></head><body>
+    <div class="muted">WHOLESALE PROCUREMENT PO</div><h1>${e(po.poNumber)}</h1>
+    <div class="muted">Linked RFQ ID: ${e(po.rfqId?.rfqId || 'N/A')} · Date Issued: ${e(longDate(po.createdAt))}</div>
+    <div>Document: ${e(po.status)} · Payment: ${e(po.paymentStatus || 'Unpaid')}</div>
+    <div class="grid">
+      <div><b>Sourcing Entity (Bill To)</b><br>${e(c.name)}<br>${e(c.address || '')}<br>Phone: ${e(c.phone)}<br>Email: ${e(c.email)}${c.gstin ? `<br>GSTIN: ${e(c.gstin)}` : ''}</div>
+      <div><b>Sourced Vendor (Ship From)</b><br>${e(v.storeName)}<br>Representative: ${e(v.name)}<br>Phone: ${e(v.phone)}<br>Email: ${e(v.email)}</div>
+    </div>
+    <table><tr><th>Item</th><th>Quantity</th><th>Contract Rate</th><th>Subtotal</th></tr>
+      <tr><td>${e(po.productDetails?.name)}<br><span class="muted">Ref ID: ${e(po.productId || 'Custom Catalog Item')}</span></td><td>${e(Number(po.productDetails?.qty || 0).toLocaleString())}</td><td>${e(formatPrice(po.productDetails?.unitPrice))}</td><td>${e(formatPrice(po.pricing?.subtotal))}</td></tr></table>
+    <table>${row('Items subtotal', formatPrice(po.pricing?.subtotal))}${row('Estimated Sourcing Tax (GST)', formatPrice(po.pricing?.tax || 0))}
+      <tr class="total"><td>Total Contract Value</td><td style="text-align:right">${e(formatPrice(po.pricing?.total))}</td></tr></table>
+    <p><b>Shipment Destination:</b> ${e(po.deliveryInformation?.shippingAddress || '-')}<br>
+    <b>Target Sourcing Timeline:</b> ${e(po.deliveryInformation?.expectedDeliveryDate ? longDate(po.deliveryInformation.expectedDeliveryDate, { weekday: 'long' }) : 'Flexible / Per Sourcing Bid Terms')}</p>
+    <p><b>Payment net terms:</b> ${e(po.terms?.paymentTerms || 'NET 30 Days')} · <b>Fulfillment:</b> ${e(po.terms?.deliveryTerms || 'FOB Destination / Origin')} · <b>Warranty:</b> ${e(po.terms?.warranty || '1 Year Standard')}</p>
+    <p class="muted">${e(po.terms?.termsConditions || 'This Order Confirmation represents a binding sourcing contract between the B2B Entity and the Vendor. Delivery timeline commitments, quality tolerances, and dispute resolution parameters default to terms agreed upon inside the RFQ selection sheet.')}</p>
+  </body></html>`;
+};
+const printPo = (po) => printHtml(poHtml(po), po.poNumber).catch((err) => toast.error(err?.message || 'Printing is not available on this device.'));
 
 function PoSheet({ po, onClose }) {
   if (!po) return null;
@@ -42,7 +56,7 @@ function PoSheet({ po, onClose }) {
   const Line = ({ k, val, strong }) => <View className="flex-row justify-between py-1"><Text className={`text-xs ${strong ? 'font-bold text-gray-900 dark:text-white' : 'text-gray-500'}`}>{k}</Text><Text className={`text-xs ${strong ? 'font-extrabold text-[#AE020B]' : 'font-semibold text-gray-900 dark:text-white'}`}>{val}</Text></View>;
   return (
     <BottomSheet open={!!po} onClose={onClose} title="Sourcing Purchase Agreement" fullScreen
-      footer={<Pressable onPress={() => Share.share({ title: po.poNumber, message: poText(po) })} className="h-12 rounded-xl bg-[#AE020B] flex-row items-center justify-center gap-2"><Share2 size={16} color="#FFFFFF" /><Text className="font-bold text-white">Share PO</Text></Pressable>}>
+      footer={<Pressable onPress={() => printPo(po)} className="h-12 rounded-xl bg-[#AE020B] flex-row items-center justify-center gap-2"><Printer size={16} color="#FFFFFF" /><Text className="font-bold text-white">Print / PDF</Text></Pressable>}>
       <View className="gap-4">
         <View className="gap-1">
           <Text className="text-[10px] font-bold uppercase tracking-wider text-gray-400">Wholesale Procurement PO</Text>

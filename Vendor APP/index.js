@@ -13,6 +13,7 @@ import { AppRegistry, LogBox, View } from 'react-native';
 import { name as appName } from './app.json';
 import { hydrateStorage } from './src/services/storage';
 import { handleBackgroundMessage } from './src/services/pushRouting';
+import { registerNotifeeBackgroundHandler } from './src/services/orderAlerts';
 
 // `navigator.geolocation`, as the web's location store expects.
 Geolocation.setRNConfiguration({ skipPermissionRequests: false, authorizationLevel: 'whenInUse', locationProvider: 'auto' });
@@ -31,6 +32,8 @@ try {
 } catch {
   /* Firebase not configured in this build: push is off. */
 }
+// Taps on the ringing order alert while the app is in the background (App.jsx routes them).
+registerNotifeeBackgroundHandler();
 
 // Dev builds: warnings go to the log only. Errors still show the red screen.
 if (__DEV__) LogBox.ignoreAllLogs(true);

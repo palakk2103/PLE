@@ -154,6 +154,9 @@ export const useVendorAuthStore = create(
 
       // Vendor logout action
       logout: () => {
+        // App: detach this phone from the account so the next seller here does not get these pushes.
+        const accessToken = localStorage.getItem("vendor-token") || sessionStorage.getItem("vendor-token");
+        require("../../../services/pushNotificationService").unregisterFCMToken(accessToken).catch(() => {});
         const refreshToken = sessionStorage.getItem("vendor-refresh-token") || localStorage.getItem("vendor-refresh-token");
         if (refreshToken) {
           api.post("/vendor/auth/logout", { refreshToken }).catch(() => {});

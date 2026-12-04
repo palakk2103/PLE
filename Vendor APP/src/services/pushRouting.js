@@ -3,11 +3,9 @@ import { openUrl } from '../router';
 /**
  * What tapping a push does on this phone.
  *
- * The server's pushes (backend utils/pushNotificationHelper.js) carry
- * `data: { type, link, …ids }`, where `link` is a storefront URL such as
- * `/orders/PLE123`. The router resolves those to native screens, so a tap
- * opens the same page it opens on the website. A full URL to the site works
- * too; anything the app has no screen for opens Notifications.
+ * A push's `data` may carry a `link` (a /vendor/... page or a full URL to
+ * the site): the router resolves it to the native screen. Otherwise the type
+ * and ids pick the page, and anything else opens the vendor notifications.
  */
 
 const SITE = /^https?:\/\/(www\.)?(peoplesleagueofelectronics|plebusiness)\.com/i;
@@ -15,8 +13,11 @@ const SITE = /^https?:\/\/(www\.)?(peoplesleagueofelectronics|plebusiness)\.com/
 function linkFor(data = {}) {
   const raw = data.link || data.url || data.actionUrl || '';
   if (raw) return String(raw).replace(SITE, '') || '/home';
-  if (data.type === 'order' && data.orderId) return `/orders/${data.orderId}`;
-  if (data.type === 'wallet_request') return '/b2b-dashboard/wallet-requests';
+  if (data.kind === 'new_order' || ((data.type === 'order' || data.type === 'new_order') && (data.orderId || data.dbOrderId))) {
+    return data.orderId || data.dbOrderId ? `/vendor/orders/${data.orderId || data.dbOrderId}` : '/vendor/orders/all-orders';
+  }
+  if (data.threadId) return `/vendor/chat?threadId=${data.threadId}`;
+  if (data.type === 'consumer_rfq' && data.id) return `/vendor/consumer-rfqs/${data.id}`;
   return '';
 }
 
@@ -24,8 +25,8 @@ function linkFor(data = {}) {
 export function openPushLink(data = {}) {
   const link = linkFor(data);
   if (link && openUrl(link)) return true;
-  return openUrl('/notifications');
+  return openUrl('/vendor/notifications');
 }
 
-/** Firebase's background handler (index.js): Android shows these pushes itself. */
-export async function handleBackgroundMessage() {}
+/** Firebase's background handler (index.js): new orders ring; Android shows the rest itself. */
+export { handleBackgroundOrderPush as handleBackgroundMessage } from './orderAlerts';

@@ -10,6 +10,7 @@ import { useToast } from './src/kit/toastContext';
 import { registerToastHost } from './src/shims/toast';
 import { onPushOpened } from './src/services/push';
 import { openPushLink } from './src/services/pushRouting';
+import { VendorLive } from './src/vendor/layout/VendorLive';
 import { AppNavigator } from './src/router/AppNavigator';
 import { PLESplash } from './src/vendor/intro/PLESplash';
 import { hasVendorSession } from './src/vendor/layout/VendorProtectedRoute';
@@ -63,9 +64,21 @@ function ToastBridge() {
   return null;
 }
 
-/** A tapped notification opens its page (both from the background and from a cold start). */
+/**
+ * A tapped notification opens its page (both from the background and from a
+ * cold start): Firebase's own notifications, and the app's ringing order alerts.
+ */
 function PushTaps() {
   useEffect(() => onPushOpened((data) => openPushLink(data)), []);
+  useEffect(() => {
+    let notifee;
+    try { notifee = require('@notifee/react-native'); } catch { return undefined; }
+    const { default: api, EventType } = notifee;
+    api.getInitialNotification().then((n) => { if (n?.notification?.data) openPushLink(n.notification.data); }).catch(() => {});
+    return api.onForegroundEvent(({ type, detail }) => {
+      if (type === EventType.PRESS && detail?.notification?.data) openPushLink(detail.notification.data);
+    });
+  }, []);
   return null;
 }
 
@@ -102,6 +115,8 @@ export default function App() {
                 />
               </ErrorBoundary>
               {navReady ? <PushTaps /> : null}
+              {/* Signed-in seller: live new orders, chat and RFQ alerts, push registration. */}
+              {navReady ? <VendorLive /> : null}
               {/* Sheets and dialogs render here, above every screen. */}
               <PortalHost name="root" />
               <VendorToastHost bottom={96} />
