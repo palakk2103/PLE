@@ -10,6 +10,12 @@ export const SCREENS = {
   /* first launch, auth */
   VendorOnboarding: () => require('../vendor/intro/VendorOnboarding').VendorOnboarding,
   VendorLogin: () => require('../vendor/auth/Login').VendorLogin,
+  VendorRegister: () => require('../vendor/auth/Register').VendorRegister,
+  VendorVerification: () => require('../vendor/auth/Recovery').VendorVerification,
+  VendorForgotPassword: () => require('../vendor/auth/Recovery').VendorForgotPassword,
+  VendorResetPassword: () => require('../vendor/auth/Recovery').VendorResetPassword,
+  VendorPrivacyPolicy: () => require('../vendor/legal/PrivacyPolicy').VendorPrivacyPolicy,
+  VendorSupport: () => require('../vendor/legal/Support').VendorSupport,
 
   /* tabs */
   VendorDashboard: () => require('../vendor/dashboard/Dashboard').VendorDashboard,
