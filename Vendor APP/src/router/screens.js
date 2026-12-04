@@ -56,6 +56,8 @@ export const SCREENS = {
   VendorDocuments: () => require('../vendor/account/Documents').VendorDocuments,
   VendorLanguageSettings: () => require('../vendor/account/Documents').VendorLanguageSettings,
   VendorLegalDocuments: () => require('../vendor/account/LegalDocuments').VendorLegalDocuments,
+  VendorSupportTickets: () => require('../vendor/account/Support').VendorSupportTickets,
+  VendorSupportEscalations: () => require('../vendor/account/Support').VendorSupportEscalations,
 };
 
 export default SCREENS;
