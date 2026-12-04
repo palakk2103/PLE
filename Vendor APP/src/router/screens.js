@@ -32,6 +32,8 @@ export const SCREENS = {
   VendorInventoryReports: () => require('../vendor/products/InventoryReports').VendorInventoryReports,
   VendorProductReviews: () => require('../vendor/products/ProductReviews').VendorProductReviews,
   VendorProductEnquiries: () => require('../vendor/products/ProductEnquiries').VendorProductEnquiries,
+  VendorBulkProducts: () => require('../vendor/products/BulkProducts').VendorBulkProducts,
+  VendorProductRequests: () => require('../vendor/requests/ProductRequests').VendorProductRequests,
 
   /* orders */
   VendorAllOrders: () => require('../vendor/orders/AllOrders').VendorAllOrders,
