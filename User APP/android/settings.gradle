@@ -1,0 +1,17 @@
+pluginManagement { includeBuild("../node_modules/@react-native/gradle-plugin") }
+plugins { id("com.facebook.react.settings") }
+/*
+ * react-native.config.js links Firebase only when app/google-services.json
+ * exists, but autolinking is cached on the package files alone, so adding or
+ * removing that file left a stale result: Firebase silently not linked (no
+ * push) or linked without config. Drop the cache whenever they disagree.
+ */
+def hasFirebaseConfig = new File(rootDir, 'app/google-services.json').exists()
+def autolinkCache = new File(rootDir, 'build/generated/autolinking/autolinking.json')
+if (autolinkCache.exists() && autolinkCache.text.contains('@react-native-firebase/app') != hasFirebaseConfig) {
+  autolinkCache.delete()
+}
+extensions.configure(com.facebook.react.ReactSettingsExtension){ ex -> ex.autolinkLibrariesFromCommand() }
+rootProject.name = 'PLEUser'
+include ':app'
+includeBuild('../node_modules/@react-native/gradle-plugin')

@@ -1,0 +1,16 @@
+<resources>
+    <!-- Light only, like the web storefront: a dark system theme must not tint
+         inputs, dialogs or the date picker. -->
+    <style name="AppTheme" parent="Theme.AppCompat.Light.NoActionBar">
+        <item name="android:editTextBackground">@drawable/rn_edit_text_material</item>
+        <item name="colorAccent">#AE020B</item>
+        <item name="colorPrimary">#7B0A0A</item>
+        <item name="android:windowBackground">@color/app_background</item>
+    </style>
+
+    <style name="BootTheme" parent="Theme.BootSplash">
+        <item name="bootSplashBackground">@color/bootsplash_background</item>
+        <item name="bootSplashLogo">@drawable/bootsplash_logo</item>
+        <item name="postBootSplashTheme">@style/AppTheme</item>
+    </style>
+</resources>

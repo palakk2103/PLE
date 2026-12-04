@@ -1,0 +1,43 @@
+buildscript {
+    ext {
+        buildToolsVersion = "37.0.0"
+        minSdkVersion = 24
+        compileSdkVersion = 37
+        targetSdkVersion = 36
+        ndkVersion = "27.1.12297006"
+        kotlinVersion = "2.2.0"
+    }
+    repositories {
+        google()
+        mavenCentral()
+    }
+    dependencies {
+        classpath("com.android.tools.build:gradle")
+        classpath("com.facebook.react:react-native-gradle-plugin")
+        classpath("org.jetbrains.kotlin:kotlin-gradle-plugin")
+        // Push notifications; only applied when app/google-services.json exists.
+        classpath("com.google.gms:google-services:4.4.4")
+    }
+}
+
+/*
+ * Native (C++) build folders on a short path.
+ *
+ * This project lives under "E:\Appzeto Projects\PLE\User APP",
+ * and a library's CMake folder nested under node_modules (…\react-native-
+ * reanimated\android\.cxx\…\armeabi-v7a\..\prefab\…) reaches Windows' 260-char
+ * MAX_PATH. Ninja then cannot see a file that exists, treats build.ninja as
+ * forever stale and fails with "still dirty after 100 tries". Building in
+ * <drive>:\plex\<module> keeps every path well short of the limit. Override
+ * with -PnativeStagingRoot=<dir> if needed.
+ */
+def nativeStagingRoot = project.findProperty("nativeStagingRoot") ?: new File(rootDir.toPath().getRoot().toFile(), "plex").path
+subprojects { sub ->
+    sub.plugins.withId("com.android.library") {
+        sub.android.externalNativeBuild.cmake.buildStagingDirectory = new File(nativeStagingRoot, sub.name)
+    }
+}
+
+// After the block above: this plugin evaluates :app early.
+apply plugin: "com.facebook.react.rootproject"
+
