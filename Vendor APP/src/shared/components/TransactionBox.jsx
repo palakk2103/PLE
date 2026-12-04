@@ -1,8 +1,10 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Pressable, ScrollView, TextInput, View } from 'react-native';
-import { CheckCircle, XCircle, Clock, ShoppingBag, Shield, AlertCircle, X, ExternalLink, Lock, Tag } from 'lucide-react-native';
+import { CheckCircle, XCircle, Clock, ShoppingBag, Shield, AlertCircle, X, ExternalLink, Lock, Tag, Plus } from 'lucide-react-native';
 import { Text } from '../../kit/Text';
 import { BottomSheet } from '../../kit/BottomSheet';
+import { Select, TextField } from '../../kit/form';
+import api from '../utils/api';
 
 const inr = (n) => Number(n || 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const STATUS = {
@@ -17,12 +19,108 @@ const Line = ({ label, value, valueClass = 'text-zinc-300', labelClass = 'text-z
   <View className="flex-row justify-between"><Text className={`text-xs ${labelClass}`}>{label}</Text><Text className={`text-xs ${valueClass}`}>{value}</Text></View>
 );
 
+const FieldLabel = ({ children }) => <Text className="text-xs font-semibold text-gray-700 dark:text-gray-300 mb-1.5">{children}</Text>;
+
 /**
- * Port of shared/components/TransactionBox.jsx, buyer side: the seller's agreed
- * price for a chat, which the buyer accepts, declines or checks out. (The
- * seller's "propose" form belongs to the vendor app.)
+ * The seller's "Propose Transaction Amount" form. The offer must be tied to a
+ * real catalogue product, otherwise the buyer cannot check it out; GST comes
+ * from the product's rate on the server, shown here as a preview.
  */
-export default function TransactionBox({ proposal, onAccept, onDecline, onCheckout, isSubmitting = false, onCloseMobile }) {
+function ProposeSheet({ open, onClose, proposal, defaultVariant, onPropose, isSubmitting }) {
+  const [products, setProducts] = useState([]);
+  const [f, setF] = useState({});
+  const set = (k) => (v) => setF((prev) => ({ ...prev, [k]: v }));
+
+  useEffect(() => {
+    if (!open) return undefined;
+    setF(proposal ? {
+      productId: proposal.productId || '', name: proposal.productName || '', variant: proposal.productVariant || '', qty: String(proposal.quantity || 1),
+      unitPrice: String(proposal.unitPrice || ''), discount: proposal.discount ? String(proposal.discount) : '', delivery: proposal.deliveryCharge ? String(proposal.deliveryCharge) : '', notes: proposal.notes || '',
+    } : { productId: '', name: '', variant: defaultVariant || '', qty: '1', unitPrice: '', discount: '', delivery: '', notes: '' });
+    let cancelled = false;
+    api.get('/vendor/products?limit=100').then((res) => {
+      const body = res?.data?.data ?? res?.data ?? res;
+      if (!cancelled) setProducts(Array.isArray(body) ? body : body?.products || []);
+    }).catch(() => { if (!cancelled) setProducts([]); });
+    return () => { cancelled = true; };
+  }, [open]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const subtotal = Math.round(Number(f.qty || 1) * Number(f.unitPrice || 0) * 100) / 100;
+  const picked = products.find((pr) => String(pr._id || pr.id) === String(f.productId));
+  const gstRate = Number.isFinite(Number(picked?.gstRate ?? picked?.taxRate)) ? Number(picked?.gstRate ?? picked?.taxRate) : 18;
+  const discountTooHigh = Number(f.discount || 0) > subtotal;
+  const tax = discountTooHigh ? 0 : Math.round((subtotal - Number(f.discount || 0)) * gstRate) / 100;
+  const total = Math.round((subtotal - Number(f.discount || 0) + tax + Number(f.delivery || 0)) * 100) / 100;
+  const valid = f.productId && (f.name || '').trim() && Number(f.unitPrice) > 0 && !discountTooHigh && total > 0;
+
+  const pickProduct = (id) => {
+    const p = products.find((pr) => String(pr._id || pr.id) === String(id));
+    setF((prev) => ({ ...prev, productId: id, name: p?.name || prev.name, unitPrice: !prev.unitPrice && p?.price ? String(p.price) : prev.unitPrice }));
+  };
+
+  const submit = () => {
+    if (!valid) return;
+    onPropose?.({
+      productId: f.productId,
+      productName: f.name.trim(),
+      productVariant: (f.variant || '').trim(),
+      quantity: Math.max(1, parseInt(f.qty, 10) || 1),
+      unitPrice: Math.max(0, parseFloat(f.unitPrice) || 0),
+      discount: Math.max(0, parseFloat(f.discount) || 0),
+      deliveryCharge: Math.max(0, parseFloat(f.delivery) || 0),
+      notes: (f.notes || '').trim(),
+    });
+    onClose();
+  };
+
+  const half = { width: '48.5%' };
+  return (
+    <BottomSheet open={open} onClose={onClose} title="Propose Transaction Amount" fullScreen>
+      <View className="gap-3.5">
+        <View>
+          <FieldLabel>Product from your catalogue *</FieldLabel>
+          <Select value={f.productId || ''} onChange={pickProduct} title="Product from your catalogue" placeholder="Select the product this offer is for…"
+            options={products.map((pr) => ({ value: String(pr._id || pr.id), label: pr.name }))} />
+          <Text className="text-[10px] text-gray-400 mt-1">The buyer pays through the platform at exactly the amount you agree here.</Text>
+        </View>
+        <View className="flex-row justify-between">
+          <View style={half}><FieldLabel>Variant / SKU (Optional)</FieldLabel><TextField value={f.variant} onChangeText={set('variant')} placeholder="e.g. Size M, Navy" /></View>
+          <View style={half}><FieldLabel>Quantity *</FieldLabel><TextField value={f.qty} onChangeText={(v) => set('qty')(v.replace(/\D/g, ''))} keyboardType="number-pad" /></View>
+        </View>
+        <View className="flex-row justify-between">
+          <View style={half}><FieldLabel>Unit Price (₹) *</FieldLabel><TextField value={f.unitPrice} onChangeText={set('unitPrice')} keyboardType="decimal-pad" placeholder="0.00" /></View>
+          <View style={half}><FieldLabel>Discount (₹)</FieldLabel><TextField value={f.discount} onChangeText={set('discount')} keyboardType="decimal-pad" placeholder="0.00" /></View>
+        </View>
+        <View className="flex-row justify-between">
+          <View style={half}>
+            <FieldLabel>GST ({gstRate}%)</FieldLabel>
+            <View className="h-12 px-3 rounded-xl bg-gray-100 dark:bg-white/5 justify-center"><Text className="text-sm text-gray-700 dark:text-gray-300">₹{inr(tax)}</Text></View>
+            <Text className="text-[10px] text-gray-400 mt-1">Auto-calculated from the product's GST rate.</Text>
+          </View>
+          <View style={half}><FieldLabel>Delivery Charge (₹)</FieldLabel><TextField value={f.delivery} onChangeText={set('delivery')} keyboardType="decimal-pad" placeholder="0.00" /></View>
+        </View>
+        <View><FieldLabel>Special Notes / Inclusions (Optional)</FieldLabel><TextField value={f.notes} onChangeText={set('notes')} placeholder="e.g. Includes premium gift packaging" /></View>
+        {discountTooHigh ? <Text className="text-xs text-red-600">Discount cannot be more than the product amount (₹{subtotal.toLocaleString('en-IN')}).</Text> : null}
+        <View className="flex-row items-center justify-between p-3 rounded-xl bg-amber-50 border border-amber-200">
+          <Text className="text-xs font-bold text-amber-900">Calculated Final Amount:</Text>
+          <Text className="text-base font-extrabold text-amber-700">₹{inr(Math.max(0, total))}</Text>
+        </View>
+        <View className="flex-row gap-2 pt-1">
+          <Pressable onPress={onClose} className="flex-1 py-3 rounded-xl border border-gray-200 items-center"><Text className="text-sm font-semibold text-gray-700 dark:text-gray-200">Cancel</Text></Pressable>
+          <Pressable onPress={submit} disabled={isSubmitting || !valid} className={`flex-1 py-3 rounded-xl bg-[#AE020B] items-center ${isSubmitting || !valid ? 'opacity-50' : ''}`}><Text className="text-sm font-bold text-white">Send Proposal</Text></Pressable>
+        </View>
+      </View>
+    </BottomSheet>
+  );
+}
+
+/**
+ * Port of shared/components/TransactionBox.jsx: the agreed price for a chat.
+ * Buyer side: accept, decline or check out. Seller side (isVendor): propose,
+ * revise or cancel.
+ */
+export default function TransactionBox({ proposal, isVendor = false, defaultVariant = '', onPropose, onCancel, onAccept, onDecline, onCheckout, isSubmitting = false, onCloseMobile }) {
+  const [showPropose, setShowPropose] = useState(false);
   const [showDecline, setShowDecline] = useState(false);
   const [declineReason, setDeclineReason] = useState('');
   const badge = proposal ? STATUS[proposal.status] : null;
@@ -108,13 +206,25 @@ export default function TransactionBox({ proposal, onAccept, onDecline, onChecko
           <View className="py-8 px-4 items-center gap-3">
             <View className="w-12 h-12 rounded-2xl bg-zinc-800/70 border border-zinc-700/50 items-center justify-center"><ShoppingBag size={20} color="#A1A1AA" /></View>
             <Text className="text-xs font-bold uppercase tracking-wider text-zinc-200">No Active Proposal</Text>
-            <Text className="text-[11px] text-zinc-400 text-center leading-relaxed">Discuss product requirements with the store. The seller will register an agreed proposal here.</Text>
+            <Text className="text-[11px] text-zinc-400 text-center leading-relaxed">{isVendor ? 'Agree on custom pricing with the buyer and register an official proposal here.' : 'Discuss product requirements with the store. The seller will register an agreed proposal here.'}</Text>
           </View>
         )}
       </ScrollView>
 
       <View className="p-3 bg-[#181B26] border-t border-zinc-800 gap-2">
-        {proposal?.status === 'pending_customer_confirmation' ? (
+        {isVendor ? (
+          proposal?.status === 'pending_customer_confirmation' ? (
+            <View className="flex-row gap-2">
+              <Pressable onPress={() => onCancel?.(proposal._id)} disabled={isSubmitting} className="flex-1 py-2.5 px-3 rounded-xl border border-rose-800/80 items-center"><Text className="text-xs font-semibold text-rose-400">Cancel Proposal</Text></Pressable>
+              <Pressable onPress={() => setShowPropose(true)} disabled={isSubmitting} className={`flex-1 py-2.5 px-3 rounded-xl bg-amber-500 items-center ${isSubmitting ? 'opacity-50' : ''}`}><Text className="text-xs font-bold text-zinc-900">Edit / Revise</Text></Pressable>
+            </View>
+          ) : (
+            <Pressable onPress={() => setShowPropose(true)} disabled={isSubmitting} className={`py-2.5 px-4 rounded-xl bg-amber-500 flex-row items-center justify-center gap-1.5 ${isSubmitting ? 'opacity-50' : ''}`}>
+              <Plus size={14} color="#18181B" /><Text className="text-xs font-bold text-zinc-900">{proposal ? 'Propose New Revision' : 'Propose Price & Amount'}</Text>
+            </Pressable>
+          )
+        ) : null}
+        {!isVendor && proposal?.status === 'pending_customer_confirmation' ? (
           <View className="flex-row gap-2">
             <Pressable onPress={() => setShowDecline(true)} disabled={isSubmitting} className="flex-1 py-2.5 px-3 rounded-xl border border-rose-800/80 flex-row items-center justify-center gap-1.5">
               <XCircle size={14} color="#FB7185" /><Text className="text-xs font-semibold text-rose-400">Decline</Text>
@@ -124,7 +234,7 @@ export default function TransactionBox({ proposal, onAccept, onDecline, onChecko
             </Pressable>
           </View>
         ) : null}
-        {proposal?.status === 'accepted' ? (
+        {!isVendor && proposal?.status === 'accepted' ? (
           <View className="gap-2">
             <Pressable onPress={() => onCheckout?.(proposal)} disabled={isSubmitting} className={`py-2.5 px-4 rounded-xl bg-emerald-600 flex-row items-center justify-center gap-2 ${isSubmitting ? 'opacity-50' : ''}`}>
               <ExternalLink size={14} color="#FFFFFF" /><Text className="text-xs font-bold text-white">Proceed to Official Checkout</Text>
@@ -136,6 +246,8 @@ export default function TransactionBox({ proposal, onAccept, onDecline, onChecko
           <Shield size={10} color="#A1A1AA" /><Text className="text-[10px] text-zinc-400">Official transaction recorded for buyer & seller safety.</Text>
         </View>
       </View>
+
+      {isVendor ? <ProposeSheet open={showPropose} onClose={() => setShowPropose(false)} proposal={proposal} defaultVariant={defaultVariant} onPropose={onPropose} isSubmitting={isSubmitting} /> : null}
 
       <BottomSheet open={showDecline} onClose={() => setShowDecline(false)} title="Decline Proposed Amount">
         <View className="gap-3">

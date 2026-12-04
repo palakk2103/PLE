@@ -58,6 +58,10 @@ export const SCREENS = {
   VendorLegalDocuments: () => require('../vendor/account/LegalDocuments').VendorLegalDocuments,
   VendorSupportTickets: () => require('../vendor/account/Support').VendorSupportTickets,
   VendorSupportEscalations: () => require('../vendor/account/Support').VendorSupportEscalations,
+
+  /* chat */
+  VendorChat: () => require('../vendor/chat/Chat').VendorChat,
+  VendorAdminChat: () => require('../vendor/chat/AdminChat').VendorAdminChat,
 };
 
 export default SCREENS;
