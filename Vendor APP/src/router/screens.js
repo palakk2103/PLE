@@ -44,6 +44,9 @@ export const SCREENS = {
   VendorReturnRequestDetail: () => require('../vendor/returns/ReturnRequestDetail').VendorReturnRequestDetail,
   VendorCustomers: () => require('../vendor/customers/Customers').VendorCustomers,
   VendorCustomerDetail: () => require('../vendor/customers/Customers').VendorCustomerDetail,
+  VendorShippingManagement: () => require('../vendor/settings/ShippingManagement').VendorShippingManagement,
+  VendorWalletHistory: () => require('../vendor/earnings/WalletHistory').VendorWalletHistory,
+  VendorNotifications: () => require('../vendor/account/Notifications').VendorNotifications,
 };
 
 export default SCREENS;
