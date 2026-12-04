@@ -11,7 +11,7 @@ import { formatPrice } from '../../shared/utils/helpers';
 import { useVendorAuthStore } from '../../modules/Vendor/store/vendorAuthStore';
 import { updateVendorOrderStatus } from '../../modules/Vendor/services/vendorService';
 import { registerFCMToken, setupForegroundNotificationHandler } from '../../services/pushNotificationService';
-import { clearOrderAlert, isNewOrderNotification, showOrderAlert } from '../../services/orderAlerts';
+import { clearOrderAlert, ensureOrderChannel, isNewOrderNotification, showOrderAlert } from '../../services/orderAlerts';
 
 /**
  * What the web's VendorLayout does around every page, for the signed-in
@@ -26,6 +26,10 @@ export function VendorLive() {
   const [newOrder, setNewOrder] = useState(null);
   const [updating, setUpdating] = useState(false);
   const shownRef = useRef(null);
+
+  // The "New Order Alerts" channel exists from the first launch, as in the old app,
+  // so it shows in the phone's notification settings before any order arrives.
+  useEffect(() => { ensureOrderChannel().catch(() => {}); }, []);
 
   useEffect(() => {
     if (!vendorId) return;
