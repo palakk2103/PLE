@@ -103,7 +103,7 @@ function actionFor(to, { replace = false, reset = false, state } = {}) {
       return CommonActions.reset({ index: 0, routes: [{ name: 'Main', state: { routes: [tabState], index: 0 } }] });
     }
     // Back to the tabs (closing any stack screens above), then the tab.
-    return CommonActions.navigate({ name: 'Main', params: { screen: target.name, params: tabState.params }, merge: true });
+    return CommonActions.navigate('Main', { screen: target.name, params: tabState.params }, { merge: true });
   }
   const params = routeParams(target, state);
   if (reset) return CommonActions.reset({ index: 0, routes: [{ name: target.name, params }] });

@@ -6,6 +6,9 @@ const reverseGeocodeNominatim = async (latitude, longitude) => {
   const response = await fetch(url, {
     headers: {
       "Accept-Language": "en",
+      // Nominatim refuses the default okhttp agent; its policy asks apps to name themselves.
+      "User-Agent": "PLE-Android/2.0.0 (com.peoplesleagueofelectronics.user)",
+      Referer: "https://peoplesleagueofelectronics.com/",
     },
   });
   if (!response.ok) throw new Error("Nominatim reverse geocode failed");

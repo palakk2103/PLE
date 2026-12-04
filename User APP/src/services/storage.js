@@ -20,8 +20,10 @@ export async function hydrateStorage() {
     Object.entries(values).forEach(([k, v]) => {
       if (v !== null && v !== undefined) cache.set(k, v);
     });
-  } catch {
+    console.log(`[storage] restored ${cache.size} keys (token: ${cache.has('token') ? 'yes' : 'no'}, auth-storage: ${cache.has('auth-storage') ? 'yes' : 'no'})`);
+  } catch (err) {
     /* A storage failure starts the app signed out rather than not at all. */
+    console.warn('[storage] restore failed', err?.message || err);
   }
   hydrated = true;
 }
@@ -33,11 +35,14 @@ export const storage = {
   setItem(key, value) {
     const v = String(value);
     cache.set(key, v);
-    AsyncStorage.setItem(key, v).catch(() => {});
+    AsyncStorage.setItem(key, v).then(
+      () => { if (key === 'token' || key === 'auth-storage') console.log(`[storage] saved ${key}`); },
+      (err) => console.warn(`[storage] save ${key} failed`, err?.message || err),
+    );
   },
   removeItem(key) {
     cache.delete(key);
-    AsyncStorage.removeItem(key).catch(() => {});
+    AsyncStorage.removeItem(key).catch((err) => console.warn(`[storage] remove ${key} failed`, err?.message || err));
   },
 };
 

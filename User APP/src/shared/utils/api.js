@@ -143,8 +143,9 @@ const isExcludedAuthRequest = (scope, url = '') => {
   return EXCLUDED_AUTH_SUFFIXES.some((suffix) => url.startsWith(`${prefix}${suffix}`));
 };
 
-const clearScopeAuth = async (scope) => {
+const clearScopeAuth = async (scope, reason = '') => {
   const config = AUTH_SCOPES[scope];
+  console.warn(`[auth] signing out ${scope}: ${reason}`);
   removeStorageItem(config.accessKey);
   removeStorageItem(config.refreshKey);
   removeStorageItem(config.persistKey);
@@ -465,8 +466,8 @@ api.interceptors.response.use(
       const isCompanyDeactivated = typeof rawMessage === 'string' && rawMessage.includes('company account has been deactivated');
       if (isCompanyDeactivated && !String(originalRequest.url || '').includes('/auth/')) {
         announceSessionEnded('Your company account has been deactivated. Sign in to see the reason and contact our team.');
-        await clearScopeAuth('b2bAdmin');
-        await clearScopeAuth('user');
+        await clearScopeAuth('b2bAdmin', 'company deactivated');
+        await clearScopeAuth('user', 'company deactivated');
         redirectTo('/b2b/login');
         return Promise.reject(error);
       }
@@ -474,12 +475,12 @@ api.interceptors.response.use(
       // A refused login attempt must stay on the login screen, which explains why.
       if (isAccountDeleted && !String(originalRequest.url || '').includes('/auth/login')) {
         if (pathScope === 'vendor' || scope === 'vendor') {
-          await clearScopeAuth('vendor');
+          await clearScopeAuth('vendor', 'account deleted');
           toast.error(rawMessage || 'Your vendor account has been closed.');
           redirectTo('/vendor/login');
           return Promise.reject(error);
         } else if (pathScope === 'user' || scope === 'user') {
-          await clearScopeAuth('user');
+          await clearScopeAuth('user', 'account deleted');
           toast.error(rawMessage || 'Your account has been deleted.');
           redirectTo('/'); // Root is PortalSelection
           return Promise.reject(error);
@@ -505,7 +506,7 @@ api.interceptors.response.use(
         );
 
         if (isCorePortalAuth && currentPath.startsWith(routeConfig.areaPrefix) && currentPath !== routeConfig.loginPath) {
-          await clearScopeAuth(pathScope);
+          await clearScopeAuth(pathScope, `role mismatch on ${reqUrl}`);
           toast.error(`Session unauthorized for this portal (${rawMessage}). Please log in with the correct account.`);
           redirectTo(routeConfig.loginPath);
           return Promise.reject(error);
@@ -528,7 +529,7 @@ api.interceptors.response.use(
       // Only clear scope auth if the request was actually authenticated and refresh failed
       const isAuthRequest = String(originalRequest.url || '').includes('/auth/');
       if (hadAuthHeader) {
-        await clearScopeAuth(scope);
+        await clearScopeAuth(scope, `401 from ${originalRequest.method?.toUpperCase()} ${originalRequest.url} (${rawMessage || ''})`);
         // Buyers (including business buyers browsing the store) are told why they were signed out.
         if (!isAuthRequest && (scope === 'user' || scope === 'b2bAdmin')) announceSessionEnded();
         if (scope !== activeScope) {

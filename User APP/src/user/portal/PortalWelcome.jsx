@@ -11,7 +11,7 @@ import { useAuthStore } from '../../shared/store/authStore';
 import { useB2BAdminStore } from '../../modules/B2BAdmin/store/b2bAdminStore';
 
 const pleLogo = require('../../assets/web/PLEwhite.png');
-const MASCOT = { retail: require('../../assets/splash/mascot-helpful.png'), business: require('../../assets/splash/mascot-confident.png') };
+const MASCOT = { retail: require('../../assets/splash/mascot-helpful-clear.png'), business: require('../../assets/splash/mascot-confident-clear.png') };
 
 /**
  * Port of UserApp/pages/PortalWelcome.jsx: the Retail (/retail) or Business

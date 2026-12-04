@@ -25,10 +25,11 @@ const theme = {
  * open the matching screen, through the same route table as everything else.
  */
 const linking = {
-  prefixes: ['https://peoplesleagueofelectronics.com', 'https://www.peoplesleagueofelectronics.com'],
+  prefixes: ['ple://', 'https://peoplesleagueofelectronics.com', 'https://www.peoplesleagueofelectronics.com'],
   getStateFromPath(path) {
     const target = resolveUrl(path.startsWith('/') ? path : `/${path}`);
-    if (!target || target.kind !== 'stack') return undefined;
+    if (!target) return undefined;
+    if (target.kind === 'tab') return { routes: [{ name: 'Main', state: { routes: [{ name: target.name }] } }] };
     return {
       routes: [{
         name: target.name,

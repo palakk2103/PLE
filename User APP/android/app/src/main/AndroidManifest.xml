@@ -100,14 +100,22 @@
         <action android:name="android.intent.action.MAIN" />
         <category android:name="android.intent.category.LAUNCHER" />
       </intent-filter>
-      <!-- Shared pet health cards open in the app (App Links; needs
-           https://tailcircle.in/.well-known/assetlinks.json). -->
+      <!-- Storefront links (products, orders, offers…) open the matching screen.
+           Opening them without a chooser needs
+           https://peoplesleagueofelectronics.com/.well-known/assetlinks.json. -->
       <intent-filter android:autoVerify="true">
         <action android:name="android.intent.action.VIEW" />
         <category android:name="android.intent.category.DEFAULT" />
         <category android:name="android.intent.category.BROWSABLE" />
-        <data android:scheme="https" android:host="tailcircle.in" android:pathPrefix="/health-card/" />
-        <data android:scheme="https" android:host="www.tailcircle.in" android:pathPrefix="/health-card/" />
+        <data android:scheme="https" android:host="peoplesleagueofelectronics.com" />
+        <data android:scheme="https" android:host="www.peoplesleagueofelectronics.com" />
+      </intent-filter>
+      <!-- ple://<path> — the app's own links (notifications, testing). -->
+      <intent-filter>
+        <action android:name="android.intent.action.VIEW" />
+        <category android:name="android.intent.category.DEFAULT" />
+        <category android:name="android.intent.category.BROWSABLE" />
+        <data android:scheme="ple" />
       </intent-filter>
     </activity>
 

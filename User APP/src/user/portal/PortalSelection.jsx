@@ -11,7 +11,7 @@ import { useAuthStore } from '../../shared/store/authStore';
 import { useB2BAdminStore } from '../../modules/B2BAdmin/store/b2bAdminStore';
 
 const pleLogo = require('../../assets/web/PLEwhite.png');
-const mascot = require('../../assets/splash/mascot-happy.png');
+const mascot = require('../../assets/splash/mascot-happy-clear.png');
 const RED = '#AE020B';
 
 /**
