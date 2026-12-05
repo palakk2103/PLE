@@ -76,10 +76,18 @@ function RFQsBody() {
     return () => { socket?.off('status_update', onUpdate); socket?.off('rfq_status_changed', onUpdate); clearInterval(poll); };
   }, [fetchRFQs]);
 
+  // Same rules as the server (see the web RFQs page).
+  const canWithdraw = (r) => {
+    if (r.isDirect) return false;
+    if (r.conversation?.raisedBySuperAdmin) return !['Awaiting B2B Approval', 'Purchase Order Generated', 'Completed', 'Rejected'].includes(r.status);
+    if (['Submitted', 'Under Super Admin Review'].includes(r.status)) return true;
+    return r.targetType === 'vendor' && r.status === 'Sent To Vendors';
+  };
   const withdraw = async (id) => {
+    const cancelOnly = !!rfqs.find((x) => x._id === id)?.conversation?.raisedBySuperAdmin;
     try {
       const res = await api.post(`/b2b-user/admin/rfq/${id}/withdraw`);
-      if (res.success || res.data) { toast.success('RFQ successfully withdrawn to Draft'); fetchRFQs(); }
+      if (res.success || res.data) { toast.success(cancelOnly ? 'RFQ cancelled.' : 'RFQ successfully withdrawn to Draft'); fetchRFQs(); }
     } catch (e) { toast.error(e.response?.data?.message || 'Failed to withdraw RFQ'); }
   };
 
@@ -121,6 +129,7 @@ function RFQsBody() {
   };
   const creator = (r) => {
     if (r.isDirect) return r.employeeId?.name ? `${r.employeeId.name} (Employee)` : 'Employee';
+    if (r.conversation?.raisedBySuperAdmin) return `${r.conversation.initiatedBy?.name} (Super Admin) · For ${r.conversation.targetName}`;
     if (r.createdByAdminId) return r.createdByAdminId?.name ? `${r.createdByAdminId.name} (Admin)` : 'B2B Admin';
     return r.createdByEmployeeId?.name ? `${r.createdByEmployeeId.name} (Employee)` : 'Employee';
   };
@@ -172,7 +181,7 @@ function RFQsBody() {
               <View className="flex-row gap-2 pt-1 border-t border-gray-100">
                 <Pressable onPress={() => openDetail(r)} className="p-2 rounded-lg bg-primary-50" accessibilityLabel="View RFQ"><Eye size={15} color="#950A0A" /></Pressable>
                 {r.status === 'Draft' ? <Pressable onPress={() => navigate(`/b2b-dashboard/rfqs/${r._id}/edit`)} className="p-2 rounded-lg bg-green-50" accessibilityLabel="Edit Draft"><Edit3 size={15} color="#16A34A" /></Pressable> : null}
-                {['Submitted', 'Under Super Admin Review'].includes(r.status) ? <Pressable onPress={() => withdraw(r._id)} className="p-2 rounded-lg bg-red-50" accessibilityLabel="Withdraw RFQ"><XCircle size={15} color="#DC2626" /></Pressable> : null}
+                {canWithdraw(r) ? <Pressable onPress={() => withdraw(r._id)} className="p-2 rounded-lg bg-red-50" accessibilityLabel={r.conversation?.raisedBySuperAdmin ? 'Cancel RFQ' : 'Withdraw RFQ'}><XCircle size={15} color="#DC2626" /></Pressable> : null}
                 <Pressable onPress={() => navigate(r.isDirect ? `/b2b-dashboard/direct-rfqs/${r._id}` : `/b2b-dashboard/rfqs/${r._id}?tab=discussion`)} className="p-2 rounded-lg bg-blue-50" accessibilityLabel="Discussion Panel"><MessageCircle size={15} color="#2563EB" /></Pressable>
                 {r.status === 'Awaiting B2B Approval' ? <Pressable onPress={() => navigate(`/b2b-dashboard/rfqs/${r._id}?tab=quotations`)} className="p-2 rounded-lg bg-amber-50" accessibilityLabel="Review Recommendation"><TrendingUp size={15} color="#D97706" /></Pressable> : null}
               </View>

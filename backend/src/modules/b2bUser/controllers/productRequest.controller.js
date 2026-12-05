@@ -103,14 +103,8 @@ export const createProductRequest = asyncHandler(async (req, res) => {
         }
 
         if (!mongoose.Types.ObjectId.isValid(targetEntityId)) {
-            // Legacy mock ids from the frontend (e.g. "1"): map to an existing record only.
-            const fallback = targetEntityType === 'Vendor'
-                ? (await Vendor.findOne({ storeName: 'PLE Shop', status: 'approved' })) || (await Vendor.findOne({ status: 'approved' }))
-                : await ManagedShop.findOne({ status: 'active' });
-            if (!fallback) {
-                throw new ApiError(404, 'Selected shop was not found.');
-            }
-            finalTargetId = fallback._id;
+            // Never substitute another store: a request must reach the store the buyer chose, or fail.
+            throw new ApiError(400, 'The selected shop could not be identified. Please open the shop again and resend your request.');
         } else if (targetEntityType === 'Vendor') {
             const vendor = await Vendor.findById(targetEntityId);
             if (!vendor) {

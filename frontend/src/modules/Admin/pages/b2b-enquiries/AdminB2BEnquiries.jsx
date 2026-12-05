@@ -42,10 +42,14 @@ const mapDbRfqToAdminEnquiry = (rfq) => {
     createdAt: rfq.createdAt,
     totalEstimatedValue: rfq.targetPrice * rfq.quantity,
     buyerMessage: rfq.requirementDetails || "No buyer message provided.",
-    flagged: rfq.status === "Rejected",
-    riskScore: rfq.status === "Rejected" ? 85 : 10,
+    flagged: !!rfq.spamFlag?.flagged,
+    flagReason: rfq.spamFlag?.reason || null,
+    riskScore: rfq.spamFlag?.flagged ? 85 : 10,
+    raisedBySuperAdmin: !!rfq.conversation?.raisedBySuperAdmin,
+    adminInThread: rfq.conversation?.adminInThread,
     buyer: {
-      name: rfq.buyerId?.name || rfq.createdByAdminId?.adminName || "Business Admin",
+      name: rfq.conversation?.initiatedBy?.name || rfq.buyerId?.name || "Business Admin",
+      role: rfq.conversation?.initiatedBy?.roleLabel || "",
       company: rfq.buyerId?.companyName || rfq.companyName || "Apex General Enterprises",
       email: rfq.buyerId?.email || rfq.createdByAdminId?.adminEmail || "admin@company.com",
       phone: rfq.buyerId?.phone || rfq.createdByAdminId?.adminPhone || "9876543210",
@@ -276,13 +280,19 @@ const AdminB2BEnquiries = () => {
       }
     } catch (error) {
       console.error(error);
-      toast.error("Failed to update RFQ status");
+      toast.error(error?.response?.data?.message || "Failed to update RFQ status");
     }
   };
 
-  // Flag/Unflag as spam directly from drawer
-  const handleToggleSpam = (id, currentlyFlagged) => {
+  // Flag/Unflag as spam directly from drawer (saved on the RFQ)
+  const handleToggleSpam = async (id, currentlyFlagged) => {
     const nextFlagged = !currentlyFlagged;
+    try {
+      await api.post(`/admin/rfq/${id}/flag`, { flagged: nextFlagged, reason: nextFlagged ? "Flagged as spam from the RFQ list." : undefined });
+    } catch (error) {
+      toast.error(error?.response?.data?.message || "Could not update the spam flag.");
+      return;
+    }
     setEnquiries((prev) =>
       prev.map((item) =>
         item.id === id
@@ -393,9 +403,12 @@ const AdminB2BEnquiries = () => {
       key: "buyer",
       label: "Buyer / Company",
       sortable: true,
-      render: (value) => (
+      render: (value, row) => (
         <div className="flex flex-col">
-          <span className="font-semibold text-gray-800 text-sm">{value.name}</span>
+          {row.raisedBySuperAdmin && (
+            <span className="text-[9px] font-black uppercase px-1.5 py-0.5 rounded bg-indigo-600 text-white max-w-max mb-0.5">Raised by Super Admin</span>
+          )}
+          <span className="font-semibold text-gray-800 text-sm">{value.name}{value.role ? <span className="text-[10px] text-gray-400 font-semibold"> · {value.role}</span> : null}</span>
           <span className="text-xs text-gray-400 font-medium">{value.company}</span>
         </div>
       )
@@ -404,12 +417,13 @@ const AdminB2BEnquiries = () => {
       key: "seller",
       label: "Assigned Seller",
       sortable: true,
-      render: (value) => (
+      render: (value, row) => (
         <div className="flex flex-col">
           <span className="font-semibold text-gray-700 text-xs bg-gray-100 px-2 py-0.5 rounded-md inline-block max-w-max">
             {value.storeName}
           </span>
           <span className="text-[10px] text-gray-400 mt-0.5">{value.name}</span>
+          {row.adminInThread === false && <span className="text-[9px] font-bold text-amber-700 mt-0.5">Buyer ↔ vendor chat · you monitor</span>}
         </div>
       )
     },
@@ -533,6 +547,14 @@ const AdminB2BEnquiries = () => {
           <p className="text-sm text-gray-500">
             Monitor, moderate, and analyze wholesale Requests for Quotations, buyer intents, and seller response times.
           </p>
+        </div>
+        <div className="flex gap-2">
+          <button onClick={() => navigate("/ple-ops-desk/rfq-conversations")} className="px-3.5 py-2 rounded-xl border border-gray-200 bg-white text-xs font-bold text-gray-700 hover:bg-gray-50">
+            RFQ Conversations
+          </button>
+          <button onClick={() => navigate("/ple-ops-desk/b2b-enquiries/raise")} className="px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold shadow-sm">
+            + Raise RFQ for a vendor
+          </button>
         </div>
       </div>
 

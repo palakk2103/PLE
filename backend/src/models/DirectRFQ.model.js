@@ -4,6 +4,9 @@ const messageSchema = new mongoose.Schema({
     senderId: { type: mongoose.Schema.Types.ObjectId, required: true },
     senderType: { type: String, enum: ['Employee', 'Vendor'], required: true },
     senderName: { type: String, required: true },
+    // Display identity: "Company Admin" / "Company Employee" / "Vendor", and the company or store name.
+    senderRole: { type: String },
+    senderOrg: { type: String },
     message: { type: String, required: true },
     priceOffer: { type: Number }, // If message includes a price offer
     attachments: [{ type: String }],

@@ -16,6 +16,8 @@ import { getChatBlockMessage } from '../../shared/utils/chatModerationMessages';
 import { useB2BAdminStore } from '../../modules/B2BAdmin/store/b2bAdminStore';
 import { CompanyPoSelector } from '../shop/CheckoutParts';
 import { B2BShell } from './B2BShell';
+import RfqRoutingBanner from '../../shared/components/RfqRoutingBanner';
+import { senderLabel, counterpartName } from '../../shared/utils/rfqConversation';
 
 const VARIANT = {
   Draft: 'default', Submitted: 'warning', 'Under Review': 'info', 'Under Super Admin Review': 'info', 'Negotiation In Progress': 'info', Approved: 'success', 'Sent To Vendors': 'success',
@@ -122,7 +124,7 @@ export function RFQDetail() {
       try {
         setModal(null);
         const res = await api.post(`/b2b-user/admin/rfq/${id}/request-renegotiation`, { message: modal.reason });
-        if (res.success || res.data) { toast.success('Re-negotiation request submitted to Super Admin.'); load(true); }
+        if (res.success || res.data) { toast.success(`Re-negotiation request sent to ${counterpartName(rfq, 'b2b')}.`); load(true); }
       } catch (e) { toast.error(e.response?.data?.message || 'Failed to request re-negotiation'); }
     }
   };
@@ -130,7 +132,7 @@ export function RFQDetail() {
     setRejectOpen(false);
     try {
       const res = await api.post(`/b2b-user/admin/rfq/${id}/reject`, { notes: reason || '' });
-      if (res.success || res.data) { toast.success('Recommendation rejected and sent back to Super Admin.'); load(true); }
+      if (res.success || res.data) { toast.success(rfq?.targetType ? `Quote rejected. ${counterpartName(rfq, 'b2b')} has been told.` : 'Recommendation rejected and sent back to the Super Admin.'); load(true); }
     } catch (e) { toast.error(e.response?.data?.message || 'Failed to reject'); }
   };
 
@@ -161,7 +163,7 @@ export function RFQDetail() {
   const TABS = [
     ['details', 'RFQ Specifications', FileText, false],
     ['quotations', hasSelectedQuote && ['Awaiting B2B Approval', 'Vendor Selected', 'Approved', 'Purchase Order Generated', 'Completed'].includes(rfq.status) ? (rfq.targetType ? 'Seller Quotation' : 'Recommended Vendor Bid') : 'Sourcing Status', Award, hasSelectedQuote && actionable],
-    ['discussion', isDirect ? 'Vendor Discussion Thread' : (rfq.targetType ? 'PLE Admin Discussion Thread' : 'Super Admin Discussion Thread'), MessageSquare, false],
+    ['discussion', isDirect ? 'Vendor Discussion Thread' : `Discussion with ${counterpartName(rfq, 'b2b')}`, MessageSquare, false],
   ];
 
   return (
@@ -179,8 +181,9 @@ export function RFQDetail() {
             <View className="bg-gray-100 px-2 py-0.5 rounded-md"><Text className="text-xs font-bold text-gray-400">{rfq.priority} Priority</Text></View>
           </View>
           <Text className="text-xs text-gray-400 font-semibold">
-            Category: <Text className="text-xs font-bold text-gray-700">{rfq.category || 'General'}</Text> • Created on {rfq.createdAt ? new Date(rfq.createdAt).toLocaleDateString('en-IN', { day: 'numeric', month: 'long', year: 'numeric' }) : 'N/A'} • Created By: <Text className="text-xs font-bold text-[#C07A3D]">{isDirect ? (rfq.employeeId?.name || 'Employee') : (rfq.createdByAdminId?.name || rfq.createdByEmployeeId?.name || 'B2B Admin')}</Text>
+            Category: <Text className="text-xs font-bold text-gray-700">{rfq.category || 'General'}</Text> • Created on {rfq.createdAt ? new Date(rfq.createdAt).toLocaleDateString('en-IN', { day: 'numeric', month: 'long', year: 'numeric' }) : 'N/A'}{isDirect ? <> • Created By: <Text className="text-xs font-bold text-[#C07A3D]">{rfq.employeeId?.name || 'Employee'}</Text></> : null}
           </Text>
+          {!isDirect ? <RfqRoutingBanner rfq={rfq} /> : null}
           {isDirect && rfq.vendorId ? <View className="flex-row items-center gap-1"><User size={13} color="#C07A3D" /><Text className="text-[11px] text-[#C07A3D] font-black">Target Vendor: {rfq.vendorId.storeName || rfq.vendorId.name} ({rfq.vendorId.email})</Text></View> : null}
         </View>
         {!isEmployee && (isDirect || hasSelectedQuote) && ['Awaiting B2B Approval', 'Vendor Selected', 'Approved', 'Pending Admin Approval', 'Vendor Accepted'].includes(rfq.status) ? <ActionButtons /> : null}
@@ -293,7 +296,7 @@ export function RFQDetail() {
                 <View key={i} className={self ? 'items-end' : 'items-start'}>
                   <View className={`max-w-[80%] rounded-2xl p-4 ${isInternal ? 'bg-amber-50 border border-amber-200' : self ? 'bg-[#C07A3D] rounded-tr-none' : 'bg-gray-100 rounded-tl-none'}`}>
                     <View className="flex-row items-center justify-between gap-3 mb-1">
-                      <Text className={`text-[10px] font-black uppercase ${isInternal ? 'text-amber-900' : self ? 'text-white' : 'text-gray-800'}`}>{msg.senderName} ({msg.senderType})</Text>
+                      <Text className={`text-[10px] font-black uppercase ${isInternal ? 'text-amber-900' : self ? 'text-white' : 'text-gray-800'}`}>{senderLabel(msg)}</Text>
                       {isInternal ? <View className="bg-amber-200 px-1.5 py-0.5 rounded"><Text className="text-[9px] text-amber-800 font-bold">Internal Note</Text></View> : null}
                     </View>
                     <Text className={`text-xs leading-relaxed font-medium ${isInternal ? 'text-amber-950' : self ? 'text-white' : 'text-gray-800'}`}>{msg.message}</Text>
@@ -302,7 +305,7 @@ export function RFQDetail() {
                   <Text className="text-[9px] text-gray-400 font-bold mt-1">{msg.createdAt ? new Date(msg.createdAt).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' }) : 'N/A'}</Text>
                 </View>
               );
-            }) : <Text className="text-center py-12 text-gray-400 font-bold text-xs">No discussion threads yet. Type a message below to start negotiating with the {isDirect ? 'Vendor' : (rfq.targetType ? 'PLE Admin' : 'Super Admin')}.</Text>}
+            }) : <Text className="text-center py-12 text-gray-400 font-bold text-xs">No messages yet. Type a message below to start the conversation with {isDirect ? 'the vendor' : counterpartName(rfq, 'b2b')}.</Text>}
           </ScrollView>
           <View className="p-4 border-t border-gray-100 bg-gray-50 gap-2">
             {isDirect ? <View className="flex-row items-center gap-1.5 px-3 py-1.5 bg-amber-50 border border-amber-200 rounded-lg"><Shield size={11} color="#D97706" /><Text className="text-[11px] text-amber-800 flex-1">Platform Policy: Direct payments or sharing personal phone numbers with vendors is prohibited.</Text></View> : null}
@@ -314,7 +317,8 @@ export function RFQDetail() {
             ) : null}
             <View className="flex-row items-center gap-3">
               <TextInput value={message} onChangeText={(v) => { setMessage(v); if (warning) setWarning(null); }} multiline placeholderTextColor="#9CA3AF"
-                placeholder={isDirect ? 'Enter message for Vendor...' : (rfq.targetType ? 'Enter message for PLE Admin...' : 'Enter message for Super Admin...')}
+                editable={isDirect || !['Rejected', 'Draft'].includes(rfq.status)}
+                placeholder={!isDirect && ['Rejected', 'Draft'].includes(rfq.status) ? (rfq.status === 'Draft' ? 'Submit the RFQ to start the conversation.' : 'This RFQ is closed.') : isDirect ? 'Enter message for Vendor...' : `Message ${counterpartName(rfq, 'b2b')}...`}
                 className="flex-1 bg-white border border-gray-200 rounded-xl px-3 py-2.5 text-xs text-gray-800 max-h-28" />
               <Pressable onPress={send} disabled={sending || !message.trim()} className={`p-3 bg-[#D71920] rounded-xl ${sending || !message.trim() ? 'opacity-50' : ''}`} accessibilityLabel="Send">{sending ? <Spinner size={16} /> : <Send size={16} color="#FFFFFF" />}</Pressable>
             </View>

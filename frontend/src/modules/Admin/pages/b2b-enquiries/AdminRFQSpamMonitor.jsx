@@ -20,19 +20,17 @@ import AnimatedSelect from "../../components/AnimatedSelect";
 import toast from "react-hot-toast";
 import api from "../../../../shared/utils/api";
 
-// Map a real RFQ to a spam record (only Rejected RFQs are flagged)
+// An RFQ the Super Admin flagged as spam (rfq.spamFlag). A rejected RFQ is not spam by itself:
+// vendors decline and buyers cancel RFQs all the time.
 const mapRfqToSpamRecord = (rfq) => ({
   id: rfq._id,
   rfqId: rfq._id,
   enquiryNumber: rfq.rfqId,
-  createdAt: rfq.createdAt,
-  riskScore: rfq.status === "Rejected" ? 85 : 40,
-  spamStatus: "Flagged",
-  detectionMethod: rfq.status === "Rejected" ? "Manual (Rejected by Admin)" : "Auto (AI Filter)",
-  flagReason:
-    rfq.status === "Rejected"
-      ? "RFQ was rejected by Super Admin — flagged for quality review."
-      : "Suspicious activity pattern detected — pending moderation.",
+  createdAt: rfq.spamFlag?.at || rfq.createdAt,
+  riskScore: rfq.status === "Rejected" ? 95 : 85,
+  spamStatus: rfq.status === "Rejected" ? "Blocked" : "Flagged",
+  detectionMethod: "Manual (Super Admin)",
+  flagReason: rfq.spamFlag?.reason || "Flagged by the Super Admin.",
   buyer: {
     name: rfq.companyName || "B2B Company",
     company: rfq.companyName || "B2B Company",
@@ -55,9 +53,8 @@ const AdminRFQSpamMonitor = () => {
         setLoading(true);
         const res = await api.get("/admin/rfq");
         if (res && res.data) {
-          // Filter RFQs that are Rejected — these are the "flagged" entries
           const flagged = res.data
-            .filter((rfq) => rfq.status === "Rejected")
+            .filter((rfq) => rfq.spamFlag?.flagged)
             .map(mapRfqToSpamRecord);
           setSpamRecords(flagged);
         }
@@ -71,15 +68,22 @@ const AdminRFQSpamMonitor = () => {
     fetchFlaggedRFQs();
   }, []);
 
-  // Moderate spam status (Verified Safe, Blocked) — local UI state
-  const handleModerateSpam = (id, action) => {
+  // Dismiss = clear the spam flag. Block = close (reject) the RFQ so nobody can act on it any more.
+  const handleModerateSpam = async (id, action) => {
     let nextStatus = "Flagged";
-    if (action === "safe") {
-      nextStatus = "Verified Safe";
-      toast.success("Enquiry marked as Safe. Spam flag removed.");
-    } else if (action === "block") {
-      nextStatus = "Blocked";
-      toast.error("Buyer account and IP successfully Blocked.");
+    try {
+      if (action === "safe") {
+        await api.post(`/admin/rfq/${id}/flag`, { flagged: false });
+        nextStatus = "Verified Safe";
+        toast.success("Spam flag removed.");
+      } else if (action === "block") {
+        await api.post(`/admin/rfq/${id}/status`, { status: "Rejected", notes: "Closed by the PLE Super Admin." });
+        nextStatus = "Blocked";
+        toast.success("RFQ closed as spam. The buyer and vendors can no longer act on it.");
+      }
+    } catch (error) {
+      toast.error(error?.response?.data?.message || "Could not update this RFQ.");
+      return;
     }
 
     setSpamRecords((prev) =>
@@ -241,9 +245,9 @@ const AdminRFQSpamMonitor = () => {
             <button
               onClick={() => handleModerateSpam(row.id, "block")}
               className="p-1.5 text-red-600 hover:bg-red-50 rounded-lg transition-colors border border-red-100 flex items-center justify-center gap-1 text-[10px] font-bold"
-              title="Block Spammer IP &amp; Account"
+              title="Close this RFQ as spam"
             >
-              <FiSlash className="w-3.5 h-3.5" /> Block
+              <FiSlash className="w-3.5 h-3.5" /> Close RFQ
             </button>
           </div>
         );
@@ -263,7 +267,7 @@ const AdminRFQSpamMonitor = () => {
           <FiFlag className="text-primary-600" /> Trust &amp; Safety: RFQ Spam Monitor
         </h1>
         <p className="text-sm text-gray-500">
-          Supervise automated spam flags. Track rejected RFQs, filter out suspicious requests, block persistent junk accounts, and clear false-positive trust ratings.
+          RFQs flagged as spam by the Super Admin. Dismiss a flag that was a mistake, or close the RFQ so nobody can act on it.
         </p>
       </div>
 
@@ -294,7 +298,7 @@ const AdminRFQSpamMonitor = () => {
             <FiSlash className="w-6 h-6" />
           </div>
           <div>
-            <p className="text-[10px] font-bold text-gray-400 uppercase tracking-wider">Blocked</p>
+            <p className="text-[10px] font-bold text-gray-400 uppercase tracking-wider">Closed</p>
             <h3 className="text-xl sm:text-2xl font-extrabold text-gray-800 mt-1">{stats.blocked}</h3>
           </div>
         </div>
@@ -344,7 +348,7 @@ const AdminRFQSpamMonitor = () => {
                   { value: "all", label: "All Trust States" },
                   { value: "Flagged", label: "Flagged (Active Threats)" },
                   { value: "Verified Safe", label: "Verified (Safe/False Alarm)" },
-                  { value: "Blocked", label: "Blocked (Banned)" }
+                  { value: "Blocked", label: "Closed" }
                 ]}
                 className="w-full sm:w-auto min-w-[170px]"
               />

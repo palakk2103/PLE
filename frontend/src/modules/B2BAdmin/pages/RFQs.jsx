@@ -159,11 +159,20 @@ const RFQs = () => {
     };
   }, [fetchRFQs]);
 
-  const handleWithdraw = async (id) => {
+  // Same rules as the server: an RFQ for a vendor's product is "Sent To Vendors" at once and can be withdrawn
+  // until the vendor quotes; one raised by the Super Admin can be cancelled until a quote waits for approval.
+  const canWithdraw = (row) => {
+    if (row.conversation?.raisedBySuperAdmin) return !['Awaiting B2B Approval', 'Purchase Order Generated', 'Completed', 'Rejected'].includes(row.status);
+    if (['Submitted', 'Under Super Admin Review'].includes(row.status)) return true;
+    return row.targetType === 'vendor' && row.status === 'Sent To Vendors';
+  };
+
+  const handleWithdraw = async (id, cancelOnly) => {
+    if (cancelOnly && !window.confirm('This RFQ was raised for you by the PLE Super Admin. Cancel it? The Super Admin and the vendor will be told.')) return;
     try {
       const res = await api.post(`/b2b-user/admin/rfq/${id}/withdraw`);
       if (res.success || res.data) {
-        toast.success('RFQ successfully withdrawn to Draft');
+        toast.success(cancelOnly ? 'RFQ cancelled.' : 'RFQ successfully withdrawn to Draft');
         fetchRFQs();
       }
     } catch (error) {
@@ -300,6 +309,14 @@ const RFQs = () => {
             </span>
           );
         }
+        if (row.conversation?.raisedBySuperAdmin) {
+          return (
+            <span className="flex flex-col">
+              <span className="text-xs font-bold text-indigo-700">{row.conversation.initiatedBy?.name} (Super Admin)</span>
+              <span className="text-[10px] font-semibold text-gray-500">For {row.conversation.targetName}</span>
+            </span>
+          );
+        }
         if (row.createdByAdminId) {
           return (
             <span className="text-xs font-semibold text-gray-750">
@@ -373,11 +390,11 @@ const RFQs = () => {
             </button>
           )}
 
-          {['Submitted', 'Under Super Admin Review'].includes(row.status) && (
+          {!row.isDirect && canWithdraw(row) && (
             <button
-              onClick={() => handleWithdraw(row._id)}
+              onClick={() => handleWithdraw(row._id, row.conversation?.raisedBySuperAdmin)}
               className="p-1.5 text-red-600 hover:bg-red-50 rounded-lg transition-colors"
-              title="Withdraw RFQ"
+              title={row.conversation?.raisedBySuperAdmin ? 'Cancel RFQ' : 'Withdraw RFQ'}
             >
               <FiXCircle className="w-4 h-4" />
             </button>

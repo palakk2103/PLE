@@ -21,6 +21,8 @@ import { formatPrice } from "../../../../shared/utils/helpers";
 import Badge from "../../../../shared/components/Badge";
 import toast from "react-hot-toast";
 import socketService from "../../../../shared/utils/socket";
+import RfqRoutingBanner from "../../../../shared/components/rfq/RfqRoutingBanner";
+import { senderLabel } from "../../../../shared/utils/rfqConversation";
 
 const B2BEnquiryDetail = () => {
   const { id } = useParams();
@@ -61,6 +63,17 @@ const B2BEnquiryDetail = () => {
     if (socket && id) {
       socket.emit("join_rfq_room", id);
       
+      // Buyer <-> vendor conversation (RFQ routed to this vendor)
+      const handleThreadMessage = (data) => {
+        if (String(data.rfqId) !== String(id) || !data.message) return;
+        setEnquiry((prev) => {
+          if (!prev) return prev;
+          const list = prev.threadMessages || [];
+          if (list.some((m) => String(m._id) === String(data.message._id))) return prev;
+          return { ...prev, threadMessages: [...list, data.message] };
+        });
+      };
+
       const handleNewMessage = (data) => {
         if (String(data.rfqId) === String(id)) {
           setEnquiry((prev) => {
@@ -82,6 +95,7 @@ const B2BEnquiryDetail = () => {
       // Depending on backend emits
       socket.on("new_admin_message", handleNewMessage);
       socket.on("new_message", handleNewMessage); // from directRfq
+      socket.on("new_internal_message", handleThreadMessage);
     }
 
     return () => {
@@ -89,6 +103,7 @@ const B2BEnquiryDetail = () => {
         socket.emit("leave_rfq_room", id);
         socket.off("new_admin_message");
         socket.off("new_message");
+        socket.off("new_internal_message");
       }
     };
   }, [id, getEnquiryById, updateEnquiryStatus, enquiries]);
@@ -178,6 +193,7 @@ const B2BEnquiryDetail = () => {
             <p className="text-sm text-gray-500">
               Received on {new Date(enquiry.createdAt).toLocaleString()}
             </p>
+            <RfqRoutingBanner rfq={{ ...enquiry.originalRfq, conversation: enquiry.conversation }} viewer="vendor" className="mt-2" />
           </div>
         </div>
 
@@ -330,17 +346,86 @@ const B2BEnquiryDetail = () => {
             </div>
           )}
 
-          {/* Negotiation Chat with Super Admin */}
-          {enquiry.quotes && enquiry.quotes.length > 0 && (
+          {/* Conversation with the buyer: this RFQ is routed to this vendor */}
+          {enquiry.conversation?.vendorInThread && (
+            <div className="bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden flex flex-col" data-testid="vendor-buyer-thread">
+              <div className="p-4 border-b border-gray-200 bg-gray-50">
+                <h2 className="font-semibold text-gray-800 flex items-center gap-2 text-base">
+                  <span className="w-2 h-2 rounded-full bg-emerald-500 inline-block animate-pulse"></span>
+                  Conversation with {enquiry.companyName || "the buyer"}
+                </h2>
+                <p className="text-xs text-gray-500 mt-0.5">
+                  {enquiry.conversation.raisedBySuperAdmin
+                    ? `Raised by ${enquiry.conversation.initiatedBy?.name} (Super Admin) for ${enquiry.companyName}. The buyer and the Super Admin both see this conversation.`
+                    : `This RFQ is for your product, so you talk to ${enquiry.companyName} directly. You can ask questions before you quote.`}
+                </p>
+              </div>
+              <div className="p-4 max-h-[350px] overflow-y-auto space-y-3 bg-gray-50/55 flex flex-col">
+                {(enquiry.threadMessages || []).length === 0 ? (
+                  <div className="text-center py-8 text-gray-400 text-sm">No messages yet. Send a message to {enquiry.companyName || "the buyer"}.</div>
+                ) : (
+                  enquiry.threadMessages.map((msg, index) => {
+                    const isMe = msg.senderType === "Vendor";
+                    return (
+                      <div key={msg._id || index} className={`flex flex-col max-w-[80%] ${isMe ? "self-end items-end" : "self-start items-start"}`}>
+                        <span className={`text-[10px] mb-0.5 px-1 font-semibold ${msg.senderType === "SuperAdmin" ? "text-indigo-600" : "text-gray-400"}`}>
+                          {senderLabel(msg)} • {new Date(msg.createdAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
+                        </span>
+                        <div className={`p-3 rounded-2xl text-sm leading-relaxed shadow-sm ${isMe ? "bg-amber-800 text-white rounded-tr-none" : msg.senderType === "SuperAdmin" ? "bg-indigo-50 text-indigo-900 border border-indigo-200 rounded-tl-none" : "bg-white text-gray-800 border border-gray-200 rounded-tl-none"}`}>
+                          {msg.message}
+                        </div>
+                      </div>
+                    );
+                  })
+                )}
+              </div>
+              <form
+                onSubmit={async (e) => {
+                  e.preventDefault();
+                  if (!chatMessage.trim()) return;
+                  setSendingChat(true);
+                  try {
+                    await sendNegotiationMessage(enquiry.id, chatMessage.trim());
+                    setChatMessage("");
+                    toast.success(`Message sent to ${enquiry.companyName || "the buyer"}.`);
+                  } catch (err) {
+                    toast.error(err?.response?.data?.message || "Failed to send message.");
+                  } finally {
+                    setSendingChat(false);
+                  }
+                }}
+                className="p-3 border-t border-gray-200 bg-white flex gap-2"
+              >
+                <input
+                  type="text"
+                  value={chatMessage}
+                  onChange={(e) => setChatMessage(e.target.value)}
+                  placeholder={enquiry.originalRfq?.status === "Rejected" ? "This RFQ is closed. New messages cannot be sent." : `Message ${enquiry.companyName || "the buyer"}...`}
+                  disabled={sendingChat || enquiry.originalRfq?.status === "Rejected"}
+                  className="flex-1 px-4 py-2 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-amber-500 focus:border-amber-500 disabled:opacity-50"
+                />
+                <button
+                  type="submit"
+                  disabled={sendingChat || !chatMessage.trim()}
+                  className="px-4 py-2 bg-amber-800 text-white text-sm font-semibold rounded-lg hover:bg-amber-900 transition-all disabled:opacity-50 shadow-sm flex items-center justify-center min-w-[70px]"
+                >
+                  {sendingChat ? "Sending..." : "Send"}
+                </button>
+              </form>
+            </div>
+          )}
+
+          {/* Private line with the Super Admin: brokered RFQs only */}
+          {!enquiry.conversation?.vendorInThread && enquiry.quotes && enquiry.quotes.length > 0 && (
             <div className="bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden flex flex-col">
               <div className="p-4 border-b border-gray-200 bg-gray-50 flex items-center justify-between">
                 <div>
                   <h2 className="font-semibold text-gray-800 flex items-center gap-2 text-base">
                     <span className="w-2 h-2 rounded-full bg-emerald-500 inline-block animate-pulse"></span>
-                    Direct Sourcing Negotiation (Super Admin)
+                    Negotiation with PLE Super Admin
                   </h2>
                   <p className="text-xs text-gray-500 mt-0.5">
-                    Discuss pricing, warranty terms, and logistics directly. This chat is completely private from the B2B buyer.
+                    PLE is sourcing this item for a buyer and comparing quotes. This line is between you and the Super Admin; the buyer does not see it.
                   </p>
                 </div>
               </div>
@@ -366,7 +451,7 @@ const B2BEnquiryDetail = () => {
                         }`}
                       >
                         <span className="text-[10px] text-gray-400 mb-0.5 px-1 font-semibold">
-                          {msg.senderName} • {new Date(msg.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                          {senderLabel(msg)} • {new Date(msg.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
                         </span>
                         <div
                           className={`p-3 rounded-2xl text-sm leading-relaxed shadow-sm ${
@@ -393,7 +478,7 @@ const B2BEnquiryDetail = () => {
                     setChatMessage("");
                     toast.success("Negotiation message sent.");
                   } catch (err) {
-                    toast.error("Failed to send message.");
+                    toast.error(err?.response?.data?.message || "Failed to send message.");
                   } finally {
                     setSendingChat(false);
                   }
@@ -404,8 +489,8 @@ const B2BEnquiryDetail = () => {
                   type="text"
                   value={chatMessage}
                   onChange={(e) => setChatMessage(e.target.value)}
-                  placeholder="Type your message to Super Admin..."
-                  disabled={sendingChat}
+                  placeholder={enquiry.originalRfq?.status === "Rejected" ? "This RFQ is closed. New messages cannot be sent." : "Message the PLE Super Admin..."}
+                  disabled={sendingChat || enquiry.originalRfq?.status === "Rejected"}
                   className="flex-1 px-4 py-2 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-amber-500 focus:border-amber-500 disabled:opacity-50"
                 />
                 <button
@@ -437,14 +522,7 @@ const B2BEnquiryDetail = () => {
                 </p>
               </div>
               <div>
-                <p className="text-xs text-gray-400 font-medium uppercase tracking-wider">Requested By</p>
-                <p className="font-semibold text-gray-800 flex items-center gap-1.5 mt-0.5">
-                  <FiUser className="text-gray-400" />
-                  {enquiry.buyer.name}
-                </p>
-              </div>
-              <div>
-                <p className="text-xs text-gray-400 font-medium uppercase tracking-wider">Employee Name</p>
+                <p className="text-xs text-gray-400 font-medium uppercase tracking-wider">Raised By</p>
                 <p className="font-semibold text-gray-800 flex items-center gap-1.5 mt-0.5">
                   <FiUser className="text-gray-400" />
                   {enquiry.buyer.name}

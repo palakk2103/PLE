@@ -10,6 +10,9 @@ import ChatViolation from '../../../models/ChatViolation.model.js';
 import { createRFQ } from './rfq.controller.js';
 import { createNotification } from '../../../services/notification.service.js';
 import { assertTextLength } from '../../../utils/chatLimits.js';
+import mongoose from 'mongoose';
+import Vendor from '../../../models/Vendor.model.js';
+import B2BCompany from '../../../models/B2BCompany.model.js';
 
 /**
  * Who may read / write a Direct RFQ: the employee who created it, or a B2B admin of the SAME company.
@@ -44,12 +47,18 @@ export const createDirectRFQ = asyncHandler(async (req, res) => {
         return createRFQ(req, res);
     }
     if (!vendorId) throw new ApiError(400, 'Please select a vendor.');
+    if (!mongoose.isValidObjectId(vendorId)) throw new ApiError(400, 'The selected vendor is not valid.');
+    const vendor = await Vendor.findById(vendorId).select('status isDeleted').lean();
+    if (!vendor || vendor.isDeleted || vendor.status !== 'approved') {
+        throw new ApiError(400, 'The selected vendor is not available. Please choose another vendor.');
+    }
     if (!Number.isInteger(Number(quantity)) || Number(quantity) <= 0) {
         throw new ApiError(400, 'Quantity must be a positive whole number.');
     }
-    if (targetPrice !== undefined && targetPrice !== null && targetPrice !== '' && (!(Number(targetPrice) > 0) || !Number.isFinite(Number(targetPrice)))) {
-        throw new ApiError(400, 'Target price must be a positive number.');
+    if (!(Number(targetPrice) > 0) || !Number.isFinite(Number(targetPrice))) {
+        throw new ApiError(400, 'Target price is required and must be a positive number.');
     }
+    if (!String(customProductName || '').trim()) throw new ApiError(400, 'Please enter the item name.');
 
     const drfq = await DirectRFQ.create({
         directRfqId: generateId(),
@@ -82,8 +91,15 @@ export const createDirectRFQ = asyncHandler(async (req, res) => {
 });
 
 export const getEmployeeDirectRFQs = asyncHandler(async (req, res) => {
-    const employeeId = req.user.id;
-    const drfqs = await DirectRFQ.find({ employeeId })
+    // An employee sees their own Direct RFQs; the company admin sees every one in the company,
+    // because they approve the price an employee locked.
+    let filter = { employeeId: req.user.id };
+    if (req.user.role === 'b2bAdmin') {
+        const me = await User.findById(req.user.id).select('companyId').lean();
+        if (me?.companyId) filter = { companyId: me.companyId };
+    }
+    const drfqs = await DirectRFQ.find(filter)
+        .sort({ createdAt: -1 })
         .populate('vendorId', 'name storeName')
         .populate('employeeId', 'name email');
     res.status(200).json(new ApiResponse(200, drfqs, "Fetched Direct RFQs"));
@@ -208,16 +224,20 @@ export const sendDirectMessage = asyncHandler(async (req, res) => {
         drfq.finalAgreedPrice = vendorPrice;
         finalText = `[SYSTEM] Employee locked price at ₹${drfq.finalAgreedPrice} and sent for B2B Admin approval.`;
     }
-    const newMsg = {
+    const company = await B2BCompany.findById(drfq.companyId).select('companyName').lean();
+    drfq.messages.push({
         senderId: req.user.id,
         senderType: 'Employee',
         senderName: employee.name,
+        senderRole: req.user.role === 'b2bAdmin' ? 'Company Admin' : 'Company Employee',
+        senderOrg: company?.companyName,
         message: finalText,
         priceOffer: (priceOffer !== undefined && priceOffer !== null && priceOffer !== '') ? Number(priceOffer) : undefined,
-    };
-    drfq.messages.push(newMsg);
+    });
 
     await drfq.save();
+    // The saved message (with its id and time), so open screens can show it once and in order.
+    const newMsg = drfq.messages[drfq.messages.length - 1];
 
     // Emit socket event
     // Saved notification for the vendor (they may be offline); the live event below only reaches open screens
