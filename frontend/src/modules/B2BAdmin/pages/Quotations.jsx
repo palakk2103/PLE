@@ -8,6 +8,7 @@ import Badge from '../../../shared/components/Badge';
 import { formatPrice } from '../../../shared/utils/helpers';
 import api from '../../../shared/utils/api';
 import toast from 'react-hot-toast';
+import CompanyLogo from '../components/CompanyLogo';
 
 const Quotations = () => {
   const navigate = useNavigate();
@@ -151,7 +152,7 @@ const Quotations = () => {
     >
       <div>
         <h1 className="text-2xl font-black text-gray-900 tracking-tight flex items-center gap-2">
-          <FiTrendingUp className="text-[#C07A3D]" /> Quotations Registry
+          <CompanyLogo size={32} rounded="rounded-lg" /> Quotations Registry
         </h1>
         <p className="text-sm text-gray-500">
           Global index of quotations submitted by platform vendors for your RFQ campaigns.

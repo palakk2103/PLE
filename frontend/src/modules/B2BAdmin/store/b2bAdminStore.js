@@ -144,6 +144,44 @@ export const useB2BAdminStore = create(
     }
   },
 
+  // Quiet load of the company record for branding (logo/name) without touching the page loaders.
+  loadCompanyBranding: async () => {
+    if (get().companyProfile || get()._brandingLoading) return;
+    set({ _brandingLoading: true });
+    try {
+      const response = await api.getCompanyProfile();
+      set({ companyProfile: response.data || response });
+    } catch {
+      // Branding is optional; pages fall back to the default icon.
+    } finally {
+      set({ _brandingLoading: false });
+    }
+  },
+
+  uploadCompanyLogo: async (file) => {
+    try {
+      const response = await api.uploadCompanyLogo(file);
+      set({ companyProfile: response.data || response });
+      toast.success('Company logo updated');
+      return true;
+    } catch (err) {
+      toast.error(err.response?.data?.message || err.message || 'Failed to upload logo');
+      return false;
+    }
+  },
+
+  removeCompanyLogo: async () => {
+    try {
+      const response = await api.removeCompanyLogo();
+      set({ companyProfile: response.data || response });
+      toast.success('Company logo removed');
+      return true;
+    } catch (err) {
+      toast.error(err.response?.data?.message || 'Failed to remove logo');
+      return false;
+    }
+  },
+
   updateCompanyProfile: async (companyData) => {
     set({ isLoading: true, error: null });
     try {

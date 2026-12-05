@@ -1,7 +1,9 @@
-import { lazy } from "react";
+import { lazy, Suspense, useState } from "react";
 import { Routes, Route, Navigate } from "react-router-dom";
 import VendorProtectedRoute from "../modules/Vendor/components/VendorProtectedRoute";
 import VendorLayout from "../modules/Vendor/components/Layout/VendorLayout";
+import { VendorSplash } from "../modules/Vendor/components/VendorSplash";
+import AppSuspenseLoader from "../shared/components/AppSuspenseLoader";
 
 // Lazy Loaded Pages
 const VendorLogin = lazy(() => import("../modules/Vendor/pages/Login"));
@@ -67,8 +69,32 @@ const OfferDetails = lazy(() => import("../modules/offers/pages/OfferDetails"));
 const VendorPrivacyPolicy = lazy(() => import("../modules/Vendor/pages/PrivacyPolicy"));
 const VendorSupport = lazy(() => import("../modules/Vendor/pages/Support"));
 
+const VENDOR_SPLASH_KEY = "vendor-splash-shown";
+
+// Vendor app splash: plays once per session on mobile, on first load of any /vendor/* page.
+const shouldShowVendorSplash = () => {
+  if (typeof window === "undefined") return false;
+  if (window.innerWidth >= 768) return false;
+  return !sessionStorage.getItem(VENDOR_SPLASH_KEY);
+};
+
 export default function VendorRoutes() {
+  const [showSplash, setShowSplash] = useState(shouldShowVendorSplash);
+
   return (
+    <>
+      {showSplash && (
+        <VendorSplash
+          autoPlay
+          fullscreen
+          dismissOnComplete
+          onComplete={() => {
+            sessionStorage.setItem(VENDOR_SPLASH_KEY, "true");
+            setShowSplash(false);
+          }}
+        />
+      )}
+      <Suspense fallback={<AppSuspenseLoader />}>
     <Routes>
       <Route path="/login" element={<VendorLogin />} />
       <Route path="/register" element={<VendorRegister />} />
@@ -165,5 +191,7 @@ export default function VendorRoutes() {
         <Route path="profile" element={<VendorProfileSettings />} />
       </Route>
     </Routes>
+      </Suspense>
+    </>
   );
 }

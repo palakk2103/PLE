@@ -32,12 +32,26 @@ const NotificationsSEOSettings = () => {
     }
   }, [settings]);
 
+  const [isSaving, setIsSaving] = useState(false);
+
   const handleEmailChange = (e) => {
     const { name, value } = e.target;
     setEmailData({
       ...emailData,
       [name]: value,
+      // Typing a new password cancels a pending "remove saved password"
+      ...(name === "smtpPassword" ? { clearSmtpPassword: false } : {}),
     });
+  };
+
+  const handleRemovePassword = () => {
+    setEmailData({
+      ...emailData,
+      smtpPassword: "",
+      clearSmtpPassword: true,
+      hasPassword: false,
+    });
+    toast("The saved SMTP password will be removed when you save.");
   };
 
   const handleNotificationToggle = (category, setting) => {
@@ -77,12 +91,24 @@ const NotificationsSEOSettings = () => {
     }
   };
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
-    updateSettings("email", emailData);
-    updateSettings("notifications", notificationsData);
-    updateSettings("seo", seoData);
-    toast.success("Settings saved successfully");
+    if (isSaving) return;
+    setIsSaving(true);
+    const results = await Promise.allSettled([
+      updateSettings("email", emailData, { silent: true }),
+      updateSettings("notifications", notificationsData, { silent: true }),
+      updateSettings("seo", seoData, { silent: true }),
+    ]);
+    setIsSaving(false);
+
+    const labels = ["Email", "Notifications", "SEO"];
+    const failed = labels.filter((_, i) => results[i].status === "rejected");
+    if (failed.length === 0) {
+      toast.success("Settings saved successfully");
+    } else {
+      toast.error(`Failed to save: ${failed.join(", ")} settings. Please try again.`);
+    }
   };
 
   const sections = [
@@ -181,8 +207,18 @@ const NotificationsSEOSettings = () => {
                     name="smtpPassword"
                     value={emailData.smtpPassword || ""}
                     onChange={handleEmailChange}
+                    autoComplete="new-password"
+                    placeholder={emailData.clearSmtpPassword ? "Will be removed on save" : ""}
                     className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-500"
                   />
+                  {emailData.hasPassword && !emailData.clearSmtpPassword && (
+                    <button
+                      type="button"
+                      onClick={handleRemovePassword}
+                      className="mt-1 text-xs text-red-600 hover:underline">
+                      Remove saved password
+                    </button>
+                  )}
                 </div>
 
                 <div>
@@ -539,9 +575,10 @@ const NotificationsSEOSettings = () => {
           <div className="flex justify-end pt-4 sm:pt-6 border-t border-gray-200 mt-4 sm:mt-6">
             <button
               type="submit"
-              className="flex items-center gap-2 px-4 sm:px-6 py-2 gradient-green text-white rounded-lg hover:shadow-glow-green transition-all font-semibold text-sm sm:text-base w-full sm:w-auto">
+              disabled={isSaving}
+              className="flex items-center gap-2 px-4 sm:px-6 py-2 gradient-green text-white rounded-lg hover:shadow-glow-green transition-all font-semibold text-sm sm:text-base w-full sm:w-auto disabled:opacity-60">
               <FiSave />
-              Save Settings
+              {isSaving ? "Saving..." : "Save Settings"}
             </button>
           </div>
         </form>

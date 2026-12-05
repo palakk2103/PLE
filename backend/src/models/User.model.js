@@ -28,6 +28,16 @@ const userSchema = new mongoose.Schema(
         b2bSpendingLimit: { type: Number, default: 0, min: 0 }, // per calendar month (India time)
         b2bPerOrderSpendingLimit: { type: Number, default: 0, min: 0 }, // max total of one order
         b2bSpendCheckedAt: { type: Date }, // touched inside order transactions to serialise limit checks
+        // What a B2B employee may do. Everything defaults to allowed so existing employees keep
+        // the access they had before permissions existed. Ignored for other roles.
+        b2bPermissions: {
+            purchasing: { type: Boolean, default: true },     // place orders / checkout
+            rfq: { type: Boolean, default: true },            // RFQs, quotations, RFQ discussions
+            sourceNow: { type: Boolean, default: true },      // Source Now product requests
+            shopChats: { type: Boolean, default: true },      // chats with vendors
+            walletRequests: { type: Boolean, default: true }, // ask the admin for wallet top-ups
+            supportDesk: { type: Boolean, default: true },    // support tickets
+        },
 
         isVerified: { type: Boolean, default: false },
         isActive: { type: Boolean, default: true },

@@ -29,9 +29,10 @@ export const sendOTP = async (user, type = 'verification') => {
 
         await sendEmail({
             to: user.email,
-            subject: `Email Verification Code - ${otp}`,
+            subject: 'Your Email Verification Code',
             text: `Your verification code is ${otp}. It expires in 10 minutes.`,
             html,
+            retryable: false,
         });
     } catch (err) {
         // Keep auth flow working in environments where SMTP is not configured.

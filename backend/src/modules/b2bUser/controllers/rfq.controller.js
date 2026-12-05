@@ -2,6 +2,7 @@ import { createRfqOrder } from '../../../services/rfqOrder.service.js';
 import { quotationPricing } from '../../../utils/quoteTax.js';
 import { backfillCompanyPurchaseOrders } from '../../../services/directPurchasePo.service.js';
 import { routeRfqToOwner, notifyRfqRecipient } from '../../../services/rfqRouting.service.js';
+import { postThreadMessage, adminInThread, raisedBySuperAdmin, targetNameOf } from '../../../services/rfqConversation.service.js';
 import Admin from '../../../models/Admin.model.js';
 import mongoose from 'mongoose';
 import asyncHandler from '../../../utils/asyncHandler.js';
@@ -74,6 +75,7 @@ export const getRFQs = asyncHandler(async (req, res) => {
     const rfqs = await RFQ.find(filter)
         .populate('productId', 'name image price')
         .populate('assignedVendorIds', 'storeName name')
+        .populate('sellerId', 'storeName name')
         .populate('createdByEmployeeId', 'name email')
         .populate('createdByAdminId', 'name email')
         .sort({ createdAt: -1 });
@@ -122,6 +124,7 @@ export const getRFQDetail = asyncHandler(async (req, res) => {
     const rfq = await RFQ.findOne(filter)
         .populate('productId', 'name image price unit stockQuantity')
         .populate('assignedVendorIds', 'storeName name')
+        .populate('sellerId', 'storeName name')
         .populate('createdByEmployeeId', 'name email')
         .populate('createdByAdminId', 'name email');
 
@@ -212,6 +215,12 @@ export const createRFQ = asyncHandler(async (req, res) => {
     } else {
         rfqVal.createdByEmployeeId = req.user.id;
     }
+    const creator = await User.findById(req.user.id).select('name').lean();
+    rfqVal.initiatedBy = {
+        role: req.user.role === 'b2bAdmin' ? 'b2bAdmin' : 'b2bEmployee',
+        id: req.user.id,
+        name: creator?.name || (req.user.role === 'b2bAdmin' ? 'Company Admin' : 'Company Employee'),
+    };
 
     // Add creation to history
     rfqVal.approvalHistory.push({
@@ -230,7 +239,7 @@ export const createRFQ = asyncHandler(async (req, res) => {
         await notifyRfqRecipient(rfq);
     }
 
-    res.status(201).json(new ApiResponse(201, rfq, 'RFQ created successfully.'));
+    res.status(201).json(new ApiResponse(201, rfqForViewer(rfq, 'b2b'), 'RFQ created successfully.'));
 });
 
 // PUT /api/b2b-user/admin/rfq/:id
@@ -248,6 +257,10 @@ export const updateRFQ = asyncHandler(async (req, res) => {
 
     if (rfq.status !== 'Draft' && rfq.status !== 'Submitted') {
         throw new ApiError(400, 'Cannot edit an RFQ that is already under review or processed.');
+    }
+    // The Super Admin chose the vendor/shop for this RFQ; editing it here would silently re-route it.
+    if (raisedBySuperAdmin(rfq)) {
+        throw new ApiError(400, `This RFQ was raised for you by the PLE Super Admin for ${targetNameOf(rfq)}. Message them in the RFQ conversation to change it.`);
     }
 
     const {
@@ -305,7 +318,7 @@ export const updateRFQ = asyncHandler(async (req, res) => {
         await notifyRfqRecipient(rfq);
     }
 
-    res.status(200).json(new ApiResponse(200, rfq, 'RFQ updated successfully.'));
+    res.status(200).json(new ApiResponse(200, rfqForViewer(rfq, 'b2b'), 'RFQ updated successfully.'));
 });
 
 // POST /api/b2b-user/admin/rfq/:id/submit
@@ -342,7 +355,7 @@ export const submitRFQ = asyncHandler(async (req, res) => {
 
     await notifyRfqRecipient(rfq);
 
-    res.status(200).json(new ApiResponse(200, rfq, 'RFQ submitted successfully.'));
+    res.status(200).json(new ApiResponse(200, rfqForViewer(rfq, 'b2b'), 'RFQ submitted successfully.'));
 });
 
 // POST /api/b2b-user/admin/rfq/:id/withdraw
@@ -358,6 +371,27 @@ export const withdrawRFQ = asyncHandler(async (req, res) => {
         throw new ApiError(404, 'RFQ not found.');
     }
 
+    // An RFQ the Super Admin raised for the company cannot go back to a company draft; withdrawing it cancels it.
+    if (raisedBySuperAdmin(rfq)) {
+        if (['Awaiting B2B Approval', 'Purchase Order Generated', 'Completed', 'Rejected'].includes(rfq.status)) {
+            throw new ApiError(400, rfq.status === 'Awaiting B2B Approval' ? 'A quotation is waiting for your approval. Reject it instead.' : `This RFQ is ${rfq.status}.`);
+        }
+        rfq.status = 'Rejected';
+        rfq.approvalHistory.push({
+            status: 'Rejected', action: 'Cancelled by Buyer', updatedBy: req.user.id,
+            updaterType: req.user.role === 'b2bAdmin' ? 'b2bAdmin' : 'b2bEmployee',
+            notes: 'The buyer company cancelled this RFQ raised by the Super Admin.',
+        });
+        await rfq.save();
+        const data = { rfqId: rfq.rfqId, id: String(rfq._id) };
+        await createNotification({ recipientType: 'admin', title: 'RFQ cancelled by buyer', message: `${rfq.companyName} cancelled RFQ ${rfq.rfqId} that you raised for ${targetNameOf(rfq)}.`, type: 'system', data });
+        if (rfq.targetType === 'vendor' && rfq.sellerId) {
+            await createNotification({ recipientId: rfq.sellerId, recipientType: 'vendor', title: 'RFQ cancelled by buyer', message: `${rfq.companyName} cancelled RFQ ${rfq.rfqId}.`, type: 'system', data });
+        }
+        getIO().to(`rfq_${rfq._id}`).emit('status_update', { rfqId: rfq._id, status: rfq.status });
+        return res.status(200).json(new ApiResponse(200, rfqForViewer(rfq, 'b2b'), 'RFQ cancelled.'));
+    }
+
     // A vendor-owned RFQ is with its vendor as soon as it is submitted; until a quote arrives it can still be withdrawn.
     const unquotedByOwner = rfq.targetType === 'vendor' && rfq.status === 'Sent To Vendors' && !rfq.quotations.length;
     if (!unquotedByOwner && !['Submitted', 'Under Super Admin Review', 'Negotiation In Progress'].includes(rfq.status)) {
@@ -368,6 +402,8 @@ export const withdrawRFQ = asyncHandler(async (req, res) => {
     if (rfq.targetType) {
         rfq.targetType = undefined;
         rfq.sellerId = undefined;
+        rfq.targetName = undefined;
+        rfq.targetShopId = undefined;
         rfq.assignedVendorIds = [];
     }
     rfq.approvalHistory.push({
@@ -383,7 +419,7 @@ export const withdrawRFQ = asyncHandler(async (req, res) => {
     const io = getIO();
     io.to(`rfq_${rfq._id}`).emit('status_update', { rfqId: rfq._id, status: rfq.status });
 
-    res.status(200).json(new ApiResponse(200, rfq, 'RFQ withdrawn successfully.'));
+    res.status(200).json(new ApiResponse(200, rfqForViewer(rfq, 'b2b'), 'RFQ withdrawn successfully.'));
 });
 
 // POST /api/b2b-user/admin/rfq/:id/message
@@ -406,41 +442,22 @@ export const sendDiscussionMessage = asyncHandler(async (req, res) => {
     assertTextLength(message);
     const safeAttachments = sanitizeAttachments(attachments);
 
-    // Resolve sender name
-    let senderName = 'B2B User';
-    const user = await User.findById(req.user.id);
-    if (user) {
-        senderName = user.name;
-    }
+    const user = await User.findById(req.user.id).select('name').lean();
 
-    rfq.negotiationMessages.push({
-        senderId: req.user.id,
-        senderType: req.user.role === 'b2bAdmin' ? 'b2bAdmin' : 'b2bEmployee',
-        senderName,
+    // Goes to whoever the RFQ is routed to (the vendor, PLE, or the Super Admin for a brokered RFQ).
+    // A note private to the buyer's team reaches nobody else.
+    const savedMessage = await postThreadMessage({
+        rfq,
+        sender: {
+            id: req.user.id,
+            type: req.user.role === 'b2bAdmin' ? 'b2bAdmin' : 'b2bEmployee',
+            name: user?.name || 'B2B User',
+            org: rfq.companyName,
+        },
         message,
         attachments: safeAttachments,
-        isInternalNote: !!isInternalNote
+        isInternalNote,
     });
-
-    await rfq.save();
-
-    // Notify Super Admin (unless it is an internal note)
-    if (!isInternalNote) {
-        await createNotification({
-            recipientType: 'admin',
-            title: 'New B2B RFQ Message',
-            message: `New message on RFQ ${rfq.rfqId} from ${senderName} (${rfq.companyName}).`,
-            type: 'system',
-            data: { rfqId: rfq.rfqId, id: String(rfq._id) }
-        });
-    }
-
-    const savedMessage = rfq.negotiationMessages[rfq.negotiationMessages.length - 1];
-
-    // Emit socket event
-    const io = getIO();
-    // A note private to the buyer's team must not be broadcast to PLE admins
-    io.to(isInternalNote ? `rfq_${rfq._id}_b2b` : `rfq_${rfq._id}`).emit('new_internal_message', { rfqId: rfq._id, message: savedMessage });
 
     res.status(200).json(new ApiResponse(200, savedMessage, 'Message sent successfully.'));
 });
@@ -556,21 +573,11 @@ const approveQuotation = async ({ req, companyId, companyPoId, session }) => {
         await directRfq.save({ session });
     }
 
-    // Find the quote that was selected by the admin (fallback to any submitted/highest quote)
-    let selectedQuote = rfq.quotations.find(q => q.status === 'Selected');
+    // Only the quote that was actually chosen (by the Super Admin, or the owner's own quote) can be approved.
+    // Never fall back to some other vendor's quote: the buyer must approve exactly what they were shown.
+    const selectedQuote = rfq.quotations.find(q => q.status === 'Selected');
     if (!selectedQuote) {
-        // Fallback: pick the quotation with lowest total price (best deal) among submitted ones
-        const submittedQuotes = rfq.quotations.filter(q => ['Submitted', 'Negotiating'].includes(q.status));
-        if (submittedQuotes.length > 0) {
-            selectedQuote = submittedQuotes.reduce((best, q) =>
-                (!best || q.totalPrice < best.totalPrice) ? q : best, null
-            );
-            // Mark it as Selected
-            selectedQuote.status = 'Selected';
-        }
-    }
-    if (!selectedQuote) {
-        throw new ApiError(400, 'No quotation found in this RFQ. Vendor must submit a quotation first.');
+        throw new ApiError(400, 'No quotation is selected for approval on this RFQ yet.');
     }
 
     const isPlatformQuote = !!selectedQuote.isPlatform;
@@ -669,6 +676,9 @@ const approveQuotation = async ({ req, companyId, companyPoId, session }) => {
         status: 'Sent'
     }], { session });
 
+    // The order is placed with one vendor; every other open quote is now declined.
+    rfq.quotations.forEach((q) => { if (q !== selectedQuote && q.status !== 'Rejected') q.status = 'Rejected'; });
+
     // Update RFQ Status
     rfq.status = 'Purchase Order Generated';
     rfq.approvalHistory.push({
@@ -720,8 +730,8 @@ export const rejectRFQRecommendation = asyncHandler(async (req, res) => {
     const io = getIO();
     io.to(`rfq_${rfq._id}`).emit('status_update', { rfqId: rfq._id, status: rfq.status });
 
-    // Notify Super Admin
-    await createNotification({
+    // The Super Admin hears about it only if they are part of this RFQ.
+    if (adminInThread(rfq)) await createNotification({
         recipientType: 'admin',
         title: 'Vendor Recommendation Rejected',
         message: `B2B Admin rejected the recommended quote for RFQ ${rfq.rfqId}. Sent back for evaluation.`,
@@ -740,7 +750,7 @@ export const rejectRFQRecommendation = asyncHandler(async (req, res) => {
         });
     }
 
-    res.status(200).json(new ApiResponse(200, rfq, 'Quotation recommendation rejected and returned to evaluation.'));
+    res.status(200).json(new ApiResponse(200, rfqForViewer(rfq, 'b2b'), 'Quotation recommendation rejected and returned to evaluation.'));
 });
 
 // POST /api/b2b-user/admin/rfq/:id/request-renegotiation
@@ -779,11 +789,14 @@ export const requestRenegotiation = asyncHandler(async (req, res) => {
         notes: message
     });
 
-    // Add discussion message
+    // Add discussion message, under the company admin's own name
+    const requester = await User.findById(req.user.id).select('name').lean();
     rfq.negotiationMessages.push({
         senderId: req.user.id,
         senderType: 'b2bAdmin',
-        senderName: 'B2B Admin',
+        senderName: requester?.name || 'Company Admin',
+        senderRole: 'Company Admin',
+        senderOrg: rfq.companyName,
         message: `Requested re-negotiation. Reason/Notes: ${message}`,
         isInternalNote: false
     });
@@ -793,8 +806,7 @@ export const requestRenegotiation = asyncHandler(async (req, res) => {
     const io = getIO();
     io.to(`rfq_${rfq._id}`).emit('status_update', { rfqId: rfq._id, status: rfq.status });
 
-    // Notify Super Admin
-    await createNotification({
+    if (adminInThread(rfq)) await createNotification({
         recipientType: 'admin',
         title: 'Re-negotiation Requested by B2B Admin',
         message: `B2B Admin requested re-negotiation for RFQ ${rfq.rfqId}.`,
@@ -813,7 +825,7 @@ export const requestRenegotiation = asyncHandler(async (req, res) => {
         });
     }
 
-    res.status(200).json(new ApiResponse(200, rfq, 'Re-negotiation request submitted successfully.'));
+    res.status(200).json(new ApiResponse(200, rfqForViewer(rfq, 'b2b'), 'Re-negotiation request submitted successfully.'));
 });
 
 // An employee sees only the POs of their own purchases: their RFQs and their own orders.

@@ -5,6 +5,9 @@ import { FiSearch, FiPlus, FiEdit2, FiTrash2, FiEye, FiEyeOff, FiX, FiDollarSign
 import DataTable from '../../Admin/components/DataTable';
 import ConfirmModal from '../../Admin/components/ConfirmModal';
 import { useB2BAdminStore } from '../store/b2bAdminStore';
+import { money } from '../components/purchases/purchaseUi';
+import { EMPLOYEE_PERMISSIONS, allPermissionsOn, normalizePermissions } from '../constants/permissions';
+import { FiAlertTriangle } from 'react-icons/fi';
 
 const EmployeeManagement = () => {
   const navigate = useNavigate();
@@ -31,7 +34,8 @@ const EmployeeManagement = () => {
     status: 'Active',
     b2bWalletBalance: 0,
     b2bSpendingLimit: 0,
-    b2bPerOrderSpendingLimit: 0
+    b2bPerOrderSpendingLimit: 0,
+    b2bPermissions: allPermissionsOn()
   });
 
   useEffect(() => {
@@ -52,7 +56,7 @@ const EmployeeManagement = () => {
   const openAddModal = () => {
     setIsEditing(false);
     setShowPassword(false);
-    setFormData({ id: null, firstName: '', lastName: '', email: '', phone: '', password: '', department: '', designation: '', status: 'Active', b2bWalletBalance: 0, b2bSpendingLimit: 0, b2bPerOrderSpendingLimit: 0 });
+    setFormData({ id: null, firstName: '', lastName: '', email: '', phone: '', password: '', department: '', designation: '', status: 'Active', b2bWalletBalance: 0, b2bSpendingLimit: 0, b2bPerOrderSpendingLimit: 0, b2bPermissions: allPermissionsOn() });
     setIsModalOpen(true);
   };
 
@@ -71,7 +75,8 @@ const EmployeeManagement = () => {
       status: employee.isActive === false ? 'Inactive' : 'Active',
       b2bWalletBalance: employee.b2bWalletBalance || 0,
       b2bSpendingLimit: employee.b2bSpendingLimit || 0,
-      b2bPerOrderSpendingLimit: employee.b2bPerOrderSpendingLimit || 0
+      b2bPerOrderSpendingLimit: employee.b2bPerOrderSpendingLimit || 0,
+      b2bPermissions: normalizePermissions(employee.b2bPermissions)
     });
     setIsModalOpen(true);
   };
@@ -134,10 +139,37 @@ const EmployeeManagement = () => {
       render: (value) => <span className="text-sm text-gray-700">{value || '-'}</span>
     },
     {
+      key: 'walletAllotted',
+      label: 'Allotted',
+      sortable: false,
+      render: (_, row) => <span className="text-sm text-gray-700 whitespace-nowrap">{money(row.wallet?.allotted)}</span>
+    },
+    {
+      key: 'walletUsed',
+      label: 'Used',
+      sortable: false,
+      render: (_, row) => <span className="text-sm text-gray-700 whitespace-nowrap">{money(row.wallet?.used)}</span>
+    },
+    {
+      key: 'walletRefunded',
+      label: 'Refunded',
+      sortable: false,
+      render: (_, row) => <span className="text-sm text-gray-700 whitespace-nowrap">{money(row.wallet?.refunded)}</span>
+    },
+    {
       key: 'b2bWalletBalance',
-      label: 'Allotted Wallet',
+      label: 'Available Balance',
       sortable: true,
-      render: (value) => <span className="text-sm font-bold text-gray-700">₹{(value || 0).toLocaleString()}</span>
+      render: (value, row) => (
+        <div className="whitespace-nowrap">
+          <span className="text-sm font-bold text-gray-900">{money(value)}</span>
+          {row.wallet && row.wallet.reconciled === false && (
+            <p className="text-[11px] text-amber-700 flex items-center gap-1 mt-0.5" title={`Wallet history totals ${money(row.wallet.ledgerBalance)}. Difference ${money(row.wallet.difference)}. Nothing has been changed; please contact PLE support.`}>
+              <FiAlertTriangle /> Does not match history
+            </p>
+          )}
+        </div>
+      )
     },
     {
       key: 'b2bSpendingLimit',
@@ -173,7 +205,7 @@ const EmployeeManagement = () => {
           <button
             onClick={() => navigate(`/b2b-dashboard/employees/${row._id}`)}
             className="p-1.5 text-gray-700 hover:bg-gray-100 rounded transition-colors"
-            title="View Purchases"
+            title="View employee profile"
           >
             <FiShoppingBag />
           </button>
@@ -340,6 +372,27 @@ const EmployeeManagement = () => {
                   <label className="block text-sm font-medium text-gray-700 mb-1">Per-order Limit (₹) (0 for unlimited)</label>
                   <input type="number" min={0} value={formData.b2bPerOrderSpendingLimit} onChange={e => setFormData({ ...formData, b2bPerOrderSpendingLimit: e.target.value })} className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#D71920] outline-none" data-testid="limit-per-order" />
                   <p className="text-[11px] text-gray-500 mt-1">Maximum total of a single order (incl. GST).</p>
+                </div>
+                <div className="sm:col-span-2 border-t border-gray-100 pt-4">
+                  <p className="block text-sm font-medium text-gray-700 mb-1">Access &amp; permissions</p>
+                  <p className="text-[11px] text-gray-500 mb-2">What this employee may do. Turned-off modules are hidden from them and blocked on the server.</p>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                    {EMPLOYEE_PERMISSIONS.map((perm) => (
+                      <label key={perm.key} className="flex items-start gap-2 p-2 rounded-lg border border-gray-200 hover:bg-gray-50 cursor-pointer">
+                        <input
+                          type="checkbox"
+                          className="mt-0.5 accent-[#D71920]"
+                          checked={formData.b2bPermissions?.[perm.key] !== false}
+                          onChange={(e) => setFormData({ ...formData, b2bPermissions: { ...formData.b2bPermissions, [perm.key]: e.target.checked } })}
+                          data-testid={`perm-${perm.key}`}
+                        />
+                        <span>
+                          <span className="block text-sm text-gray-800">{perm.label}</span>
+                          <span className="block text-[11px] text-gray-500">{perm.description}</span>
+                        </span>
+                      </label>
+                    ))}
+                  </div>
                 </div>
                 {!isEditing && (
                   <div>

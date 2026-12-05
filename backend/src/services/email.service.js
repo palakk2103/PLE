@@ -1,4 +1,5 @@
 import "../loadEnv.js";
+import crypto from 'crypto';
 import nodemailer from 'nodemailer';
 import Settings from '../models/Settings.model.js';
 import EmailLog from '../models/EmailLog.model.js';
@@ -9,10 +10,69 @@ import { ORDER_STATUS_CONFIG } from '../constants/orderStatus.constants.js';
 let cachedTransporter = null;
 let cachedConfigKey = null;
 
+// A 'pending' log older than this is treated as abandoned (e.g. the process died mid-send)
+// and may be claimed again by a new send with the same idempotency key.
+const STALE_PENDING_MS = 5 * 60 * 1000;
+
+const PASSWORD_MASK = '••••••••';
+
+const isGmailHost = (host) => typeof host === 'string' && host.toLowerCase().includes('gmail');
+
 /**
- * Clear the cached transporter (call whenever admin email settings are modified)
+ * Default SMTP port for a host: Gmail uses implicit TLS on 465, everything else STARTTLS on 587.
+ */
+export const defaultSmtpPort = (host) => (isGmailHost(host) ? 465 : 587);
+
+const escapeHtml = (value) => String(value ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+
+/**
+ * Build nodemailer transport options. Certificate checks stay on unless the operator
+ * explicitly opts out with SMTP_ALLOW_INSECURE_TLS=true (e.g. a local relay with a self-signed cert).
+ */
+const buildTransportOptions = ({ host, port, user, pass, pool = false, timeouts = {} }) => {
+    const allowInsecureTls = process.env.SMTP_ALLOW_INSECURE_TLS === 'true';
+    const secure = port === 465;
+    return {
+        host,
+        port,
+        secure,
+        // On 587/25 refuse to continue if the server does not offer STARTTLS, so the
+        // credentials are never sent in plain text after a downgrade.
+        requireTLS: !secure && !allowInsecureTls,
+        auth: { user, pass },
+        tls: { rejectUnauthorized: !allowInsecureTls, servername: host },
+        ...(pool ? { pool: true, maxConnections: 5, maxMessages: 100 } : {}),
+        connectionTimeout: timeouts.connection ?? 10000,
+        greetingTimeout: timeouts.greeting ?? 10000,
+        socketTimeout: timeouts.socket ?? 15000,
+    };
+};
+
+// Close a replaced transporter after a grace period, so messages already being sent
+// through its pool can finish instead of being cut off.
+const closeTransporter = (transporter) => {
+    if (!transporter?.close) return;
+    const timer = setTimeout(() => {
+        try {
+            transporter.close();
+        } catch (err) {
+            console.warn('[EmailService] Failed to close transporter:', err.message);
+        }
+    }, 30000);
+    timer.unref?.();
+};
+
+/**
+ * Clear the cached transporter (call after admin email settings are saved).
+ * The pooled connections of the old transporter are closed.
  */
 export const clearTransporterCache = () => {
+    closeTransporter(cachedTransporter);
     cachedTransporter = null;
     cachedConfigKey = null;
     console.log('[EmailService] Transporter cache cleared.');
@@ -36,9 +96,9 @@ export const getEffectiveEmailConfig = async () => {
     const cleanEnvPass = process.env.SMTP_PASS ? String(process.env.SMTP_PASS).replace(/\s+/g, '') : '';
 
     const host = dbConfig?.smtpHost || process.env.SMTP_HOST || 'smtp.gmail.com';
-    const port = Number(dbConfig?.smtpPort) || Number(process.env.SMTP_PORT) || (host === 'smtp.gmail.com' ? 465 : 587);
+    const port = Number(dbConfig?.smtpPort) || Number(process.env.SMTP_PORT) || defaultSmtpPort(host);
     const user = dbConfig?.smtpUser || process.env.SMTP_USER || '';
-    const pass = (cleanDbPass && cleanDbPass !== '••••••••') ? cleanDbPass : cleanEnvPass;
+    const pass = (cleanDbPass && cleanDbPass !== PASSWORD_MASK) ? cleanDbPass : cleanEnvPass;
     const fromName = dbConfig?.fromName || process.env.FROM_NAME || 'Peoples League of Electronics';
     const fromEmail = dbConfig?.fromEmail || process.env.FROM_EMAIL || user;
     const replyToEmail = dbConfig?.replyToEmail || process.env.REPLY_TO_EMAIL || fromEmail;
@@ -55,63 +115,37 @@ export const getEffectiveEmailConfig = async () => {
         replyToEmail,
         testMode,
         testRecipient,
-        isGmail: host === 'smtp.gmail.com' || host?.includes('gmail'),
+        isGmail: isGmailHost(host),
     };
 };
 
 /**
- * Get or initialize cached nodemailer transporter
+ * Get or initialize the cached nodemailer transporter.
+ * The cache is keyed on the effective config, so a settings change made on any server
+ * instance (or in the environment) is picked up on the next send without a restart.
+ * @param {boolean} [forceRefresh]
+ * @param {Object} [config] - Already-resolved config from getEffectiveEmailConfig (avoids a second DB read)
  */
-export const getTransporter = async (forceRefresh = false) => {
-    if (cachedTransporter && !forceRefresh) {
-        return cachedTransporter;
-    }
-
-    const config = await getEffectiveEmailConfig();
-    const configFingerprint = `${config.host}:${config.port}:${config.user}:${config.pass?.length}`;
+export const getTransporter = async (forceRefresh = false, config = null) => {
+    const effective = config || await getEffectiveEmailConfig();
+    const passHash = crypto.createHash('sha256').update(effective.pass || '').digest('hex');
+    const configFingerprint = `${effective.host}:${effective.port}:${effective.user}:${passHash}`;
 
     if (cachedTransporter && cachedConfigKey === configFingerprint && !forceRefresh) {
         return cachedTransporter;
     }
 
-    const transportOpts = config.isGmail
-        ? {
-            service: 'gmail',
-            pool: true,
-            maxConnections: 5,
-            maxMessages: 100,
-            auth: {
-                user: config.user,
-                pass: config.pass,
-            },
-            tls: {
-                rejectUnauthorized: false,
-            },
-            connectionTimeout: 10000,
-            greetingTimeout: 10000,
-            socketTimeout: 15000,
-        }
-        : {
-            host: config.host,
-            port: config.port,
-            secure: config.port === 465,
-            pool: true,
-            maxConnections: 5,
-            maxMessages: 100,
-            auth: {
-                user: config.user,
-                pass: config.pass,
-            },
-            tls: {
-                rejectUnauthorized: false,
-            },
-            connectionTimeout: 10000,
-            greetingTimeout: 10000,
-            socketTimeout: 15000,
-        };
-
-    cachedTransporter = nodemailer.createTransport(transportOpts);
+    const previous = cachedTransporter;
+    cachedTransporter = nodemailer.createTransport(buildTransportOptions({
+        host: effective.host,
+        port: effective.port,
+        user: effective.user,
+        pass: effective.pass,
+        pool: true,
+    }));
     cachedConfigKey = configFingerprint;
+    // Close the old pool so its connections (and stale credentials) are released
+    if (previous && previous !== cachedTransporter) closeTransporter(previous);
     return cachedTransporter;
 };
 
@@ -140,56 +174,46 @@ export const isNotificationEnabled = async (notificationType) => {
  * @param {Object} options - { smtpHost, smtpPort, smtpUser, smtpPassword, recipientEmail, fromName, fromEmail }
  */
 export const testSmtpConnection = async ({ smtpHost, smtpPort, smtpUser, smtpPassword, recipientEmail, fromName, fromEmail }) => {
-    const isGmail = (smtpHost === 'smtp.gmail.com' || smtpHost?.includes('gmail'));
     const cleanPass = (smtpPassword || '').replace(/\s+/g, '');
+    const port = Number(smtpPort) || defaultSmtpPort(smtpHost);
 
-    const transportOpts = isGmail
-        ? {
-            service: 'gmail',
-            auth: { user: smtpUser, pass: cleanPass },
-            tls: { rejectUnauthorized: false },
-            connectionTimeout: 8000,
-            greetingTimeout: 8000,
-            socketTimeout: 10000,
-        }
-        : {
-            host: smtpHost,
-            port: Number(smtpPort) || 587,
-            secure: Number(smtpPort) === 465,
-            auth: { user: smtpUser, pass: cleanPass },
-            tls: { rejectUnauthorized: false },
-            connectionTimeout: 8000,
-            greetingTimeout: 8000,
-            socketTimeout: 10000,
-        };
-
-    const tempTransporter = nodemailer.createTransport(transportOpts);
-
-    // Verify SMTP handshake
-    await tempTransporter.verify();
+    const tempTransporter = nodemailer.createTransport(buildTransportOptions({
+        host: smtpHost,
+        port,
+        user: smtpUser,
+        pass: cleanPass,
+        timeouts: { connection: 8000, greeting: 8000, socket: 10000 },
+    }));
 
     let sendResult = null;
-    if (recipientEmail) {
-        const testFromName = fromName || 'Peoples League of Electronics (Test)';
-        const testFromEmail = fromEmail || smtpUser;
-        sendResult = await tempTransporter.sendMail({
-            from: `"${testFromName}" <${testFromEmail}>`,
-            to: recipientEmail,
-            subject: '[PLE Store] SMTP Configuration Test Verification',
-            text: `This is a test notification verifying that the PLE Store SMTP connection to ${smtpHost}:${smtpPort} is functioning correctly.`,
-            html: `
+    try {
+        // Verify SMTP handshake
+        await tempTransporter.verify();
+
+        if (recipientEmail) {
+            const testFromName = fromName || 'Peoples League of Electronics (Test)';
+            const testFromEmail = fromEmail || smtpUser;
+            sendResult = await tempTransporter.sendMail({
+                from: { name: testFromName, address: testFromEmail },
+                to: recipientEmail,
+                subject: '[PLE Store] SMTP Configuration Test Verification',
+                text: `This is a test notification verifying that the PLE Store SMTP connection to ${smtpHost}:${port} is functioning correctly.`,
+                html: `
                 <div style="font-family: sans-serif; padding: 20px; border: 1px solid #e5e7eb; border-radius: 8px; max-width: 500px;">
                     <h2 style="color: #16a34a; margin-top: 0;">✓ SMTP Connected Successfully</h2>
                     <p>Your email service configuration on <strong>Peoples League of Electronics</strong> is operational.</p>
                     <ul style="color: #4b5563; font-size: 14px; line-height: 1.6;">
-                        <li><strong>Host:</strong> ${smtpHost}</li>
-                        <li><strong>Port:</strong> ${smtpPort}</li>
-                        <li><strong>User:</strong> ${smtpUser}</li>
+                        <li><strong>Host:</strong> ${escapeHtml(smtpHost)}</li>
+                        <li><strong>Port:</strong> ${escapeHtml(port)}</li>
+                        <li><strong>User:</strong> ${escapeHtml(smtpUser)}</li>
                         <li><strong>Timestamp:</strong> ${new Date().toISOString()}</li>
                     </ul>
                 </div>
             `,
-        });
+            });
+        }
+    } finally {
+        tempTransporter.close();
     }
 
     return {
@@ -212,6 +236,8 @@ export const testSmtpConnection = async ({ smtpHost, smtpPort, smtpUser, smtpPas
  * @param {string} [options.idempotencyKey] - Optional unique key to prevent duplicate sends
  * @param {Object} [options.metadata] - Optional business references (orderId, invoiceId, etc.)
  * @param {boolean} [options.throwOnError] - Whether to rethrow error or handle safely (default: false)
+ * @param {boolean} [options.retryable] - Store the body on failure so it can be retried (default: true).
+ *        Pass false for emails that contain secrets such as one-time codes.
  */
 export const sendEmail = async ({
     to,
@@ -224,6 +250,7 @@ export const sendEmail = async ({
     idempotencyKey = null,
     metadata = {},
     throwOnError = false,
+    retryable = true,
 }) => {
     if (!to) {
         console.warn('[EmailService] sendEmail called without recipient email.');
@@ -251,6 +278,8 @@ export const sendEmail = async ({
     // 2. Resolve Config
     const config = await getEffectiveEmailConfig();
     let targetRecipient = to;
+    const hasCredentials = Boolean(config.user && config.pass);
+    const isMockSend = (process.env.NODE_ENV === 'test' || config.testMode) && !hasCredentials;
 
     // Test mode redirection
     if (config.testMode && config.testRecipient) {
@@ -258,38 +287,72 @@ export const sendEmail = async ({
         targetRecipient = config.testRecipient;
     }
 
-    // 3. Create or Prepare EmailLog entry
+    // Test mode with real credentials but nowhere safe to redirect: never email real recipients.
+    const blockedByTestMode = config.testMode && !config.testRecipient && !isMockSend;
+
+    // 3. Create or claim the EmailLog entry
+    const logFields = {
+        recipient: targetRecipient,
+        recipientType,
+        subject,
+        template,
+        status: 'pending',
+        metadata: {
+            ...metadata,
+            originalRecipient: targetRecipient !== to ? to : undefined,
+        },
+    };
+
     let emailLog = null;
     try {
-        emailLog = await EmailLog.create({
-            recipient: targetRecipient,
-            recipientType,
-            subject,
-            template,
-            status: 'pending',
-            idempotencyKey: idempotencyKey || undefined,
-            metadata: {
-                ...metadata,
-                originalRecipient: targetRecipient !== to ? to : undefined,
-            },
-        });
+        emailLog = await EmailLog.create({ ...logFields, idempotencyKey: idempotencyKey || undefined });
     } catch (logErr) {
-        // If unique index collision on pending/failed with same idempotencyKey, retrieve it
         if (idempotencyKey && logErr.code === 11000) {
-            emailLog = await EmailLog.findOne({ idempotencyKey });
+            // Another send with this key exists. Take it over only if it failed or was abandoned;
+            // the status check and the update are one atomic operation, so two concurrent
+            // callers can never both win the claim.
+            emailLog = await EmailLog.findOneAndUpdate(
+                {
+                    idempotencyKey,
+                    $or: [
+                        { status: 'failed' },
+                        { status: 'skipped' },
+                        { status: 'pending', updatedAt: { $lt: new Date(Date.now() - STALE_PENDING_MS) } },
+                    ],
+                },
+                {
+                    $set: { ...logFields, errorMessage: null },
+                    $inc: { attempts: 1 },
+                },
+                { new: true }
+            ).catch((claimErr) => {
+                console.warn('[EmailService] Failed to claim EmailLog record:', claimErr.message);
+                return null;
+            });
+
+            if (!emailLog) {
+                const existing = await EmailLog.findOne({ idempotencyKey }).lean().catch(() => null);
+                if (existing?.status === 'sent') {
+                    console.log(`[EmailService] Idempotency match for key '${idempotencyKey}'. Email already sent. Skipping.`);
+                    return { success: true, alreadySent: true, messageId: existing.messageId, emailLogId: existing._id };
+                }
+                console.log(`[EmailService] Email with key '${idempotencyKey}' is already being sent. Skipping duplicate.`);
+                return { success: true, inFlight: true, emailLogId: existing?._id };
+            }
         } else {
             console.warn('[EmailService] Failed to create EmailLog record:', logErr.message);
         }
     }
 
-    // Mock dispatch if running in test environment with no credentials
-    if ((process.env.NODE_ENV === 'test' || config.testMode) && (!config.user || !config.pass)) {
+    // Mock dispatch in test environments with no credentials. Logged as 'skipped', not 'sent',
+    // because nothing was actually delivered.
+    if (isMockSend) {
         console.log(`[EmailService] [MOCK SEND] Email mock-delivered to ${targetRecipient}: ${subject}`);
         const mockMessageId = `<mock-${Date.now()}@ple-store.local>`;
         if (emailLog) {
-            emailLog.status = 'sent';
+            emailLog.status = 'skipped';
             emailLog.messageId = mockMessageId;
-            emailLog.sentAt = new Date();
+            emailLog.errorMessage = 'Mock send: SMTP credentials not configured (test mode)';
             await emailLog.save().catch(() => {});
         }
         return {
@@ -300,24 +363,36 @@ export const sendEmail = async ({
         };
     }
 
-    // 4. Dispatch Email
-    const fromName = config.fromName;
-    const fromEmail = config.fromEmail;
-    const replyToEmail = config.replyToEmail;
+    if (blockedByTestMode) {
+        console.warn(`[EmailService] Test mode is on but no test recipient is set. Not sending to ${to}: ${subject}`);
+        if (emailLog) {
+            emailLog.status = 'skipped';
+            emailLog.errorMessage = 'Test mode is enabled without a test recipient; email not sent';
+            await emailLog.save().catch(() => {});
+        }
+        return {
+            success: false,
+            skipped: true,
+            error: 'Test mode is enabled without a test recipient.',
+            emailLogId: emailLog?._id,
+        };
+    }
 
+    // 4. Dispatch Email
+    const hasAttachments = Array.isArray(attachments) && attachments.length > 0;
     const mailOptions = {
-        from: `"${fromName}" <${fromEmail}>`,
-        sender: fromEmail,
-        replyTo: replyToEmail,
+        from: { name: config.fromName, address: config.fromEmail },
+        sender: config.fromEmail,
+        replyTo: config.replyToEmail,
         to: targetRecipient,
         subject: config.testMode ? `[TEST] ${subject}` : subject,
         html,
         text,
-        ...(Array.isArray(attachments) && attachments.length > 0 ? { attachments } : {}),
+        ...(hasAttachments ? { attachments } : {}),
     };
 
     try {
-        const transporter = await getTransporter();
+        const transporter = await getTransporter(false, config);
         const info = await transporter.sendMail(mailOptions);
         console.log(`[EmailService] Email sent successfully to ${targetRecipient}: ${info.messageId}`);
 
@@ -325,6 +400,8 @@ export const sendEmail = async ({
             emailLog.status = 'sent';
             emailLog.messageId = info.messageId;
             emailLog.sentAt = new Date();
+            emailLog.errorMessage = null;
+            emailLog.retryPayload = undefined;
             await emailLog.save().catch(() => {});
         }
 
@@ -339,6 +416,12 @@ export const sendEmail = async ({
         if (emailLog) {
             emailLog.status = 'failed';
             emailLog.errorMessage = error.message;
+            // Keep the body only for failed emails so retryFailedEmail can resend it.
+            // Attachments are not stored; such emails must be re-triggered from their source.
+            // Emails carrying secrets (OTPs, codes) pass retryable: false and are never stored.
+            if (retryable) {
+                emailLog.retryPayload = { html: html || null, text: text || null, hasAttachments };
+            }
             await emailLog.save().catch(() => {});
         }
 
@@ -359,30 +442,49 @@ export const sendEmail = async ({
  * @param {string} emailLogId
  */
 export const retryFailedEmail = async (emailLogId) => {
-    const log = await EmailLog.findById(emailLogId);
-    if (!log) {
+    const existing = await EmailLog.findById(emailLogId).select('+retryPayload').lean();
+    if (!existing) {
         throw new Error('Email log not found');
     }
+    if (existing.status !== 'failed') {
+        throw new Error(`Only failed emails can be retried (current status: ${existing.status}).`);
+    }
+    const payload = existing.retryPayload;
+    if (!payload || (!payload.html && !payload.text)) {
+        throw new Error('This email cannot be retried because its content was not stored.');
+    }
+    if (payload.hasAttachments) {
+        throw new Error('This email had attachments and must be re-sent from its original source.');
+    }
 
-    log.attempts += 1;
-    log.status = 'pending';
-    await log.save();
+    // Atomically move failed -> pending so two concurrent retries cannot both send
+    const log = await EmailLog.findOneAndUpdate(
+        { _id: emailLogId, status: 'failed' },
+        { $set: { status: 'pending' }, $inc: { attempts: 1 } },
+        { new: true }
+    ).select('+retryPayload');
+    if (!log) {
+        throw new Error('This email is already being retried.');
+    }
 
     try {
-        const transporter = await getTransporter(true);
         const config = await getEffectiveEmailConfig();
+        const transporter = await getTransporter(true, config);
         const info = await transporter.sendMail({
-            from: `"${config.fromName}" <${config.fromEmail}>`,
+            from: { name: config.fromName, address: config.fromEmail },
+            sender: config.fromEmail,
+            replyTo: config.replyToEmail,
             to: log.recipient,
-            subject: log.subject,
-            html: log.metadata?.html || `<p>${log.subject}</p>`,
-            text: log.metadata?.text || log.subject,
+            subject: config.testMode ? `[TEST] ${log.subject}` : log.subject,
+            ...(payload.html ? { html: payload.html } : {}),
+            ...(payload.text ? { text: payload.text } : {}),
         });
 
         log.status = 'sent';
         log.messageId = info.messageId;
         log.sentAt = new Date();
         log.errorMessage = null;
+        log.retryPayload = undefined;
         await log.save();
 
         return { success: true, messageId: info.messageId };

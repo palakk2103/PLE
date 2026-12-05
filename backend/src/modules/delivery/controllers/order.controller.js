@@ -47,6 +47,7 @@ const sendDeliveryOtpEmail = async (order, otp) => {
         subject: `Delivery OTP for order ${order.orderId || order._id}`,
         text: `Your delivery verification OTP is ${otp}. Share it with the delivery partner only after receiving your order. It expires in 10 minutes.`,
         html: `<p>Your delivery verification OTP is <strong>${otp}</strong>.</p><p>Share it with the delivery partner only after receiving your order.</p><p>This OTP expires in 10 minutes.</p>`,
+        retryable: false,
     });
 
     return true;

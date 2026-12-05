@@ -273,7 +273,7 @@ const MobileProfile = () => {
   } = useForm({
     defaultValues: {
       name: user?.name || "",
-      email: (user?.role === 'b2bAdmin' || user?.role === 'b2bEmployee') ? (user?.companyEmail || user?.email || "") : (user?.email || ""),
+      email: user?.email || "",
       phone: user?.phone || "",
       gender: user?.gender || "",
       dob: user?.dob || "",
@@ -321,7 +321,7 @@ const MobileProfile = () => {
   useEffect(() => {
     resetPersonal({
       name: user?.name || "",
-      email: isB2BUser ? (company?.businessEmail || user?.email || "") : (user?.email || ""),
+      email: user?.email || "",
       phone: user?.phone || "",
       gender: user?.gender || "",
       dob: user?.dob || "",
@@ -466,10 +466,12 @@ const MobileProfile = () => {
 
   const menuOptions = useMemo(() => {
     if (isBusiness) {
+      // Account items only. Operational modules (RFQs, Source Now, purchase orders,
+      // Company Profile...) live in the Enterprise Dashboard's own navigation.
       return [
         {
           id: "b2b-dashboard",
-          label: "B2B Dashboard",
+          label: "Enterprise Dashboard",
           icon: FiTrendingUp,
           color: "text-[#7B0A0A]",
           bg: "bg-[#7B0A0A]/10",
@@ -483,51 +485,19 @@ const MobileProfile = () => {
           bg: "bg-[#7B0A0A]/10",
         },
         {
-          id: "rfqs",
-          label: "My RFQs & Quotations",
-          icon: FiFileText,
-          color: "text-[#7B0A0A]",
-          bg: "bg-[#7B0A0A]/10",
-          link: "/b2b-dashboard/rfqs",
-        },
-        {
-          id: "product-requests",
-          label: "Source Now",
-          icon: FiLayers,
-          color: "text-[#7B0A0A]",
-          bg: "bg-[#7B0A0A]/10",
-          link: "/b2b-dashboard/product-requests",
-        },
-        {
-          id: "b2b-orders",
-          label: "Purchase Orders",
-          icon: FiPackage,
-          color: "text-[#7B0A0A]",
-          bg: "bg-[#7B0A0A]/10",
-          link: "/b2b-dashboard/purchase-orders",
-        },
-        {
-          id: "company-profile",
-          label: "Company Profile",
-          icon: FiBriefcase,
-          color: "text-[#7B0A0A]",
-          bg: "bg-[#7B0A0A]/10",
-          link: "/b2b-dashboard/company-profile",
-        },
-        {
-          id: "legal-documents",
-          label: "Legal Documents",
-          icon: FiShield,
-          color: "text-[#7B0A0A]",
-          bg: "bg-[#7B0A0A]/10",
-          link: "/b2b-dashboard/legal-documents",
-        },
-        {
           id: "personal",
           label: "Personal Information",
           icon: FiUser,
           color: "text-[#7B0A0A]",
           bg: "bg-[#7B0A0A]/10",
+        },
+        {
+          id: "legal-documents",
+          label: "Legal & Policies",
+          icon: FiShield,
+          color: "text-[#7B0A0A]",
+          bg: "bg-[#7B0A0A]/10",
+          link: isB2BAdmin ? "/b2b-dashboard/legal-documents" : "/terms-and-conditions",
         },
         {
           id: "settings",
@@ -675,7 +645,7 @@ const MobileProfile = () => {
         link: "/settings",
       },
     ];
-  }, [isBusiness, isB2BUser, unreadNotificationCount, wishlistCount, availablePoints]);
+  }, [isBusiness, isB2BUser, isB2BAdmin, unreadNotificationCount, wishlistCount, availablePoints]);
 
   const legalOptions = [
     {
@@ -911,7 +881,7 @@ const MobileProfile = () => {
                       {user?.name || "Guest Account"}
                     </h2>
                     <p className="text-gray-500 text-sm mb-2 font-medium max-w-full break-all">
-                      {user ? (isB2BUser ? (company?.businessEmail || user?.email) : user?.email) : "Log in to view your orders, quotes, and settings"}
+                      {user ? user?.email : "Log in to view your orders, quotes, and settings"}
                     </p>
 
                     {/* B2B Business Account Badge */}
@@ -932,7 +902,7 @@ const MobileProfile = () => {
                               className="flex-1 py-3 rounded-xl bg-gradient-to-r from-[#7B0A0A] to-[#AE020B] text-white font-bold text-sm hover:brightness-110 transition-all shadow-md flex items-center justify-center gap-1.5"
                             >
                               <FiTrendingUp className="text-base" />
-                              <span>B2B Dashboard</span>
+                              <span>Enterprise Dashboard</span>
                             </button>
                           )}
                         </>
@@ -1166,7 +1136,7 @@ const MobileProfile = () => {
 
                     <div>
                       <label className="block text-sm font-semibold text-gray-700 mb-2">
-                        Email Address
+                        {isB2BAdmin ? "Admin Email (sign-in)" : isB2BUser ? "Work Email (sign-in)" : "Email Address"}
                       </label>
                       <div className="relative">
                         <FiMail className="absolute left-4 top-1/2 transform -translate-y-1/2 text-gray-400" />
@@ -1187,9 +1157,11 @@ const MobileProfile = () => {
                         />
                       </div>
                       <p className="mt-1 text-xs text-gray-500">
-                        {isB2BUser
-                          ? "Business email cannot be changed from profile settings."
-                          : "Changing your email requires OTP verification."}
+                        {isB2BAdmin
+                          ? "Your personal sign-in email, separate from the company's Business Email. Change it in Enterprise Dashboard > Admin Profile."
+                          : isB2BUser
+                            ? "Your sign-in email. Ask your company admin to change it."
+                            : "Changing your email requires OTP verification."}
                       </p>
                       <AnimatePresence>
                         {personalErrors.email && (
@@ -1495,7 +1467,7 @@ const MobileProfile = () => {
                             type="text"
                             value={companyForm.companyName}
                             onChange={(e) => setCompanyForm({ ...companyForm, companyName: e.target.value })}
-                            disabled={!isEditingCompany}
+                            disabled
                             className="w-full px-4 py-2.5 border rounded-xl bg-white disabled:bg-gray-50 disabled:text-gray-500 font-bold"
                           />
                         </div>
@@ -1505,7 +1477,7 @@ const MobileProfile = () => {
                             type="text"
                             value={companyForm.gstNumber}
                             onChange={(e) => setCompanyForm({ ...companyForm, gstNumber: e.target.value })}
-                            disabled={!isEditingCompany}
+                            disabled
                             className="w-full px-4 py-2.5 border rounded-xl bg-white disabled:bg-gray-50 disabled:text-gray-500 font-bold font-mono uppercase"
                           />
                         </div>
@@ -1515,7 +1487,7 @@ const MobileProfile = () => {
                             type="email"
                             value={companyForm.businessEmail}
                             onChange={(e) => setCompanyForm({ ...companyForm, businessEmail: e.target.value })}
-                            disabled={!isEditingCompany}
+                            disabled
                             className="w-full px-4 py-2.5 border rounded-xl bg-white disabled:bg-gray-50 disabled:text-gray-500 font-bold"
                           />
                         </div>
@@ -1991,8 +1963,15 @@ const MobileProfile = () => {
                 </motion.div>
               )}
 
-              {/* Change Password Tab */}
-              {activeTab === "password" && (
+              {/* Change Password Tab: company admins use the one Account Settings workflow */}
+              {activeTab === "password" && isB2BAdmin && (
+                <div className="glass-card rounded-2xl p-4 lg:p-8 space-y-3">
+                  <h2 className="text-lg font-bold text-gray-800">Change Password</h2>
+                  <p className="text-sm text-gray-600">Company admins change their password in Account Settings, with the current password, the new password twice and the Company Owner Secret Key.</p>
+                  <Link to="/settings?section=password" className="inline-block px-4 py-2 rounded-xl bg-[#7B0A0A] text-white text-sm font-bold">Open Account Settings</Link>
+                </div>
+              )}
+              {activeTab === "password" && !isB2BAdmin && (
                 <motion.div
                   initial={{ opacity: 0, y: 20 }}
                   animate={{ opacity: 1, y: 0 }}

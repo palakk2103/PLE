@@ -1,0 +1,9 @@
+<resources>
+    <!-- The old app's adaptive icon background (flutter_launcher_icons). -->
+    <color name="ic_launcher_background">#EB2527</color>
+    <!-- Launch screen: white behind the PLE logo, like the web splash's first frame. -->
+    <color name="bootsplash_background">#FFFFFF</color>
+    <color name="app_background">#FFFFFF</color>
+    <!-- Push notifications' accent: the brand red. -->
+    <color name="notification_accent">#AE020B</color>
+</resources>

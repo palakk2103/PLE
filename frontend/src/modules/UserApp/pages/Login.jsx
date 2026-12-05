@@ -101,7 +101,7 @@ const MobileLogin = ({ isB2BRoute }) => {
   const onSubmit = async (data) => {
     try {
       if (isBusinessMode) {
-        const result = await loginB2B({ businessEmail: data.email, password: data.password });
+        const result = await loginB2B({ email: data.email, password: data.password });
         if (result?.twoFactorRequired) {
           setTwoFactorData({
             tempToken: result.tempToken,
@@ -186,7 +186,7 @@ const MobileLogin = ({ isB2BRoute }) => {
         // If standard user fails, try B2B login as fallback for employees
         if (errorMsg.includes('invalid') || errorMsg.includes('not found') || errorMsg.includes('failed')) {
           try {
-            const b2bResult = await loginB2B({ businessEmail: data.email, password: data.password });
+            const b2bResult = await loginB2B({ email: data.email, password: data.password });
             if (b2bResult?.twoFactorRequired) {
               setTwoFactorData({
                 tempToken: b2bResult.tempToken,

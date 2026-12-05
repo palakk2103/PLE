@@ -285,6 +285,7 @@ export const forgotPassword = asyncHandler(async (req, res) => {
             subject: 'Vendor password reset OTP',
             text: `Your password reset OTP is ${otp}. It expires in 10 minutes.`,
             html: `<p>Your password reset OTP is <strong>${otp}</strong>. It expires in 10 minutes.</p>`,
+            retryable: false,
         });
     } catch (err) {
         console.warn(`[Vendor Forgot Password] Email send failed for ${vendor.email}: ${err.message}`);
@@ -664,6 +665,7 @@ export const requestChangePasswordOTP = asyncHandler(async (req, res) => {
                 <div style="background: #f4f4f4; padding: 15px; text-align: center; font-size: 24px; font-weight: bold; letter-spacing: 4px; color: #333;">${otp}</div>
                 <p>This code expires in 10 minutes. If you did not request this change, please contact support immediately.</p>
             </div>`,
+            retryable: false,
         });
     } catch (err) {
         console.warn(`[Change Password OTP] Email send failed for ${recipientEmail}: ${err.message}`);

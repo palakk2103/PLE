@@ -1,12 +1,12 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { motion, AnimatePresence } from 'framer-motion';
+import { motion } from 'framer-motion';
 import { FiUser, FiGlobe, FiCheckCircle, FiSun, FiMoon, FiShoppingBag, FiBriefcase, FiArrowRight } from 'react-icons/fi';
 import toast from 'react-hot-toast';
 import { useB2bStore } from '../../../shared/store/b2bStore';
 import { useThemeStore } from '../../../shared/store/themeStore';
 import pleLogo from '../../../assets/PLEwhite.png';
-import splashVideo from '../../../assets/splashVideo.mp4';
+import { PLESplash } from '../../../shared/components/PLESplash';
 
 import { useAuthStore } from '../../../shared/store/authStore';
 import { useB2BAdminStore } from '../../B2BAdmin/store/b2bAdminStore';
@@ -70,29 +70,17 @@ const PortalSelection = () => {
 
   return (
     <div className={`w-full min-h-screen relative flex flex-col md:flex-row items-stretch justify-center ${isDarkMode ? 'bg-zinc-950' : 'bg-gray-50 md:bg-white'}`}>
-      <AnimatePresence>
-        {showSplash && (
-          <motion.div
-            key="splash"
-            initial={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            transition={{ duration: 0.5 }}
-            className="fixed inset-0 z-50 flex items-center justify-center bg-black md:hidden"
-          >
-            <video
-              src={splashVideo}
-              autoPlay
-              muted
-              playsInline
-              onEnded={() => {
-                sessionStorage.setItem('splash-shown', 'true');
-                setShowSplash(false);
-              }}
-              className="w-full h-full object-cover md:object-contain"
-            />
-          </motion.div>
-        )}
-      </AnimatePresence>
+      {showSplash && (
+        <PLESplash
+          autoPlay
+          fullscreen
+          dismissOnComplete
+          onComplete={() => {
+            sessionStorage.setItem('splash-shown', 'true');
+            setShowSplash(false);
+          }}
+        />
+      )}
 
       {!showSplash && (
         <>

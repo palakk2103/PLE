@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import { useForm } from "react-hook-form";
 import { motion, AnimatePresence } from "framer-motion";
 import {
@@ -33,13 +33,31 @@ import TwoFactorToggle from "../../../shared/components/TwoFactorToggle";
 import toast from "react-hot-toast";
 import { isValidPhone } from "../../../shared/utils/helpers";
 import { performUserLogout } from "../../../shared/utils/userLogout";
+import OTPVerificationModal from "../../../shared/components/OTPVerificationModal";
+import {
+  requestAdminPasswordChange,
+  verifyAdminPasswordChange,
+  resendAdminPasswordChangeOTP,
+} from "../../B2BAdmin/services/b2bAdminService";
+
+const SECTIONS = ["general", "profile", "password", "notifications", "2fa"];
+// Company admins use the same rule as B2B registration.
+const B2B_ADMIN_PASSWORD_RULE = /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d).{8,}$/;
 
 const MobileSettings = () => {
   const navigate = useNavigate();
   const { user, updateProfile, changePassword, logout, isLoading } = useAuthStore();
   const { theme, toggleTheme } = useThemeStore();
 
-  const [activeSection, setActiveSection] = useState("general"); // 'general', 'profile', 'password', 'notifications'
+  const [searchParams] = useSearchParams();
+  const requestedSection = searchParams.get("section");
+  const [activeSection, setActiveSection] = useState(
+    SECTIONS.includes(requestedSection) ? requestedSection : "general"
+  ); // 'general', 'profile', 'password', 'notifications', '2fa'
+  const isCompanyAdmin = user?.role === "b2bAdmin";
+  const [showSecretKey, setShowSecretKey] = useState(false);
+  const [passwordOtp, setPasswordOtp] = useState({ open: false, pendingUpdateId: null });
+  const [isSubmittingPassword, setIsSubmittingPassword] = useState(false);
   const [showCurrentPassword, setShowCurrentPassword] = useState(false);
   const [showNewPassword, setShowNewPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
@@ -131,6 +149,26 @@ const MobileSettings = () => {
   };
 
   const onPasswordSubmit = async (data) => {
+    // Company admins: one workflow with the Owner Secret Key, checked on the server,
+    // then confirmed by an OTP sent to the admin email.
+    if (isCompanyAdmin) {
+      setIsSubmittingPassword(true);
+      try {
+        const res = await requestAdminPasswordChange({
+          currentPassword: data.currentPassword,
+          newPassword: data.newPassword,
+          confirmPassword: data.confirmPassword,
+          secretKey: data.secretKey,
+        });
+        setPasswordOtp({ open: true, pendingUpdateId: res?.data?.pendingUpdateId });
+        toast.success("OTP sent to your admin email to confirm the change.");
+      } catch (error) {
+        toast.error(error?.response?.data?.message || error?.message || "Failed to change password");
+      } finally {
+        setIsSubmittingPassword(false);
+      }
+      return;
+    }
     try {
       await changePassword(data.currentPassword, data.newPassword);
       toast.success("Password changed successfully!");
@@ -533,6 +571,10 @@ const MobileSettings = () => {
                           {...registerPassword("newPassword", {
                             required: "New password is required",
                             minLength: { value: 6, message: "Password must be at least 6 characters" },
+                            validate: (value) =>
+                              !isCompanyAdmin ||
+                              B2B_ADMIN_PASSWORD_RULE.test(value) ||
+                              "Min 8 characters with upper-case, lower-case and a number",
                           })}
                           className={`w-full px-4 py-3 rounded-xl border-2 ${
                             passwordErrors.newPassword
@@ -585,6 +627,42 @@ const MobileSettings = () => {
                       )}
                     </div>
 
+                    {isCompanyAdmin && (
+                      <div>
+                        <label className="block text-sm font-semibold text-gray-700 dark:text-gray-300 mb-2">
+                          Company Owner Secret Key
+                        </label>
+                        <div className="relative">
+                          <input
+                            type={showSecretKey ? "text" : "password"}
+                            autoComplete="off"
+                            {...registerPassword("secretKey", {
+                              required: "Owner Secret Key is required",
+                            })}
+                            className={`w-full px-4 py-3 rounded-xl border-2 ${
+                              passwordErrors.secretKey
+                                ? "border-red-300 focus:border-red-500"
+                                : "border-gray-200 dark:border-white/10 focus:border-red-500"
+                            } focus:outline-none dark:bg-[#222] dark:text-white transition-colors text-base`}
+                            placeholder="Secret key created at company registration"
+                          />
+                          <button
+                            type="button"
+                            onClick={() => setShowSecretKey(!showSecretKey)}
+                            className="absolute right-4 top-1/2 transform -translate-y-1/2 text-gray-400"
+                          >
+                            {showSecretKey ? <FiEyeOff /> : <FiEye />}
+                          </button>
+                        </div>
+                        {passwordErrors.secretKey && (
+                          <p className="mt-1 text-sm text-red-600">{passwordErrors.secretKey.message}</p>
+                        )}
+                        <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">
+                          After this, we email a one-time code to your admin email to confirm the change.
+                        </p>
+                      </div>
+                    )}
+
                     <div className="flex gap-3 pt-4">
                       <button
                         type="button"
@@ -595,7 +673,7 @@ const MobileSettings = () => {
                       </button>
                       <button
                         type="submit"
-                        disabled={isLoading}
+                        disabled={isLoading || isSubmittingPassword}
                         className="flex-1 py-3 bg-[#7B0A0A] hover:bg-[#AE020B] text-white font-bold rounded-xl transition-colors flex items-center justify-center gap-2 text-sm shadow-md disabled:opacity-60"
                       >
                         <FiSave />
@@ -724,6 +802,22 @@ const MobileSettings = () => {
           </div>
 
         </div>
+        <OTPVerificationModal
+          isOpen={passwordOtp.open}
+          email={user?.email}
+          onClose={() => setPasswordOtp({ open: false, pendingUpdateId: null })}
+          onVerify={async (otp) => {
+            // Throws on a wrong/expired code so the modal shows the error.
+            await verifyAdminPasswordChange({ pendingUpdateId: passwordOtp.pendingUpdateId, otp });
+            toast.success("Password changed successfully. Other devices have been signed out.");
+            resetPassword();
+            setActiveSection("general");
+          }}
+          onResend={async () => {
+            await resendAdminPasswordChangeOTP({ pendingUpdateId: passwordOtp.pendingUpdateId });
+            toast.success("OTP resent.");
+          }}
+        />
       </MobileLayout>
     </PageTransition>
   );

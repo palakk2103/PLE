@@ -22,6 +22,7 @@ import PoLineUsage from '../components/purchases/PoLineUsage';
 import PoItemsEditor, { cleanPoItems } from '../components/purchases/PoItemsEditor';
 import { openPrivateDocument } from '../utils/openPrivateDocument';
 import { money, fmtDate, humanize, StatusPill, StatCard, Pager, EmptyRow, inputCls } from '../components/purchases/purchaseUi';
+import CompanyLogo from '../components/CompanyLogo';
 
 const errMsg = (e, fallback) => e?.response?.data?.message || e?.message || fallback;
 
@@ -213,7 +214,7 @@ const CompanyPOs = () => {
     <div className="space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-xl font-bold text-gray-900">Company Purchase Orders</h1>
+          <h1 className="text-xl font-bold text-gray-900 flex items-center gap-2"><CompanyLogo size={32} rounded="rounded-lg" /> Company Purchase Orders</h1>
           <p className="text-sm text-gray-500">Register your POs once and track their balance. Allowed employees can choose an active PO at checkout; PLE verifies each such order.</p>
         </div>
         <button onClick={openAdd} className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-[#D71920] text-white text-sm font-semibold hover:bg-[#B51218]">

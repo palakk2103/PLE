@@ -272,9 +272,10 @@ export const forgotPassword = asyncHandler(async (req, res) => {
 
         await sendEmail({
             to: user.email,
-            subject: `Password Reset OTP - ${otp}`,
+            subject: 'Your Password Reset OTP',
             text: `Your password reset OTP is ${otp}. It expires in 10 minutes.`,
             html,
+            retryable: false,
         });
     } catch (err) {
         console.warn(`[User Forgot Password] Email send failed for ${user.email}: ${err.message}`);
@@ -433,6 +434,11 @@ export const changePassword = asyncHandler(async (req, res) => {
 
     if (!currentPassword || !newPassword) {
         throw new ApiError(400, 'Current password and new password are required.');
+    }
+
+    // Company admins have one password workflow that also requires the Owner Secret Key.
+    if (req.user?.role === 'b2bAdmin') {
+        throw new ApiError(403, 'Company admins change their password under Account Settings with the Owner Secret Key.');
     }
 
     const user = await User.findById(req.user.id).select('+password');

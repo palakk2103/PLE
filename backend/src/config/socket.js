@@ -45,7 +45,7 @@ export const initSocket = (server) => {
 
     io.on("connection", (socket) => {
         // ── Join an RFQ room (Authorized participants only) ─────
-        // rfq_<id>                 : admins + the B2B buyer side + (Direct RFQ) its vendor
+        // rfq_<id>                 : admins + the B2B buyer side + (Direct RFQ, or B2B RFQ routed to a vendor) that vendor
         // rfq_<id>_admin           : admins only (vendor negotiation traffic)
         // rfq_<id>_vendor_<vid>    : one vendor's private line with the admin
         socket.on("join_rfq_room", async (rfqId) => {
@@ -84,7 +84,7 @@ export const initSocket = (server) => {
                 }
 
                 // Managed (B2B sourcing) RFQ
-                const rfq = await RFQ.findById(rfqId).select('rfqType companyId createdByEmployeeId assignedVendorIds buyerId').lean();
+                const rfq = await RFQ.findById(rfqId).select('rfqType companyId createdByEmployeeId assignedVendorIds buyerId targetType sellerId').lean();
                 if (rfq && rfq.rfqType !== 'consumer') {
                     const isEmployeeOwner = role === 'b2bEmployee' && String(rfq.createdByEmployeeId || '') === uid;
                     const isCompanyAdmin = role === 'b2bAdmin' && myCompanyId && String(rfq.companyId || '') === myCompanyId;
@@ -96,8 +96,10 @@ export const initSocket = (server) => {
                     const isAssignedVendor = role === 'vendor'
                         && (rfq.assignedVendorIds || []).some((v) => String(v) === uid);
                     if (isAssignedVendor) {
-                        // Vendors only ever get their own private line, never the shared RFQ room
                         socket.join(`rfq_${rfqId}_vendor_${uid}`);
+                        // The vendor an RFQ is routed to talks to the buyer in the shared room.
+                        // Invited vendors on a brokered RFQ only ever get their private line.
+                        if (rfq.targetType === 'vendor' && String(rfq.sellerId || '') === uid) socket.join(`rfq_${rfqId}`);
                         return;
                     }
                 }
@@ -112,6 +114,7 @@ export const initSocket = (server) => {
         socket.on("leave_rfq_room", (rfqId) => {
             socket.leave(`rfq_${rfqId}`);
             socket.leave(`rfq_${rfqId}_admin`);
+            socket.leave(`rfq_${rfqId}_b2b`);
             if (socket.user?.id) socket.leave(`rfq_${rfqId}_vendor_${socket.user.id}`);
         });
 
@@ -183,7 +186,7 @@ export const initSocket = (server) => {
 
         // ── Join admin room (Admins only) ───────────────────────
         socket.on("join_admin_room", () => {
-            if (!socket.user || socket.user.role !== 'admin') {
+            if (!socket.user || !['admin', 'superadmin'].includes(socket.user.role)) {
                 return socket.emit("error", { message: "Unauthorized to join admin room." });
             }
             socket.join(`admin_room`);

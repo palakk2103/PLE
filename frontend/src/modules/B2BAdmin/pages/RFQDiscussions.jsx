@@ -5,6 +5,8 @@ import { FiMessageSquare, FiSend, FiUser, FiActivity, FiPaperclip, FiArrowRight,
 import api from '../../../shared/utils/api';
 import toast from 'react-hot-toast';
 import socketService from '../../../shared/utils/socket';
+import RfqRoutingBanner from '../../../shared/components/rfq/RfqRoutingBanner';
+import { senderLabel, counterpartName } from '../../../shared/utils/rfqConversation';
 
 const RFQDiscussions = () => {
   const navigate = useNavigate();
@@ -157,7 +159,7 @@ const RFQDiscussions = () => {
           <FiMessageSquare className="text-[#C07A3D]" /> Discussion Panel
         </h1>
         <p className="text-sm text-gray-500 dark:text-gray-400 font-semibold">
-          Direct messaging logs with the Super Admin and platform moderators.
+          Each RFQ's conversation goes to whoever the RFQ is routed to: the vendor, a PLE shop, or the Super Admin for brokered sourcing.
         </p>
       </div>
 
@@ -197,6 +199,9 @@ const RFQDiscussions = () => {
                     <span className="font-semibold text-xs truncate w-full">
                       {r.productId?.name || r.customProductName}
                     </span>
+                    <span className={`text-[10px] font-bold truncate w-full ${isSelected ? 'text-white/90' : 'text-gray-500'}`}>
+                      With: {counterpartName(r, 'b2b')}{r.conversation?.raisedBySuperAdmin ? ' · Raised by Super Admin' : ''}
+                    </span>
                     <p className={`text-[10px] truncate w-full ${
                       isSelected ? 'text-white/80' : 'text-gray-400 dark:text-gray-400'
                     }`}>
@@ -227,6 +232,8 @@ const RFQDiscussions = () => {
                 </button>
               </div>
 
+              <RfqRoutingBanner rfq={selectedRfq} viewer="b2b" className="mx-4 mt-3 rounded-xl" />
+
               {/* Message Feed */}
               <div className="flex-1 overflow-y-auto p-4 sm:p-6 space-y-4 bg-gray-50/30 dark:bg-[#0A0A0A]">
                 {selectedRfq.negotiationMessages && selectedRfq.negotiationMessages.length > 0 ? (
@@ -245,7 +252,7 @@ const RFQDiscussions = () => {
                         }`}>
                           <div className="flex items-center justify-between gap-4 mb-1 border-b border-black/5 dark:border-white/10 pb-1">
                             <span className="text-[9px] font-black uppercase">
-                              {msg.senderName} ({msg.senderType})
+                              {senderLabel(msg)}
                             </span>
                             {isInternal && (
                               <span className="text-[8px] bg-amber-200 dark:bg-amber-900/60 text-amber-800 dark:text-amber-200 px-1.5 py-0.5 rounded font-bold uppercase">
@@ -263,7 +270,7 @@ const RFQDiscussions = () => {
                   })
                 ) : (
                   <div className="text-center py-16 text-gray-400 dark:text-gray-500 font-bold">
-                    Start discussions with Super Admin by sending a message below.
+                    Start the conversation with {counterpartName(selectedRfq, 'b2b')} by sending a message below.
                   </div>
                 )}
                 <div ref={chatEndRef} />
@@ -276,7 +283,8 @@ const RFQDiscussions = () => {
                     rows={1}
                     value={message}
                     onChange={(e) => setMessage(e.target.value)}
-                    placeholder="Type message for Super Admin..."
+                    disabled={selectedRfq.status === 'Rejected'}
+                    placeholder={selectedRfq.status === 'Rejected' ? 'This RFQ is closed. New messages cannot be sent.' : `Message ${counterpartName(selectedRfq, 'b2b')}...`}
                     className="flex-1 bg-gray-50 dark:bg-[#1E1E1E] border border-gray-200 dark:border-white/10 rounded-xl p-3 text-xs focus:outline-none focus:ring-2 focus:ring-[#D71920] font-medium resize-none text-gray-900 dark:text-white placeholder-gray-400 dark:placeholder-gray-500"
                   />
                   <button
@@ -316,7 +324,7 @@ const RFQDiscussions = () => {
           <FiInbox className="w-12 h-12 mx-auto mb-3 text-gray-300 dark:text-gray-600" />
           <h3 className="font-extrabold text-sm text-gray-800 dark:text-white">No Discussions Active</h3>
           <p className="text-xs text-gray-400 dark:text-gray-400 mt-1 max-w-[280px] mx-auto">
-            Discussions will become active once you submit an RFQ to the Super Admin.
+            Discussions will become active once you submit an RFQ.
           </p>
         </div>
       )}

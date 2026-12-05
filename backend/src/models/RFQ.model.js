@@ -14,6 +14,8 @@ const quotationMessageSchema = new mongoose.Schema({
     senderId: { type: mongoose.Schema.Types.ObjectId, required: true },
     senderType: { type: String, enum: ['Vendor', 'SuperAdmin'], required: true },
     senderName: { type: String, required: true },
+    senderRole: { type: String },
+    senderOrg: { type: String },
     message: { type: String, required: true },
     createdAt: { type: Date, default: Date.now }
 });
@@ -39,10 +41,16 @@ const quotationSchema = new mongoose.Schema({
     createdAt: { type: Date, default: Date.now }
 });
 
+// The RFQ's main conversation. Who takes part depends on how the RFQ is routed
+// (see services/rfqConversation.service.js): the buyer company plus the vendor who owns
+// the product, PLE for a PLE product, or the Super Admin for a brokered RFQ.
 const negotiationMessageSchema = new mongoose.Schema({
     senderId: { type: mongoose.Schema.Types.ObjectId, required: true },
-    senderType: { type: String, enum: ['B2BAdmin', 'Employee', 'b2bAdmin', 'b2bEmployee', 'SuperAdmin'], required: true },
+    senderType: { type: String, enum: ['B2BAdmin', 'Employee', 'b2bAdmin', 'b2bEmployee', 'SuperAdmin', 'Vendor'], required: true },
     senderName: { type: String, required: true },
+    // Display identity, stored at send time: e.g. role "Company Admin", organisation "Acme Ltd".
+    senderRole: { type: String },
+    senderOrg: { type: String },
     message: { type: String, required: true },
     attachments: [{ type: String }],
     isInternalNote: { type: Boolean, default: false },
@@ -87,6 +95,24 @@ const rfqSchema = new mongoose.Schema(
         createdByAdminId: { type: mongoose.Schema.Types.ObjectId, ref: 'User', index: true },
         createdByEmployeeId: { type: mongoose.Schema.Types.ObjectId, ref: 'User', index: true },
         assignedVendorIds: [{ type: mongoose.Schema.Types.ObjectId, ref: 'Vendor', index: true }],
+
+        // Who raised the RFQ. A Super Admin can raise one on a company's behalf for a chosen vendor or shop.
+        initiatedBy: {
+            role: { type: String, enum: ['b2bAdmin', 'b2bEmployee', 'SuperAdmin'] },
+            id: { type: mongoose.Schema.Types.ObjectId },
+            name: { type: String },
+        },
+        // The shop the RFQ is for, when it is a PLE managed shop (targetType 'admin').
+        targetShopId: { type: mongoose.Schema.Types.ObjectId, ref: 'ManagedShop' },
+        // Display name of the vendor or shop the RFQ is routed to.
+        targetName: { type: String },
+        // Super Admin moderation flag (spam / suspicious buyer). Only admins see it.
+        spamFlag: {
+            flagged: { type: Boolean, default: false },
+            reason: { type: String, trim: true, maxlength: 300 },
+            by: { type: mongoose.Schema.Types.ObjectId, ref: 'Admin' },
+            at: { type: Date },
+        },
         
         buyerId: { type: mongoose.Schema.Types.ObjectId, ref: 'User', index: true }, // For backwards compatibility
         sellerId: { type: mongoose.Schema.Types.ObjectId, ref: 'Vendor', index: true }, // For backwards compatibility

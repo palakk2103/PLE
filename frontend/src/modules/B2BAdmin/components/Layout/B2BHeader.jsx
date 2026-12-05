@@ -91,7 +91,7 @@ const B2BHeader = ({ toggleSidebar }) => {
           <div className="hidden sm:block text-sm">
             <p className="font-medium text-gray-700 dark:text-gray-200 leading-tight">{adminProfile?.adminName || 'Admin'}</p>
             <p className="text-gray-500 dark:text-gray-400 text-xs">
-              {adminProfile?.isEmployee || adminProfile?.role === 'b2bEmployee' ? 'B2B Employee' : 'B2B Admin'}
+              {adminProfile?.isEmployee || adminProfile?.role === 'b2bEmployee' ? 'Enterprise Employee' : 'Enterprise Admin'}
             </p>
           </div>
         </div>

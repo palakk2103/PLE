@@ -1,0 +1,189 @@
+[
+    {
+        "title":  "Dashboard",
+        "route":  "/vendor/dashboard",
+        "children":  [
+
+                     ]
+    },
+    {
+        "title": "Customer RFQs",
+        "route": "/vendor/consumer-rfqs",
+        "children": []
+    },
+    {
+        "title": "Source Now",
+        "route": "/vendor/product-requests",
+        "children": []
+    },
+    {
+        "title":  "Products",
+        "route":  "/vendor/products",
+        "children":  [
+                         "Manage Products",
+                         "Add Product",
+                         "Bulk Upload Products",
+                         "Add Refurbished Product"
+                     ]
+    },
+    {
+        "title":  "Orders",
+        "route":  "/vendor/orders",
+        "children":  [
+                         "All Orders",
+                         "Bulk Orders",
+                         "Order Tracking"
+                     ]
+    },
+    {
+        "title": "Business RFQs",
+        "route": "/vendor/direct-rfqs",
+        "children": []
+    },
+    {
+        "title": "B2B Enquiries",
+        "route": "/vendor/b2b-enquiries",
+        "children": [
+            "B2B Seller Application",
+            "All Enquiries",
+            "B2B Orders",
+            "B2B Analytics",
+            "B2B Settings"
+        ]
+    },
+
+    {
+        "title":  "Return Requests",
+        "route":  "/vendor/return-requests",
+        "children":  [
+
+                     ]
+    },
+    {
+        "title":  "Product Reviews",
+        "route":  "/vendor/product-reviews",
+        "children":  [
+
+                     ]
+    },
+    {
+        "title":  "Stock Management",
+        "route":  "/vendor/stock-management",
+        "children":  [
+
+                     ]
+    },
+    {
+        "title":  "Wallet History",
+        "route":  "/vendor/wallet-history",
+        "children":  [
+
+                     ]
+    },
+    {
+        "title":  "Chat",
+        "route":  "/vendor/chat",
+        "children":  [
+
+                     ]
+    },
+    {
+        "title":  "Admin Support Chat",
+        "route":  "/vendor/admin-chat",
+        "children":  [
+
+                     ]
+    },
+    {
+        "title":  "Shipping Management",
+        "route":  "/vendor/shipping-management",
+        "children":  [
+
+                     ]
+    },
+    {
+        "title":  "Customers",
+        "route":  "/vendor/customers",
+        "children":  [
+
+                     ]
+    },
+    {
+        "title":  "Inventory Reports",
+        "route":  "/vendor/inventory-reports",
+        "children":  [
+
+                     ]
+    },
+    {
+        "title":  "Performance Metrics",
+        "route":  "/vendor/performance-metrics",
+        "children":  [
+
+                     ]
+    },
+    {
+        "title":  "Documents",
+        "route":  "/vendor/documents",
+        "children":  [
+
+                     ]
+    },
+    {
+        "title":  "Legal Documents",
+        "route":  "/vendor/legal-documents",
+        "children":  [
+
+                     ]
+    },
+    {
+        "title":  "Analytics",
+        "route":  "/vendor/analytics",
+        "children":  [
+
+                     ]
+    },
+    {
+        "title":  "Earnings",
+        "route":  "/vendor/earnings",
+        "children":  [
+                         "Earnings Overview",
+                         "Wallet",
+                         "Withdrawals",
+                         "Transactions",
+                         "Settlements"
+                     ]
+    },
+    {
+        "title": "Festival Campaigns",
+        "route": "/vendor/festival-campaigns",
+        "children": []
+    },
+    {
+        "title":  "Settings",
+        "route":  "/vendor/settings",
+        "children":  [
+                         "Store Settings",
+                         "GST Settings",
+                         "Payment Settings",
+                         "Shipping Settings"
+                     ]
+    },
+    {
+        "title":  "Profile",
+        "route":  "/vendor/profile",
+        "children":  [
+
+                     ]
+    },
+    {
+        "title": "Product Enquiries",
+        "route": "/vendor/product-enquiries",
+        "children": []
+    },
+    {
+        "title": "Support Escalations",
+        "route": "/vendor/support-escalations",
+        "children": []
+    }
+]

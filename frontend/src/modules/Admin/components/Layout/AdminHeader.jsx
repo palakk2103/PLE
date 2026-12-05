@@ -55,7 +55,11 @@ const AdminHeader = ({ onMenuClick }) => {
       more: 'More',
       'b2b-requests': 'Vendor Applications',
       'product-approvals': 'In-House Product Approval',
+      'rfq-conversations': 'RFQ Conversations',
+      raise: 'Raise RFQ',
     };
+    // A record id at the end of the URL (e.g. an RFQ) is not a page name.
+    if (/^[0-9a-f]{24}$/i.test(path)) return 'Details';
     return pageNames[path] || path.charAt(0).toUpperCase() + path.slice(1);
   };
 

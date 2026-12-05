@@ -9,6 +9,8 @@ import B2BCompany from '../../../models/B2BCompany.model.js';
 import crypto from 'crypto';
 import { sendEmail } from '../../../services/email.service.js';
 import * as walletService from '../../../services/wallet.service.js';
+import { getEmployeeWalletTotals } from '../../../services/b2bEmployeeWallet.service.js';
+import { normalizePermissions, parsePermissionsInput } from '../../../services/b2bPermissions.service.js';
 
 export const getCompanyId = async (req) => {
     let companyId = req.user.companyId;
@@ -95,9 +97,16 @@ const EDITABLE_EMPLOYEE_FIELDS = [
 export const getEmployees = asyncHandler(async (req, res) => {
     const companyId = await getCompanyId(req);
 
-    const employees = await User.find({ companyId: companyId, role: 'b2bEmployee' }).sort({ createdAt: -1 });
+    const employees = await User.find({ companyId: companyId, role: 'b2bEmployee' }).sort({ createdAt: -1 }).lean();
+    const wallets = await getEmployeeWalletTotals(employees);
 
-    res.status(200).json(new ApiResponse(200, employees, 'Employees fetched successfully.'));
+    const rows = employees.map((e) => ({
+        ...e,
+        b2bPermissions: normalizePermissions(e.b2bPermissions),
+        wallet: wallets.get(String(e._id)),
+    }));
+
+    res.status(200).json(new ApiResponse(200, rows, 'Employees fetched successfully.'));
 });
 
 /**
@@ -110,6 +119,7 @@ export const createEmployee = asyncHandler(async (req, res) => {
     const { firstName, lastName, email, phone, password, role, designation, department, address, b2bWalletBalance } = req.body;
     const b2bSpendingLimit = parseLimitInput(req.body.b2bSpendingLimit, 'Monthly limit') || 0;
     const b2bPerOrderSpendingLimit = parseLimitInput(req.body.b2bPerOrderSpendingLimit, 'Per-order limit') || 0;
+    const b2bPermissions = normalizePermissions(parsePermissionsInput(req.body.b2bPermissions));
 
     if (!firstName || !lastName || !email) {
         throw new ApiError(400, 'First name, last name, and email are required.');
@@ -155,6 +165,7 @@ export const createEmployee = asyncHandler(async (req, res) => {
         b2bWalletBalance: 0,
         b2bSpendingLimit,
         b2bPerOrderSpendingLimit,
+        b2bPermissions,
     });
 
     if (initialAllotment > 0) {
@@ -185,6 +196,7 @@ export const createEmployee = asyncHandler(async (req, res) => {
             subject: 'Your B2B Employee Account Credentials',
             text: emailHtml.replace(/<[^>]+>/g, ''),
             html: emailHtml,
+            retryable: false,
         });
     } catch (error) {
         console.error('Failed to send employee credentials email:', error);
@@ -220,6 +232,12 @@ export const updateEmployee = asyncHandler(async (req, res) => {
     if (updates.b2bSpendingLimit !== undefined) updates.b2bSpendingLimit = parseLimitInput(updates.b2bSpendingLimit, 'Monthly limit');
     if (updates.b2bPerOrderSpendingLimit !== undefined) updates.b2bPerOrderSpendingLimit = parseLimitInput(updates.b2bPerOrderSpendingLimit, 'Per-order limit');
 
+    // Permissions: merge the switches sent with the employee's current ones
+    const permissionChanges = parsePermissionsInput(req.body.b2bPermissions);
+    if (permissionChanges) {
+        updates.b2bPermissions = { ...normalizePermissions(employee.b2bPermissions), ...permissionChanges };
+    }
+
     if (updates.firstName || updates.lastName) {
         const fn = updates.firstName || employee.firstName;
         const ln = updates.lastName || employee.lastName;
@@ -247,11 +265,14 @@ export const updateEmployee = asyncHandler(async (req, res) => {
         delete updates.password;
     }
 
+    // A password reset by the admin, or deactivation, signs the employee out of existing sessions.
+    const signOut = Boolean(updates.password) || updates.isActive === false;
     const updatedEmployee = await User.findByIdAndUpdate(
         employeeId,
-        { $set: updates },
+        { $set: updates, ...(signOut ? { $unset: { refreshTokenHash: 1, refreshTokenExpiresAt: 1 } } : {}) },
         { new: true, runValidators: true }
-    );
+    ).lean();
+    updatedEmployee.b2bPermissions = normalizePermissions(updatedEmployee.b2bPermissions);
 
     res.status(200).json(new ApiResponse(200, updatedEmployee, 'Employee updated successfully.'));
 });

@@ -1,0 +1,313 @@
+/* ==========================================================================
+   PLE E-Store Vendor Central — Mascot Burst Splash Screen
+   Strict palette: plain white (#ffffff), black (#000000), PLE red (#d61414)
+   No gradients, no glow, no particles, no portals, no 3D effects.
+   ========================================================================== */
+
+.ple-vsplash {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 100%;
+  min-height: 100vh;
+  min-height: 100dvh;
+  padding:
+    calc(20px + env(safe-area-inset-top, 0px))
+    calc(20px + env(safe-area-inset-right, 0px))
+    calc(20px + env(safe-area-inset-bottom, 0px))
+    calc(20px + env(safe-area-inset-left, 0px));
+  background-color: #ffffff;
+  color: #000000;
+  box-sizing: border-box;
+  overflow: hidden;
+  touch-action: none;
+  overscroll-behavior: none;
+  -webkit-tap-highlight-color: transparent;
+  container-type: size;
+  opacity: 1;
+  transition: opacity 320ms ease;
+}
+
+.ple-vsplash--fullscreen {
+  position: fixed;
+  inset: 0;
+  z-index: 1000000;
+}
+
+.ple-vsplash--contained {
+  position: absolute;
+  inset: 0;
+  z-index: 50;
+  min-height: 100%;
+}
+
+.ple-vsplash--exiting {
+  opacity: 0;
+  pointer-events: none;
+}
+
+/* Full-bleed responsive stage so mascot bursts scatter across the entire viewport */
+.ple-vsplash__stage {
+  --mascot-size: clamp(60px, 14.5vmin, 102px);
+  --burst-span-x: min(100vw, 1240px);
+  --burst-span-y: min(100dvh, 860px);
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 100%;
+  flex: 1 1 auto;
+}
+
+@supports (width: 1cqw) {
+  .ple-vsplash__stage {
+    --mascot-size: clamp(60px, 15cqmin, 102px);
+    --burst-span-x: min(100cqw, 1240px);
+    --burst-span-y: min(100cqh, 860px);
+  }
+}
+
+/* Stage 2 & Stage 3: Mascot gathering cluster & outward burst layer */
+.ple-vsplash__burst-layer {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+}
+
+.ple-vsplash__mascot-node {
+  position: absolute;
+  width: var(--mascot-size);
+  height: var(--mascot-size);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  will-change: transform, opacity;
+}
+
+.ple-vsplash__mascot-node--cluster {
+  opacity: 0;
+  animation: ple-vsplash-mascot-cluster 360ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation-delay: var(--gather-delay, 0ms);
+}
+
+.ple-vsplash__mascot-node--burst {
+  animation: ple-vsplash-mascot-burst var(--burst-duration, 920ms) both;
+  animation-delay: var(--burst-delay, 0ms);
+}
+
+.ple-vsplash__mascot-svg,
+.ple-vsplash__mascot-img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  user-select: none;
+  mix-blend-mode: multiply;
+}
+
+/* Stages 5 & 6: Exact uploaded PLE E-Store Vendor Central logo reveal & hold */
+.ple-vsplash__final-logo {
+  position: relative;
+  z-index: 20;
+  width: min(86vw, 480px);
+  max-height: 46dvh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  will-change: transform, opacity;
+  animation: ple-vsplash-logo-reveal 560ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+@supports (width: 1cqw) {
+  .ple-vsplash__final-logo {
+    width: min(86cqw, 480px);
+    max-height: 46cqh;
+  }
+}
+
+.ple-vsplash__vendor-logo {
+  display: block;
+  /* 1553/1774 of the box: the cropped artwork renders at the same size it had
+     inside the full uncropped image */
+  width: 87.54%;
+  /* The artwork sits off-centre inside the original image (+16.5px, +38px of
+     1774x887); shift the crop by that much so it lands exactly where the
+     uncropped image placed it. */
+  transform: translate(1.06%, 7.8%);
+  height: auto;
+  max-height: 100%;
+  object-fit: contain;
+  user-select: none;
+  mix-blend-mode: multiply;
+}
+
+.ple-vsplash__fallback {
+  font-family: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  font-size: 1rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  color: #d61414;
+  text-align: center;
+}
+
+/* ==========================================================================
+   Keyframes — Compositor-only (transform & opacity)
+   ========================================================================== */
+
+/* Stage 2: Compact overlapping cluster gathers cleanly at exact screen centre */
+@keyframes ple-vsplash-mascot-cluster {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 0, 0) scale(0.32) rotate(0deg);
+  }
+  72% {
+    opacity: 1;
+    transform: translate3d(
+        calc(var(--cluster-x) * var(--mascot-size) * 1.12),
+        calc(var(--cluster-y) * var(--mascot-size) * 1.12),
+        0
+      )
+      scale(calc(var(--cluster-scale) * 1.06))
+      rotate(var(--start-rot));
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(
+        calc(var(--cluster-x) * var(--mascot-size)),
+        calc(var(--cluster-y) * var(--mascot-size)),
+        0
+      )
+      scale(var(--cluster-scale))
+      rotate(var(--start-rot));
+  }
+}
+
+/* Stage 3 & Stage 4: Outward burst with smooth acceleration out of centre,
+   smooth deceleration across viewport, subtle rotation, then gradual fade out */
+@keyframes ple-vsplash-mascot-burst {
+  0% {
+    opacity: 1;
+    transform: translate3d(
+        calc(var(--cluster-x) * var(--mascot-size)),
+        calc(var(--cluster-y) * var(--mascot-size)),
+        0
+      )
+      scale(var(--cluster-scale))
+      rotate(var(--start-rot));
+    animation-timing-function: cubic-bezier(0.32, 0, 0.67, 0);
+  }
+  18% {
+    opacity: 1;
+    transform: translate3d(
+        calc(var(--target-x) * var(--burst-span-x) * 0.28),
+        calc(var(--target-y) * var(--burst-span-y) * 0.28),
+        0
+      )
+      scale(var(--mid-scale))
+      rotate(var(--mid-rot));
+    animation-timing-function: cubic-bezier(0.16, 1, 0.3, 1);
+  }
+  62% {
+    opacity: 1;
+    transform: translate3d(
+        calc(var(--target-x) * var(--burst-span-x) * 0.88),
+        calc(var(--target-y) * var(--burst-span-y) * 0.88),
+        0
+      )
+      scale(var(--peak-scale))
+      rotate(var(--peak-rot));
+    animation-timing-function: cubic-bezier(0.25, 0.46, 0.45, 0.94);
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(
+        calc(var(--target-x) * var(--burst-span-x)),
+        calc(var(--target-y) * var(--burst-span-y)),
+        0
+      )
+      scale(var(--end-scale))
+      rotate(var(--end-rot));
+  }
+}
+
+/* Stage 5: Subtle scale-up reveal for the exact Vendor Central logo */
+@keyframes ple-vsplash-logo-reveal {
+  0% {
+    opacity: 0;
+    transform: scale(0.86);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes ple-vsplash-replay-appear {
+  0% {
+    opacity: 0;
+    transform: translateX(-50%) translateY(6px);
+  }
+  100% {
+    opacity: 1;
+    transform: translateX(-50%) translateY(0);
+  }
+}
+
+/* Minimal replay button for standalone preview (strictly red, black, white) */
+.ple-vsplash__replay {
+  position: absolute;
+  z-index: 30;
+  bottom: calc(28px + env(safe-area-inset-bottom, 0px));
+  left: 50%;
+  transform: translateX(-50%);
+  appearance: none;
+  min-height: 44px;
+  padding: 10px 24px;
+  border: 1px solid #000000;
+  border-radius: 8px;
+  background-color: #ffffff;
+  color: #000000;
+  font-family: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1;
+  white-space: nowrap;
+  cursor: pointer;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+  animation: ple-vsplash-replay-appear 220ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  transition: background-color 150ms ease, color 150ms ease, border-color 150ms ease;
+}
+
+.ple-vsplash__replay:hover {
+  background-color: #d61414;
+  border-color: #d61414;
+  color: #ffffff;
+}
+
+.ple-vsplash__replay:focus-visible {
+  outline: 2px solid #d61414;
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ple-vsplash__mascot-node--cluster,
+  .ple-vsplash__mascot-node--burst,
+  .ple-vsplash__final-logo,
+  .ple-vsplash__replay {
+    animation-duration: 0.01ms !important;
+    animation-delay: 0ms !important;
+    animation-iteration-count: 1 !important;
+  }
+
+  .ple-vsplash {
+    transition-duration: 0.01ms !important;
+  }
+}

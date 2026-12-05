@@ -6,7 +6,7 @@ work differently, which is why RFQ testing was confusing. This page explains eac
 
 | # | Flow | Who starts it | Who answers | Super Admin involved? |
 |---|------|---------------|-------------|-----------------------|
-| 1 | **B2B RFQ** | Company admin or employee | Vendors chosen by the Super Admin | **Yes — required** |
+| 1 | **B2B RFQ** | Company admin or employee — or the Super Admin on a company's behalf | The product's vendor/shop, or vendors chosen by the Super Admin (custom items) | Only for PLE products, custom items, or RFQs the Super Admin raised |
 | 2 | **Direct RFQ** | Company employee, to one vendor | That vendor | Monitors only |
 | 3 | **Consumer RFQ** | Retail customer, on a product | The product's seller (vendor or PLE) | Only if PLE owns the product |
 | 4 | **Source Now** | Any buyer, for a product not listed | Vendors, after the Super Admin opens it | **Yes — required** (for general requests) |
@@ -17,10 +17,26 @@ work differently, which is why RFQ testing was confusing. This page explains eac
 
 ## 1. B2B RFQ (company procurement)
 
+**Who talks to whom.** Each RFQ has one main conversation, and who is in it follows how the RFQ is routed:
+
+| RFQ | Conversation | Super Admin |
+|---|---|---|
+| For a vendor's catalogue product | Company ↔ that vendor, directly (the vendor can ask questions before quoting) | Can read it and add admin-only internal notes; does not get the messages and cannot post |
+| Raised by the Super Admin for a vendor | Company ↔ vendor ↔ Super Admin | Participant: shown as "From Super Admin", gets the replies |
+| For a PLE product / PLE managed shop | Company ↔ PLE | Participant (PLE is the seller) |
+| Custom item (no owner) | Company ↔ Super Admin, plus a private line between the Super Admin and each invited vendor | Participant (brokers the quotes) |
+
+Every message carries the sender's real name, role and organisation (e.g. "Ravi Kumar · Company Employee, Acme Ltd", "Volt Supplies · Vendor", "Meera Kapoor · Super Admin, PLE"). Every RFQ screen shows who raised it, which vendor/shop it is for, and who is in the conversation.
+
+**Super Admin raising an RFQ** — Admin → *B2B Marketplace* → *Raise RFQ for Vendor*: choose the buyer company, the vendor or PLE shop, the product (from that vendor/shop) or a custom item, quantity, target price and an optional opening message. The RFQ belongs to the company (its company admin approves the quote) and goes straight to the chosen vendor/shop.
+
+**Super Admin inbox** — Admin → *B2B Marketplace* → *RFQ Conversations*: one list with the RFQ reference, buyer company, vendor/shop, who raised it and the last message's sender. *My conversations* holds the ones the Super Admin takes part in; *Buyer ↔ vendor (monitor)* holds the direct company–vendor conversations, which are read-only.
+
 1. **Company** — B2B Dashboard → *Sourcing / RFQs* → *New RFQ*. Choose a catalogue product or type a custom one, quantity, target price per unit, delivery date, attachment. *Save Draft* or *Submit*.
    Status: `Draft` → `Submitted`.
-2. **Super Admin** — Admin → *B2B Enquiries* → open the RFQ → **Assign vendors** (only approved vendors are listed).
-   Status: `Sent To Vendors`. **Vendors see nothing before this step.**
+2. **For a catalogue product** the RFQ goes straight to the product's vendor (or to PLE for a PLE product) and skips to step 3.
+   **For a custom item** — Super Admin → Admin → *B2B Enquiries* → open the RFQ → **Assign vendors** (only approved vendors are listed).
+   Status: `Sent To Vendors`. **Invited vendors see nothing before this step.**
 3. **Vendors** — Vendor panel → *B2B Enquiries* → open → *Create Quote* (unit price, total, delivery time, warranty, tax notes). The total cannot be less than unit price × quantity.
    Status: `Quotations Received`.
 4. **Super Admin** — compares quotes, can message each vendor, then **Select vendor** → **Submit for B2B approval**.

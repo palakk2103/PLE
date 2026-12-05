@@ -26,6 +26,8 @@ import {
   FiAlertTriangle,
   FiX
 } from 'react-icons/fi';
+import RfqRoutingBanner from '../../../shared/components/rfq/RfqRoutingBanner';
+import { senderLabel, counterpartName } from '../../../shared/utils/rfqConversation';
 import api from '../../../shared/utils/api';
 import toast from 'react-hot-toast';
 import Badge from '../../../shared/components/Badge';
@@ -273,7 +275,7 @@ const RFQDetail = () => {
         setModalConfig(null); // Close modal
         const res = await api.post(`/b2b-user/admin/rfq/${id}/request-renegotiation`, { message: reason });
         if (res.success || res.data) {
-          toast.success('Re-negotiation request submitted to Super Admin.');
+          toast.success(`Re-negotiation request sent to ${counterpartName(rfq, 'b2b')}.`);
           fetchRfqDetail();
         }
       } catch (error) {
@@ -288,7 +290,7 @@ const RFQDetail = () => {
     try {
       const res = await api.post(`/b2b-user/admin/rfq/${id}/reject`, { notes: reason });
       if (res.success || res.data) {
-        toast.success('Recommendation rejected and sent back to Super Admin.');
+        toast.success(rfq?.targetType ? `Quote rejected. ${counterpartName(rfq, 'b2b')} has been told.` : 'Recommendation rejected and sent back to the Super Admin.');
         fetchRfqDetail();
       }
     } catch (error) {
@@ -382,13 +384,13 @@ const RFQDetail = () => {
             Category: <b className="text-gray-700">{rfq.category || 'General'}</b> • Created on {rfq.createdAt ? new Date(rfq.createdAt).toLocaleDateString('en-IN', {
               day: 'numeric', month: 'long', year: 'numeric'
             }) : 'N/A'}
-            • Created By: <b className="text-[#C07A3D]">
-              {isDirectRFQ 
-                ? (rfq.employeeId?.name || 'Employee')
-                : (rfq.createdByAdminId?.name || rfq.createdByEmployeeId?.name || 'B2B Admin')
-              }
-            </b>
+            {isDirectRFQ && (
+              <>
+                • Created By: <b className="text-[#C07A3D]">{rfq.employeeId?.name || 'Employee'}</b>
+              </>
+            )}
           </p>
+          {!isDirectRFQ && <RfqRoutingBanner rfq={rfq} viewer="b2b" className="mt-2" />}
           {isDirectRFQ && rfq.vendorId && (
             <p className="text-[11px] text-[#C07A3D] font-black flex items-center gap-1.5 pt-1">
               <FiUser className="w-3.5 h-3.5" /> Target Vendor: {rfq.vendorId.storeName || rfq.vendorId.name} ({rfq.vendorId.email})
@@ -461,7 +463,7 @@ const RFQDetail = () => {
             icon: FiAward,
             actionRequired: hasSelectedQuote && ['Awaiting B2B Approval','Vendor Selected', 'Approved'].includes(rfq.status)
           },
-          { key: 'discussion', name: isDirectRFQ ? 'Vendor Discussion Thread' : (rfq.targetType ? 'PLE Admin Discussion Thread' : 'Super Admin Discussion Thread'), icon: FiMessageSquare }
+          { key: 'discussion', name: isDirectRFQ ? 'Vendor Discussion Thread' : `Discussion with ${counterpartName(rfq, 'b2b')}`, icon: FiMessageSquare }
         ].map((tab) => {
           const Icon = tab.icon;
           const isActive = activeTab === tab.key;
@@ -750,7 +752,7 @@ const RFQDetail = () => {
                         }`}>
                           <div className="flex items-center justify-between gap-4 mb-1 border-b border-black/5 pb-1">
                             <span className="text-[10px] font-black uppercase">
-                              {msg.senderName} ({msg.senderType})
+                              {senderLabel(msg)}
                             </span>
                             {isInternal && (
                               <span className="text-[9px] bg-amber-200 text-amber-800 px-1 rounded font-bold uppercase">
@@ -775,7 +777,9 @@ const RFQDetail = () => {
                   })
                 ) : (
                   <div className="text-center py-16 text-gray-400 font-bold">
-                    No discussion threads yet. Type a message below to start negotiating with the {isDirectRFQ ? 'Vendor' : (rfq.targetType ? 'PLE Admin' : 'Super Admin')}.
+                    {!isDirectRFQ && rfq.status === 'Rejected'
+                      ? 'This RFQ is closed. No messages were exchanged.'
+                      : `No messages yet. Type a message below to start the conversation with ${isDirectRFQ ? 'the vendor' : counterpartName(rfq, 'b2b')}.`}
                   </div>
                 )}
                 <div ref={chatEndRef} />
@@ -814,7 +818,8 @@ const RFQDetail = () => {
                       setMessage(e.target.value);
                       if (warningBanner) setWarningBanner(null);
                     }}
-                    placeholder={isDirectRFQ ? "Enter message for Vendor..." : (rfq.targetType ? "Enter message for PLE Admin..." : "Enter message for Super Admin...")}
+                    disabled={!isDirectRFQ && ['Rejected', 'Draft'].includes(rfq.status)}
+                    placeholder={!isDirectRFQ && ['Rejected', 'Draft'].includes(rfq.status) ? (rfq.status === 'Draft' ? 'Submit the RFQ to start the conversation.' : 'This RFQ is closed. New messages cannot be sent.') : isDirectRFQ ? "Enter message for Vendor..." : `Message ${counterpartName(rfq, 'b2b')}...`}
                     className="flex-1 bg-white border border-gray-200 rounded-xl p-3 text-xs focus:outline-none focus:ring-2 focus:ring-[#D71920] font-medium resize-none"
                   />
                   <button

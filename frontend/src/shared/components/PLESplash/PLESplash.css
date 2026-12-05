@@ -1,0 +1,239 @@
+/* ==========================================================================
+   PLESplash (Web + Mobile App / Android WebView Ready)
+   Strict palette: plain white (#ffffff), black (#000000), PLE red (#d61414)
+   Full-screen scattered gravitational pull into center -> PLE logo reveal.
+   ========================================================================== */
+
+.ple-splash {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 100%;
+  min-height: 100vh;
+  min-height: 100dvh;
+  padding:
+    env(safe-area-inset-top, 0px)
+    env(safe-area-inset-right, 0px)
+    env(safe-area-inset-bottom, 0px)
+    env(safe-area-inset-left, 0px);
+  background-color: #ffffff;
+  color: #000000;
+  box-sizing: border-box;
+  overflow: hidden;
+  touch-action: none;
+  overscroll-behavior: none;
+  -webkit-tap-highlight-color: transparent;
+  container-type: size;
+  opacity: 1;
+  transition: opacity 320ms ease;
+}
+
+.ple-splash--fullscreen {
+  position: fixed;
+  inset: 0;
+  z-index: 1000000;
+}
+
+.ple-splash--contained {
+  position: absolute;
+  inset: 0;
+  z-index: 50;
+  min-height: 100%;
+}
+
+.ple-splash--exiting {
+  opacity: 0;
+  pointer-events: none;
+}
+
+/* Full-screen gravitational field spanning the entire viewport */
+.ple-splash__field {
+  --mascot-size: clamp(50px, 14vmin, 88px);
+  position: absolute;
+  inset:
+    env(safe-area-inset-top, 0px)
+    env(safe-area-inset-right, 0px)
+    env(safe-area-inset-bottom, 0px)
+    env(safe-area-inset-left, 0px);
+  pointer-events: none;
+}
+
+/* Each mascot is anchored at the exact common central point (50%, 50%)
+   and starts displaced to its unique scattered screen coordinate. */
+.ple-splash__mascot-node {
+  --offset-x: calc(var(--start-x) * 1vw);
+  --offset-y: calc(var(--start-y) * 1vh);
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: var(--mascot-size);
+  height: var(--mascot-size);
+  margin-left: calc(var(--mascot-size) / -2);
+  margin-top: calc(var(--mascot-size) / -2);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  will-change: transform, opacity;
+}
+
+@supports (width: 1cqw) {
+  .ple-splash__field {
+    --mascot-size: clamp(50px, 14cqmin, 88px);
+  }
+
+  .ple-splash__mascot-node {
+    --offset-x: calc(var(--start-x) * 1cqw);
+    --offset-y: calc(var(--start-y) * 1cqh);
+  }
+}
+
+.ple-splash__mascot-node--appear {
+  opacity: 0;
+  animation: ple-mascot-scatter-in 320ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  animation-delay: var(--appear-delay, 0ms);
+}
+
+/* Direct straight-line gravitational pull into the exact center (0, 0),
+   accelerating as it approaches, gradually shrinking, with subtle rotation. */
+.ple-splash__mascot-node--pull {
+  animation: ple-mascot-gravity-pull var(--pull-duration, 560ms)
+    cubic-bezier(0.58, 0.04, 0.86, 0.28) both;
+  animation-delay: var(--pull-delay, 0ms);
+}
+
+.ple-splash__mascot-svg,
+.ple-splash__mascot-img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  user-select: none;
+  mix-blend-mode: multiply;
+}
+
+/* Final PLE E-Store logo revealed cleanly from the exact central convergence point */
+.ple-splash__final-logo {
+  position: relative;
+  z-index: 2;
+  width: min(76vw, 68dvh, 340px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  animation: ple-logo-reveal 460ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+@supports (width: 1cqmin) {
+  .ple-splash__final-logo {
+    width: min(76cqmin, 340px);
+  }
+}
+
+.ple-splash__logo-svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  user-select: none;
+  mix-blend-mode: multiply;
+}
+
+.ple-splash__fallback {
+  font-family: system-ui, -apple-system, sans-serif;
+  font-size: 1rem;
+  font-weight: 700;
+  color: #d61414;
+}
+
+@keyframes ple-mascot-scatter-in {
+  0% {
+    opacity: 0;
+    transform: translate3d(var(--offset-x), var(--offset-y), 0)
+      scale(calc(var(--start-scale, 1) * 0.82))
+      rotate(0deg);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(var(--offset-x), var(--offset-y), 0)
+      scale(var(--start-scale, 1))
+      rotate(0deg);
+  }
+}
+
+@keyframes ple-mascot-gravity-pull {
+  0% {
+    opacity: 1;
+    transform: translate3d(var(--offset-x), var(--offset-y), 0)
+      scale(var(--start-scale, 1))
+      rotate(0deg);
+  }
+  78% {
+    opacity: 0.92;
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(0, 0, 0)
+      scale(0.16)
+      rotate(var(--end-rot, 0deg));
+  }
+}
+
+@keyframes ple-logo-reveal {
+  0% {
+    opacity: 0;
+    transform: scale(0.78);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+/* Minimal replay button for standalone preview (strictly red, black, white) */
+.ple-splash__replay {
+  position: absolute;
+  bottom: calc(28px + env(safe-area-inset-bottom, 0px));
+  left: 50%;
+  transform: translateX(-50%);
+  appearance: none;
+  min-height: 44px;
+  padding: 10px 22px;
+  border: 1px solid #000000;
+  border-radius: 8px;
+  background-color: #ffffff;
+  color: #000000;
+  font-family: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1;
+  white-space: nowrap;
+  cursor: pointer;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+  transition: background-color 150ms ease, color 150ms ease, border-color 150ms ease;
+}
+
+.ple-splash__replay:hover {
+  background-color: #d61414;
+  border-color: #d61414;
+  color: #ffffff;
+}
+
+.ple-splash__replay:focus-visible {
+  outline: 2px solid #d61414;
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ple-splash__mascot-node--appear,
+  .ple-splash__mascot-node--pull,
+  .ple-splash__final-logo {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+  }
+
+  .ple-splash {
+    transition-duration: 0.01ms !important;
+  }
+}

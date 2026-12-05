@@ -13,6 +13,7 @@ import * as accountDeletionController from '../controllers/accountDeletion.contr
 import { authenticate } from '../../../middlewares/authenticate.js';
 import { authorize, enforceAccountStatus } from '../../../middlewares/authorize.js';
 import { authLimiter, otpLimiter, chatLimiter } from '../../../middlewares/rateLimiter.js';
+import { requireEmployeePermission } from '../../../services/b2bPermissions.service.js';
 import { validate } from '../../../middlewares/validate.js';
 import { uploadSingle, uploadMultiple, uploadDocumentSingle, uploadDocumentOrPhotoSingle } from '../../../middlewares/upload.js';
 import {
@@ -93,7 +94,7 @@ router.post('/reviews', ...customerAuth, reviewController.addReview);
 router.post('/reviews/:id/helpful', reviewController.voteHelpful);
 
 // Order routes
-router.post('/orders', ...customerAuth, validate(placeOrderSchema), orderController.placeOrder);
+router.post('/orders', ...customerAuth, requireEmployeePermission('purchasing'), validate(placeOrderSchema), orderController.placeOrder);
 router.get('/orders', ...customerAuth, orderController.getUserOrders);
 router.get('/orders/:id', ...customerAuth, orderController.getOrderDetail);
 router.patch('/orders/:id/cancel', ...customerAuth, orderController.cancelOrder);
@@ -117,7 +118,7 @@ router.get('/spending-limits', ...customerAuth, async (req, res, next) => {
     } catch (err) { next(err); }
 });
 router.post('/payments/verify', ...customerAuth, paymentController.verifyPayment);
-router.post('/payments/retry', ...customerAuth, paymentController.retryPayment);
+router.post('/payments/retry', ...customerAuth, requireEmployeePermission('purchasing'), paymentController.retryPayment);
 
 // Loyalty routes
 import * as loyaltyController from '../controllers/loyalty.controller.js';
@@ -164,38 +165,38 @@ router.post('/enquiries/:id/messages', ...customerAuth, enquiryController.addEnq
 
 // Product Request routes
 import * as productRequestController from '../../b2bUser/controllers/productRequest.controller.js';
-router.post('/product-requests', ...customerAuth, productRequestController.createProductRequest);
-router.get('/product-requests', ...customerAuth, productRequestController.getUserProductRequests);
-router.get('/product-requests/:id', ...customerAuth, productRequestController.getProductRequestById);
-router.post('/product-requests/:id/confirm', ...customerAuth, productRequestController.confirmProductRequestProposal);
+router.post('/product-requests', ...customerAuth, requireEmployeePermission('sourceNow'), productRequestController.createProductRequest);
+router.get('/product-requests', ...customerAuth, requireEmployeePermission('sourceNow'), productRequestController.getUserProductRequests);
+router.get('/product-requests/:id', ...customerAuth, requireEmployeePermission('sourceNow'), productRequestController.getProductRequestById);
+router.post('/product-requests/:id/confirm', ...customerAuth, requireEmployeePermission('sourceNow'), productRequestController.confirmProductRequestProposal);
 // --- Vendor Window quotation response routes (new) ---
-router.post('/product-requests/:id/approve-quotation', ...customerAuth, productRequestController.approveQuotation);
-router.post('/product-requests/:id/reject-quotation', ...customerAuth, productRequestController.rejectQuotation);
-router.post('/product-requests/:id/request-changes', ...customerAuth, productRequestController.requestChanges);
-router.post('/product-requests/:id/extension/approve', ...customerAuth, productRequestController.approveExtension);
-router.post('/product-requests/:id/extension/reject', ...customerAuth, productRequestController.rejectExtension);
+router.post('/product-requests/:id/approve-quotation', ...customerAuth, requireEmployeePermission('sourceNow'), productRequestController.approveQuotation);
+router.post('/product-requests/:id/reject-quotation', ...customerAuth, requireEmployeePermission('sourceNow'), productRequestController.rejectQuotation);
+router.post('/product-requests/:id/request-changes', ...customerAuth, requireEmployeePermission('sourceNow'), productRequestController.requestChanges);
+router.post('/product-requests/:id/extension/approve', ...customerAuth, requireEmployeePermission('sourceNow'), productRequestController.approveExtension);
+router.post('/product-requests/:id/extension/reject', ...customerAuth, requireEmployeePermission('sourceNow'), productRequestController.rejectExtension);
 
 // Chat routes (protected)
 import * as customerChatController from '../controllers/customerChat.controller.js';
-router.post('/chat/vendor/initiate', ...customerAuth, customerChatController.initiateVendorChat);
-router.post('/chat/vendor/enquire', ...customerAuth, chatLimiter, customerChatController.startProductEnquiryChat);
-router.get('/chat/vendor/threads', ...customerAuth, customerChatController.getCustomerChatThreads);
-router.get('/chat/vendor/threads/:id/messages', ...customerAuth, customerChatController.getCustomerChatMessages);
-router.post('/chat/vendor/threads/:id/messages', ...customerAuth, chatLimiter, customerChatController.sendCustomerChatMessage);
-router.patch('/chat/vendor/threads/:id/read', ...customerAuth, customerChatController.markCustomerChatRead);
-router.post('/chat/vendor/threads/:id/report', ...customerAuth, customerChatController.reportCustomerChatMessage);
-router.post('/chat/vendor/threads/:id/block', ...customerAuth, customerChatController.toggleBlockCustomerChat);
-router.post('/chat/vendor/threads/:id/mute', ...customerAuth, customerChatController.toggleMuteCustomerChat);
-router.patch('/chat/vendor/threads/:id/status', ...customerAuth, customerChatController.updateCustomerChatStatus);
-router.get('/chat/vendor/threads/:id/proposal', ...customerAuth, customerChatController.getCustomerProposal);
-router.post('/chat/vendor/threads/:id/proposal/:proposalId/respond', ...customerAuth, customerChatController.respondCustomerProposal);
-router.post('/chat/vendor/threads/:id/proposal/:proposalId/checkout', ...customerAuth, customerChatController.checkoutCustomerProposal);
+router.post('/chat/vendor/initiate', ...customerAuth, requireEmployeePermission('shopChats'), customerChatController.initiateVendorChat);
+router.post('/chat/vendor/enquire', ...customerAuth, requireEmployeePermission('shopChats'), chatLimiter, customerChatController.startProductEnquiryChat);
+router.get('/chat/vendor/threads', ...customerAuth, requireEmployeePermission('shopChats'), customerChatController.getCustomerChatThreads);
+router.get('/chat/vendor/threads/:id/messages', ...customerAuth, requireEmployeePermission('shopChats'), customerChatController.getCustomerChatMessages);
+router.post('/chat/vendor/threads/:id/messages', ...customerAuth, requireEmployeePermission('shopChats'), chatLimiter, customerChatController.sendCustomerChatMessage);
+router.patch('/chat/vendor/threads/:id/read', ...customerAuth, requireEmployeePermission('shopChats'), customerChatController.markCustomerChatRead);
+router.post('/chat/vendor/threads/:id/report', ...customerAuth, requireEmployeePermission('shopChats'), customerChatController.reportCustomerChatMessage);
+router.post('/chat/vendor/threads/:id/block', ...customerAuth, requireEmployeePermission('shopChats'), customerChatController.toggleBlockCustomerChat);
+router.post('/chat/vendor/threads/:id/mute', ...customerAuth, requireEmployeePermission('shopChats'), customerChatController.toggleMuteCustomerChat);
+router.patch('/chat/vendor/threads/:id/status', ...customerAuth, requireEmployeePermission('shopChats'), customerChatController.updateCustomerChatStatus);
+router.get('/chat/vendor/threads/:id/proposal', ...customerAuth, requireEmployeePermission('shopChats'), customerChatController.getCustomerProposal);
+router.post('/chat/vendor/threads/:id/proposal/:proposalId/respond', ...customerAuth, requireEmployeePermission('shopChats'), customerChatController.respondCustomerProposal);
+router.post('/chat/vendor/threads/:id/proposal/:proposalId/checkout', ...customerAuth, requireEmployeePermission('purchasing'), requireEmployeePermission('shopChats'), customerChatController.checkoutCustomerProposal);
 // Support Ticket routes (protected)
 import * as userSupportController from '../controllers/userSupport.controller.js';
-router.get('/support/tickets', ...customerAuth, userSupportController.getMyTickets);
-router.post('/support/tickets', ...customerAuth, userSupportController.createTicket);
-router.get('/support/tickets/:id', ...customerAuth, userSupportController.getTicketById);
-router.post('/support/tickets/:id/messages', ...customerAuth, userSupportController.addTicketReply);
+router.get('/support/tickets', ...customerAuth, requireEmployeePermission('supportDesk'), userSupportController.getMyTickets);
+router.post('/support/tickets', ...customerAuth, requireEmployeePermission('supportDesk'), userSupportController.createTicket);
+router.get('/support/tickets/:id', ...customerAuth, requireEmployeePermission('supportDesk'), userSupportController.getTicketById);
+router.post('/support/tickets/:id/messages', ...customerAuth, requireEmployeePermission('supportDesk'), userSupportController.addTicketReply);
 router.get('/support/ticket-types', userSupportController.getPublicTicketTypes);
 
 export default router;

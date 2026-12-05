@@ -174,6 +174,15 @@ const b2bCompanySchema = new mongoose.Schema(
             upiId: { type: String, default: '', trim: true },
             isVerified: { type: Boolean, default: false }
         },
+        // The one company logo used everywhere (dashboard, RFQs, purchase orders, documents).
+        companyLogo: {
+            url: { type: String },
+            publicId: { type: String },
+            fileName: { type: String },
+            mimeType: { type: String },
+            size: { type: Number },
+            uploadedAt: { type: Date }
+        },
         // When on, every purchase by this company's users must be placed against a company PO.
         poRequired: { type: Boolean, default: false },
         settings: {

@@ -15,6 +15,9 @@ import ReturnRequest from '../../../models/ReturnRequest.model.js';
 import WalletTransaction from '../../../models/WalletTransaction.model.js';
 import { getCompanyId } from './employee.controller.js';
 import { istDateRangeFilter } from '../../../utils/istDateRange.js';
+import { getEmployeeWalletTotals } from '../../../services/b2bEmployeeWallet.service.js';
+import { normalizePermissions, B2B_PERMISSIONS } from '../../../services/b2bPermissions.service.js';
+import { getEmployeeActivityCounts } from './employeeActivity.controller.js';
 
 // Payment states that mean money actually moved (or will, for COD)
 const SETTLED_PAYMENT_STATUSES = ['paid', 'captured', 'success', 'authorized', 'refunded'];
@@ -23,7 +26,7 @@ const COD_METHODS = ['cod', 'cash'];
 // Fields never exposed to the company admin
 const ORDER_HIDDEN_FIELDS = '-paymentDetails.razorpaySignature -idempotencyKey -idempotencyScope -emailNotifications -deletedBy';
 
-const EMPLOYEE_PUBLIC_FIELDS = 'name firstName lastName email phone avatar designation department address b2bRole b2bWalletBalance b2bSpendingLimit b2bPerOrderSpendingLimit isActive createdAt';
+const EMPLOYEE_PUBLIC_FIELDS = 'name firstName lastName email phone avatar designation department address b2bRole b2bWalletBalance b2bSpendingLimit b2bPerOrderSpendingLimit b2bPermissions isActive createdAt';
 
 const toObjectId = (id) => new mongoose.Types.ObjectId(String(id));
 
@@ -42,7 +45,7 @@ const paginated = (items, total, page, limit) => ({
 });
 
 /** Resolve the employee for this request, guaranteeing it belongs to the admin's company. */
-const getScopedEmployee = async (req) => {
+export const getScopedEmployee = async (req) => {
     const companyId = await getCompanyId(req);
     if (!mongoose.isValidObjectId(req.params.id)) throw new ApiError(400, 'Invalid employee id.');
     const employee = await User.findOne({ _id: req.params.id, companyId, role: 'b2bEmployee' })
@@ -218,13 +221,23 @@ export const getEmployeeOverview = asyncHandler(async (req, res) => {
     }
     for (const k of ['totalAllotted', 'totalRefundedToWallet', 'totalDebited']) wallet[k] = Math.round(wallet[k] * 100) / 100;
 
-    const spending = await getSpendingSummary({ ...(employee.toObject ? employee.toObject() : employee), role: 'b2bEmployee' });
+    const [spending, walletTotals2, activityCounts] = await Promise.all([
+        getSpendingSummary({ ...(employee.toObject ? employee.toObject() : employee), role: 'b2bEmployee' }),
+        getEmployeeWalletTotals([employee]),
+        getEmployeeActivityCounts(companyId, employee._id),
+    ]);
+    employee.b2bPermissions = normalizePermissions(employee.b2bPermissions);
 
     res.status(200).json(new ApiResponse(200, {
         employee,
         stats: statsFor(employee._id),
         wallet,
+        // Lifetime figures from the wallet ledger, with a check against the stored balance
+        walletSummary: walletTotals2.get(String(employee._id)),
         spending,
+        permissions: employee.b2bPermissions,
+        permissionCatalog: B2B_PERMISSIONS,
+        activityCounts,
         recentOrders,
     }, 'Employee overview fetched.'));
 });

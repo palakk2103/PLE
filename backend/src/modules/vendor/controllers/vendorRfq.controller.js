@@ -12,6 +12,8 @@ import { getIO } from '../../../config/socket.js';
 import { assertTextLength } from '../../../utils/chatLimits.js';
 import { sendOwnerQuoteForApproval, notifyCompanyOfOwnerQuote } from '../../../services/rfqRouting.service.js';
 import User from '../../../models/User.model.js';
+import { postThreadMessage, assertConversationOpen, vendorInThread, adminInThread, conversationInfo, withSenderIdentity } from '../../../services/rfqConversation.service.js';
+import { filterNegotiationMessages, SPAM_ACTIONS } from '../../../utils/rfqVisibility.js';
 import { sendRfqResponseCustomerEmail } from '../../../services/customerNotification.service.js';
 import {
     sendRfqVendorResponseReceivedEmail,
@@ -20,9 +22,10 @@ import {
 
 /**
  * Vendor-safe view of a managed RFQ. A vendor must only ever see its own
- * quotation and its own negotiation thread with PLE admin – never competing
- * vendors' bids, the B2B buyer <-> PLE admin discussion (incl. internal notes),
- * or audit entries that quote other vendors' messages.
+ * quotation and its own line with PLE admin – never competing vendors' bids,
+ * internal notes, or audit entries that quote other vendors' messages.
+ * When the RFQ is routed to this vendor (its own product, or raised for it by the
+ * Super Admin), the vendor is a participant in the main conversation with the buyer.
  */
 const NEGOTIATION_HISTORY_ACTIONS = new Set(['Admin Negotiation Message Sent', 'Vendor Negotiation Message Sent']);
 
@@ -36,7 +39,11 @@ export const toVendorRfqView = (rfqDoc, vendorId) => {
 
     rfq.quotations = myQuotes;
     rfq.assignedVendorIds = (rfq.assignedVendorIds || []).filter((v) => String(v?._id || v) === me);
-    rfq.negotiationMessages = [];
+    rfq.negotiationMessages = vendorInThread(rfq, me)
+        ? withSenderIdentity(filterNegotiationMessages(rfq.negotiationMessages, 'vendor'), rfq)
+        : [];
+    rfq.quotations.forEach((q) => { q.messages = withSenderIdentity(q.messages, rfq); });
+    rfq.conversation = { ...conversationInfo(rfq), vendorInThread: vendorInThread(rfq, me) };
     // History notes quote vendor names and prices ("Selected quotation from vendor X (Total: ...)"),
     // so a vendor gets notes only for its own entries and for admin messages sent to it. Other entries
     // keep their status and date; entries about other vendors are left out altogether.
@@ -51,6 +58,8 @@ export const toVendorRfqView = (rfqDoc, vendorId) => {
         return [...visible, safe];
     }, []);
     delete rfq.timeline; // legacy buyer/seller/admin price timeline
+    delete rfq.spamFlag; // admin moderation only
+    rfq.approvalHistory = rfq.approvalHistory.filter((h) => !SPAM_ACTIONS.has(h.action));
     return rfq;
 };
 
@@ -149,8 +158,9 @@ export const vendorSendQuote = asyncHandler(async (req, res) => {
 
     await rfq.save();
 
-    // Notify Super Admin
-    await createNotification({
+    // The Super Admin compares quotes on a brokered RFQ; on an RFQ routed to this vendor they
+    // hear about it only if they raised it or the buyer's thread includes them.
+    if (!isOwnerQuote || adminInThread(rfq)) await createNotification({
         recipientType: 'admin',
         title: 'New Vendor Quotation Received',
         message: `Vendor ${quoteData.vendorName} submitted a quote for RFQ ${rfq.rfqId}.`,
@@ -214,6 +224,14 @@ export const vendorRejectRFQ = asyncHandler(async (req, res) => {
     if (isOwner && ['Awaiting B2B Approval', 'Completed', 'Purchase Order Generated', 'Rejected'].includes(rfq.status)) {
         throw new ApiError(409, `This RFQ cannot be declined while it is ${rfq.status}.`);
     }
+    // Once this vendor's quote is the one chosen for the buyer, it cannot walk away from it; otherwise the
+    // buyer would approve a quote that no longer exists.
+    const myQuote = rfq.quotations.find(q => String(q.vendorId) === String(req.user.id));
+    if (myQuote?.status === 'Selected' || ['Purchase Order Generated', 'Completed', 'Rejected'].includes(rfq.status)) {
+        throw new ApiError(409, myQuote?.status === 'Selected'
+            ? 'Your quotation has been selected for the buyer, so the RFQ can no longer be declined. Message the Super Admin if something changed.'
+            : `This RFQ cannot be declined while it is ${rfq.status}.`);
+    }
 
     // Mark the vendor's quote as Rejected if it exists, or create a rejected quotation entry
     const existingQuoteIndex = rfq.quotations.findIndex(q => String(q.vendorId) === String(req.user.id));
@@ -247,8 +265,7 @@ export const vendorRejectRFQ = asyncHandler(async (req, res) => {
 
     await rfq.save();
 
-    // Notify Super Admin
-    await createNotification({
+    if (!isOwner || adminInThread(rfq)) await createNotification({
         recipientType: 'admin',
         title: 'Vendor Declined RFQ',
         message: `Vendor ${storeName} has declined the invitation to quote for RFQ ${rfq.rfqId}.`,
@@ -305,6 +322,20 @@ export const sendVendorNegotiationMessage = asyncHandler(async (req, res) => {
         throw new ApiError(404, 'RFQ not found or you are not assigned to it.');
     }
 
+    assertConversationOpen(rfq);
+
+    // RFQ routed to this vendor: talk to the buyer directly (no quote needed first).
+    if (vendorInThread(rfq, req.user.id)) {
+        const vendor = await Vendor.findById(req.user.id).select('storeName name').lean();
+        const storeName = vendor?.storeName || vendor?.name || 'Vendor';
+        const saved = await postThreadMessage({
+            rfq,
+            sender: { id: req.user.id, type: 'Vendor', name: storeName, org: storeName },
+            message,
+        });
+        return res.status(200).json(new ApiResponse(200, saved, 'Message sent to the buyer.'));
+    }
+
     // Find the vendor's quotation in the RFQ
     const quotation = rfq.quotations.find(q => String(q.vendorId) === String(req.user.id));
     if (!quotation) {
@@ -315,6 +346,8 @@ export const sendVendorNegotiationMessage = asyncHandler(async (req, res) => {
         senderId: req.user.id,
         senderType: 'Vendor',
         senderName: quotation.vendorName || 'Vendor Rep',
+        senderRole: 'Vendor',
+        senderOrg: quotation.vendorName || 'Vendor',
         message: message,
         createdAt: new Date()
     };
@@ -355,6 +388,7 @@ export const sendVendorNegotiationMessage = asyncHandler(async (req, res) => {
     // Only the admins and this vendor's own private line - never other vendors or the B2B buyer.
     io.to([`rfq_${rfq._id}_admin`, `rfq_${rfq._id}_vendor_${req.user.id}`])
         .emit('new_vendor_message', { rfqId: rfq._id, vendorId: req.user.id, message: savedMessage });
+    io.to('admin_room').emit('rfq_conversation_update', { rfqId: String(rfq._id) });
 
     res.status(200).json(new ApiResponse(200, savedMessage, 'Negotiation message sent successfully.'));
 });

@@ -232,7 +232,7 @@ const ProductCard = memo(({ product, hideRating = false, isFlashSale = false, sh
 
           {/* Product Image */}
           <Link to={productLink} state={{ product }} className="block">
-            <div className="product-img-bg w-full h-28 md:h-40 lg:h-36 bg-gradient-to-br from-gray-50 to-gray-100 flex items-center justify-center overflow-hidden relative group-hover:bg-gray-200/50 transition-colors">
+            <div className="product-img-bg w-full aspect-square bg-gradient-to-br from-gray-50 to-gray-100 flex items-center justify-center overflow-hidden relative group-hover:bg-gray-200/50 transition-colors">
               {activeOffer ? (
                 <OfferBadge offer={activeOffer} />
               ) : Number(product?.originalPrice) > Number(product?.price) ? (
@@ -256,7 +256,9 @@ const ProductCard = memo(({ product, hideRating = false, isFlashSale = false, sh
               <LazyImage
                 src={product?.image}
                 alt={product?.name}
-                className="w-full h-full object-contain p-2 md:p-4 group-hover:scale-110 transition-transform duration-500"
+                // LazyImage puts this className on both its wrapper and the <img>, so no padding here
+                // (it would apply twice and shrink the photo); the photo fills the square tile.
+                className="absolute inset-0 w-full h-full object-cover object-center group-hover:scale-105 transition-transform duration-500"
                 style={{ willChange: "transform", transform: "translateZ(0)" }}
                 onError={(e) => {
                   e.target.src = getPlaceholderImage(300, 300, "Product Image");

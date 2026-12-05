@@ -2,21 +2,20 @@ import React, { useEffect, useState } from 'react';
 import { motion } from 'framer-motion';
 import { useB2BAdminStore } from '../store/b2bAdminStore';
 import toast from 'react-hot-toast';
-import { FiEye, FiEyeOff } from 'react-icons/fi';
+import { FiEye, FiEyeOff, FiLock, FiChevronRight } from 'react-icons/fi';
+import { Link } from 'react-router-dom';
 import OTPVerificationModal from '../../../shared/components/OTPVerificationModal';
 import TwoFactorToggle from '../../../shared/components/TwoFactorToggle';
 
 const AdminProfile = () => {
   const { adminProfile, fetchAdminProfile, updateAdminProfile, verifyAdminProfileOTP, resendAdminProfileOTP, isLoading } = useB2BAdminStore();
   const [showSecretKey, setShowSecretKey] = useState(false);
-  const [showNewPassword, setShowNewPassword] = useState(false);
   const [showOtpModal, setShowOtpModal] = useState(false);
   const [pendingUpdateId, setPendingUpdateId] = useState(null);
   const [formData, setFormData] = useState({
     adminName: '',
     adminEmail: '',
     adminPhone: '',
-    newPassword: '',
     secretKey: ''
   });
 
@@ -31,7 +30,6 @@ const AdminProfile = () => {
         adminName: adminProfile.adminName || '',
         adminEmail: adminProfile.adminEmail || '',
         adminPhone: adminProfile.adminPhone || '',
-        newPassword: '',
         secretKey: ''
       }));
     }
@@ -49,9 +47,6 @@ const AdminProfile = () => {
       adminPhone: formData.adminPhone,
       secretKey: formData.secretKey
     };
-    if (formData.newPassword) {
-      updateData.newPassword = formData.newPassword;
-    }
     const res = await updateAdminProfile(updateData);
     if (res?.success && res.pendingUpdateId) {
       setPendingUpdateId(res.pendingUpdateId);
@@ -71,7 +66,7 @@ const AdminProfile = () => {
     >
       <div>
         <h1 className="text-2xl font-bold text-gray-800">Admin Profile</h1>
-        <p className="text-gray-600 text-sm mt-1">Manage your personal settings and credentials.</p>
+        <p className="text-gray-600 text-sm mt-1">Your own administrator identity. This is separate from the company's details (business email, GSTIN, logo), which live in <Link to="/b2b-dashboard/company-profile" className="text-[#D71920] font-medium hover:underline">Company Profile</Link>.</p>
       </div>
 
       <div className="bg-white rounded-xl shadow-sm border border-gray-100 p-6">
@@ -85,6 +80,7 @@ const AdminProfile = () => {
             <div>
               <label className="block text-sm font-medium text-gray-700 mb-1">Admin Email</label>
               <input type="email" value={formData.adminEmail} onChange={e => setFormData({...formData, adminEmail: e.target.value})} className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none" />
+              <p className="text-xs text-gray-500 mt-1">Used to sign in and for OTP, 2FA and password recovery. Changing it does not change the company's business email.</p>
             </div>
 
             <div>
@@ -93,24 +89,9 @@ const AdminProfile = () => {
             </div>
           </div>
 
-          <div className="pt-6 border-t border-gray-100">
-            <h3 className="text-lg font-medium text-gray-800 mb-4">Change Password</h3>
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">New Password</label>
-                <div className="relative">
-                  <input type={showNewPassword ? 'text' : 'password'} placeholder="Enter new password (optional)" value={formData.newPassword} onChange={e => setFormData({...formData, newPassword: e.target.value})} className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#D71920] outline-none pr-10" />
-                  <button type="button" onClick={() => setShowNewPassword(!showNewPassword)} className="absolute right-3 top-1/2 transform -translate-y-1/2 text-gray-400">
-                    {showNewPassword ? <FiEyeOff size={18} /> : <FiEye size={18} />}
-                  </button>
-                </div>
-              </div>
-            </div>
-          </div>
-
           <div className="pt-6 border-t border-gray-100 bg-red-50/50 p-4 rounded-xl border border-red-100">
             <h3 className="text-lg font-medium text-red-800 mb-2">Company Owner Verification</h3>
-            <p className="text-xs text-red-600 mb-4">To update admin profile, email, or credentials, you must enter the original <strong>Company Owner Secret Key</strong> created during registration.</p>
+            <p className="text-xs text-red-600 mb-4">To update your name, admin email or phone, you must enter the original <strong>Company Owner Secret Key</strong> created during registration.</p>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-1">Owner Secret Key *</label>
@@ -133,6 +114,17 @@ const AdminProfile = () => {
         </form>
       </div>
 
+      <div className="bg-white rounded-xl shadow-sm border border-gray-100 p-5 flex flex-col sm:flex-row sm:items-center gap-4">
+        <div className="w-10 h-10 rounded-xl bg-red-50 text-[#D71920] flex items-center justify-center flex-shrink-0"><FiLock /></div>
+        <div className="flex-1">
+          <h3 className="text-base font-semibold text-gray-800">Password &amp; two-factor authentication</h3>
+          <p className="text-xs text-gray-500 mt-0.5">Passwords are changed in one place: Account Settings. You will need your current password, the new password twice and the Owner Secret Key.</p>
+        </div>
+        <Link to="/settings?section=password" className="inline-flex items-center gap-1 px-4 py-2 bg-[#D71920] text-white rounded-lg hover:bg-[#B51218] text-sm font-medium whitespace-nowrap">
+          Change password <FiChevronRight />
+        </Link>
+      </div>
+
       <div className="mt-6">
         <TwoFactorToggle apiPrefix="/b2b-user/auth" />
       </div>
@@ -146,10 +138,11 @@ const AdminProfile = () => {
         email={adminProfile?.adminEmail}
         onVerify={async (otp) => {
           const success = await verifyAdminProfileOTP(pendingUpdateId, otp);
+          // The modal only shows an error when onVerify throws.
+          if (!success) throw new Error(useB2BAdminStore.getState().error || 'Verification failed. Please try again.');
           if (success) {
-            setFormData(prev => ({ ...prev, newPassword: '', secretKey: '' }));
+            setFormData(prev => ({ ...prev, secretKey: '' }));
             setShowSecretKey(false);
-            setShowNewPassword(false);
             fetchAdminProfile();
           }
         }}
