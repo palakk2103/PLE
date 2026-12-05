@@ -400,10 +400,6 @@
         "route": "/ple-ops-desk/support/tickets"
       },
       {
-        "title": "Ticket Types",
-        "route": "/ple-ops-desk/support/ticket-types"
-      },
-      {
         "title": "Live Chat",
         "route": "/ple-ops-desk/support/live-chat"
       },

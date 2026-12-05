@@ -220,34 +220,58 @@ export const createProductRequest = asyncHandler(async (req, res) => {
 // @access  Private (B2B User/Admin)
 export const getUserProductRequests = asyncHandler(async (req, res) => {
     const userId = req.user.id || req.user._id;
-    const { status, type, page = 1, limit = 10 } = req.query;
+    const { status, type, search, page = 1, limit = 10 } = req.query;
 
     const filter = { userId };
 
+    // status may be a single value or a comma-separated list (status groups in the UI)
     if (status) {
-        filter.status = status;
+        const statuses = String(status).split(',').map(s => s.trim()).filter(Boolean);
+        filter.status = statuses.length > 1 ? { $in: statuses } : statuses[0];
     }
     if (type) {
         filter.requestType = type;
     }
+    const searchTerm = typeof search === 'string' ? search.trim().slice(0, 100) : '';
+    if (searchTerm) {
+        const rx = new RegExp(searchTerm.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i');
+        filter.$or = [{ productName: rx }, { requestId: rx }, { category: rx }];
+    }
 
-    const pageNum = Math.max(1, parseInt(page, 10));
-    const limitNum = Math.max(1, parseInt(limit, 10));
+    const pageNum = Math.max(1, parseInt(page, 10) || 1);
+    const limitNum = Math.min(50, Math.max(1, parseInt(limit, 10) || 10));
     const skip = (pageNum - 1) * limitNum;
 
-    const total = await ProductRequest.countDocuments(filter);
-    const requests = await ProductRequest.find(filter)
-        .populate({
-            path: 'targetEntityId',
-            select: 'storeName storeLogo rating address name logo location'
-        })
-        .sort({ createdAt: -1 })
-        .skip(skip)
-        .limit(limitNum);
+    // Per-status counts for the user's summary chips; ignores the status/search
+    // filters so the totals stay stable while the user narrows the list.
+    const countMatch = { userId: mongoose.isValidObjectId(userId) ? new mongoose.Types.ObjectId(String(userId)) : userId };
+    if (type) countMatch.requestType = type;
+
+    const [total, requests, statusAgg] = await Promise.all([
+        ProductRequest.countDocuments(filter),
+        ProductRequest.find(filter)
+            .populate({
+                path: 'targetEntityId',
+                select: 'storeName storeLogo rating address name logo location'
+            })
+            .sort({ createdAt: -1 })
+            .skip(skip)
+            .limit(limitNum),
+        ProductRequest.aggregate([
+            { $match: countMatch },
+            { $group: { _id: '$status', count: { $sum: 1 } } }
+        ])
+    ]);
+
+    const statusCounts = statusAgg.reduce((acc, s) => {
+        if (s._id) acc[s._id] = s.count;
+        return acc;
+    }, {});
 
     res.status(200).json(
         new ApiResponse(200, {
             requests,
+            statusCounts,
             pagination: {
                 total,
                 page: pageNum,
@@ -664,7 +688,10 @@ export const requestChanges = asyncHandler(async (req, res) => {
     // 'Negotiation' is allowed too: a buyer may add to their request before the vendor replies
     // (previously a second request returned Error 400).
     if (!['Quotation Submitted', 'Vendor Accepted', 'Negotiation'].includes(request.status)) {
-        throw new ApiError(400, `Changes can only be requested while a vendor quotation is open (current status: ${request.status}).`);
+        if (request.status === 'Final Proposal') {
+            throw new ApiError(400, 'This quotation has already been sent to you as a final proposal, so it can no longer be changed. Please review the proposal on this page.');
+        }
+        throw new ApiError(400,`Changes can only be requested while a vendor quotation is open (current status: ${request.status}).`);
     }
     if (!request.acceptedVendorId) {
         throw new ApiError(400, 'No vendor is working on this request yet, so there is no quotation to negotiate.');

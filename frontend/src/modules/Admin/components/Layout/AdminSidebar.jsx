@@ -166,7 +166,6 @@ const legacyRouteMap = {
   },
   "/admin/support": {
     Tickets: "/admin/support/tickets",
-    "Ticket Types": "/admin/support/ticket-types",
     "Live Chat": "/admin/support/live-chat",
     "All Chats": "/admin/all-chats",
     "PLE Shop Chats": "/admin/ple-shop-chats",

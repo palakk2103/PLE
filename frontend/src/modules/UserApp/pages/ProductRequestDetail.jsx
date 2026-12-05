@@ -185,7 +185,14 @@ const ProductRequestDetail = () => {
         fetchRequestDetail();
       }
     } catch (err) {
-      toast.error(err?.message || "Failed to submit change request.");
+      // The API client already shows the server's reason; only cover errors with no response.
+      if (!err?.response) toast.error(err?.message || "Failed to submit change request.");
+      // A 400/409 usually means the request moved on while this form was open
+      // (e.g. the admin already turned the quotation into a final proposal): show its current state.
+      if ([400, 409].includes(err?.response?.status)) {
+        setShowChangesModal(false);
+        fetchRequestDetail();
+      }
     } finally {
       setIsActionLoading(false);
     }

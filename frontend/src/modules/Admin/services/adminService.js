@@ -273,18 +273,6 @@ export const addTicketMessage = (id, message, attachment = null) =>
 export const deleteTicket = (id) =>
     api.delete(`/admin/support/tickets/${id}`);
 
-export const getAllTicketTypes = (params = {}) =>
-    api.get('/admin/support/ticket-types', { params });
-
-export const createTicketType = (data) =>
-    api.post('/admin/support/ticket-types', data);
-
-export const updateTicketType = (id, data) =>
-    api.put(`/admin/support/ticket-types/${id}`, data);
-
-export const deleteTicketType = (id) =>
-    api.delete(`/admin/support/ticket-types/${id}`);
-
 
 // ─── Reports ──────────────────────────────────────────────────────────────────
 export const getSalesReport = (params = {}) =>

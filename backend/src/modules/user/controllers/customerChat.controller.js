@@ -37,6 +37,17 @@ export const initiateVendorChat = asyncHandler(async (req, res) => {
         throw new ApiError(404, 'This seller is not available for chat.');
     }
 
+    // The auth token carries no name, so read the buyer from the database; a B2B buyer
+    // is shown to the seller with their company, so the seller can tell who is writing.
+    const user = await User.findById(req.user.id)
+        .select('name email phone companyId')
+        .populate('companyId', 'companyName')
+        .lean();
+    const personName = user?.name || req.user.name || '';
+    const companyName = user?.companyId?.companyName || '';
+    const customerName =
+        (companyName && personName ? `${personName} (${companyName})` : companyName || personName) || 'Customer';
+
     // Find existing general chat thread for this user and vendor (no orderRef)
     let thread = await VendorChatThread.findOne({
         vendorId,
@@ -51,12 +62,16 @@ export const initiateVendorChat = asyncHandler(async (req, res) => {
         thread = await VendorChatThread.create({
             vendorId,
             customerUserId: req.user.id,
-            customerName: req.user.name || 'Customer',
-            customerEmail: req.user.email || '',
-            customerPhone: req.user.phone || '',
+            customerName,
+            customerEmail: user?.email || req.user.email || '',
+            customerPhone: user?.phone || req.user.phone || '',
             lastMessage: 'Chat initiated.',
             status: 'active',
         });
+    } else if (thread.customerName !== customerName && customerName !== 'Customer') {
+        // Threads opened before this fix were all named "Customer"
+        thread.customerName = customerName;
+        await thread.save();
     }
 
     res.status(200).json(new ApiResponse(200, thread, 'Chat thread initialized.'));
@@ -247,7 +262,7 @@ export const sendCustomerChatMessage = asyncHandler(async (req, res) => {
             if (!thread.vendorMuted) {
             io.to(`user_${thread.vendorId}`).emit('vendor_chat_notification', {
                 threadId: thread._id,
-                customerName: req.user.name || 'Customer',
+                customerName: thread.customerName || req.user.name || 'Customer',
                 message,
             });
             }
@@ -545,7 +560,7 @@ export const respondCustomerProposal = asyncHandler(async (req, res) => {
                 io.to(`chat_${thread._id}`).emit('transaction_proposal_updated', proposal);
                 io.to(`user_${thread.vendorId}`).emit('vendor_chat_notification', {
                     threadId: thread._id,
-                    customerName: req.user.name || 'Customer',
+                    customerName: thread.customerName || req.user.name || 'Customer',
                     message: `Customer accepted proposal for "${proposal.productName}" (₹${proposal.finalAmount})`,
                 });
             }
@@ -584,7 +599,7 @@ export const respondCustomerProposal = asyncHandler(async (req, res) => {
                 io.to(`chat_${thread._id}`).emit('transaction_proposal_updated', proposal);
                 io.to(`user_${thread.vendorId}`).emit('vendor_chat_notification', {
                     threadId: thread._id,
-                    customerName: req.user.name || 'Customer',
+                    customerName: thread.customerName || req.user.name || 'Customer',
                     message: `Customer declined proposal: ${proposal.rejectionReason}`,
                 });
             }

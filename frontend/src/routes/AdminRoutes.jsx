@@ -88,7 +88,6 @@ const AllNotifications = lazy(() => import("../modules/Admin/pages/notifications
 const LiveChat = lazy(() => import("../modules/Admin/pages/support/LiveChat"));
 const AdminChatHub = lazy(() => import("../modules/Admin/pages/chat/AdminChatHub"));
 const PLEShopChats = lazy(() => import("../modules/Admin/pages/support/PLEShopChats"));
-const TicketTypes = lazy(() => import("../modules/Admin/pages/support/TicketTypes"));
 const Tickets = lazy(() => import("../modules/Admin/pages/support/Tickets"));
 const AdminManagedVendorChatHub = lazy(() => import("../modules/Admin/pages/managedVendor/AdminManagedVendorChatHub"));
 const SalesReport = lazy(() => import("../modules/Admin/pages/reports/SalesReport"));
@@ -285,7 +284,6 @@ export default function AdminRoutes() {
         <Route path="all-chats" element={<AdminChatHub category="all" />} />
         <Route path="support/all-chats" element={<AdminChatHub category="all" />} />
         <Route path="managed-vendor-chats" element={<AdminManagedVendorChatHub />} />
-        <Route path="support/ticket-types" element={<TicketTypes />} />
         <Route path="support/tickets" element={<Tickets />} />
         <Route path="reports" element={<SalesReport />} />
         <Route path="reports/sales-report" element={<SalesReport />} />

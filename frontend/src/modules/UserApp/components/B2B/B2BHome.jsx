@@ -294,17 +294,10 @@ const B2BHome = ({
               >
                 OFFER
               </button>
-
-              <button 
-                onClick={() => navigate('/offers')}
-                className="w-[96px] h-[36px] flex-shrink-0 flex flex-col items-center justify-center border border-white/20 bg-white/10 text-yellow-300 font-extrabold text-[9px] uppercase rounded-md"
-              >
-                <span className="flex items-center justify-center gap-0.5">DIWALI <span className="text-[8px]">★</span> SALE</span>
-              </button>
             </div>
 
             {/* Fourth Row: Single Integrated Search Bar with Left Logo & Right Search Icon */}
-            <SearchBar variant="dark" />
+            <SearchBar variant={isDark ? "dark" : "light"} />
           </div>
 
           {/* Fifth Row: Category Quick Nav Bar Wrapper */}

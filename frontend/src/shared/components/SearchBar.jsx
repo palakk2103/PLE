@@ -14,6 +14,7 @@ const MAX_SUGGESTIONS = 5;
 
 const SearchBar = ({ variant = 'default' }) => {
   const isDark = variant === 'dark';
+  const isLight = variant === 'light';
   const [searchQuery, setSearchQuery] = useState('');
   const [showSuggestions, setShowSuggestions] = useState(false);
   const [selectedIndex, setSelectedIndex] = useState(-1);
@@ -280,7 +281,7 @@ const SearchBar = ({ variant = 'default' }) => {
     <div className="w-full relative" ref={searchRef}>
       <form onSubmit={handleSubmit} className="w-full">
         <div className="relative group">
-          <FiSearch className={`absolute top-1/2 transform -translate-y-1/2 transition-colors z-10 ${isDark ? 'left-3 text-zinc-400 text-sm' : 'left-4 text-gray-400 group-focus-within:text-primary-500'}`} />
+          <FiSearch className={`absolute top-1/2 transform -translate-y-1/2 transition-colors z-10 ${isDark ? 'left-3 text-zinc-400 text-sm' : isLight ? 'left-3 text-gray-400 text-sm' : 'left-4 text-gray-400 group-focus-within:text-primary-500'}`} />
           <input
             ref={inputRef}
             type="text"
@@ -291,6 +292,8 @@ const SearchBar = ({ variant = 'default' }) => {
             onKeyDown={handleKeyDown}
             className={isDark
               ? 'w-full pl-9 pr-3 py-2 bg-zinc-900 border border-zinc-800 rounded-lg text-xs text-white focus:outline-none focus:border-zinc-600 transition-colors'
+              : isLight
+              ? 'w-full pl-9 pr-3 py-2 bg-white border border-gray-200 rounded-lg text-xs text-gray-800 focus:outline-none focus:border-gray-300 transition-colors'
               : 'w-full pl-12 pr-4 md:pl-12 md:pr-4 py-3 glass-card rounded-xl focus:outline-none focus:ring-2 focus:ring-primary-500/50 focus:shadow-glow transition-all duration-300 text-gray-700 placeholder:text-gray-400'}
           />
           {/* Animated placeholder overlay */}
@@ -306,7 +309,7 @@ const SearchBar = ({ variant = 'default' }) => {
                 ? { repeat: Infinity, repeatType: "loop", duration: 4, ease: "linear" } 
                 : { duration: 0 }
             }}
-            className={`absolute inset-y-0 right-4 flex items-center justify-start pointer-events-none z-10 whitespace-nowrap overflow-hidden text-ellipsis text-left ${isDark ? 'left-9 text-zinc-500 text-xs' : 'left-11 text-gray-400 text-sm'}`}
+            className={`absolute inset-y-0 right-4 flex items-center justify-start pointer-events-none z-10 whitespace-nowrap overflow-hidden text-ellipsis text-left ${isDark ? 'left-9 text-zinc-500 text-xs' : isLight ? 'left-9 text-gray-400 text-xs' : 'left-11 text-gray-400 text-sm'}`}
           >
             {displayedPlaceholder}
           </motion.span>
