@@ -13,7 +13,10 @@ import { B2BShell } from './B2BShell';
 
 const isSelf = (m) => ['b2badmin', 'b2bemployee', 'employee'].includes(String(m.senderType || '').toLowerCase());
 
-/** Port of B2BAdmin/pages/RFQDiscussions.jsx: threads with the Super Admin, one per submitted RFQ. */
+import RfqRoutingBanner from '../../shared/components/RfqRoutingBanner';
+import { senderLabel, counterpartName } from '../../shared/utils/rfqConversation';
+
+/** Port of B2BAdmin/pages/RFQDiscussions.jsx: one conversation per submitted RFQ, with whoever it is routed to. */
 export function RFQDiscussions() {
   const navigate = useNavigate();
   const [rfqs, setRfqs] = useState([]);
@@ -74,13 +77,13 @@ export function RFQDiscussions() {
       <KeyboardAvoidingView behavior="padding" style={{ flex: 1 }}>
         <View className="px-4 pt-4 gap-1">
           <View className="flex-row items-center gap-2"><MessageSquare size={20} color="#C07A3D" /><Text className="text-2xl font-black text-gray-900 dark:text-white">Discussion Panel</Text></View>
-          <Text className="text-sm text-gray-500">Direct messaging logs with the Super Admin and platform moderators.</Text>
+          <Text className="text-sm text-gray-500">Each RFQ's conversation goes to whoever it is routed to: the vendor, a PLE shop, or the Super Admin for brokered sourcing.</Text>
         </View>
         {loading && !rfqs.length ? <View className="items-center py-24"><Spinner size={36} color="#C07A3D" /></View> : !rfqs.length ? (
           <View className="m-4 bg-white dark:bg-[#121212] rounded-3xl p-10 items-center border border-gray-100">
             <Inbox size={44} color="#D1D5DB" />
             <Text className="font-extrabold text-sm text-gray-800 dark:text-white mt-3">No Discussions Active</Text>
-            <Text className="text-xs text-gray-400 text-center mt-1">Discussions will become active once you submit an RFQ to the Super Admin.</Text>
+            <Text className="text-xs text-gray-400 text-center mt-1">Discussions will become active once you submit an RFQ.</Text>
           </View>
         ) : (
           <View className="flex-1">
@@ -99,6 +102,7 @@ export function RFQDiscussions() {
                       <View className={`px-1.5 py-0.5 rounded ${on ? 'bg-white/20' : 'bg-gray-200'}`}><Text className={`text-[9px] font-bold uppercase ${on ? 'text-white' : 'text-gray-600'}`} numberOfLines={1}>{r.status}</Text></View>
                     </View>
                     <Text className={`font-semibold text-xs ${on ? 'text-white' : 'text-gray-700 dark:text-gray-200'}`} numberOfLines={1}>{r.productId?.name || r.customProductName}</Text>
+                    <Text className={`text-[10px] font-bold ${on ? 'text-white/90' : 'text-gray-500'}`} numberOfLines={1}>With: {counterpartName(r, 'b2b')}{r.conversation?.raisedBySuperAdmin ? ' · Raised by Super Admin' : ''}</Text>
                     <Text className={`text-[10px] ${on ? 'text-white/80' : 'text-gray-400'}`} numberOfLines={1}>{last}</Text>
                   </Pressable>
                 );
@@ -113,6 +117,7 @@ export function RFQDiscussions() {
                   </View>
                   <Pressable onPress={() => navigate(`/b2b-dashboard/rfqs/${selected._id}`)} className="flex-row items-center gap-1"><Text className="text-xs font-bold text-[#C07A3D]">View Details Sheet</Text><ArrowRight size={12} color="#C07A3D" /></Pressable>
                 </View>
+                <RfqRoutingBanner rfq={selected} className="mx-3 mt-3" />
                 <ScrollView ref={scrollRef} style={{ flex: 1 }} onContentSizeChange={() => scrollRef.current?.scrollToEnd({ animated: true })} contentContainerStyle={{ padding: 16, gap: 16 }}>
                   {(selected.negotiationMessages || []).length ? selected.negotiationMessages.map((m, i) => {
                     const self = isSelf(m);
@@ -120,7 +125,7 @@ export function RFQDiscussions() {
                       <View key={i} className={self ? 'items-end' : 'items-start'}>
                         <View className={`max-w-[85%] rounded-2xl p-4 ${m.isInternalNote ? 'bg-amber-50 border border-amber-200' : self ? 'bg-[#C07A3D] rounded-tr-none' : 'bg-white dark:bg-[#1A1A1A] border border-gray-100 rounded-tl-none'}`}>
                           <View className="flex-row items-center justify-between gap-3 mb-1">
-                            <Text className={`text-[9px] font-black uppercase ${m.isInternalNote ? 'text-amber-900' : self ? 'text-white' : 'text-gray-800 dark:text-gray-100'}`}>{m.senderName} ({m.senderType})</Text>
+                            <Text className={`text-[9px] font-black uppercase ${m.isInternalNote ? 'text-amber-900' : self ? 'text-white' : 'text-gray-800 dark:text-gray-100'}`}>{senderLabel(m)}</Text>
                             {m.isInternalNote ? <View className="bg-amber-200 px-1.5 py-0.5 rounded"><Text className="text-[8px] font-bold text-amber-800">Internal Note</Text></View> : null}
                           </View>
                           <Text className={`text-xs leading-relaxed font-medium ${m.isInternalNote ? 'text-amber-900' : self ? 'text-white' : 'text-gray-800 dark:text-gray-100'}`}>{m.message}</Text>
@@ -128,11 +133,11 @@ export function RFQDiscussions() {
                         <Text className="text-[9px] text-gray-400 mt-1">{new Date(m.createdAt).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' })}</Text>
                       </View>
                     );
-                  }) : <Text className="text-center py-12 text-gray-400 text-xs font-bold">Start discussions with Super Admin by sending a message below.</Text>}
+                  }) : <Text className="text-center py-12 text-gray-400 text-xs font-bold">Start the conversation with {counterpartName(selected, 'b2b')} by sending a message below.</Text>}
                 </ScrollView>
                 <View className="p-3 border-t border-gray-100 gap-2">
                   <View className="flex-row items-center gap-3">
-                    <TextInput value={message} onChangeText={setMessage} multiline placeholder="Type message for Super Admin..." placeholderTextColor="#9CA3AF" className="flex-1 bg-gray-50 border border-gray-200 rounded-xl px-3 py-2.5 text-xs text-gray-800 max-h-28" />
+                    <TextInput value={message} onChangeText={setMessage} multiline placeholder={`Message ${counterpartName(selected, 'b2b')}...`} placeholderTextColor="#9CA3AF" className="flex-1 bg-gray-50 border border-gray-200 rounded-xl px-3 py-2.5 text-xs text-gray-800 max-h-28" />
                     <Pressable onPress={send} disabled={sending || !message.trim()} className={`p-3 bg-[#D71920] rounded-xl ${sending || !message.trim() ? 'opacity-50' : ''}`} accessibilityLabel="Send">{sending ? <Spinner size={16} /> : <Send size={16} color="#FFFFFF" />}</Pressable>
                   </View>
                   <Pressable onPress={() => setInternal(!internal)} className="flex-row items-center gap-2">

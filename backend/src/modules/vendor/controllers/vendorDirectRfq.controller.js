@@ -129,16 +129,18 @@ export const sendDirectMessage = asyncHandler(async (req, res) => {
     } else if (drfq.status === 'Pending Vendor') {
         drfq.status = 'Negotiating';
     }
-    const newMsg = {
+    drfq.messages.push({
         senderId: req.user.id,
         senderType: 'Vendor',
         senderName: vendor.storeName || vendor.name,
+        senderRole: 'Vendor',
+        senderOrg: vendor.storeName || vendor.name,
         message: finalText,
         priceOffer: (priceOffer !== undefined && priceOffer !== null && priceOffer !== '') ? Number(priceOffer) : undefined,
-    };
-    drfq.messages.push(newMsg);
+    });
 
     await drfq.save();
+    const newMsg = drfq.messages[drfq.messages.length - 1];
 
     // Emit socket event
     try {

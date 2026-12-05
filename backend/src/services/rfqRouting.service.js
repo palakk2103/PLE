@@ -8,6 +8,8 @@
  * The owner's quote goes straight to the company admin for approval.
  */
 import Product from '../models/Product.model.js';
+import Vendor from '../models/Vendor.model.js';
+import ManagedShop from '../models/ManagedShop.model.js';
 import { resolveOwnership } from './consumerRfq.service.js';
 import { createNotification } from './notification.service.js';
 
@@ -26,6 +28,8 @@ export const routeRfqToOwner = async (rfq) => {
         if (wasOwnerRouted) {
             rfq.targetType = undefined;
             rfq.sellerId = undefined;
+            rfq.targetName = undefined;
+            rfq.targetShopId = undefined;
             rfq.assignedVendorIds = [];
         }
         return;
@@ -38,7 +42,24 @@ export const routeRfqToOwner = async (rfq) => {
     rfq.targetType = targetType;
     rfq.sellerId = sellerId;
     rfq.assignedVendorIds = sellerId ? [sellerId] : [];
+    await setTargetName(rfq, product.shopId);
     if (sellerId) rfq.status = 'Sent To Vendors';
+};
+
+/** Stores the display name of the vendor or shop the RFQ is routed to. Does not save. */
+export const setTargetName = async (rfq, shopId) => {
+    if (rfq.targetType === 'vendor' && rfq.sellerId) {
+        const vendor = await Vendor.findById(rfq.sellerId).select('storeName name').lean();
+        rfq.targetName = vendor?.storeName || vendor?.name || 'Vendor';
+        rfq.targetShopId = undefined;
+    } else if (rfq.targetType === 'admin') {
+        const shop = shopId ? await ManagedShop.findById(shopId).select('name').lean() : null;
+        rfq.targetShopId = shop?._id;
+        rfq.targetName = shop?.name || 'PLE';
+    } else {
+        rfq.targetName = undefined;
+        rfq.targetShopId = undefined;
+    }
 };
 
 /** Tells whoever has to act next that a submitted RFQ is waiting. */

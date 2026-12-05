@@ -75,7 +75,11 @@ const mapRfqToEnquiry = (rfq) => {
   }
 
   // Fallback for company/buyer information
-  const buyerName = rfq.createdByAdminId?.adminName || rfq.buyerId?.name || 'Business Buyer';
+  // Who raised the RFQ, e.g. "Ravi Kumar (Company Employee)" or "Meera Kapoor (Super Admin)".
+  const initiator = rfq.conversation?.initiatedBy;
+  const buyerName = initiator?.name
+    ? `${initiator.name}${initiator.roleLabel ? ` (${initiator.roleLabel})` : ''}`
+    : rfq.createdByAdminId?.adminName || rfq.buyerId?.name || 'Business Buyer';
   const buyerCompany = rfq.companyName || rfq.buyerId?.companyName || 'B2B Client Company';
   const buyerEmail = rfq.createdByAdminId?.adminEmail || rfq.buyerId?.email || '';
   const buyerPhone = rfq.createdByAdminId?.adminPhone || rfq.buyerId?.phone || '';
@@ -130,6 +134,11 @@ const mapRfqToEnquiry = (rfq) => {
     ],
     timeline: mappedTimeline,
     quotes: myQuotes,
+    // Routing: who raised the RFQ, which vendor/shop it is for, and whether this vendor talks
+    // to the buyer directly (vendorInThread) or to the Super Admin on its quote.
+    conversation: rfq.conversation,
+    companyName: rfq.companyName,
+    threadMessages: rfq.negotiationMessages || [],
     originalRfq: rfq
   };
 };

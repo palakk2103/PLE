@@ -14,6 +14,8 @@ import { getDownloadUrl } from '../../shared/utils/documentUrl';
 import socketService from '../../shared/utils/socket';
 import { useVendorB2BStore } from '../../modules/Vendor/store/vendorB2BStore';
 import { ENQUIRY_STATUS, PRIORITY, Tag, box } from './shared';
+import RfqRoutingBanner from '../../shared/components/RfqRoutingBanner';
+import { senderLabel } from '../../shared/utils/rfqConversation';
 
 const outcomeTag = { accepted: ['', 'bg-green-100', 'text-green-700'], rejected: ['', 'bg-red-100', 'text-red-700'], pending: ['', 'bg-amber-100', 'text-amber-700'] };
 const H = ({ icon: Icon, children }) => <View className="flex-row items-center gap-1.5 mb-2"><Icon size={15} color="#AE020B" /><Text className="text-sm font-bold text-gray-900 dark:text-white">{children}</Text></View>;
@@ -58,13 +60,25 @@ export function VendorB2BEnquiryDetail() {
         return { ...prev, quotes };
       });
     };
+    // Buyer <-> vendor conversation (RFQ routed to this vendor)
+    const onThread = (data) => {
+      if (String(data.rfqId) !== String(id) || !data.message) return;
+      setEnquiry((prev) => {
+        if (!prev) return prev;
+        const list = prev.threadMessages || [];
+        if (list.some((m) => String(m._id) === String(data.message._id))) return prev;
+        return { ...prev, threadMessages: [...list, data.message] };
+      });
+    };
     socket.on('new_admin_message', onMessage);
     socket.on('new_message', onMessage);
+    socket.on('new_internal_message', onThread);
     return () => {
       socket.emit('leave_rfq_room', id);
       socket.off('connect', join);
       socket.off('new_admin_message', onMessage);
       socket.off('new_message', onMessage);
+      socket.off('new_internal_message', onThread);
     };
   }, [id]);
 
@@ -76,15 +90,16 @@ export function VendorB2BEnquiryDetail() {
     } catch { /* api.js shows the error */ }
   };
 
+  const direct = !!enquiry?.conversation?.vendorInThread;
   const sendChat = async () => {
     if (!chatMessage.trim()) return;
     setSendingChat(true);
     try {
       await sendNegotiationMessage(enquiry.id, chatMessage.trim());
       setChatMessage('');
-      toast.success('Negotiation message sent.');
-    } catch {
-      toast.error('Failed to send message.');
+      toast.success(direct ? `Message sent to ${enquiry.companyName || 'the buyer'}.` : 'Negotiation message sent.');
+    } catch (err) {
+      toast.error(err?.response?.data?.message || 'Failed to send message.');
     } finally {
       setSendingChat(false);
     }
@@ -103,7 +118,9 @@ export function VendorB2BEnquiryDetail() {
 
   const canAct = !['Awaiting B2B Approval', 'Vendor Selected'].includes(enquiry.originalRfq?.status) && ['new', 'responded', 'quoted'].includes(enquiry.status);
   const quotes = enquiry.quotes || [];
-  const messages = quotes[0]?.messages || [];
+  // RFQ routed to this vendor: the buyer conversation. Brokered RFQ: the private line with the Super Admin.
+  const messages = direct ? (enquiry.threadMessages || []) : (quotes[0]?.messages || []);
+  const buyerCompany = enquiry.companyName || 'the buyer';
   const b = enquiry.buyer;
   const Info = ({ label, icon: Icon, value, onPress }) => (
     <View className="py-1.5">
@@ -123,6 +140,7 @@ export function VendorB2BEnquiryDetail() {
           <Tag map={PRIORITY} value={enquiry.priority} label={`${enquiry.priority.toUpperCase()} PRIORITY`} />
         </View>
         <Text className="text-xs text-gray-500">Received on {new Date(enquiry.createdAt).toLocaleString()}</Text>
+        <RfqRoutingBanner rfq={{ ...enquiry.originalRfq, conversation: enquiry.conversation }} />
         {canAct ? (
           <View className="flex-row gap-2 mt-1">
             {enquiry.status !== 'quoted' ? <Button className="flex-1" small tone="outline" icon={XCircle} label="Reject" onPress={() => setRejecting(true)} /> : null}
@@ -177,27 +195,34 @@ export function VendorB2BEnquiryDetail() {
         </View>
       ) : null}
 
-      {quotes.length ? (
+      {direct || quotes.length ? (
         <View className={`${box} gap-3`}>
           <View>
-            <Text className="text-sm font-bold text-gray-900 dark:text-white">Direct Sourcing Negotiation (Super Admin)</Text>
-            <Text className="text-[11px] text-gray-500 mt-0.5">Discuss pricing, warranty terms, and logistics directly. This chat is completely private from the B2B buyer.</Text>
+            <Text className="text-sm font-bold text-gray-900 dark:text-white">{direct ? `Conversation with ${buyerCompany}` : 'Negotiation with PLE Super Admin'}</Text>
+            <Text className="text-[11px] text-gray-500 mt-0.5">
+              {direct
+                ? (enquiry.conversation.raisedBySuperAdmin
+                  ? `Raised by ${enquiry.conversation.initiatedBy?.name} (Super Admin) for ${buyerCompany}. The buyer and the Super Admin both see this conversation.`
+                  : `This RFQ is for your product, so you talk to ${buyerCompany} directly. You can ask questions before you quote.`)
+                : 'PLE is sourcing this item for a buyer and comparing quotes. This line is between you and the Super Admin; the buyer does not see it.'}
+            </Text>
           </View>
           {messages.length === 0 ? (
-            <Text className="text-xs text-gray-500 text-center py-4">No messages yet. Send a message to start negotiation or clarify quotation details with the Super Admin.</Text>
+            <Text className="text-xs text-gray-500 text-center py-4">No messages yet. Send a message to {direct ? buyerCompany : 'the PLE Super Admin'}.</Text>
           ) : messages.map((m, i) => {
             const me = m.senderType === 'Vendor';
+            const admin = m.senderType === 'SuperAdmin';
             return (
-              <View key={i} className={me ? 'items-end' : 'items-start'}>
-                <Text className="text-[10px] text-gray-400 mb-0.5">{m.senderName} • {new Date(m.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</Text>
-                <View className={`max-w-[85%] p-3 rounded-2xl ${me ? 'bg-amber-800 rounded-tr-none' : 'bg-gray-50 dark:bg-white/5 border border-gray-200 dark:border-white/10 rounded-tl-none'}`}>
+              <View key={m._id || i} className={me ? 'items-end' : 'items-start'}>
+                <Text className={`text-[10px] mb-0.5 ${admin ? 'text-indigo-600' : 'text-gray-400'}`}>{senderLabel(m)} • {new Date(m.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</Text>
+                <View className={`max-w-[85%] p-3 rounded-2xl ${me ? 'bg-amber-800 rounded-tr-none' : admin ? 'bg-indigo-50 border border-indigo-200 rounded-tl-none' : 'bg-gray-50 dark:bg-white/5 border border-gray-200 dark:border-white/10 rounded-tl-none'}`}>
                   <Text className={`text-sm ${me ? 'text-white' : 'text-gray-800 dark:text-white'}`}>{m.message}</Text>
                 </View>
               </View>
             );
           })}
           <View className="flex-row items-center gap-2">
-            <View className="flex-1"><TextField value={chatMessage} onChangeText={setChatMessage} placeholder="Type your message to Super Admin..." editable={!sendingChat} /></View>
+            <View className="flex-1"><TextField value={chatMessage} onChangeText={setChatMessage} placeholder={enquiry.originalRfq?.status === 'Rejected' ? 'This RFQ is closed.' : direct ? `Message ${buyerCompany}...` : 'Message the PLE Super Admin...'} editable={!sendingChat && enquiry.originalRfq?.status !== 'Rejected'} /></View>
             <Pressable onPress={sendChat} disabled={sendingChat || !chatMessage.trim()} className={`w-12 h-12 rounded-xl bg-amber-800 items-center justify-center ${sendingChat || !chatMessage.trim() ? 'opacity-50' : ''}`} accessibilityLabel="Send">
               {sendingChat ? <Spinner size={16} /> : <Send size={17} color="#FFFFFF" />}
             </Pressable>
@@ -208,7 +233,7 @@ export function VendorB2BEnquiryDetail() {
       <View className={box}>
         <H icon={User}>Buyer Details</H>
         <Info label="Company Name" icon={Briefcase} value={b.company} />
-        <Info label="Requested By" icon={User} value={b.name} />
+        <Info label="Raised By" icon={User} value={b.name} />
         <Info label="Business Type" value={b.businessType || 'Wholesaler'} />
         <Info label="GSTIN" icon={FileText} value={b.gstNumber || 'N/A'} />
         <Info label="Verification Status" value={b.verificationStatus === 'Approved' || b.verified !== false ? 'Verified Business ✅' : 'Verification Pending ⏳'} />

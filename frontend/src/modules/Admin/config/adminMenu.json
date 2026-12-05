@@ -229,6 +229,14 @@
         "route": "/ple-ops-desk/b2b/b2b-orders"
       },
       {
+        "title": "RFQ Conversations",
+        "route": "/ple-ops-desk/rfq-conversations"
+      },
+      {
+        "title": "Raise RFQ for Vendor",
+        "route": "/ple-ops-desk/b2b-enquiries/raise"
+      },
+      {
         "title": "Pending RFQs",
         "route": "/ple-ops-desk/b2b-enquiries/all?status=Submitted"
       },

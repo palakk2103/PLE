@@ -9,12 +9,39 @@ import Vendor from '../../../models/Vendor.model.js';
 import { createNotification } from '../../../services/notification.service.js';
 import { rfqForViewer } from '../../../utils/rfqVisibility.js';
 import { assertTextLength, sanitizeAttachments } from '../../../utils/chatLimits.js';
-import { OWNER_QUOTABLE_STATUSES, sendOwnerQuoteForApproval, notifyCompanyOfOwnerQuote } from '../../../services/rfqRouting.service.js';
+import { OWNER_QUOTABLE_STATUSES, sendOwnerQuoteForApproval, notifyCompanyOfOwnerQuote, setTargetName } from '../../../services/rfqRouting.service.js';
+import { postThreadMessage, assertConversationOpen, adminInThread, conversationMode, targetNameOf, participantsOf, initiatorOf, ROLE_LABELS, withSenderIdentity } from '../../../services/rfqConversation.service.js';
+import { filterNegotiationMessages } from '../../../utils/rfqVisibility.js';
+import { resolveOwnership } from '../../../services/consumerRfq.service.js';
+import Admin from '../../../models/Admin.model.js';
+import B2BCompany from '../../../models/B2BCompany.model.js';
+import User from '../../../models/User.model.js';
+import Product from '../../../models/Product.model.js';
+import ManagedShop from '../../../models/ManagedShop.model.js';
+
+// Consumer RFQs have their own section, and a company's draft has not been sent to anyone yet.
+const ADMIN_VISIBLE = { rfqType: { $ne: 'consumer' }, status: { $ne: 'Draft' } };
+
+// Status changes the Super Admin may make by hand. Everything else has its own action
+// (assign vendors, select a quote, send for approval, PO generation).
+const MANUAL_STATUS_RULES = {
+    'Under Review': { from: ['Submitted'], brokeredOnly: true },
+    Approved: { from: ['Submitted', 'Under Review'], brokeredOnly: true },
+    'Vendor Evaluation': { from: ['Sent To Vendors', 'Quotations Received'], brokeredOnly: true },
+    'Vendor Negotiation': { from: ['Quotations Received', 'Vendor Evaluation'], brokeredOnly: true },
+    // Moderation: any open RFQ can be rejected (spam, fake buyer, ...), whoever it is routed to.
+    Rejected: { from: ['Submitted', 'Under Review', 'Approved', 'Sent To Vendors', 'Quotations Received', 'Vendor Evaluation', 'Vendor Negotiation', 'Vendor Selected', 'Awaiting B2B Approval'] },
+};
+
+const adminDisplayName = async (adminId) => {
+    const admin = await Admin.findById(adminId).select('name').lean();
+    return admin?.name || 'Super Admin';
+};
 
 // GET /api/admin/rfq
 export const getAdminRFQs = asyncHandler(async (req, res) => {
     // Consumer RFQs have their own admin section (/admin/consumer-rfq); keep them out of Managed Sourcing.
-    const rfqs = await RFQ.find({ rfqType: { $ne: 'consumer' } })
+    const rfqs = await RFQ.find(ADMIN_VISIBLE)
         .populate('productId', 'name image price')
         .populate('companyId', 'companyName businessEmail')
         .populate('buyerId', 'name email phone companyName businessAddress gstNumber')
@@ -27,10 +54,13 @@ export const getAdminRFQs = asyncHandler(async (req, res) => {
 
 // GET /api/admin/rfq/:id
 export const getAdminRFQDetail = asyncHandler(async (req, res) => {
-    const rfq = await RFQ.findOne({ _id: req.params.id, rfqType: { $ne: 'consumer' } })
+    const rfq = await RFQ.findOne({ _id: req.params.id, ...ADMIN_VISIBLE })
         .populate('productId', 'name image price unit stockQuantity')
         .populate('buyerId', 'name email phone companyName businessAddress gstNumber')
-        .populate('assignedVendorIds', 'storeName name email phone');
+        .populate('assignedVendorIds', 'storeName name email phone')
+        .populate('sellerId', 'storeName name email phone')
+        .populate('createdByEmployeeId', 'name email')
+        .populate('createdByAdminId', 'name email');
 
     if (!rfq) {
         throw new ApiError(404, 'RFQ not found.');
@@ -42,7 +72,7 @@ export const getAdminRFQDetail = asyncHandler(async (req, res) => {
 // GET /api/admin/rfq/stats
 export const getRFQStats = asyncHandler(async (req, res) => {
     const stats = await RFQ.aggregate([
-        { $match: { rfqType: { $ne: 'consumer' } } },
+        { $match: ADMIN_VISIBLE },
         {
             $group: {
                 _id: '$status',
@@ -110,9 +140,20 @@ export const updateRFQStatus = asyncHandler(async (req, res) => {
         throw new ApiError(400, 'Status is required.');
     }
 
-    const rfq = await RFQ.findOne({ _id: req.params.id, rfqType: { $ne: 'consumer' } });
+    const rfq = await RFQ.findOne({ _id: req.params.id, ...ADMIN_VISIBLE });
     if (!rfq) {
         throw new ApiError(404, 'RFQ not found.');
+    }
+
+    const rule = MANUAL_STATUS_RULES[status];
+    if (!rule) {
+        throw new ApiError(400, `The status cannot be set to "${status}" by hand.`);
+    }
+    if (rule.brokeredOnly && conversationMode(rfq) !== 'brokered') {
+        throw new ApiError(400, `This RFQ goes straight to ${targetNameOf(rfq)}, so it has no Super Admin review step.`);
+    }
+    if (!rule.from.includes(rfq.status)) {
+        throw new ApiError(409, `An RFQ that is ${rfq.status} cannot be moved to ${status}.`);
     }
 
     rfq.status = status;
@@ -141,6 +182,16 @@ export const updateRFQStatus = asyncHandler(async (req, res) => {
             data: { rfqId: rfq.rfqId, id: String(rfq._id) }
         });
     }
+    if (status === 'Rejected') {
+        for (const vendorId of rfq.assignedVendorIds || []) {
+            await createNotification({
+                recipientId: vendorId, recipientType: 'vendor',
+                title: 'RFQ closed by PLE',
+                message: `RFQ ${rfq.rfqId} was closed by the PLE Super Admin. ${notes ? `Reason: ${notes}` : ''}`.trim(),
+                type: 'system', data: { rfqId: rfq.rfqId, id: String(rfq._id) }
+            });
+        }
+    }
 
     res.status(200).json(new ApiResponse(200, rfq, `RFQ status updated to ${status} successfully.`));
 });
@@ -159,7 +210,7 @@ export const sendAdminQuote = asyncHandler(async (req, res) => {
         throw new ApiError(400, 'Unit price and total price must be positive numbers.');
     }
 
-    const rfq = await RFQ.findOne({ _id: req.params.id, rfqType: { $ne: 'consumer' } });
+    const rfq = await RFQ.findOne({ _id: req.params.id, ...ADMIN_VISIBLE });
     if (!rfq) {
         throw new ApiError(404, 'RFQ not found.');
     }
@@ -220,7 +271,7 @@ export const assignVendors = asyncHandler(async (req, res) => {
         throw new ApiError(400, 'Array of vendorIds is required.');
     }
 
-    const rfq = await RFQ.findOne({ _id: req.params.id, rfqType: { $ne: 'consumer' } });
+    const rfq = await RFQ.findOne({ _id: req.params.id, ...ADMIN_VISIBLE });
     if (!rfq) {
         throw new ApiError(404, 'RFQ not found.');
     }
@@ -303,25 +354,32 @@ export const selectVendorQuote = asyncHandler(async (req, res) => {
         throw new ApiError(400, 'Vendor ID is required.');
     }
 
-    const rfq = await RFQ.findOne({ _id: req.params.id, rfqType: { $ne: 'consumer' } });
+    const rfq = await RFQ.findOne({ _id: req.params.id, ...ADMIN_VISIBLE });
     if (!rfq) {
         throw new ApiError(404, 'RFQ not found.');
     }
 
-    // Find the quote
-    let selectedQuote = null;
-    rfq.quotations.forEach(q => {
-        if (String(q.vendorId) === String(vendorId)) {
-            q.status = 'Selected';
-            selectedQuote = q;
-        } else {
-            q.status = 'Rejected';
-        }
-    });
+    // Comparing vendor quotes is only for brokered (custom item) RFQs; an owner-routed RFQ has one seller.
+    if (conversationMode(rfq) !== 'brokered') {
+        throw new ApiError(400, `This RFQ goes straight to ${targetNameOf(rfq)}; there are no vendor quotes to choose between.`);
+    }
+    if (!['Sent To Vendors', 'Quotations Received', 'Vendor Evaluation', 'Vendor Negotiation'].includes(rfq.status)) {
+        throw new ApiError(409, `A vendor cannot be selected while the RFQ is ${rfq.status}.`);
+    }
 
+    const selectedQuote = rfq.quotations.find(q => String(q.vendorId) === String(vendorId));
     if (!selectedQuote) {
         throw new ApiError(404, 'Quotation for this vendor not found in RFQ.');
     }
+    // A vendor that declined has a Rs 0 "Rejected" entry; it is not a quote.
+    if (selectedQuote.status === 'Rejected' || !(Number(selectedQuote.totalPrice) > 0)) {
+        throw new ApiError(400, `${selectedQuote.vendorName} declined this RFQ, so its entry cannot be selected.`);
+    }
+    // Only one quote is selected; the others stay open so another can be chosen if the buyer rejects this one.
+    rfq.quotations.forEach(q => {
+        if (q.status === 'Selected') q.status = 'Submitted';
+    });
+    selectedQuote.status = 'Selected';
 
     rfq.status = 'Vendor Selected';
     rfq.approvalHistory.push({
@@ -355,7 +413,7 @@ export const selectVendorQuote = asyncHandler(async (req, res) => {
 
 // POST /api/admin/rfq/:id/submit-b2b-approval
 export const submitB2BApproval = asyncHandler(async (req, res) => {
-    const rfq = await RFQ.findOne({ _id: req.params.id, rfqType: { $ne: 'consumer' } });
+    const rfq = await RFQ.findOne({ _id: req.params.id, ...ADMIN_VISIBLE });
     if (!rfq) {
         throw new ApiError(404, 'RFQ not found.');
     }
@@ -401,7 +459,7 @@ export const submitB2BApproval = asyncHandler(async (req, res) => {
 
 // POST /api/admin/rfq/:id/message
 export const sendAdminDiscussionMessage = asyncHandler(async (req, res) => {
-    const rfq = await RFQ.findOne({ _id: req.params.id, rfqType: { $ne: 'consumer' } });
+    const rfq = await RFQ.findOne({ _id: req.params.id, ...ADMIN_VISIBLE });
     if (!rfq) {
         throw new ApiError(404, 'RFQ not found.');
     }
@@ -413,38 +471,24 @@ export const sendAdminDiscussionMessage = asyncHandler(async (req, res) => {
     assertTextLength(message);
     const safeAttachments = sanitizeAttachments(attachments);
 
-    rfq.negotiationMessages.push({
-        senderId: req.user.id,
-        senderType: 'SuperAdmin',
-        senderName: 'Super Admin',
-        message,
-        attachments: safeAttachments,
-        isInternalNote: !!isInternalNote
-    });
-
-    await rfq.save();
-
-    // Notify B2B Admin / Employee
-    if (!isInternalNote) {
-        const targetUserId = rfq.createdByAdminId || rfq.createdByEmployeeId;
-        if (targetUserId) {
-            await createNotification({
-                recipientId: targetUserId,
-                recipientType: 'user',
-                title: 'New message from Super Admin',
-                message: `Super Admin added a message to RFQ ${rfq.rfqId} discussion panel.`,
-                type: 'system',
-                data: { rfqId: rfq.rfqId, id: String(rfq._id) }
-            });
-        }
+    // An RFQ routed to a vendor is a conversation between the buyer and that vendor. The Super Admin
+    // can read it, and can post in it only if they raised the RFQ. Internal notes stay with admins.
+    if (!isInternalNote && !adminInThread(rfq)) {
+        throw new ApiError(403, `This conversation is between ${rfq.companyName} and ${targetNameOf(rfq)}. The Super Admin can read it but not post in it. Use an internal note instead.`);
     }
 
-    const newMessage = rfq.negotiationMessages[rfq.negotiationMessages.length - 1];
-
-    // Emit socket event for internal discussion
-    const io = getIO();
-    // An admin-only note must not be broadcast to the buyer's company
-    io.to(isInternalNote ? `rfq_${rfq._id}_admin` : `rfq_${rfq._id}`).emit('new_internal_message', { rfqId: rfq._id, message: newMessage });
+    const newMessage = await postThreadMessage({
+        rfq,
+        sender: {
+            id: req.user.id,
+            type: 'SuperAdmin',
+            name: await adminDisplayName(req.user.id),
+            org: conversationMode(rfq) === 'ple' ? `PLE · ${targetNameOf(rfq)}` : 'PLE',
+        },
+        message,
+        attachments: safeAttachments,
+        isInternalNote,
+    });
 
     res.status(200).json(new ApiResponse(200, newMessage, 'Message sent successfully.'));
 });
@@ -457,20 +501,30 @@ export const sendAdminToVendorMessage = asyncHandler(async (req, res) => {
     }
     assertTextLength(message);
 
-    const rfq = await RFQ.findOne({ _id: req.params.id, rfqType: { $ne: 'consumer' } });
+    const rfq = await RFQ.findOne({ _id: req.params.id, ...ADMIN_VISIBLE });
     if (!rfq) {
         throw new ApiError(404, 'RFQ not found.');
     }
 
+    // Private admin <-> vendor lines exist only on brokered RFQs. On an RFQ routed to a vendor the
+    // buyer and the vendor talk in the main conversation.
+    if (conversationMode(rfq) === 'vendor') {
+        throw new ApiError(403, `This RFQ is routed to ${targetNameOf(rfq)}; its conversation is with the buyer. ${adminInThread(rfq) ? 'Post in the main conversation instead.' : 'The Super Admin can read it but not post in it.'}`);
+    }
+
+    assertConversationOpen(rfq);
     const quotation = rfq.quotations.find(q => String(q.vendorId) === String(req.params.vendorId));
     if (!quotation) {
         throw new ApiError(404, 'Quotation not found for this vendor.');
     }
 
+    const adminName = await adminDisplayName(req.user.id);
     const newMessage = {
         senderId: req.user.id,
         senderType: 'SuperAdmin',
-        senderName: 'Super Admin',
+        senderName: adminName,
+        senderRole: 'Super Admin',
+        senderOrg: 'PLE',
         message: message,
         createdAt: new Date()
     };
@@ -500,7 +554,7 @@ export const sendAdminToVendorMessage = asyncHandler(async (req, res) => {
         recipientId: quotation.vendorId,
         recipientType: 'vendor',
         title: 'New Negotiation Message from Admin',
-        message: `Super Admin sent you a message on RFQ ${rfq.rfqId}.`,
+        message: `${adminName} (Super Admin, PLE) sent you a message on RFQ ${rfq.rfqId}.`,
         type: 'system',
         data: { rfqId: rfq.rfqId, id: String(rfq._id) }
     });
@@ -537,4 +591,251 @@ export const getAdminPurchaseOrderDetail = asyncHandler(async (req, res) => {
     }
 
     res.status(200).json(new ApiResponse(200, po, 'Purchase Order details fetched successfully.'));
+});
+
+const generateAdminRfqId = () => {
+    const dateStr = new Date().toISOString().slice(0, 10).replace(/-/g, '');
+    return `RFQ-${dateStr}-${Math.floor(1000 + Math.random() * 9000)}`;
+};
+
+// POST /api/admin/rfq
+// The Super Admin raises an RFQ on a B2B company's behalf for one vendor or one PLE managed shop.
+// It is marked as raised by the Super Admin and routed to that vendor/shop; replies come back to the Super Admin.
+export const createAdminRFQ = asyncHandler(async (req, res) => {
+    const {
+        companyId, vendorId, shopId, productId, customProductName, title, quantity, targetPrice,
+        requirementDetails, expectedDeliveryDate, priority, category, message,
+    } = req.body || {};
+
+    if (!mongoose.isValidObjectId(companyId)) throw new ApiError(400, 'Choose the buyer company this RFQ is for.');
+    if (!!vendorId === !!shopId) throw new ApiError(400, 'Choose exactly one vendor or one shop this RFQ is for.');
+    if ((vendorId && !mongoose.isValidObjectId(vendorId)) || (shopId && !mongoose.isValidObjectId(shopId))) {
+        throw new ApiError(400, 'The selected vendor or shop is not valid.');
+    }
+    if (!Number.isInteger(Number(quantity)) || Number(quantity) <= 0) throw new ApiError(400, 'Quantity must be a positive whole number.');
+    if (!(Number(targetPrice) > 0) || !Number.isFinite(Number(targetPrice))) throw new ApiError(400, 'Target price must be a positive number.');
+    if (productId && !mongoose.isValidObjectId(productId)) throw new ApiError(400, 'Selected product is not valid.');
+    if (!productId && !String(customProductName || '').trim()) throw new ApiError(400, 'Choose a product or enter the item name.');
+    if (message) assertTextLength(message);
+
+    const company = await B2BCompany.findById(companyId).select('companyName status').lean();
+    if (!company) throw new ApiError(404, 'Buyer company not found.');
+    if (company.status === 'Inactive') throw new ApiError(400, 'This company is inactive.');
+    // The company admin approves the quote, so the RFQ needs one to belong to.
+    const companyAdmin = await User.findOne({ companyId, role: 'b2bAdmin' }).select('_id name').lean();
+    if (!companyAdmin) throw new ApiError(400, 'This company has no company admin to approve the quotation.');
+
+    let vendor = null;
+    let shop = null;
+    if (vendorId) {
+        vendor = await Vendor.findById(vendorId).select('storeName name status isDeleted').lean();
+        if (!vendor || vendor.isDeleted || vendor.status !== 'approved') throw new ApiError(400, 'Only an approved vendor can receive an RFQ.');
+    } else {
+        shop = await ManagedShop.findById(shopId).select('name status').lean();
+        if (!shop || shop.status !== 'active') throw new ApiError(400, 'Only an active shop can receive an RFQ.');
+    }
+
+    let product = null;
+    if (productId) {
+        product = await Product.findById(productId).select('name vendorId shopId listingType').lean();
+        if (!product) throw new ApiError(404, 'Selected product was not found.');
+        // The product must belong to the vendor/shop the RFQ is for.
+        const owner = await resolveOwnership(product);
+        const matches = vendor
+            ? owner.targetType === 'vendor' && String(owner.sellerId) === String(vendorId)
+            : owner.targetType === 'admin' && String(product.shopId || '') === String(shopId);
+        if (!matches) throw new ApiError(400, `This product is not sold by ${vendor ? (vendor.storeName || vendor.name) : shop.name}.`);
+    }
+
+    const adminName = await adminDisplayName(req.user.id);
+    const target = vendor ? (vendor.storeName || vendor.name) : shop.name;
+    let rfqId = generateAdminRfqId();
+    for (let i = 0; i < 5 && await RFQ.exists({ rfqId }); i++) rfqId = generateAdminRfqId();
+
+    const rfq = new RFQ({
+        rfqId,
+        title: String(title || '').trim().slice(0, 200) || undefined,
+        companyId,
+        companyName: company.companyName,
+        createdByAdminId: companyAdmin._id,
+        initiatedBy: { role: 'SuperAdmin', id: req.user.id, name: adminName },
+        productId: product?._id,
+        customProductName: product ? undefined : String(customProductName).trim().slice(0, 200),
+        quantity: Number(quantity),
+        targetPrice: Number(targetPrice),
+        requirementDetails,
+        expectedDeliveryDate: expectedDeliveryDate || undefined,
+        priority: ['Low', 'Medium', 'High'].includes(priority) ? priority : 'Medium',
+        category: category || 'General',
+        targetType: vendor ? 'vendor' : 'admin',
+        sellerId: vendor ? vendorId : undefined,
+        assignedVendorIds: vendor ? [vendorId] : [],
+        status: vendor ? 'Sent To Vendors' : 'Submitted',
+        quotations: [],
+        negotiationMessages: [],
+        approvalHistory: [{
+            status: vendor ? 'Sent To Vendors' : 'Submitted',
+            action: 'RFQ Raised by Super Admin',
+            updatedBy: req.user.id,
+            updaterType: 'SuperAdmin',
+            notes: `${adminName} (Super Admin) raised this RFQ for ${company.companyName}, routed to ${target}.`,
+        }],
+    });
+    await setTargetName(rfq, shopId);
+    await rfq.save();
+
+    const data = { rfqId: rfq.rfqId, id: String(rfq._id) };
+    const item = product?.name || rfq.customProductName;
+    if (vendor) {
+        await createNotification({
+            recipientId: vendorId, recipientType: 'vendor',
+            title: 'New RFQ from PLE Super Admin',
+            message: `${adminName} (Super Admin) raised RFQ ${rfq.rfqId} for ${company.companyName}: ${rfq.quantity} x ${item}. Please send your quotation.`,
+            type: 'system', data,
+        });
+    }
+    await createNotification({
+        recipientId: companyAdmin._id, recipientType: 'user',
+        title: 'RFQ raised for your company by PLE',
+        message: `${adminName} (Super Admin) raised RFQ ${rfq.rfqId} for you with ${target}: ${rfq.quantity} x ${item}.`,
+        type: 'system', data,
+    });
+
+    if (String(message || '').trim()) {
+        await postThreadMessage({
+            rfq,
+            sender: { id: req.user.id, type: 'SuperAdmin', name: adminName, org: vendor ? 'PLE' : `PLE · ${target}` },
+            message: String(message).trim(),
+        });
+    }
+
+    res.status(201).json(new ApiResponse(201, rfqForViewer(rfq, 'admin'), `RFQ ${rfq.rfqId} raised for ${company.companyName} and sent to ${target}.`));
+});
+
+// GET /api/admin/rfq/conversations?scope=participant|monitor|all&q=
+// One list of RFQ conversations: who sent the last message (name, role, organisation), the buyer,
+// the vendor/shop and the RFQ reference, so the Super Admin does not have to open each RFQ.
+//   participant : conversations the Super Admin takes part in (brokered, PLE-owned, raised by them,
+//                 and their private lines with invited vendors)
+//   monitor     : buyer <-> vendor conversations the Super Admin can only read
+export const getRFQConversations = asyncHandler(async (req, res) => {
+    const scope = ['participant', 'monitor', 'all'].includes(req.query.scope) ? req.query.scope : 'participant';
+    const q = String(req.query.q || '').trim().toLowerCase().slice(0, 100);
+
+    const rfqs = await RFQ.find({ rfqType: { $ne: 'consumer' }, status: { $ne: 'Draft' } })
+        .select('rfqId title customProductName productId companyName targetType sellerId targetName targetShopId initiatedBy createdByAdminId createdByEmployeeId status negotiationMessages quotations.vendorId quotations.vendorName quotations.messages updatedAt createdAt')
+        .populate('productId', 'name')
+        .populate('sellerId', 'storeName name')
+        .populate('createdByEmployeeId', 'name')
+        .populate('createdByAdminId', 'name')
+        .sort({ updatedAt: -1 })
+        .limit(300)
+        .lean();
+
+    const lastOf = (messages) => {
+        const m = messages[messages.length - 1];
+        return m ? { senderName: m.senderName, senderType: m.senderType, senderRole: m.senderRole, senderOrg: m.senderOrg, message: m.message, isInternalNote: !!m.isInternalNote, createdAt: m.createdAt } : null;
+    };
+
+    const rows = [];
+    for (const rfq of rfqs) {
+        const initiator = initiatorOf(rfq);
+        const base = {
+            id: String(rfq._id),
+            rfqId: rfq.rfqId,
+            item: rfq.title || rfq.productId?.name || rfq.customProductName || 'RFQ',
+            status: rfq.status,
+            companyName: rfq.companyName,
+            mode: conversationMode(rfq),
+            initiatedBy: { role: initiator.role, roleLabel: ROLE_LABELS[initiator.role] || '', name: initiator.name },
+        };
+
+        const main = withSenderIdentity(filterNegotiationMessages(rfq.negotiationMessages, 'admin'), rfq);
+        const participant = adminInThread(rfq);
+        rows.push({
+            ...base,
+            key: `${rfq._id}:main`,
+            kind: 'main',
+            counterpart: targetNameOf(rfq) || 'Super Admin (sourcing)',
+            adminRole: participant ? 'participant' : 'monitor',
+            participants: participantsOf(rfq),
+            messageCount: main.length,
+            lastMessage: lastOf(main),
+            lastActivity: main.length ? main[main.length - 1].createdAt : rfq.updatedAt,
+        });
+
+        if (conversationMode(rfq) === 'brokered') {
+            for (const quote of rfq.quotations || []) {
+                const msgs = withSenderIdentity(quote.messages || [], rfq);
+                if (!msgs.length) continue;
+                rows.push({
+                    ...base,
+                    key: `${rfq._id}:vendor:${quote.vendorId}`,
+                    kind: 'vendor',
+                    vendorId: String(quote.vendorId || ''),
+                    counterpart: quote.vendorName,
+                    adminRole: 'participant',
+                    participants: [{ side: 'admin', role: 'Super Admin', name: 'PLE Super Admin' }, { side: 'vendor', role: 'Vendor', name: quote.vendorName }],
+                    messageCount: msgs.length,
+                    lastMessage: lastOf(msgs),
+                    lastActivity: msgs[msgs.length - 1].createdAt,
+                });
+            }
+        }
+    }
+
+    const filtered = rows
+        .filter((r) => scope === 'all' || r.adminRole === scope)
+        .filter((r) => !q || [r.rfqId, r.item, r.companyName, r.counterpart, r.lastMessage?.senderName].some((v) => String(v || '').toLowerCase().includes(q)))
+        .sort((a, b) => new Date(b.lastActivity) - new Date(a.lastActivity));
+
+    const counts = {
+        participant: rows.filter((r) => r.adminRole === 'participant').length,
+        monitor: rows.filter((r) => r.adminRole === 'monitor').length,
+    };
+    res.status(200).json(new ApiResponse(200, { conversations: filtered, counts }, 'RFQ conversations fetched.'));
+});
+
+// GET /api/admin/rfq/create-options
+// Companies, vendors and shops the Super Admin can raise an RFQ for.
+export const getAdminRFQCreateOptions = asyncHandler(async (req, res) => {
+    const [companies, vendors, shops] = await Promise.all([
+        B2BCompany.find({ status: { $ne: 'Inactive' } }).select('companyName').sort({ companyName: 1 }).lean(),
+        Vendor.find({ status: 'approved', isDeleted: { $ne: true } }).select('storeName name').sort({ storeName: 1 }).lean(),
+        ManagedShop.find({ status: 'active' }).select('name').sort({ name: 1 }).lean(),
+    ]);
+    res.status(200).json(new ApiResponse(200, { companies, vendors, shops }, 'RFQ options fetched.'));
+});
+
+// GET /api/admin/rfq/create-options/products?vendorId=|shopId=
+export const getAdminRFQTargetProducts = asyncHandler(async (req, res) => {
+    const { vendorId, shopId } = req.query;
+    const filter = vendorId && mongoose.isValidObjectId(vendorId)
+        ? { vendorId, shopId: null }
+        : shopId && mongoose.isValidObjectId(shopId) ? { shopId } : null;
+    if (!filter) throw new ApiError(400, 'Choose a vendor or a shop.');
+    const products = await Product.find({ ...filter, isActive: { $ne: false } }).select('name price').sort({ name: 1 }).limit(500).lean();
+    res.status(200).json(new ApiResponse(200, products, 'Products fetched.'));
+});
+
+// POST /api/admin/rfq/:id/flag   { flagged: boolean, reason?: string }
+// Marks an RFQ as spam / suspicious (or clears the mark). Only admins see it.
+export const flagRFQ = asyncHandler(async (req, res) => {
+    const flagged = req.body?.flagged === true;
+    const reason = String(req.body?.reason || '').trim().slice(0, 300);
+    const rfq = await RFQ.findOne({ _id: req.params.id, ...ADMIN_VISIBLE });
+    if (!rfq) throw new ApiError(404, 'RFQ not found.');
+
+    rfq.spamFlag = flagged
+        ? { flagged: true, reason: reason || 'Flagged by the Super Admin.', by: req.user.id, at: new Date() }
+        : { flagged: false };
+    rfq.approvalHistory.push({
+        status: rfq.status,
+        action: flagged ? 'Flagged as Spam' : 'Spam Flag Cleared',
+        updatedBy: req.user.id,
+        updaterType: 'SuperAdmin',
+        notes: flagged ? (reason || 'Flagged by the Super Admin.') : 'Spam flag cleared.',
+    });
+    await rfq.save();
+    res.status(200).json(new ApiResponse(200, { spamFlag: rfq.spamFlag }, flagged ? 'RFQ flagged as spam.' : 'Spam flag cleared.'));
 });

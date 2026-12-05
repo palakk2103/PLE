@@ -253,6 +253,10 @@ router.get('/direct-rfqs', directRfqMonitor.listDirectRFQs);
 router.get('/direct-rfqs/stats', directRfqMonitor.getDirectRFQStats);
 router.get('/direct-rfqs/:id', directRfqMonitor.getDirectRFQDetail);
 router.get('/rfq', ...adminAuth, adminRfqController.getAdminRFQs);
+router.post('/rfq', ...adminAuth, adminRfqController.createAdminRFQ);
+router.get('/rfq/conversations', ...adminAuth, adminRfqController.getRFQConversations);
+router.get('/rfq/create-options', ...adminAuth, adminRfqController.getAdminRFQCreateOptions);
+router.get('/rfq/create-options/products', ...adminAuth, adminRfqController.getAdminRFQTargetProducts);
 router.get('/rfq/stats', ...adminAuth, adminRfqController.getRFQStats);
 router.get('/rfq/:id', ...adminAuth, adminRfqController.getAdminRFQDetail);
 router.post('/rfq/:id/status', ...adminAuth, adminRfqController.updateRFQStatus);
@@ -261,6 +265,7 @@ router.post('/rfq/:id/assign-vendors', ...adminAuth, adminRfqController.assignVe
 router.post('/rfq/:id/select-vendor', ...adminAuth, adminRfqController.selectVendorQuote);
 router.post('/rfq/:id/submit-b2b-approval', ...adminAuth, adminRfqController.submitB2BApproval);
 router.post('/rfq/:id/message', ...adminAuth, adminRfqController.sendAdminDiscussionMessage);
+router.post('/rfq/:id/flag', ...adminAuth, adminRfqController.flagRFQ);
 router.post('/rfq/:id/vendor/:vendorId/message', ...adminAuth, adminRfqController.sendAdminToVendorMessage);
 router.get('/purchase-orders', ...adminAuth, adminRfqController.getAdminPurchaseOrders);
 router.get('/purchase-orders/:id', ...adminAuth, adminRfqController.getAdminPurchaseOrderDetail);

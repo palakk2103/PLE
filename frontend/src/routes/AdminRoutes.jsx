@@ -66,6 +66,8 @@ const CompanyManagement = lazy(() => import("../modules/Admin/pages/b2b/CompanyM
 const AgreementTemplateManagement = lazy(() => import("../modules/Admin/pages/b2b/AgreementTemplateManagement"));
 const AdminB2BEnquiries = lazy(() => import("../modules/Admin/pages/b2b-enquiries/AdminB2BEnquiries"));
 const AdminRFQDetail = lazy(() => import("../modules/Admin/pages/b2b-enquiries/AdminRFQDetail"));
+const AdminRFQConversations = lazy(() => import("../modules/Admin/pages/b2b-enquiries/AdminRFQConversations"));
+const AdminRaiseRFQ = lazy(() => import("../modules/Admin/pages/b2b-enquiries/AdminRaiseRFQ"));
 const AdminDirectRFQs = lazy(() => import("../modules/Admin/pages/b2b-enquiries/AdminDirectRFQs").then((m) => ({ default: m.AdminDirectRFQs })));
 const AdminDirectRFQDetail = lazy(() => import("../modules/Admin/pages/b2b-enquiries/AdminDirectRFQs").then((m) => ({ default: m.AdminDirectRFQDetail })));
 const AdminSellerResponses = lazy(() => import("../modules/Admin/pages/b2b-enquiries/AdminSellerResponses"));
@@ -252,6 +254,8 @@ export default function AdminRoutes() {
 
         <Route path="b2b-enquiries" element={<AdminB2BEnquiries />} />
         <Route path="b2b-enquiries/all" element={<AdminB2BEnquiries />} />
+        <Route path="b2b-enquiries/raise" element={<AdminRaiseRFQ />} />
+        <Route path="rfq-conversations" element={<AdminRFQConversations />} />
         <Route path="b2b-enquiries/:id" element={<AdminRFQDetail />} />
         <Route path="b2b-enquiries/seller-responses" element={<AdminSellerResponses />} />
         <Route path="b2b-enquiries/disputes" element={<AdminRFQDisputes />} />

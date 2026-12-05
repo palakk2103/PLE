@@ -28,6 +28,8 @@ import { formatPrice } from "../../../../shared/utils/helpers";
 import toast from "react-hot-toast";
 import api from "../../../../shared/utils/api";
 import socketService from "../../../../shared/utils/socket";
+import RfqRoutingBanner from "../../../../shared/components/rfq/RfqRoutingBanner";
+import { senderLabel, participantsLine } from "../../../../shared/utils/rfqConversation";
 
 const AdminRFQDetail = () => {
   const { id } = useParams();
@@ -42,6 +44,7 @@ const AdminRFQDetail = () => {
   // Discussion state
   const [message, setMessage] = useState('');
   const [sending, setSending] = useState(false);
+  const [isInternalNote, setIsInternalNote] = useState(false);
   const chatEndRef = useRef(null);
 
   // Vendor Negotiation Chat Drawer
@@ -181,7 +184,7 @@ const AdminRFQDetail = () => {
         fetchRfqDetail();
       }
     } catch (error) {
-      toast.error("Failed to update RFQ status");
+      toast.error(error?.response?.data?.message || "Failed to update RFQ status");
     }
   };
 
@@ -213,7 +216,7 @@ const AdminRFQDetail = () => {
         fetchRfqDetail();
       }
     } catch (error) {
-      toast.error("Failed to select vendor quotation");
+      toast.error(error?.response?.data?.message || "Failed to select vendor quotation");
     }
   };
 
@@ -235,17 +238,20 @@ const AdminRFQDetail = () => {
 
     try {
       setSending(true);
+      // A buyer <-> vendor conversation is read-only for the Super Admin unless they raised the RFQ.
+      const internal = isInternalNote || !rfq?.conversation?.adminInThread;
       const res = await api.post(`/admin/rfq/${id}/message`, {
         message,
         attachments: [],
-        isInternalNote: false
+        isInternalNote: internal
       });
       if (res && (res.success || res.data)) {
         setMessage('');
+        setIsInternalNote(false);
         fetchRfqDetail();
       }
     } catch (error) {
-      toast.error("Failed to send message");
+      toast.error(error?.response?.data?.message || "Failed to send message");
     } finally {
       setSending(false);
     }
@@ -265,7 +271,7 @@ const AdminRFQDetail = () => {
         await fetchRfqDetail();
       }
     } catch (error) {
-      toast.error("Failed to send message to vendor");
+      toast.error(error?.response?.data?.message || "Failed to send message to vendor");
     } finally {
       setSendingAdminVendorMsg(false);
     }
@@ -313,12 +319,14 @@ const AdminRFQDetail = () => {
 
   // Compare quotations to highlight best options
   const quoteHighlights = useMemo(() => {
-    if (!rfq?.quotations || rfq.quotations.length < 2) return null;
-    
-    let lowestQuote = rfq.quotations[0];
-    let fastestQuote = rfq.quotations[0];
+    // A vendor that declined has a Rs 0 entry; it is not a real price and must not count as "lowest".
+    const live = (rfq?.quotations || []).filter((q) => q.status !== 'Rejected' && Number(q.totalPrice) > 0);
+    if (live.length < 2) return null;
 
-    rfq.quotations.forEach(q => {
+    let lowestQuote = live[0];
+    let fastestQuote = live[0];
+
+    live.forEach(q => {
       if (q.totalPrice < lowestQuote.totalPrice) lowestQuote = q;
       
       const qDays = parseInt(q.deliveryTime) || 999;
@@ -394,6 +402,7 @@ const AdminRFQDetail = () => {
               day: "numeric", month: "long", year: "numeric"
             })}
           </p>
+          <RfqRoutingBanner rfq={rfq} viewer="admin" />
         </div>
 
         {/* Action Controls */}
@@ -641,6 +650,7 @@ const AdminRFQDetail = () => {
                       const isLowest = quoteHighlights && quoteHighlights.lowestVendorId === q.vendorId;
                       const isFastest = quoteHighlights && quoteHighlights.fastestVendorId === q.vendorId;
                       const isSelected = q.status === 'Selected';
+                      const declined = q.status === 'Rejected' && !(Number(q.totalPrice) > 0);
 
                       return (
                         <tr key={idx} className={`border-b border-gray-100 last:border-none hover:bg-gray-50/50 ${
@@ -648,6 +658,7 @@ const AdminRFQDetail = () => {
                         }`}>
                           <td className="p-4">
                             <span className="font-bold text-gray-900 block">{q.vendorName}</span>
+                            {declined && <span className="inline-block mt-0.5 bg-red-100 text-red-700 font-black text-[9px] uppercase px-1.5 py-0.5 rounded">Declined{q.additionalNotes ? `: ${q.additionalNotes}` : ''}</span>}
                             {(q.attachments || []).map((file, n) => {
                               const url = typeof file === 'string' ? file : file?.url;
                               return url ? (
@@ -683,7 +694,7 @@ const AdminRFQDetail = () => {
                           {rfq.targetType !== 'admin' && (
                             <td className="p-4 text-center">
                               <div className="flex flex-col sm:flex-row gap-1.5 justify-center items-center">
-                                {!q.isPlatform && (
+                                {!q.isPlatform && rfq.conversation?.mode === 'brokered' && (
                                   <button
                                     onClick={() => setActiveNegotiationQuote(q)}
                                     className="py-1 px-2.5 bg-amber-50 text-amber-800 border border-amber-200 hover:bg-amber-100 rounded text-[10px] font-bold transition-all flex items-center gap-1 whitespace-nowrap"
@@ -692,7 +703,7 @@ const AdminRFQDetail = () => {
                                   </button>
                                 )}
                                 
-                                {!isOwnerRouted && ['Sent To Vendors', 'Quotations Received', 'Vendor Evaluation', 'Vendor Negotiation'].includes(rfq.status) && (
+                                {!isOwnerRouted && !declined && !isSelected && ['Sent To Vendors', 'Quotations Received', 'Vendor Evaluation', 'Vendor Negotiation'].includes(rfq.status) && (
                                   <button
                                     onClick={() => handleSelectVendorQuote(q.vendorId)}
                                     className="py-1 px-2.5 bg-[#C07A3D] hover:bg-[#A9662E] text-white rounded text-[10px] font-bold transition-all shadow-sm whitespace-nowrap"
@@ -764,25 +775,39 @@ const AdminRFQDetail = () => {
           <div className="bg-white rounded-3xl border border-gray-100 shadow-sm flex flex-col h-[400px] overflow-hidden">
             <div className="p-4 bg-gray-50 border-b border-gray-150 flex items-center justify-between">
               <h3 className="text-xs font-extrabold text-gray-800 uppercase tracking-wider flex items-center gap-1.5">
-                <FiMessageSquare className="text-[#C07A3D]" /> Procurement Discussions Panel
+                <FiMessageSquare className="text-[#C07A3D]" /> RFQ Conversation
               </h3>
-              <span className="text-[10px] text-gray-400 font-bold">Participants: Super Admin, B2B Admin</span>
+              <span className="text-[10px] text-gray-400 font-bold text-right">{participantsLine(rfq)}</span>
             </div>
+            {rfq.status === 'Rejected' && (
+              <div className="px-4 py-2 bg-gray-100 border-b border-gray-200 text-[11px] text-gray-600 font-semibold">This RFQ is closed, so no new messages can be sent.</div>
+            )}
+            {rfq.status !== 'Rejected' && !rfq.conversation?.adminInThread && (
+              <div className="px-4 py-2 bg-amber-50 border-b border-amber-200 text-[11px] text-amber-800 font-semibold" data-testid="admin-monitor-notice">
+                This conversation is between {rfq.companyName} and {rfq.conversation?.targetName}. You can read it; anything you type is saved as an internal note that only admins see.
+              </div>
+            )}
 
             {/* Chat Feed */}
             <div className="flex-1 overflow-y-auto p-4 space-y-4">
               {rfq.negotiationMessages && rfq.negotiationMessages.length > 0 ? (
                 rfq.negotiationMessages.map((msg, i) => {
                   const isSelf = msg.senderType === 'SuperAdmin';
+                  const isVendor = msg.senderType === 'Vendor';
                   return (
                     <div key={i} className={`flex flex-col ${isSelf ? 'items-end' : 'items-start'}`}>
                       <div className={`max-w-[85%] rounded-2xl p-3 text-xs font-semibold ${
-                        isSelf
-                          ? 'bg-[#C07A3D] text-white rounded-tr-none'
-                          : 'bg-gray-100 text-gray-800 rounded-tl-none'
+                        msg.isInternalNote
+                          ? 'bg-amber-50 border border-amber-200 text-amber-900'
+                          : isSelf
+                            ? 'bg-[#C07A3D] text-white rounded-tr-none'
+                            : isVendor
+                              ? 'bg-emerald-50 border border-emerald-200 text-emerald-950 rounded-tl-none'
+                              : 'bg-gray-100 text-gray-800 rounded-tl-none'
                       }`}>
-                        <div className="flex items-center gap-2 mb-1 border-b border-black/5 pb-1 font-black text-[9px] uppercase">
-                          {msg.senderName} ({msg.senderType})
+                        <div className="flex items-center justify-between gap-2 mb-1 border-b border-black/5 pb-1 font-black text-[9px] uppercase">
+                          <span>{senderLabel(msg)}</span>
+                          {msg.isInternalNote && <span className="text-[8px] bg-amber-200 text-amber-800 px-1 rounded">Internal note</span>}
                         </div>
                         <p className="leading-relaxed font-medium">{msg.message}</p>
                       </div>
@@ -794,29 +819,37 @@ const AdminRFQDetail = () => {
                 })
               ) : (
                 <div className="text-center py-16 text-gray-400 font-bold">
-                  No discussion history. Send a message below to coordinate details with B2B company admin.
+                  No messages yet.
                 </div>
               )}
               <div ref={chatEndRef} />
             </div>
 
             {/* Input bar */}
-            <form onSubmit={handleSendMessage} className="p-3 border-t border-gray-150 bg-gray-50 flex items-center gap-2">
-              <textarea
-                rows={1}
-                value={message}
-                onChange={(e) => setMessage(e.target.value)}
-                placeholder="Type message for B2B Admin..."
-                className="flex-1 bg-white border border-gray-200 rounded-xl p-3 text-xs focus:outline-none focus:ring-2 focus:ring-[#C07A3D] font-medium resize-none"
-              />
-              <button
-                type="submit"
-                disabled={sending || !message.trim()}
-                className="p-3 bg-[#C07A3D] hover:bg-[#A9662E] text-white rounded-xl transition-colors shadow-sm disabled:opacity-50"
-              >
-                <FiSend className="w-4 h-4" />
-              </button>
-            </form>
+            {rfq.status !== 'Rejected' && <form onSubmit={handleSendMessage} className="p-3 border-t border-gray-150 bg-gray-50 flex flex-col gap-2">
+              <div className="flex items-center gap-2">
+                <textarea
+                  rows={1}
+                  value={message}
+                  onChange={(e) => setMessage(e.target.value)}
+                  placeholder={rfq.conversation?.adminInThread ? `Message ${rfq.conversation?.mode === 'vendor' ? `${rfq.companyName} and ${rfq.conversation?.targetName}` : rfq.companyName}...` : 'Internal note (admins only)...'}
+                  className="flex-1 bg-white border border-gray-200 rounded-xl p-3 text-xs focus:outline-none focus:ring-2 focus:ring-[#C07A3D] font-medium resize-none"
+                />
+                <button
+                  type="submit"
+                  disabled={sending || !message.trim()}
+                  className="p-3 bg-[#C07A3D] hover:bg-[#A9662E] text-white rounded-xl transition-colors shadow-sm disabled:opacity-50"
+                >
+                  <FiSend className="w-4 h-4" />
+                </button>
+              </div>
+              {rfq.conversation?.adminInThread && (
+                <label className="flex items-center gap-2 text-[11px] font-bold text-gray-500 cursor-pointer select-none">
+                  <input type="checkbox" checked={isInternalNote} onChange={(e) => setIsInternalNote(e.target.checked)} className="rounded border-gray-300" />
+                  Internal note (only admins see it)
+                </label>
+              )}
+            </form>}
           </div>
         </div>
 
@@ -884,7 +917,7 @@ const AdminRFQDetail = () => {
                         }`}
                       >
                         <span className="text-[9px] text-gray-400 mb-0.5 px-1 font-semibold">
-                          {msg.senderName} • {new Date(msg.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                          {senderLabel(msg)} • {new Date(msg.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
                         </span>
                         <div
                           className={`p-3 rounded-2xl text-xs font-semibold shadow-sm leading-relaxed ${
