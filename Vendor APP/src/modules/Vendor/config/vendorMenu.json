@@ -17,6 +17,11 @@
         "children": []
     },
     {
+        "title": "Multi-item RFQs",
+        "route": "/vendor/multi-rfqs",
+        "children": []
+    },
+    {
         "title":  "Products",
         "route":  "/vendor/products",
         "children":  [
@@ -142,6 +147,11 @@
         "children":  [
 
                      ]
+    },
+    {
+        "title": "Sales Report",
+        "route": "/vendor/sales-report",
+        "children": []
     },
     {
         "title":  "Earnings",

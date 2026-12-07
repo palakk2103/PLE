@@ -8,11 +8,21 @@ import Product from '../../../models/Product.model.js';
 import Vendor from '../../../models/Vendor.model.js';
 import User from '../../../models/User.model.js';
 import { ManagedShop } from '../../../models/ManagedShop.model.js';
+import ManagedVendorUser from '../../../models/ManagedVendorUser.model.js';
+import Admin from '../../../models/Admin.model.js';
+
+// req.user carries only the JWT claims; the audit trail needs the admin's name.
+const adminDisplayName = async (req) => req.user?.name
+    || (await Admin.findById(req.user?._id || req.user?.id).select('name').lean())?.name
+    || 'Admin';
 import { sendSourceNowUpdateEmail } from '../../../services/customerNotification.service.js';
 import {
     sendSourceNowQuoteAvailableEmail,
-    sendVendorSelectedEmail
+    sendVendorSelectedEmail,
+    sendVendorNewSourcingRequestEmail
 } from '../../../services/sourcingNotification.service.js';
+import { validateAllocation, applyAllocation, isVendorSpecific, isAllocatedTo } from '../../../services/sourceNowAllocation.service.js';
+import { STATES, setState, advanceIfIn, legacyStatusToState, currentState, BINDING_STATES, STATE_LABELS } from '../../../services/sourceNowTransaction.service.js';
 
 // @desc    Get all product requests (for admin)
 // @route   GET /api/admin/product-requests
@@ -105,10 +115,27 @@ export const getAllProductRequests = asyncHandler(async (req, res) => {
         .skip(skip)
         .limit(limitNum);
 
+    // Display names for allocated vendors/shops (assignedVendors keeps raw ids, which the UI relies on).
+    const allocatedIds = [...new Set(requests.flatMap((r) => (r.assignedVendors || []).map((a) => String(a.vendorId))))];
+    const [allocVendors, allocShops] = allocatedIds.length
+        ? await Promise.all([
+            Vendor.find({ _id: { $in: allocatedIds } }).select('storeName name').lean(),
+            ManagedShop.find({ _id: { $in: allocatedIds } }).select('name').lean(),
+        ])
+        : [[], []];
+    const allocNames = new Map([
+        ...allocVendors.map((v) => [String(v._id), v.storeName || v.name]),
+        ...allocShops.map((sh) => [String(sh._id), sh.name]),
+    ]);
+
     // Format for admin dashboard matching frontend needs
     const formattedRequests = requests.map(reqItem => ({
         id: reqItem.requestId,
         _id: reqItem._id,
+        requestId: reqItem.requestId,
+        procurementState: currentState(reqItem),
+        procurementStateLabel: STATE_LABELS[currentState(reqItem)],
+        transactionProposalCount: (reqItem.transactionProposals || []).length,
         productName: reqItem.productName,
         category: reqItem.category,
         quantity: reqItem.quantity,
@@ -124,7 +151,11 @@ export const getAllProductRequests = asyncHandler(async (req, res) => {
         targetEntityType: reqItem.targetEntityType,
         targetEntityId: reqItem.targetEntityId,
         fulfillmentType: reqItem.fulfillmentType,
-        assignedVendors: reqItem.assignedVendors,
+        assignedVendors: (reqItem.assignedVendors || []).map((av) => ({
+            ...(av.toObject ? av.toObject() : av),
+            vendorName: allocNames.get(String(av.vendorId)) || undefined,
+        })),
+        allocationHistory: reqItem.allocationHistory || [],
         auditLog: reqItem.auditLog,
         windowStatus: reqItem.windowStatus,
         windowOpenedAt: reqItem.windowOpenedAt,
@@ -179,8 +210,14 @@ export const updateProductRequestStatus = asyncHandler(async (req, res) => {
         throw new ApiError(400, 'Cannot modify or edit request status while vendor window is active. Request is in view-only mode.');
     }
 
+    if (BINDING_STATES.has(currentState(request))) {
+        throw new ApiError(400, 'This SourceNow transaction is confirmed and binding. Use the cancellation / dispute decision instead of changing its status.');
+    }
+
     const previousStatus = request.status;
     request.status = status;
+    const mappedState = legacyStatusToState(status);
+    if (mappedState) setState(request, mappedState, { by: req.user._id || req.user.id, byRole: 'admin', note: comment || `Status set to ${status} by Admin.` });
     
     // Add to timeline
     request.timeline.push({
@@ -350,8 +387,15 @@ export const assignSourcing = asyncHandler(async (req, res) => {
         throw new ApiError(400, 'Cannot reassign sourcing strategy while vendor window is active. Request is in view-only mode.');
     }
 
+    // Validate the allocation before changing anything (vendor-specific requests: selected vendor only).
+    const vendorIdsToAllocate = Array.isArray(vendors) ? vendors.map((v) => v?.vendorId || v) : [];
+    const allocated = vendorIdsToAllocate.length ? await validateAllocation(request, vendorIdsToAllocate) : null;
+    if (fulfillmentType === 'VENDOR' && !allocated) {
+        throw new ApiError(400, 'Select at least one vendor to allocate this SourceNow request to.');
+    }
+
     request.fulfillmentType = fulfillmentType || 'NONE';
-    
+
     if (fulfillmentType === 'PLE_SHOP') {
         const pleShop = await ManagedShop.findOne({ name: 'PLE Shop' }) || await ManagedShop.findOne({ status: 'active' });
         const pleProduct = pleShop ? await Product.findOne({ shopId: pleShop._id, name: { $regex: new RegExp(request.productName, 'i') }, isActive: true }) : null;
@@ -366,26 +410,34 @@ export const assignSourcing = asyncHandler(async (req, res) => {
         request.status = 'Vendor Sourcing';
     }
 
-    if (vendors && Array.isArray(vendors)) {
-        request.assignedVendors = vendors.map(v => ({
-            vendorId: v.vendorId,
-            status: 'ASSIGNED',
-            assignedAt: new Date()
-        }));
+    if (allocated) {
+        const { added } = applyAllocation(request, allocated, { adminId: req.user._id || req.user.id, adminName: await adminDisplayName(req), note: req.body.note });
+        advanceIfIn(request, [STATES.TICKET_CREATED, STATES.AWAITING_ADMIN_REVIEW, STATES.VENDOR_ASSIGNED, STATES.EXPIRED], STATES.VENDOR_ASSIGNED, { by: req.user._id || req.user.id, byRole: 'admin', note: `Allocated to ${allocated.map((a) => a.name).join(', ')}` });
 
-        // Notify each assigned vendor
-        for (const v of vendors) {
-            await Notification.create({
-                recipientId: v.vendorId,
-                recipientType: 'vendor',
-                type: 'system',
-                title: 'New Product Sourcing Request',
-                message: `You have been assigned to bid for B2B product request: "${request.productName}" (Qty: ${request.quantity}).`,
-                data: {
-                    relatedId: request._id.toString(),
-                    onModel: 'ProductRequest'
-                }
-            });
+        // Notify only newly allocated vendors (re-saving the same allocation does not spam them).
+        // A PLE shop is notified through its managed users.
+        const shopIds = new Set(allocated.filter((a) => a.kind === 'ManagedShop').map((a) => String(a._id)));
+        for (const vendorId of added) {
+            const recipients = shopIds.has(String(vendorId))
+                ? (await ManagedVendorUser.find({ shopId: vendorId }).select('_id').lean()).map((u) => u._id)
+                : [vendorId];
+            if (!shopIds.has(String(vendorId))) {
+                sendVendorNewSourcingRequestEmail({ vendor: vendorId, request })
+                    .catch((err) => console.warn(`[VendorSourcingRequestEmail] Failed: ${err.message}`));
+            }
+            for (const recipientId of recipients) {
+                await Notification.create({
+                    recipientId,
+                    recipientType: 'vendor',
+                    type: 'system',
+                    title: 'SourceNow Request Allocated to You',
+                    message: `PLE Admin allocated a SourceNow request to you: "${request.productName}" (Qty: ${request.quantity}).`,
+                    data: {
+                        relatedId: request._id.toString(),
+                        onModel: 'ProductRequest'
+                    }
+                });
+            }
         }
     }
 
@@ -420,6 +472,18 @@ export const selectFulfillment = asyncHandler(async (req, res) => {
         throw new ApiError(404, 'Product request not found');
     }
 
+    if ((request.transactionProposals || []).length || BINDING_STATES.has(currentState(request))) {
+        throw new ApiError(409, 'This request uses the Transaction Box: the customer and the vendor confirm the final proposal themselves.');
+    }
+
+    // The final proposal may only use vendors this request was allocated to (vendor-specific: the selected vendor only).
+    // (acceptedVendorId also counts, for legacy requests accepted before allocation was recorded.)
+    const strayVendor = (vendors || []).find((v) => !isAllocatedTo(request, v?.vendorId)
+        && String(request.acceptedVendorId || '') !== String(v?.vendorId || ''));
+    if (strayVendor) {
+        throw new ApiError(403, 'A final proposal can only include vendors this SourceNow request was allocated to.');
+    }
+
     request.selectedFulfillment = {
         pleQuantity: pleQuantity || 0,
         vendors: vendors || [],
@@ -429,6 +493,8 @@ export const selectFulfillment = asyncHandler(async (req, res) => {
     };
 
     request.status = 'Final Proposal';
+    // PLE-mediated proposal (PLE shop / legacy quotation path): PLE acts for the seller, the customer confirms by paying.
+    setState(request, STATES.AWAITING_CUSTOMER_CONFIRMATION, { by: req.user._id || req.user.id, byRole: 'admin', note: 'Final proposal prepared by PLE Admin.' });
 
     request.timeline.push({
         status: 'Final Proposal',
@@ -520,6 +586,9 @@ export const getProductRequestById = asyncHandler(async (req, res) => {
 // @access  Private (Admin)
 export const openVendorWindow = asyncHandler(async (req, res) => {
     const { windowDays = 14, note } = req.body;
+    if (!Number.isInteger(Number(windowDays)) || Number(windowDays) < 1 || Number(windowDays) > 30) {
+        throw new ApiError(400, 'The vendor window must be a whole number of days from 1 to 30.');
+    }
 
     const request = await ProductRequest.findOne({ requestId: req.params.id });
     if (!request) {
@@ -531,8 +600,22 @@ export const openVendorWindow = asyncHandler(async (req, res) => {
         throw new ApiError(400, `Vendor window is already ${request.windowStatus}.`);
     }
 
+    // PLE shops are not independent vendors and cannot accept a window: they are allocated via Assign Sourcing.
+    if (isVendorSpecific(request) && request.targetEntityType === 'ManagedShop') {
+        throw new ApiError(400, 'This request is for a PLE shop. Allocate it with "Assign sourcing" instead of a vendor window.');
+    }
+
+    // Admin must explicitly choose the vendors (§5): a request never circulates to all vendors.
+    // A vendor-specific request defaults to, and may only go to, the vendor the customer selected (§6).
+    const requestedIds = Array.isArray(req.body.vendorIds) && req.body.vendorIds.length
+        ? req.body.vendorIds
+        : (isVendorSpecific(request) ? [request.targetEntityId] : []);
+    const allocated = await validateAllocation(request, requestedIds);
+    applyAllocation(request, allocated, { adminId: req.user._id || req.user.id, adminName: await adminDisplayName(req), note });
+    advanceIfIn(request, [STATES.TICKET_CREATED, STATES.AWAITING_ADMIN_REVIEW, STATES.VENDOR_ASSIGNED, STATES.VENDOR_RESPONDED, STATES.EXPIRED], STATES.VENDOR_ASSIGNED, { by: req.user._id || req.user.id, byRole: 'admin', note: `Allocated to ${allocated.map((a) => a.name).join(', ')}` });
+
     const now = new Date();
-    const expiresAt = new Date(now.getTime() + windowDays * 24 * 60 * 60 * 1000);
+    const expiresAt = new Date(now.getTime() + Number(windowDays) * 24 * 60 * 60 * 1000);
 
     request.windowStatus = 'OPEN';
     request.windowOpenedAt = now;
@@ -547,7 +630,7 @@ export const openVendorWindow = asyncHandler(async (req, res) => {
     request.timeline.push({
         status: 'Vendor Window Open',
         date: now,
-        comment: note || `Vendor window opened by Admin. Eligible vendors can now accept this request. Window closes on ${expiresAt.toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Asia/Kolkata' })}.`
+        comment: note || `Vendor window opened by Admin for ${allocated.length === 1 ? 'the allocated vendor' : `${allocated.length} allocated vendors`}. Window closes on ${expiresAt.toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Asia/Kolkata' })}.`
     });
 
     request.auditLog.push({
@@ -555,7 +638,7 @@ export const openVendorWindow = asyncHandler(async (req, res) => {
         performedBy: req.user._id || req.user.id,
         performerType: 'Admin',
         timestamp: now,
-        reason: note || `Admin opened ${windowDays}-day vendor window. Expires: ${expiresAt.toISOString()}`
+        reason: note || `Admin opened ${windowDays}-day vendor window for: ${allocated.map((a) => a.name).join(', ')}. Expires: ${expiresAt.toISOString()}`
     });
 
     await request.save();
@@ -573,15 +656,15 @@ export const openVendorWindow = asyncHandler(async (req, res) => {
         }
     });
 
-    // Notify all approved vendors
-    // One bulk insert instead of one awaited write per vendor (was slow enough to time out with many vendors).
-    const eligibleVendors = await Vendor.find({ status: 'approved' }).select('_id').lean();
-    await Notification.insertMany(eligibleVendors.map((vendor) => ({
+    // Notify ONLY the vendors PLE Admin allocated (never every approved vendor).
+    await Notification.insertMany(allocated.map((vendor) => ({
             recipientId: vendor._id,
             recipientType: 'vendor',
             type: 'system',
-            title: 'New Vendor Window Available',
-            message: `A new bulk product request "${request.productName}" (Qty: ${request.quantity}) is now available. Be the first to accept and lock this request!`,
+            title: 'SourceNow Request Allocated to You',
+            message: isVendorSpecific(request)
+                ? `PLE Admin allocated a SourceNow request made specifically for your store: "${request.productName}" (Qty: ${request.quantity}). Accept it to start.`
+                : `PLE Admin allocated a SourceNow request to you: "${request.productName}" (Qty: ${request.quantity}). Accept it to start.`,
             data: {
                 relatedId: request._id.toString(),
                 onModel: 'ProductRequest',
@@ -589,6 +672,10 @@ export const openVendorWindow = asyncHandler(async (req, res) => {
                 windowExpiresAt: expiresAt.toISOString()
             }
     })), { ordered: false });
+    for (const vendor of allocated) {
+        sendVendorNewSourcingRequestEmail({ vendor: vendor._id, request })
+            .catch((err) => console.warn(`[VendorSourcingRequestEmail] Failed: ${err.message}`));
+    }
 
     res.status(200).json(
         new ApiResponse(200, request, 'Vendor window opened successfully')
@@ -621,8 +708,12 @@ export const closeVendorWindow = asyncHandler(async (req, res) => {
         });
     } else {
         // Close the window
+        if (BINDING_STATES.has(currentState(request))) {
+            throw new ApiError(400, 'This SourceNow transaction is already confirmed and binding.');
+        }
         request.windowStatus = 'CLOSED';
         request.status = 'Admin Review';
+        setState(request, STATES.AWAITING_ADMIN_REVIEW, { by: req.user._id || req.user.id, byRole: 'admin', note: reason || 'Vendor window closed by Admin.' });
         const comment = reason || 'Admin manually closed the vendor window.';
         request.timeline.push({ status: 'Admin Review', comment });
         request.auditLog.push({
@@ -651,6 +742,11 @@ export const selectVendorQuotation = asyncHandler(async (req, res) => {
         throw new ApiError(404, 'Product request not found');
     }
 
+    // Requests using the Transaction Box are agreed by the customer and vendor themselves (mutual confirmation, §11).
+    if ((request.transactionProposals || []).length) {
+        throw new ApiError(409, 'This request uses the Transaction Box: the customer and the vendor confirm the final proposal themselves.');
+    }
+
     if (!request.vendorQuotations || request.vendorQuotations.length === 0) {
         throw new ApiError(400, 'No vendor quotations available to select.');
     }
@@ -673,6 +769,8 @@ export const selectVendorQuotation = asyncHandler(async (req, res) => {
     };
 
     request.status = 'Final Proposal';
+    // PLE-mediated proposal (PLE shop / legacy quotation path): PLE acts for the seller, the customer confirms by paying.
+    setState(request, STATES.AWAITING_CUSTOMER_CONFIRMATION, { by: req.user._id || req.user.id, byRole: 'admin', note: 'Final proposal prepared by PLE Admin.' });
 
     request.timeline.push({
         status: 'Final Proposal',

@@ -25,11 +25,11 @@ import vendorMenu from '../../modules/Vendor/config/vendorMenu.json';
 
 const ICONS = {
   Dashboard: Home, Products: Package, Orders: ShoppingBag, 'B2B Enquiries': Inbox, 'Business RFQs': File,
-  'Customer RFQs': File, 'Product Enquiries': MessageSquare, 'Source Now': Inbox, 'Return Requests': RefreshCw,
+  'Customer RFQs': File, 'Multi-item RFQs': File, 'Product Enquiries': MessageSquare, 'Source Now': Inbox, 'Return Requests': RefreshCw,
   'Product Reviews': Star, 'Stock Management': TrendingDown, 'Wallet History': CreditCard, Chat: MessageCircle,
   'Admin Support Chat': MessageSquare, 'Festival Campaigns': Tag, 'Shipping Management': Truck, Customers: Users,
   'Support Escalations': MessageSquare, 'Inventory Reports': BarChart2, 'Performance Metrics': TrendingUp,
-  Documents: File, 'Legal Documents': FileText, Analytics: BarChart2, Earnings: IndianRupee, Settings, Profile: User,
+  Documents: File, 'Legal Documents': FileText, Analytics: BarChart2, 'Sales Report': BarChart2, Earnings: IndianRupee, Settings, Profile: User,
 };
 
 const CHILD_ROUTES = {

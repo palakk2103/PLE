@@ -221,10 +221,13 @@ const announce = async (rfq, { actorRole, title, message, extra = {} }) => {
 
 /* ───────────────────────── create ───────────────────────── */
 
-export const createConsumerRfq = async ({ user, productId, quantity, expectedPrice, message }) => {
+export const createConsumerRfq = async ({ user, productId, quantity, expectedPrice, message, configuration, specifications }) => {
     const qty = assertQuantity(quantity);
     const expected = expectedPrice === undefined || expectedPrice === null || expectedPrice === '' ? undefined : assertPrice(expectedPrice);
     const note = moderate(message);
+    // Same contact-detail rules as the message: the vendor sees these fields too.
+    const config = moderate(configuration);
+    const specs = moderate(specifications);
 
     if (!mongoose.isValidObjectId(productId)) throw new ApiError(404, 'Product not found.');
     const product = await Product.findById(productId);
@@ -252,6 +255,8 @@ export const createConsumerRfq = async ({ user, productId, quantity, expectedPri
                 quantity: qty,
                 expectedPrice: expected,
                 requirementDetails: note || undefined,
+                configuration: config || undefined,
+                specifications: specs || undefined,
                 status: 'Pending',
                 currentOffer: { by: 'customer', price: expected, quantity: qty, version: 1 },
                 consumerTimeline: [{

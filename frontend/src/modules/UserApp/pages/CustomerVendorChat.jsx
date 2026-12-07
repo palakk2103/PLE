@@ -20,6 +20,7 @@ import { motion, AnimatePresence } from "framer-motion";
 import MobileLayout from "../components/Layout/MobileLayout";
 import PageTransition from "../../../shared/components/PageTransition";
 import TransactionBox from "../../../shared/components/TransactionBox";
+import SourceNowTransactionBox from "../../../shared/components/sourceNow/TransactionBox";
 import api from "../../../shared/utils/api";
 import socketService from "../../../shared/utils/socket";
 import MessageTicks from "../../../shared/components/Chat/MessageTicks";
@@ -712,6 +713,9 @@ const CustomerVendorChat = () => {
 
             {/* Right Column: Desktop Transaction Box */}
             <div className="hidden md:flex md:w-80 lg:w-96 h-full flex-col flex-shrink-0 bg-[#14161F]">
+              {thread?.productRequestId ? (
+                <div className="h-full w-full overflow-y-auto bg-gray-50 dark:bg-zinc-900"><div className="p-3"><SourceNowTransactionBox role="customer" requestId={thread.productRequestId} /></div></div>
+              ) : (
               <TransactionBox
                 proposal={proposal}
                 isVendor={false}
@@ -721,6 +725,7 @@ const CustomerVendorChat = () => {
                 isSubmitting={submittingAction}
                 className="h-full rounded-none border-0"
               />
+              )}
             </div>
           </div>
         </div>
@@ -736,6 +741,9 @@ const CustomerVendorChat = () => {
                 transition={{ type: "spring", damping: 25, stiffness: 200 }}
                 className="w-full max-h-[85vh] h-[85vh] flex flex-col rounded-t-3xl overflow-hidden bg-[#14161F] shadow-2xl"
               >
+                {thread?.productRequestId ? (
+                  <div className="h-full w-full overflow-y-auto bg-gray-50 dark:bg-zinc-900"><div className="flex justify-end p-2 border-b border-gray-100 dark:border-zinc-800"><button type="button" onClick={() => setShowMobileTransaction(false)} className="px-3 py-1 text-xs font-bold text-gray-600 dark:text-gray-300 rounded-lg hover:bg-gray-100 dark:hover:bg-zinc-800">Close</button></div><div className="p-3"><SourceNowTransactionBox role="customer" requestId={thread.productRequestId} /></div></div>
+                ) : (
                 <TransactionBox
                   proposal={proposal}
                   isVendor={false}
@@ -746,6 +754,7 @@ const CustomerVendorChat = () => {
                   onCloseMobile={() => setShowMobileTransaction(false)}
                   className="h-full rounded-none border-0"
                 />
+                )}
               </motion.div>
             </div>
           )}

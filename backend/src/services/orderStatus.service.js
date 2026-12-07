@@ -5,6 +5,7 @@ import { createNotification } from './notification.service.js';
 import { getIO } from '../config/socket.js';
 import { ORDER_STATUS_CONFIG, ORDER_STATUSES } from '../constants/orderStatus.constants.js';
 import { recordDeliveredEarnings, handleOrderCancellation } from './vendorWallet.service.js';
+import { ensureOrderCommissions } from './commission.service.js';
 
 import mongoose from 'mongoose';
 
@@ -201,6 +202,9 @@ export const handleOrderStatusTransition = async (order, nextStatus, options = {
     // If transitioning to DELIVERED, record seller earnings (starts clearance on-hold period)
     if (normalizedNextStatus === ORDER_STATUSES.DELIVERED) {
         try {
+            // Orders paid by bank transfer (RFQ) may reach delivery without a commission record yet.
+            // Outside any session: recordDeliveredEarnings reads Commission without one, so it must see this.
+            await ensureOrderCommissions(order);
             await recordDeliveredEarnings(order, { session });
         } catch (walletErr) {
             console.error(`[OrderStatus] Failed to record delivered earnings for order ${orderId}:`, walletErr.message);

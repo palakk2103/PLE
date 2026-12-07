@@ -46,6 +46,8 @@ const resolveSeller = async (group, session) => {
  */
 export const ensurePurchaseOrdersForOrder = async (order, { session = null } = {}) => {
     if (!order?.vendorItems?.length) return;
+    // A SourceNow purchase already has its PO, issued at mutual confirmation: never issue a second one.
+    if (order.requestProductId && await PurchaseOrder.exists({ productRequestId: order.requestProductId, sourceType: 'SourceNow' }).session(session)) return;
 
     let companyId = order.companyId;
     if (!companyId && order.userId) {

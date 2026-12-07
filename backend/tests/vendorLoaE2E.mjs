@@ -186,6 +186,7 @@ let loaId;
 
 // 5. Data integrity: the unique index backs the one-LOA rule even under a race
 {
+    await M.VendorDocument.init(); // wait for the automatic index build started at app load
     await M.VendorDocument.syncIndexes();
     const base = { vendorId: V2, name: 'dup', category: 'LOA', fileUrl: 'https://x/y', filePublicId: 'p', fileName: 'a.pdf', fileType: 'application/pdf', fileSize: 1 };
     let dupErr = null;

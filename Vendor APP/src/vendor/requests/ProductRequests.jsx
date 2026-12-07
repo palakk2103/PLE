@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Linking, Pressable, RefreshControl, ScrollView, View } from 'react-native';
-import { Search, Inbox, Check, X, Info, Eye, User, Mail, Phone, Calendar, Package, IndianRupee, MessageSquare, Maximize2 } from 'lucide-react-native';
+import { Search, Inbox, Check, X, Info, Eye, User, Calendar, Package, IndianRupee, MessageSquare, Maximize2 } from 'lucide-react-native';
 import toast from 'react-hot-toast';
 import { useNavigate } from '../../router';
 import { Text } from '../../kit/Text';
@@ -11,6 +11,10 @@ import { BottomSheet } from '../../kit/BottomSheet';
 import { VendorShell } from '../layout/VendorShell';
 import { Chips, Empty, fmtDate } from '../components/ui';
 import api from '../../shared/utils/api';
+import TransactionBox from '../../shared/components/sourceNow/TransactionBox';
+
+// SourceNow states in which the transaction is confirmed and binding (mirrors the backend).
+const BINDING_STATES = ['TRANSACTION_CONFIRMED', 'PO_GENERATED', 'PAYMENT_PENDING', 'PAYMENT_COMPLETED', 'FULFILMENT_IN_PROGRESS', 'COMPLETED'];
 import { useVendorAuthStore } from '../../modules/Vendor/store/vendorAuthStore';
 import { submitUnflagAppeal } from '../../modules/Vendor/services/vendorService';
 
@@ -88,6 +92,7 @@ export function VendorProductRequests() {
   const [respond, setRespond] = useState(null); // { req, type: 'supply' | 'need_info' }
   const [respondData, setRespondData] = useState({ price: '', days: '', comment: '' });
   const [quoteFor, setQuoteFor] = useState(null);
+  const [txFor, setTxFor] = useState(null);
   const [quote, setQuote] = useState(EMPTY_QUOTE);
   const [busy, setBusy] = useState(false);
   const [releaseFor, setReleaseFor] = useState(null);
@@ -350,7 +355,7 @@ export function VendorProductRequests() {
             {windowOpen ? (
               <View className="p-3 rounded-xl bg-emerald-50 border border-emerald-200 gap-1">
                 <View className="flex-row justify-between"><Text className="text-xs font-bold text-emerald-800">🏪 Vendor Window Open</Text><Text className="text-[11px] text-emerald-700">{countdown(r.windowExpiresAt)}</Text></View>
-                <Text className="text-[11px] text-emerald-700">Be the first to accept and lock this request for 7 days!</Text>
+                <Text className="text-[11px] text-emerald-700">{r.requestType === 'SHOP_SPECIFIC' ? 'PLE Admin allocated this request, made specifically for your store, to you.' : 'PLE Admin allocated this request to you.'} Accept it to lock it for 7 days.</Text>
               </View>
             ) : null}
             {r.windowStatus === 'VENDOR_LOCKED' && !mine ? <Text className="text-xs text-gray-500 p-2.5 rounded-lg bg-gray-100 dark:bg-white/10">🔒 This request is currently assigned to another vendor</Text> : null}
@@ -364,8 +369,6 @@ export function VendorProductRequests() {
                 {r.userId ? (
                   <View className="flex-row items-center gap-2 flex-wrap">
                     <Text className="text-[11px] font-semibold text-gray-700">Buyer: {r.userId.name || 'Customer'}</Text>
-                    {r.userId.phone ? <Pressable onPress={() => Linking.openURL(`tel:${r.userId.phone}`)} className="flex-row items-center gap-1 px-2 py-1 rounded bg-white border border-blue-200"><Phone size={11} color="#2563EB" /><Text className="text-[11px] text-blue-700">{r.userId.phone}</Text></Pressable> : null}
-                    {r.userId.email ? <Pressable onPress={() => Linking.openURL(`mailto:${r.userId.email}?subject=${encodeURIComponent(`Regarding Product Request: ${r.productName || ''}`)}`)} className="flex-row items-center gap-1 px-2 py-1 rounded bg-white border border-blue-200"><Mail size={11} color="#2563EB" /><Text className="text-[11px] text-blue-700">Email</Text></Pressable> : null}
                   </View>
                 ) : null}
               </View>
@@ -378,11 +381,11 @@ export function VendorProductRequests() {
               </Pressable>
             ) : lockedMine ? (
               <View className="gap-2">
-                <Pressable onPress={() => { setQuoteFor(r); setQuote(EMPTY_QUOTE); }} className="h-11 rounded-xl bg-blue-600 items-center justify-center"><Text className="font-bold text-white text-sm">{change ? '📋 Submit Revised Quotation' : '📋 Submit Quotation'}</Text></Pressable>
+                <Pressable testID="open-transaction-box" onPress={() => setTxFor(r)} className="h-11 rounded-xl bg-blue-600 items-center justify-center"><Text className="font-bold text-white text-sm">{BINDING_STATES.includes(r.procurementState) ? '📦 Open Transaction Box (confirmed)' : r.procurementState === 'AWAITING_VENDOR_CONFIRMATION' ? '✅ Customer confirmed: review & confirm' : change ? '📋 Revise Proposal (Transaction Box)' : '📋 Transaction Box: Send Quotation'}</Text></Pressable>
                 <View className="flex-row gap-2">
                   <Pressable onPress={() => chat(r)} className="flex-1 h-10 rounded-xl border border-blue-300 flex-row items-center justify-center gap-1.5"><MessageSquare size={13} color="#2563EB" /><Text className="text-xs font-semibold text-blue-700">Chat</Text></Pressable>
                   {canExtend(r) ? <Pressable onPress={() => { setExtendFor(r); setExtendDays(''); setExtendReason(''); }} className="flex-1 h-10 rounded-xl border border-amber-300 flex-row items-center justify-center gap-1.5"><Calendar size={13} color="#D97706" /><Text className="text-xs font-semibold text-amber-700">+Days</Text></Pressable> : null}
-                  <Pressable onPress={() => setReleaseFor(r)} className="flex-1 h-10 rounded-xl border border-red-300 items-center justify-center"><Text className="text-xs font-semibold text-red-600">Release</Text></Pressable>
+                  {!BINDING_STATES.includes(r.procurementState) && r.procurementState !== 'DISPUTED' ? <Pressable onPress={() => setReleaseFor(r)} className="flex-1 h-10 rounded-xl border border-red-300 items-center justify-center"><Text className="text-xs font-semibold text-red-600">Release</Text></Pressable> : null}
                 </View>
               </View>
             ) : myResponse ? (
@@ -454,7 +457,7 @@ export function VendorProductRequests() {
               {change ? <ChangePanel change={change} /> : null}
               {mine ? (
                 <View className="gap-2">
-                  <Pressable onPress={() => { const r = details; setDetails(null); setQuoteFor(r); setQuote(EMPTY_QUOTE); }} className="h-11 rounded-xl bg-blue-600 items-center justify-center"><Text className="font-bold text-white">📋 Submit Quotation</Text></Pressable>
+                  <Pressable onPress={() => { const r = details; setDetails(null); setTxFor(r); }} className="h-11 rounded-xl bg-blue-600 items-center justify-center"><Text className="font-bold text-white">📋 Transaction Box</Text></Pressable>
                   {canExtend(details) ? <Pressable onPress={() => { const r = details; setDetails(null); setExtendFor(r); setExtendDays(''); setExtendReason(''); }} className="h-11 rounded-xl border border-amber-300 items-center justify-center"><Text className="font-semibold text-amber-700">Request More Days</Text></Pressable> : null}
                   <Pressable onPress={() => { const r = details; setDetails(null); chat(r); }} className="h-11 rounded-xl border border-blue-300 items-center justify-center"><Text className="font-semibold text-blue-700">Chat with Customer</Text></Pressable>
                 </View>
@@ -530,6 +533,11 @@ export function VendorProductRequests() {
             <Text className="text-[11px] text-amber-800 bg-amber-50 p-2.5 rounded-lg"><Text className="font-bold">Note:</Text> The customer must approve this extension request before the new deadline takes effect. You will be notified of their decision.</Text>
           </View>
         ) : null}
+      </BottomSheet>
+
+      {/* SourceNow Transaction Box */}
+      <BottomSheet open={!!txFor} onClose={() => { setTxFor(null); load(); }} title="Transaction Box" subtitle={txFor ? `${txFor.productName} · Qty ${txFor.quantity}` : ''}>
+        {txFor ? <TransactionBox role="vendor" requestId={txFor.requestId || txFor.id} onChanged={load} /> : null}
       </BottomSheet>
 
       {/* Release */}

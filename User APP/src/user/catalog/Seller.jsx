@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Image, Pressable, View } from 'react-native';
 import LinearGradient from 'react-native-linear-gradient';
-import { ArrowLeft, Filter, CheckCircle, Star, Clock, MapPin, MessageSquare, ShoppingBag } from 'lucide-react-native';
+import { ArrowLeft, Filter, CheckCircle, Star, Clock, MapPin, MessageSquare, ShoppingBag, Search } from 'lucide-react-native';
 import toast from 'react-hot-toast';
 import { useNavigate, useParams } from '../../router';
 import { useSafeBack } from '../../shared/hooks/useSafeBack';
@@ -147,6 +147,20 @@ export function Seller() {
             <MessageSquare size={14} color="#FFFFFF" /><Text className="text-white font-bold text-sm">{chatting ? 'Connecting...' : 'Chat with Store'}</Text>
           </Pressable>
         ) : null}
+        {/* Vendor-specific SourceNow (same as web Seller.jsx): the request goes to PLE Admin first,
+            keeps this vendor's id, and Admin can only allocate it to this vendor. */}
+        <View className="mt-3 rounded-xl border border-gray-200 bg-white p-3">
+          <Text className="text-sm font-bold text-gray-800">Can't find the product you're looking for?</Text>
+          <Text className="text-xs text-gray-500 mt-0.5">Request it from this store. PLE reviews your request and passes it to this vendor.</Text>
+          <Pressable
+            onPress={() => navigate(`/product-request/new?targetType=Vendor&targetId=${vendorId}&targetName=${encodeURIComponent(vendor.storeName || vendor.name || '')}`)}
+            className="mt-2 flex-row items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-[#7B0A0A]"
+            accessibilityLabel="Source Now from this vendor"
+            testID="seller-source-now"
+          >
+            <Search size={14} color="#FFFFFF" /><Text className="text-white font-bold text-sm">Source Now</Text>
+          </Pressable>
+        </View>
       </StorefrontPreview>
     </View>
   );

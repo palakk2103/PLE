@@ -205,6 +205,8 @@ export function VendorConsumerRFQDetail() {
   };
   const summary = [
     ['Requested qty', rfq.quantity],
+    ...(rfq.configuration ? [['Configuration', rfq.configuration]] : []),
+    ...(rfq.specifications ? [['Specifications', rfq.specifications]] : []),
     ['Customer expected price', rfq.expectedPrice ? formatPrice(rfq.expectedPrice) : '-'],
     ['Latest quotation', rfq.quotedPrice ? formatPrice(rfq.quotedPrice) : '-'],
     [`Current offer (${offer.by === 'customer' ? 'customer' : 'seller'})`, offer.price ? `${formatPrice(offer.price)} x ${offer.quantity}` : '-'],
@@ -245,7 +247,7 @@ export function VendorConsumerRFQDetail() {
       <View className={`${box} gap-2`}>
         <Text className="text-sm font-bold text-gray-900 dark:text-white">Deal summary</Text>
         {summary.map(([k, v]) => (
-          <View key={k} className="flex-row justify-between gap-3"><Text className="text-xs text-gray-500 flex-1">{k}</Text><Text className="text-xs font-semibold text-gray-900 dark:text-white">{v}</Text></View>
+          <View key={k} className="flex-row justify-between gap-3"><Text className="text-xs text-gray-500 flex-1">{k}</Text><Text className="text-xs font-semibold text-gray-900 dark:text-white text-right flex-1">{v}</Text></View>
         ))}
         {rfq.convertedOrderId ? (
           <Pressable onPress={() => navigate('/vendor/orders')} className="flex-row items-center gap-1.5 pt-1">

@@ -28,6 +28,7 @@ import * as employeeActivity from '../controllers/employeeActivity.controller.js
 import { requireEmployeePermission } from '../../../services/b2bPermissions.service.js';
 import { authLimiter, otpLimiter } from '../../../middlewares/rateLimiter.js';
 import * as rfqController from '../controllers/rfq.controller.js';
+import * as multiRfq from '../../../controllers/multiRfq.controller.js';
 import * as employeePurchase from '../controllers/employeePurchase.controller.js';
 import * as companyPO from '../controllers/companyPO.controller.js';
 import * as poSignatory from '../controllers/poSignatory.controller.js';
@@ -108,6 +109,20 @@ router.post('/rfq/:id/confirm-quote', requireAdmin, rfqController.confirmQuote);
 router.post('/rfq/:id/approve', requireAdmin, rfqController.confirmQuote);
 router.post('/rfq/:id/reject', requireAdmin, rfqController.rejectRFQRecommendation);
 router.post('/rfq/:id/request-renegotiation', requireAdmin, rfqController.requestRenegotiation);
+
+// Multi-item RFQ (Procurement Requirements §3): RFQ cart → one master RFQ, per-line routing, per-line awards.
+router.use('/rfq-cart', requireEmployeePermission('rfq'));
+router.get('/rfq-cart', multiRfq.getCart);
+router.post('/rfq-cart/items', multiRfq.addToCart);
+router.put('/rfq-cart/items/:productId', multiRfq.updateCartItem);
+router.delete('/rfq-cart/items/:productId', multiRfq.removeCartItem);
+router.delete('/rfq-cart', multiRfq.clearCart);
+router.use('/multi-rfq', requireEmployeePermission('rfq'));
+router.get('/multi-rfq', multiRfq.companyList);
+router.post('/multi-rfq', multiRfq.submit);
+router.get('/multi-rfq/:id', multiRfq.companyDetail);
+router.post('/multi-rfq/:id/award', requireAdmin, multiRfq.award);
+router.post('/multi-rfq/:id/close', requireAdmin, multiRfq.close);
 
 // Company PO registry (Admin only). Not the vendor-facing /purchase-orders below.
 router.get('/po-signatories', requireAdmin, poSignatory.listSignatories);

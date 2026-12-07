@@ -204,7 +204,19 @@ const orderSchema = new mongoose.Schema(
             enum: ['b2c', 'b2b', 'product_request', 'rfq'],
             default: 'b2c',
             index: true
-        }
+        },
+        // SourceNow Transaction Box purchase: paid from the Transaction Box per the locked payment terms
+        // (one or two instalments), never through the generic checkout verify/retry endpoints.
+        // Fulfilment order of one vendor award on a Multi-item RFQ.
+        multiRfqId: { type: mongoose.Schema.Types.ObjectId, ref: 'MultiItemRFQ', index: true },
+        paymentPlan: { type: String, enum: ['FULL_ADVANCE', 'PARTIAL_ADVANCE'] },
+        amountPaid: { type: Number, default: 0 },
+        // Payment gateway charges as reported by Razorpay (fee incl. its GST, and that GST), in rupees,
+        // added once per captured payment. Kept apart from platform commission for seller reporting (§14.4).
+        gatewayCharges: {
+            fee: { type: Number, default: 0 },
+            tax: { type: Number, default: 0 },
+        },
     },
     { timestamps: true }
 );
@@ -216,8 +228,8 @@ orderSchema.index({ companyId: 1, userId: 1, createdAt: -1 });
 orderSchema.index(
     { idempotencyScope: 1, idempotencyKey: 1 },
     {
+        // No `sparse` here: MongoDB refuses sparse + partialFilterExpression, so the index was never built.
         unique: true,
-        sparse: true,
         partialFilterExpression: {
             idempotencyScope: { $exists: true, $type: 'string' },
             idempotencyKey: { $exists: true, $type: 'string' },
@@ -225,6 +237,8 @@ orderSchema.index(
     }
 );
 
+// One Transaction Box order per SourceNow ticket, even under concurrent "pay" clicks.
+orderSchema.index({ requestProductId: 1 }, { unique: true, partialFilterExpression: { paymentPlan: { $exists: true } }, name: 'uniq_sourcenow_order_per_ticket' });
 orderSchema.index({ 'companyPo.reviewStatus': 1, createdAt: -1 }, { partialFilterExpression: { 'companyPo.poId': { $exists: true } } });
 
 // The PO authorized one exact amount. It is never silently increased or reduced.

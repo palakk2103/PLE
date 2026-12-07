@@ -499,8 +499,10 @@ export const initiateProductRequestChat = asyncHandler(async (req, res) => {
     }
 
     const thread = await ensureProductRequestThread(request, vendorId);
+    // SourceNow keeps all contact on PLE (§10): the vendor never receives the buyer's email or phone.
+    const { customerEmail, customerPhone, ...vendorView } = typeof thread?.toObject === 'function' ? thread.toObject() : thread;
 
-    res.status(200).json(new ApiResponse(200, thread, 'Product request chat thread ready.'));
+    res.status(200).json(new ApiResponse(200, vendorView, 'Product request chat thread ready.'));
 });
 
 // @desc    Vendor creates or updates an official transaction proposal
@@ -521,6 +523,10 @@ export const createVendorProposal = asyncHandler(async (req, res) => {
     }
     if (!thread.customerUserId) {
         throw new ApiError(400, 'This customer has no account, so an offer cannot be sent.');
+    }
+    // SourceNow chats use the SourceNow Transaction Box (versioned proposals + mutual confirmation, §8/§11).
+    if (thread.productRequestRef) {
+        throw new ApiError(400, 'This is a SourceNow chat. Send your quotation or final proposal from the SourceNow Transaction Box.');
     }
 
     const {

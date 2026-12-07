@@ -10,6 +10,8 @@ export const createConsumerRfqSchema = Joi.object({
     quantity: qty.required(),
     expectedPrice: price.allow(null, ''),
     message: text,
+    configuration: Joi.string().trim().max(1000).allow('', null),
+    specifications: Joi.string().trim().max(2000).allow('', null),
 });
 
 export const quoteSchema = Joi.object({ price: price.required(), quantity: qty, message: text });

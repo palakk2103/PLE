@@ -48,6 +48,7 @@ export const SCREENS = {
   VendorWalletHistory: () => require('../vendor/earnings/WalletHistory').VendorWalletHistory,
   VendorNotifications: () => require('../vendor/account/Notifications').VendorNotifications,
   VendorAnalytics: () => require('../vendor/reports/Analytics').VendorAnalytics,
+  VendorSalesReport: () => require('../vendor/reports/SalesReport').VendorSalesReport,
   VendorReports: () => require('../vendor/reports/Reports').VendorReports,
   VendorPerformanceMetrics: () => require('../vendor/reports/PerformanceMetrics').VendorPerformanceMetrics,
   VendorFestivalCampaigns: () => require('../vendor/reports/FestivalCampaigns').VendorFestivalCampaigns,
@@ -66,6 +67,8 @@ export const SCREENS = {
   /* RFQs */
   VendorConsumerRFQs: () => require('../vendor/rfq/ConsumerRFQs').VendorConsumerRFQs,
   VendorConsumerRFQDetail: () => require('../vendor/rfq/ConsumerRFQs').VendorConsumerRFQDetail,
+  VendorMultiRFQs: () => require('../vendor/rfq/MultiRFQs').VendorMultiRFQs,
+  VendorMultiRFQDetail: () => require('../vendor/rfq/MultiRFQs').VendorMultiRFQDetail,
   VendorDirectRFQs: () => require('../vendor/rfq/DirectRFQs').VendorDirectRFQs,
   VendorDirectRFQDetail: () => require('../vendor/rfq/DirectRFQs').VendorDirectRFQDetail,
 

@@ -81,6 +81,15 @@ router.post('/auth/profile/verify-otp', ...vendorAuth, authController.verifyProf
 router.post('/auth/profile/resend-otp', ...vendorAuth, authController.resendProfileOTP);
 router.post('/auth/change-password/request-otp', ...vendorAuth, authController.requestChangePasswordOTP);
 router.post('/auth/change-password/verify-otp', ...vendorAuth, authController.verifyChangePasswordOTP);
+// Multi-item RFQs: only the lines routed to this vendor (all lines when authorised for the package).
+// Seller sales report (§14): category-wise and consolidated, own sales only.
+router.get('/sales-report', ...vendorAuth, sellerSales.vendorReport);
+router.get('/sales-report/transactions', ...vendorAuth, sellerSales.vendorTransactions);
+router.get('/multi-rfq', ...strictVendorAuth, multiRfqController.vendorList);
+router.get('/multi-rfq/:id', ...strictVendorAuth, multiRfqController.vendorDetail);
+router.post('/multi-rfq/:id/quotations', ...strictVendorAuth, multiRfqController.vendorQuote);
+router.post('/multi-rfq/:id/quotations/:quotationId/withdraw', ...strictVendorAuth, multiRfqController.vendorWithdraw);
+
 router.put('/auth/bank-details', ...strictVendorAuth, authController.updateBankDetails);
 
 // Account Deletion Request Routes
@@ -267,6 +276,14 @@ router.post('/product-requests/:id/submit-quotation', ...strictVendorAuth, vendo
 router.post('/product-requests/:id/fulfill', ...strictVendorAuth, vendorProductRequestController.markFulfilled);
 router.post('/product-requests/:id/request-extension', ...strictVendorAuth, vendorProductRequestController.requestExtension);
 router.post('/product-requests/:id/chat/initiate', ...strictVendorAuth, chatController.initiateProductRequestChat);
+// --- SourceNow Transaction Box ---
+import * as sourceNowTx from '../../../controllers/sourceNowTransaction.controller.js';
+router.post('/product-requests/:id/proposals', ...strictVendorAuth, vendorProductRequestController.submitQuotation);
+router.get('/product-requests/:id/transaction', ...strictVendorAuth, sourceNowTx.vendorGetTransaction);
+router.post('/product-requests/:id/transaction/confirm', ...strictVendorAuth, sourceNowTx.vendorConfirmTransaction);
+router.post('/product-requests/:id/transaction/cancel', ...strictVendorAuth, sourceNowTx.vendorCancel);
+router.post('/product-requests/:id/transaction/cancellation-response', ...strictVendorAuth, sourceNowTx.vendorCancellationResponse);
+router.post('/product-requests/:id/transaction/dispute', ...strictVendorAuth, sourceNowTx.vendorDispute);
 
 // Managed Vendor Chat with Admin
 import * as managedVendorChatController from '../controllers/managedVendorChat.controller.js';
@@ -286,6 +303,8 @@ router.patch('/admin-chat/read', ...strictVendorAuth, managedVendorChatControlle
 
 // GST Settings routes
 import gstSettingsRoutes from './gstSettings.routes.js';
+import * as multiRfqController from '../../../controllers/multiRfq.controller.js';
+import * as sellerSales from '../../../controllers/sellerSales.controller.js';
 router.use('/gst-settings', gstSettingsRoutes);
 
 export default router;

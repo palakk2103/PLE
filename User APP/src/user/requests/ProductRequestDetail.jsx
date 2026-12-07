@@ -11,6 +11,8 @@ import { BottomSheet } from '../../kit/BottomSheet';
 import api from '../../shared/utils/api';
 import socketService from '../../shared/utils/socket';
 import SourceNowPayment from './SourceNowPayment';
+import TransactionBox from '../../shared/components/sourceNow/TransactionBox';
+import { CompanyPoSelector } from '../shop/CheckoutParts';
 
 const STATUS_STYLE = {
   Submitted: ['bg-blue-50 border-blue-200', 'text-blue-700'],
@@ -144,8 +146,8 @@ export function ProductRequestDetail() {
 
   const isVendorWindowFlow = ['Vendor Window Open', 'Vendor Accepted', 'Quotation Submitted', 'Negotiation', 'Customer Approved'].includes(request.status) || Boolean(request.windowStatus && request.windowStatus !== 'NONE');
   const timelineSteps = isVendorWindowFlow
-    ? [['Submitted', 'Request Submitted'], ['Vendor Window Open', 'Vendor Discovery Window'], ['Vendor Accepted', 'Vendor Assigned'], ['Quotation Submitted', 'Quotation Received'], ['Quotation Approved', 'Quotation Approved'], ['Completed', 'Order Fulfilled']]
-    : [['Submitted', 'Request Submitted'], ['Under Review', 'Under Review'], ['Vendor Sourcing', 'Vendor Sourcing'], ['Final Proposal', 'Proposal Received'], ['Confirmed', 'Confirmed']];
+    ? [['Submitted', 'Awaiting PLE Admin Review'], ['Vendor Window Open', 'Vendor Discovery Window'], ['Vendor Accepted', 'Vendor Assigned'], ['Quotation Submitted', 'Quotation Received'], ['Quotation Approved', 'Quotation Approved'], ['Completed', 'Order Fulfilled']]
+    : [['Submitted', 'Awaiting PLE Admin Review'], ['Under Review', 'Under Review'], ['Vendor Sourcing', 'Vendor Sourcing'], ['Final Proposal', 'Proposal Received'], ['Confirmed', 'Confirmed']];
   const statusToStep = isVendorWindowFlow
     ? { Submitted: 'Submitted', 'Under Review': 'Submitted', 'Vendor Window Open': 'Vendor Window Open', 'Vendor Released': 'Vendor Window Open', 'Vendor Accepted': 'Vendor Accepted', 'Vendor Fulfillment': 'Vendor Accepted', 'Quotation Submitted': 'Quotation Submitted', Negotiation: 'Quotation Submitted', 'Customer Approved': 'Quotation Approved', Confirmed: 'Quotation Approved', Completed: 'Completed' }
     : { Submitted: 'Submitted', 'Under Review': 'Under Review', 'PLE Sourcing': 'Vendor Sourcing', 'Vendor Sourcing': 'Vendor Sourcing', 'Seller Responded': 'Vendor Sourcing', 'Admin Review': 'Vendor Sourcing', 'Final Proposal': 'Final Proposal', Accepted: 'Confirmed', Confirmed: 'Confirmed', 'Product Added': 'Confirmed', Completed: 'Confirmed' };
@@ -201,7 +203,7 @@ export function ProductRequestDetail() {
                   <Text className="font-extrabold text-orange-800 text-sm">Vendor Discovery Window Open</Text>
                   {request.windowExpiresAt ? <View className="flex-row items-center gap-1 bg-orange-100 px-2.5 py-1 rounded-full"><Clock size={11} color="#C2410C" /><Text className="text-xs font-bold text-orange-700">{formatCountdown(request.windowExpiresAt)}</Text></View> : null}
                 </View>
-                <Text className="text-xs text-orange-700 mt-1">Your request is actively broadcast to qualified marketplace vendors. Once a vendor accepts, they will have 7 days to provide a detailed pricing quotation.</Text>
+                <Text className="text-xs text-orange-700 mt-1">{request.requestType === 'SHOP_SPECIFIC' ? 'PLE Admin has reviewed your request and shared it with the vendor you selected.' : 'PLE Admin has reviewed your request and shared it with selected vendors.'} Once a vendor accepts, they will have 7 days to provide a detailed pricing quotation.</Text>
               </View>
             </View>
           </LinearGradient>
@@ -283,7 +285,26 @@ export function ProductRequestDetail() {
           </LinearGradient>
         ) : null}
 
-        {q?.unitPrice ? (
+        {/* SourceNow Transaction Box: versioned proposals, mutual confirmation, PO (Procurement Requirements §8, §11) */}
+        {request.transactionProposals?.length > 0 || (request.acceptedVendorId && !['Cancelled', 'Rejected', 'Expired'].includes(request.status)) ? (
+          <TransactionBox role="customer" requestId={request.requestId} onChanged={fetchDetail} renderCompanyPo={(props) => <CompanyPoSelector productIds={[]} {...props} />} />
+        ) : null}
+
+        {/* §9.3 allocation history: who PLE allocated the request to, and when (no internal notes) */}
+        {request.allocationHistory?.length ? (
+          <View testID="allocation-history" className="bg-white dark:bg-zinc-900 rounded-3xl p-5 border border-gray-100 dark:border-zinc-800 gap-2">
+            <Text className="text-xs font-black text-gray-800 dark:text-gray-100 uppercase">Allocation history</Text>
+            {request.allocationHistory.map((h, i) => (
+              <View key={i} className="border-l-2 border-indigo-200 pl-3">
+                <Text className="text-sm text-gray-700 dark:text-gray-200"><Text className="text-sm font-bold">{h.label}</Text>{h.vendorNames?.length ? ` · ${h.vendorNames.join(', ')}` : ''}</Text>
+                <Text className="text-xs text-gray-500">{new Date(h.at).toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' })}</Text>
+              </View>
+            ))}
+          </View>
+        ) : null}
+
+        {/* Vendor quotation card for requests handled before the Transaction Box */}
+        {!(request.transactionProposals?.length > 0) && q?.unitPrice ? (
           <View className="bg-white dark:bg-zinc-900 rounded-3xl p-5 border-2 border-indigo-200 gap-4">
             <View className="flex-row items-center justify-between border-b border-gray-100 pb-3 gap-2">
               <View className="flex-1">

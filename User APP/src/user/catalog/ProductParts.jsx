@@ -514,6 +514,8 @@ export function ConsumerRFQModal({ isOpen, onClose, product }) {
   const [quantity, setQuantity] = useState('1');
   const [expectedPrice, setExpectedPrice] = useState('');
   const [message, setMessage] = useState('');
+  const [configuration, setConfiguration] = useState('');
+  const [specifications, setSpecifications] = useState('');
   const [submitting, setSubmitting] = useState(false);
   if (!isOpen || !product) return null;
   const submit = async () => {
@@ -525,6 +527,8 @@ export function ConsumerRFQModal({ isOpen, onClose, product }) {
         quantity: Number(quantity),
         ...(expectedPrice ? { expectedPrice: Number(expectedPrice) } : {}),
         ...(message.trim() ? { message: message.trim() } : {}),
+        ...(configuration.trim() ? { configuration: configuration.trim() } : {}),
+        ...(specifications.trim() ? { specifications: specifications.trim() } : {}),
       });
       toast.success('Quotation request sent! You will be notified when you get a reply.');
       onClose();
@@ -544,6 +548,14 @@ export function ConsumerRFQModal({ isOpen, onClose, product }) {
       <View className="flex-row gap-3">
         <View className="flex-1"><Text className="text-xs font-bold text-gray-700 mb-1.5">Quantity</Text><TextField value={quantity} onChangeText={setQuantity} keyboardType="number-pad" /></View>
         <View className="flex-1"><Text className="text-xs font-bold text-gray-700 mb-1.5">Expected price / unit (₹)</Text><TextField value={expectedPrice} onChangeText={setExpectedPrice} keyboardType="decimal-pad" placeholder="Optional" /></View>
+      </View>
+      <View>
+        <Text className="text-xs font-bold text-gray-700 mb-1.5">Configuration</Text>
+        <TextField value={configuration} onChangeText={setConfiguration} maxLength={1000} placeholder="Optional: model, size, variant, colour…" />
+      </View>
+      <View>
+        <Text className="text-xs font-bold text-gray-700 mb-1.5">Specifications</Text>
+        <TextField multiline value={specifications} onChangeText={setSpecifications} maxLength={2000} placeholder="Optional: technical specifications, standards…" />
       </View>
       <View>
         <Text className="text-xs font-bold text-gray-700 mb-1.5">Additional requirements</Text>

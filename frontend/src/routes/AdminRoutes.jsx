@@ -75,6 +75,12 @@ const CompanyPoReviews = lazy(() => import("../modules/Admin/pages/orders/Compan
 const AdminRFQDisputes = lazy(() => import("../modules/Admin/pages/b2b-enquiries/AdminRFQDisputes"));
 const AdminRFQSpamMonitor = lazy(() => import("../modules/Admin/pages/b2b-enquiries/AdminRFQSpamMonitor"));
 const AdminConsumerRFQs = lazy(() => import("../modules/Admin/pages/consumerRfq/AdminConsumerRFQs").then((m) => ({ default: m.AdminConsumerRFQs })));
+const AdminMultiRFQs = lazy(() => import("../modules/Admin/pages/multiRfq/AdminMultiRFQs").then((m) => ({ default: m.AdminMultiRFQs })));
+const AdminMultiRFQDetail = lazy(() => import("../modules/Admin/pages/multiRfq/AdminMultiRFQs").then((m) => ({ default: m.AdminMultiRFQDetail })));
+const AdminSalesReport = lazy(() => import("../modules/Admin/pages/salesReport/AdminSalesReport"));
+const InternalPurchases = lazy(() => import("../modules/Admin/pages/internalPurchase/InternalPurchases").then((m) => ({ default: m.InternalPurchases })));
+const InternalPurchaseNew = lazy(() => import("../modules/Admin/pages/internalPurchase/InternalPurchases").then((m) => ({ default: m.InternalPurchaseNew })));
+const InternalPurchaseDetail = lazy(() => import("../modules/Admin/pages/internalPurchase/InternalPurchases").then((m) => ({ default: m.InternalPurchaseDetail })));
 const AdminConsumerRFQDetail = lazy(() => import("../modules/Admin/pages/consumerRfq/AdminConsumerRFQs").then((m) => ({ default: m.AdminConsumerRFQDetail })));
 const RefurbishedMarketplace = lazy(() => import("../modules/Admin/pages/refurbished/RefurbishedMarketplace"));
 const RefurbishedDashboard = lazy(() => import("../modules/Admin/pages/refurbished/RefurbishedDashboard"));
@@ -250,6 +256,12 @@ export default function AdminRoutes() {
 
         <Route path="consumer-rfqs" element={<AdminConsumerRFQs />} />
         <Route path="consumer-rfqs/:id" element={<AdminConsumerRFQDetail />} />
+        <Route path="multi-rfqs" element={<AdminMultiRFQs />} />
+        <Route path="multi-rfqs/:id" element={<AdminMultiRFQDetail />} />
+        <Route path="sales-report" element={<AdminSalesReport />} />
+        <Route path="internal-purchases" element={<InternalPurchases />} />
+        <Route path="internal-purchases/new" element={<InternalPurchaseNew />} />
+        <Route path="internal-purchases/:id" element={<InternalPurchaseDetail />} />
 
         <Route path="b2b-enquiries" element={<AdminB2BEnquiries />} />
         <Route path="b2b-enquiries/all" element={<AdminB2BEnquiries />} />

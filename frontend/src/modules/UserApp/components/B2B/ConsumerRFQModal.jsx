@@ -15,6 +15,8 @@ export const ConsumerRFQModal = ({ isOpen, onClose, product }) => {
   const [quantity, setQuantity] = useState(1);
   const [expectedPrice, setExpectedPrice] = useState('');
   const [message, setMessage] = useState('');
+  const [configuration, setConfiguration] = useState('');
+  const [specifications, setSpecifications] = useState('');
   const [submitting, setSubmitting] = useState(false);
 
   if (!isOpen || !product) return null;
@@ -29,6 +31,8 @@ export const ConsumerRFQModal = ({ isOpen, onClose, product }) => {
         quantity: Number(quantity),
         ...(expectedPrice ? { expectedPrice: Number(expectedPrice) } : {}),
         ...(message.trim() ? { message: message.trim() } : {}),
+        ...(configuration.trim() ? { configuration: configuration.trim() } : {}),
+        ...(specifications.trim() ? { specifications: specifications.trim() } : {}),
       });
       toast.success('Quotation request sent! You will be notified when you get a reply.');
       onClose();
@@ -64,6 +68,14 @@ export const ConsumerRFQModal = ({ isOpen, onClose, product }) => {
               <label className="block text-xs font-bold text-gray-700 mb-1.5 uppercase tracking-wider">Expected price / unit (₹)</label>
               <input type="number" min="0.01" step="0.01" placeholder="Optional" value={expectedPrice} onChange={(e) => setExpectedPrice(e.target.value)} className={inputCls} />
             </div>
+          </div>
+          <div>
+            <label className="block text-xs font-bold text-gray-700 mb-1.5 uppercase tracking-wider">Configuration</label>
+            <input maxLength={1000} value={configuration} onChange={(e) => setConfiguration(e.target.value)} placeholder="Optional: model, size, variant, colour..." className={`${inputCls} font-normal text-sm`} />
+          </div>
+          <div>
+            <label className="block text-xs font-bold text-gray-700 mb-1.5 uppercase tracking-wider">Specifications</label>
+            <textarea rows={2} maxLength={2000} value={specifications} onChange={(e) => setSpecifications(e.target.value)} placeholder="Optional: technical specifications, standards, certifications..." className={`${inputCls} font-normal text-sm`} />
           </div>
           <div>
             <label className="block text-xs font-bold text-gray-700 mb-1.5 uppercase tracking-wider">Additional requirements</label>

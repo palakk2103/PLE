@@ -11,7 +11,7 @@ import api from '../../shared/utils/api';
 const STATUS_OPTIONS = [
   ['All', 'All Statuses'], ['Submitted', 'Submitted'], ['Vendor Window Open', 'Vendor Window Open'], ['Vendor Accepted', 'Vendor Accepted'],
   ['Quotation Submitted', 'Quotation Received'], ['Quotation Approved', 'Quotation Approved'], ['Under Review', 'Under Review'],
-  ['Vendor Sourcing', 'Vendor Sourcing'], ['Final Proposal', 'Proposal Ready'], ['Confirmed', 'Confirmed'], ['Completed', 'Completed'],
+  ['Vendor Sourcing', 'Vendor Sourcing'], ['Final Proposal', 'Proposal Ready'], ['Customer Approved', 'Awaiting Seller Confirmation'], ['Transaction Confirmed', 'Deal Confirmed'], ['Disputed', 'Disputed'], ['Confirmed', 'Confirmed'], ['Completed', 'Completed'],
   ['Rejected', 'Rejected'], ['Vendor Window Expired', 'Window Expired'], ['Cancelled', 'Cancelled'],
 ].map(([value, label]) => ({ value, label }));
 const TYPE_OPTIONS = [{ value: 'All', label: 'All Types' }, { value: 'GENERAL', label: 'General Requests' }, { value: 'SHOP_SPECIFIC', label: 'Shop Requests' }];
@@ -25,6 +25,9 @@ export const REQUEST_STATUS_STYLE = {
   'Quotation Approved': ['bg-emerald-50 border-emerald-200', 'text-emerald-700'],
   'Final Proposal': ['bg-indigo-50 border-indigo-200', 'text-indigo-700'],
   Confirmed: ['bg-emerald-50 border-emerald-200', 'text-emerald-700'],
+  'Customer Approved': ['bg-amber-50 border-amber-200', 'text-amber-700'],
+  'Transaction Confirmed': ['bg-emerald-50 border-emerald-200', 'text-emerald-700'],
+  Disputed: ['bg-red-50 border-red-200', 'text-red-700'],
   Accepted: ['bg-green-50 border-green-200', 'text-green-700'],
   Completed: ['bg-emerald-50 border-emerald-200', 'text-emerald-700'],
   Rejected: ['bg-red-50 border-red-200', 'text-red-700'],

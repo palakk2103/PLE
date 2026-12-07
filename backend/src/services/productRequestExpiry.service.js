@@ -6,6 +6,9 @@ import {
     sendVendorQuoteDeadlinePassedEmail
 } from './sourcingNotification.service.js';
 
+// Confirmed (binding) or disputed SourceNow transactions are never auto-released or expired (§11.2).
+const PROTECTED_STATES = ['TRANSACTION_CONFIRMED', 'PO_GENERATED', 'PAYMENT_PENDING', 'PAYMENT_COMPLETED', 'FULFILMENT_IN_PROGRESS', 'COMPLETED', 'DISPUTED', 'CANCELLED', 'REFUNDED'];
+
 const CRON_INTERVAL_MS = 60 * 60 * 1000; // every 1 hour
 
 // Expire open vendor windows that passed their 14-day deadline with no vendor accepting.
@@ -14,7 +17,8 @@ const expireOpenWindows = async () => {
     const expiredWindows = await ProductRequest.find({
         windowStatus: { $in: ['OPEN', 'REOPENED'] },
         windowExpiresAt: { $lt: now },
-        acceptedVendorId: null
+        acceptedVendorId: null,
+        procurementState: { $nin: PROTECTED_STATES }
     }).select('_id requestId productName userId windowExpiresAt');
 
     if (expiredWindows.length === 0) return;
@@ -24,8 +28,9 @@ const expireOpenWindows = async () => {
         await ProductRequest.updateOne(
             { _id: req._id },
             {
-                $set: { windowStatus: 'EXPIRED', status: 'Expired' },
+                $set: { windowStatus: 'EXPIRED', status: 'Expired', procurementState: 'EXPIRED' },
                 $push: {
+                    stateHistory: { state: 'EXPIRED', at: now, byRole: 'system', note: 'Vendor window expired with no vendor accepting.' },
                     timeline: { status: 'Expired', date: now, comment: 'Vendor window expired after 14 days with no vendor accepting. Admin review required.' },
                     auditLog: { action: 'WINDOW_EXPIRED_AUTO', performedBy: null, performerType: 'System', timestamp: now, reason: `Automated: 14-day window expired at ${req.windowExpiresAt?.toISOString()}.` }
                 }
@@ -47,6 +52,7 @@ const expireFulfillmentWindows = async () => {
         windowStatus: 'VENDOR_LOCKED',
         vendorFulfillmentStatus: 'IN_PROGRESS',
         vendorFulfillmentExpiresAt: { $lt: now },
+        procurementState: { $nin: PROTECTED_STATES },
         // Do NOT auto-release if customer is currently reviewing a pending extension
         $or: [
             { 'extensionRequest.status': { $exists: false } },
@@ -68,13 +74,21 @@ const expireFulfillmentWindows = async () => {
         await ProductRequest.updateOne(
             { _id: req._id },
             {
-                $set: { windowStatus: newWindowStatus, status: newStatus, acceptedVendorId: null, vendorAcceptedAt: null, vendorFulfillmentExpiresAt: null, vendorFulfillmentStatus: 'RELEASED' },
+                $set: {
+                    windowStatus: newWindowStatus, status: newStatus, acceptedVendorId: null, vendorAcceptedAt: null, vendorFulfillmentExpiresAt: null, vendorFulfillmentStatus: 'RELEASED',
+                    procurementState: windowStillValid ? 'VENDOR_ASSIGNED' : 'EXPIRED',
+                    // An unconfirmed proposal from the released vendor is withdrawn, with any customer confirmation of it.
+                    'transactionProposals.$[open].status': 'withdrawn',
+                },
+                $unset: { 'transaction.customerConfirmation': '', 'transaction.proposalVersion': '' },
                 $push: {
+                    stateHistory: { state: windowStillValid ? 'VENDOR_ASSIGNED' : 'EXPIRED', at: now, byRole: 'system', note: 'Vendor did not act within the fulfillment window and was released.' },
                     releasedVendors: { vendorId: req.acceptedVendorId, releasedAt: now, reason: `Auto-released: 7-day fulfillment window expired at ${req.vendorFulfillmentExpiresAt?.toISOString()}.` },
                     timeline: { status: newStatus, date: now, comment: timelineComment },
                     auditLog: { action: 'FULFILLMENT_WINDOW_EXPIRED_AUTO', performedBy: null, performerType: 'System', timestamp: now, reason: `Automated: Vendor fulfillment expired. ${windowStillValid ? 'Window reopened.' : 'Overall window also expired.'}` }
                 }
-            }
+            },
+            { arrayFilters: [{ 'open.status': 'active' }] }
         );
         // Flag the vendor for holding and failing to fulfill the request
         if (req.acceptedVendorId) {

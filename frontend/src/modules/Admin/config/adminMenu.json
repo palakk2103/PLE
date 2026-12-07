@@ -18,6 +18,24 @@
     "children": []
   },
   {
+    "title": "Multi-item RFQs",
+    "route": "/ple-ops-desk/multi-rfqs",
+    "icon": "Multi-item RFQs",
+    "children": []
+  },
+  {
+    "title": "Internal Purchases",
+    "route": "/ple-ops-desk/internal-purchases",
+    "icon": "Internal Purchases",
+    "children": []
+  },
+  {
+    "title": "Seller Sales Report",
+    "route": "/ple-ops-desk/sales-report",
+    "icon": "Seller Sales Report",
+    "children": []
+  },
+  {
     "title": "Account Team",
     "route": "/ple-ops-desk/account-team",
     "icon": "Account Team",

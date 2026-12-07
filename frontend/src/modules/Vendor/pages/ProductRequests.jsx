@@ -1,9 +1,13 @@
 import { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
-import { FiSearch, FiInbox, FiCheck, FiX, FiInfo, FiEye, FiUser, FiMail, FiPhone, FiCalendar, FiPackage, FiDollarSign, FiTag, FiMaximize2, FiMessageSquare } from "react-icons/fi";
+import { FiSearch, FiInbox, FiCheck, FiX, FiInfo, FiEye, FiUser, FiCalendar, FiPackage, FiDollarSign, FiTag, FiMaximize2, FiMessageSquare } from "react-icons/fi";
 import { motion, AnimatePresence } from "framer-motion";
 import toast from "react-hot-toast";
 import api from "../../../shared/utils/api";
+import TransactionBox from "../../../shared/components/sourceNow/TransactionBox";
+
+// SourceNow states in which the transaction is confirmed and binding (mirrors the backend).
+const BINDING_STATES = ["TRANSACTION_CONFIRMED", "PO_GENERATED", "PAYMENT_PENDING", "PAYMENT_COMPLETED", "FULFILMENT_IN_PROGRESS", "COMPLETED"];
 import { useVendorAuthStore } from "../store/vendorAuthStore";
 import { submitUnflagAppeal } from "../services/vendorService";
 
@@ -631,7 +635,7 @@ const VendorProductRequests = () => {
                         <span className="font-extrabold text-orange-700 text-sm">🏪 Vendor Window Open</span>
                         <span className="text-orange-500 font-bold">{formatCountdown(req.windowExpiresAt)}</span>
                       </div>
-                      <p className="text-orange-600">Be the first to accept and lock this request for 7 days!</p>
+                      <p className="text-orange-600">{req.requestType === 'SHOP_SPECIFIC' ? 'PLE Admin allocated this request, made specifically for your store, to you.' : 'PLE Admin allocated this request to you.'} Accept it to lock it for 7 days.</p>
                     </div>
                   )}
                   {/* Vendor locked by another vendor */}
@@ -684,28 +688,7 @@ const VendorProductRequests = () => {
                           <span className="font-bold text-gray-800">
                             Buyer: {req.userId.name || "Customer"}
                           </span>
-                          <div className="flex items-center gap-2">
-                            {req.userId.phone && (
-                              <a
-                                href={`tel:${req.userId.phone}`}
-                                className="px-2.5 py-1 bg-white hover:bg-emerald-50 text-emerald-700 font-bold rounded-lg border border-emerald-200 flex items-center gap-1 transition-colors"
-                                title="Call Customer"
-                              >
-                                <FiPhone className="text-xs" />
-                                <span>{req.userId.phone}</span>
-                              </a>
-                            )}
-                            {req.userId.email && (
-                              <a
-                                href={`mailto:${req.userId.email}?subject=Regarding Product Request: ${encodeURIComponent(req.productName || '')}`}
-                                className="px-2.5 py-1 bg-white hover:bg-indigo-100 text-indigo-700 font-bold rounded-lg border border-indigo-200 flex items-center gap-1 transition-colors"
-                                title="Email Customer"
-                              >
-                                <FiMail className="text-xs" />
-                                <span>Email</span>
-                              </a>
-                            )}
-                          </div>
+                          <span className="text-[11px] text-gray-500 font-semibold">Contact the buyer through PLE chat.</span>
                         </div>
                       )}
                     </div>
@@ -740,10 +723,11 @@ const VendorProductRequests = () => {
                   ) : (req.windowStatus === 'VENDOR_LOCKED' || req.status === 'Vendor Accepted') && isAcceptedByMe ? (
                     <div className="flex flex-col gap-2">
                       <button
-                        onClick={() => { setSelectedReq(req); setModalType("quotation"); }}
+                        onClick={() => { setSelectedReq(req); setModalType("transaction"); }}
+                        data-testid="open-transaction-box"
                         className="w-full py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white font-black rounded-xl text-sm transition-colors shadow-xs"
                       >
-                        {pendingChange ? "📋 Submit Revised Quotation" : "📋 Submit Quotation"}
+                        {BINDING_STATES.includes(req.procurementState) ? "📦 Open Transaction Box (confirmed)" : req.procurementState === "AWAITING_VENDOR_CONFIRMATION" ? "✅ Customer confirmed: review & confirm" : pendingChange ? "📋 Revise Proposal (Transaction Box)" : "📋 Transaction Box: Send Quotation"}
                       </button>
                       <div className="flex gap-2">
                         <button
@@ -764,12 +748,12 @@ const VendorProductRequests = () => {
                             <span>+Days</span>
                           </button>
                         )}
-                        <button
+                        {!BINDING_STATES.includes(req.procurementState) && req.procurementState !== "DISPUTED" && <button
                           onClick={() => setShowReleaseModal(req)}
                           className="px-4 py-2.5 bg-red-50 hover:bg-red-100 text-red-600 font-bold rounded-xl text-xs transition-colors border border-red-200"
                         >
                           Release
-                        </button>
+                        </button>}
                       </div>
                     </div>
                   /* Normal flow — existing supply / need-info buttons */
@@ -979,11 +963,11 @@ const VendorProductRequests = () => {
                         const r = viewingDetailsReq;
                         setViewingDetailsReq(null);
                         setSelectedReq(r);
-                        setModalType("quotation");
+                        setModalType("transaction");
                       }}
                       className="flex-1 py-3 bg-indigo-600 hover:bg-indigo-700 text-white font-bold rounded-2xl text-sm transition-colors shadow flex items-center justify-center gap-1.5"
                     >
-                      📋 Submit Quotation
+                      📋 Transaction Box
                     </button>
                     {(!viewingDetailsReq.extensionRequest || viewingDetailsReq.extensionRequest.status === 'NONE' || viewingDetailsReq.extensionRequest.status === 'REJECTED' || viewingDetailsReq.extensionRequest.status === 'APPROVED') && (
                       <button
@@ -1043,6 +1027,20 @@ const VendorProductRequests = () => {
                   Close
                 </button>
               </div>
+            </motion.div>
+          </div>
+        )}
+      </AnimatePresence>
+
+      {/* SourceNow Transaction Box */}
+      <AnimatePresence>
+        {selectedReq && modalType === "transaction" && (
+          <div className="fixed inset-0 bg-black/60 z-50 flex items-start sm:items-center justify-center p-3 sm:p-4 pb-24 lg:pb-4 backdrop-blur-sm overflow-y-auto">
+            <motion.div initial={{ scale: 0.95, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} exit={{ scale: 0.95, opacity: 0 }} className="max-w-2xl w-full my-auto max-h-[calc(100dvh-7rem)] lg:max-h-[92vh] overflow-y-auto rounded-3xl">
+              <div className="flex justify-end mb-2">
+                <button data-testid="close-transaction-box" onClick={() => { setSelectedReq(null); setModalType(""); loadRequests(); }} className="px-3 py-1.5 bg-white rounded-xl text-xs font-black text-gray-700 shadow">Close ✕</button>
+              </div>
+              <TransactionBox role="vendor" requestId={selectedReq.requestId || selectedReq.id} onChanged={loadRequests} />
             </motion.div>
           </div>
         )}

@@ -9,6 +9,15 @@ import {
     sendSourceNowQuoteAvailableEmail
 } from '../../../services/sourcingNotification.service.js';
 import { ensureProductRequestThread } from './chat.controller.js';
+import { vendorVisibilityFilter, isAllocatedTo } from '../../../services/sourceNowAllocation.service.js';
+import { isFullyPaid } from '../../../services/sourceNowPayment.service.js';
+import { STATES, advanceIfIn, setState, currentState, BINDING_STATES, submitProposal, vendorRequestView } from '../../../services/sourceNowTransaction.service.js';
+
+// Ids arrive as strings from the JWT; aggregation-free find() casts them, but $in inside $or needs real ObjectIds to be safe.
+const toObjectId = (id) => (id && mongoose.Types.ObjectId.isValid(String(id)) ? new mongoose.Types.ObjectId(String(id)) : null);
+
+// The ids a request can be allocated to for this user (a managed vendor acts for their shop).
+const ownIds = (req) => [req.user._id || req.user.id, req.user.role === 'managed_vendor' ? req.user.shopId : null].filter(Boolean);
 
 // @desc    Get product requests visible to the vendor
 // @route   GET /api/vendor/product-requests
@@ -23,17 +32,9 @@ export const getVendorProductRequests = asyncHandler(async (req, res) => {
     let visibilityFilter = {};
 
     if (isIndependentVendor) {
-        // Must be explicitly assigned in assignedVendors OR be target of shop_specific
-        // OR there is an open vendor window (any eligible approved vendor can see)
-        // OR this vendor has accepted the request
-        visibilityFilter = {
-            $or: [
-                { 'assignedVendors.vendorId': sellerId },
-                { requestType: 'SHOP_SPECIFIC', targetEntityType: 'Vendor', targetEntityId: sellerId },
-                { windowStatus: { $in: ['OPEN', 'REOPENED'] } },
-                { acceptedVendorId: sellerId }
-            ]
-        };
+        // A vendor sees a SourceNow request only after PLE Admin has allocated it to them
+        // (general or vendor-specific alike), plus legacy requests they were already working on.
+        visibilityFilter = vendorVisibilityFilter([toObjectId(sellerId)]);
     } else if (isManagedVendor) {
         if (!req.user.shopId) {
             // Not linked to a shop yet: nothing to show (an empty list, not an Error 400 page).
@@ -45,15 +46,7 @@ export const getVendorProductRequests = asyncHandler(async (req, res) => {
                 notice: 'Your account is not linked to a shop yet. Please contact the admin.'
             }, 'Product requests fetched successfully'));
         }
-        visibilityFilter = {
-            $or: [
-                { 'assignedVendors.vendorId': req.user.shopId },
-                { requestType: 'SHOP_SPECIFIC', targetEntityType: 'ManagedShop', targetEntityId: req.user.shopId },
-                { windowStatus: { $in: ['OPEN', 'REOPENED'] } },
-                { acceptedVendorId: req.user.shopId },
-                { acceptedVendorId: sellerId }
-            ]
-        };
+        visibilityFilter = vendorVisibilityFilter([toObjectId(req.user.shopId), toObjectId(sellerId)]);
     } else {
         throw new ApiError(403, 'Unauthorized access.');
     }
@@ -82,7 +75,8 @@ export const getVendorProductRequests = asyncHandler(async (req, res) => {
 
     const total = await ProductRequest.countDocuments(filter);
     const requests = await ProductRequest.find(filter)
-        .populate('userId', 'name email phone')
+        // Buyer's name only: SourceNow contact stays on PLE (chat is moderated; no phone or email to vendors).
+        .populate('userId', 'name')
         .populate({
             path: 'targetEntityId',
             select: 'storeName storeLogo rating address name logo location'
@@ -97,12 +91,7 @@ export const getVendorProductRequests = asyncHandler(async (req, res) => {
 
     res.status(200).json(
         new ApiResponse(200, {
-            // A vendor only receives the counter-offers that were sent to them.
-            requests: requests.map((r) => {
-                const data = r.toObject();
-                data.changeRequests = (data.changeRequests || []).filter((c) => String(c.vendorId) === String(sellerId));
-                return data;
-            }),
+            requests: requests.map((r) => vendorRequestView(r, ownIds(req))),
             pagination: {
                 total,
                 page: pageNum,
@@ -133,7 +122,11 @@ export const respondToProductRequest = asyncHandler(async (req, res) => {
     const isManagedVendor = req.user.role === 'managed_vendor';
     const sellerId = req.user._id || req.user.id;
 
-    // Validate ownership/authorization
+    // Validate ownership/authorization. Nobody may act before PLE Admin has allocated the request to them.
+    const actingId = isManagedVendor ? req.user.shopId : sellerId;
+    if (!isAllocatedTo(request, actingId)) {
+        throw new ApiError(403, 'This SourceNow request has not been allocated to you by PLE Admin.');
+    }
     if (request.requestType === 'SHOP_SPECIFIC') {
         if (request.targetEntityType === 'Vendor') {
             if (!isIndependentVendor || String(request.targetEntityId) !== String(sellerId)) {
@@ -143,12 +136,6 @@ export const respondToProductRequest = asyncHandler(async (req, res) => {
             if (!isManagedVendor || String(request.targetEntityId) !== String(req.user.shopId)) {
                 throw new ApiError(403, 'Unauthorized. This request was directed to another shop.');
             }
-        }
-    } else {
-        // For general sourcing, make sure they are in assignedVendors list
-        const isAssigned = request.assignedVendors.some(v => String(v.vendorId) === String(sellerId));
-        if (!isAssigned) {
-            throw new ApiError(403, 'Unauthorized. You are not assigned to bid on this request.');
         }
     }
 
@@ -181,7 +168,7 @@ export const respondToProductRequest = asyncHandler(async (req, res) => {
     });
 
     // Update assignment tracking subdocument
-    const assignmentIdx = request.assignedVendors.findIndex(v => String(v.vendorId) === String(sellerId));
+    const assignmentIdx = request.assignedVendors.findIndex(v => String(v.vendorId) === String(actingId));
     if (assignmentIdx !== -1) {
         request.assignedVendors[assignmentIdx].status = finalResponseType === 'Can Supply' ? 'RESPONDED' : 'UNAVAILABLE';
         request.assignedVendors[assignmentIdx].offeredPrice = offeredPrice;
@@ -199,6 +186,8 @@ export const respondToProductRequest = asyncHandler(async (req, res) => {
     } else {
         request.status = 'Seller Responded';
     }
+
+    advanceIfIn(request, [STATES.VENDOR_ASSIGNED], STATES.VENDOR_RESPONDED, { by: sellerId, byRole: 'vendor', note: `Response: ${finalResponseType}` });
 
     // Add to timeline
     request.timeline.push({
@@ -229,7 +218,7 @@ export const respondToProductRequest = asyncHandler(async (req, res) => {
     });
 
     res.status(200).json(
-        new ApiResponse(200, request, 'Response submitted successfully')
+        new ApiResponse(200, vendorRequestView(request, ownIds(req)), 'Response submitted successfully')
     );
 });
 
@@ -264,10 +253,18 @@ export const acceptVendorWindow = asyncHandler(async (req, res) => {
     const now = new Date();
     const fulfillmentExpiresAt = new Date(now.getTime() + 7 * 24 * 60 * 60 * 1000); // +7 days
 
-    // ATOMIC: Only succeeds if windowStatus is still OPEN/REOPENED, not expired, and not yet taken
+    // Only a vendor PLE Admin allocated this request to may accept it (vendor-specific requests
+    // are only ever allocated to the selected vendor, see sourceNowAllocation.service.js).
+    if (!isAllocatedTo(requestCheck, sellerId)) {
+        throw new ApiError(403, 'This SourceNow request has not been allocated to you by PLE Admin.');
+    }
+
+    // ATOMIC: Only succeeds if windowStatus is still OPEN/REOPENED, not expired, not yet taken,
+    // and the caller is still among the allocated vendors.
     const updated = await ProductRequest.findOneAndUpdate(
         {
             requestId: req.params.id,
+            'assignedVendors.vendorId': sellerId,
             windowStatus: { $in: ['OPEN', 'REOPENED'] },
             windowExpiresAt: { $gt: now },
             acceptedVendorId: null
@@ -279,9 +276,11 @@ export const acceptVendorWindow = asyncHandler(async (req, res) => {
                 vendorAcceptedAt: now,
                 vendorFulfillmentExpiresAt: fulfillmentExpiresAt,
                 vendorFulfillmentStatus: 'IN_PROGRESS',
-                status: 'Vendor Accepted'
+                status: 'Vendor Accepted',
+                procurementState: STATES.VENDOR_RESPONDED
             },
             $push: {
+                stateHistory: { state: STATES.VENDOR_RESPONDED, at: now, by: sellerId, byRole: 'vendor', note: 'Vendor accepted the request.' },
                 timeline: {
                     status: 'Vendor Accepted',
                     date: now,
@@ -338,7 +337,7 @@ export const acceptVendorWindow = asyncHandler(async (req, res) => {
     });
 
     res.status(200).json(
-        new ApiResponse(200, updated, 'Request accepted successfully. You have 7 days to fulfill.')
+        new ApiResponse(200, vendorRequestView(updated, ownIds(req)), 'Request accepted successfully. You have 7 days to fulfill.')
     );
 });
 
@@ -361,6 +360,16 @@ export const releaseRequest = asyncHandler(async (req, res) => {
 
     if (request.vendorFulfillmentStatus !== 'IN_PROGRESS') {
         throw new ApiError(400, 'Request is not in an active fulfillment state.');
+    }
+    // §11.2: after mutual confirmation a vendor cannot walk away unilaterally.
+    if (BINDING_STATES.has(currentState(request)) || currentState(request) === STATES.DISPUTED) {
+        throw new ApiError(409, 'This transaction is confirmed and binding. Request a cancellation in the Transaction Box instead of releasing it.');
+    }
+    // A pending customer confirmation is withdrawn with the release.
+    for (const p of request.transactionProposals || []) if (p.status === 'active') p.status = 'withdrawn';
+    if (request.transaction?.customerConfirmation?.at) {
+        request.transaction.customerConfirmation = undefined;
+        request.transaction.proposalVersion = undefined;
     }
 
     const now = new Date();
@@ -405,6 +414,7 @@ export const releaseRequest = asyncHandler(async (req, res) => {
     if (windowStillValid) {
         request.windowStatus = 'REOPENED';
         request.status = 'Vendor Window Open';
+        setState(request, STATES.VENDOR_ASSIGNED, { by: sellerId, byRole: 'vendor', note: `Vendor released the request: ${releaseReason}` });
         request.timeline.push({
             status: 'Vendor Window Open',
             date: now,
@@ -413,6 +423,7 @@ export const releaseRequest = asyncHandler(async (req, res) => {
     } else {
         request.windowStatus = 'EXPIRED';
         request.status = 'Expired';
+        setState(request, STATES.EXPIRED, { by: sellerId, byRole: 'vendor', note: `Vendor released the request after the window expired: ${releaseReason}` });
         request.timeline.push({
             status: 'Expired',
             date: now,
@@ -460,7 +471,7 @@ export const releaseRequest = asyncHandler(async (req, res) => {
     });
 
     res.status(200).json(
-        new ApiResponse(200, request, windowStillValid ? 'Request released. Window reopened for other vendors.' : 'Request released. Window has expired.')
+        new ApiResponse(200, vendorRequestView(request, ownIds(req)), windowStillValid ? 'Request released. Window reopened for other vendors.' : 'Request released. Window has expired.')
     );
 });
 
@@ -468,11 +479,11 @@ export const releaseRequest = asyncHandler(async (req, res) => {
 // @route   POST /api/vendor/product-requests/:id/submit-quotation
 // @access  Private (Vendor)
 export const submitQuotation = asyncHandler(async (req, res) => {
-    const { unitPrice, totalPrice, deliveryEstimate, additionalTerms, notes } = req.body;
+    const { unitPrice, deliveryEstimate, additionalTerms, notes } = req.body;
     const sellerId = req.user._id || req.user.id;
 
-    if (!unitPrice || !totalPrice) {
-        throw new ApiError(400, 'Unit price and total price are required.');
+    if (!unitPrice) {
+        throw new ApiError(400, 'Unit price is required.');
     }
 
     const request = await ProductRequest.findOne({ requestId: req.params.id });
@@ -494,45 +505,26 @@ export const submitQuotation = asyncHandler(async (req, res) => {
         throw new ApiError(400, 'Your 7-day fulfillment window has expired.');
     }
 
-    const now = new Date();
-
-    // Replace or add quotation from this vendor
-    const existingIdx = request.vendorQuotations.findIndex(
-        q => String(q.vendorId) === String(sellerId)
-    );
-
-    const quotationData = {
-        vendorId: sellerId,
-        unitPrice: Number(unitPrice),
-        totalPrice: Number(totalPrice),
-        deliveryEstimate: deliveryEstimate || '',
-        additionalTerms: additionalTerms || '',
-        notes: notes || '',
-        status: 'Pending',
-        submittedAt: now
-    };
-
-    if (existingIdx !== -1) {
-        request.vendorQuotations[existingIdx] = quotationData;
-    } else {
-        request.vendorQuotations.push(quotationData);
-    }
-
-    request.status = 'Quotation Submitted';
-    request.timeline.push({
-        status: 'Quotation Submitted',
-        date: now,
-        comment: `Vendor submitted quotation: ₹${unitPrice}/unit, Total: ₹${totalPrice}. Delivery: ${deliveryEstimate || 'TBD'}.`
+    // Every quotation becomes a versioned Transaction Box proposal (§8): amounts are computed on the
+    // server, older versions are kept as 'superseded', and kind 'final' starts mutual confirmation.
+    await submitProposal(request, sellerId, {
+        kind: req.body.kind,
+        itemName: req.body.itemName,
+        specifications: req.body.specifications,
+        quantity: req.body.quantity,
+        unit: req.body.unit,
+        unitPrice,
+        gstRate: req.body.gstRate,
+        deliveryCharge: req.body.deliveryCharge,
+        warranty: req.body.warranty,
+        deliveryEstimate,
+        deliveryTerms: req.body.deliveryTerms,
+        paymentTerms: req.body.paymentTerms,
+        otherTerms: req.body.otherTerms ?? additionalTerms,
+        validUntil: req.body.validUntil,
+        remarks: req.body.remarks ?? notes,
     });
-    request.auditLog.push({
-        action: 'QUOTATION_SUBMITTED',
-        performedBy: sellerId,
-        performerType: 'Vendor',
-        timestamp: now,
-        reason: `Vendor submitted quotation at ₹${totalPrice} total.`
-    });
-
-    await request.save();
+    const quotationData = request.vendorQuotations.find((q) => String(q.vendorId) === String(sellerId));
 
     // Notify Admin and customer
     const { default: Notification } = await import('../../../models/Notification.model.js');
@@ -540,7 +532,7 @@ export const submitQuotation = asyncHandler(async (req, res) => {
         recipientType: 'admin',
         type: 'system',
         title: 'Vendor Submitted Quotation',
-        message: `Vendor submitted a quotation for "${request.productName}" — ₹${totalPrice} total.`,
+        message: `Vendor submitted a ${req.body.kind === 'final' ? 'final proposal' : 'quotation'} for "${request.productName}" — ₹${quotationData?.totalPrice} total.`,
         data: { relatedId: request._id.toString(), onModel: 'ProductRequest', requestId: request.requestId }
     });
     // Notify Vendor (Item 208)
@@ -558,7 +550,7 @@ export const submitQuotation = asyncHandler(async (req, res) => {
     }).catch(err => console.warn(`[SourceNowQuoteAvailableEmail] Failed: ${err.message}`));
 
     res.status(200).json(
-        new ApiResponse(200, request, 'Quotation submitted successfully')
+        new ApiResponse(200, vendorRequestView(request, ownIds(req)), 'Quotation submitted successfully')
     );
 });
 
@@ -582,7 +574,16 @@ export const markFulfilled = asyncHandler(async (req, res) => {
         throw new ApiError(400, 'Request is not in an active fulfillment state.');
     }
 
+    // Transaction Box purchases are fulfilled only after verified payment (Phase 3 moves them to Fulfilment in Progress).
+    const fulfilState = currentState(request);
+    if ((request.transactionProposals || []).length && (![STATES.PAYMENT_COMPLETED, STATES.FULFILMENT_IN_PROGRESS].includes(fulfilState) || !isFullyPaid(request))) {
+        throw new ApiError(409, `This purchase cannot be marked fulfilled yet (status: ${fulfilState}). It must be confirmed by both parties and fully paid first.`);
+    }
+
     const now = new Date();
+    if (!(request.transactionProposals || []).length || fulfilState === STATES.PAYMENT_COMPLETED || fulfilState === STATES.FULFILMENT_IN_PROGRESS) {
+        setState(request, STATES.COMPLETED, { by: sellerId, byRole: 'vendor', note: note || 'Vendor marked the request as fulfilled.' });
+    }
     request.vendorFulfillmentStatus = 'FULFILLED';
     request.windowStatus = 'CLOSED';
     request.status = 'Completed';
@@ -620,7 +621,7 @@ export const markFulfilled = asyncHandler(async (req, res) => {
     });
 
     res.status(200).json(
-        new ApiResponse(200, request, 'Request marked as fulfilled.')
+        new ApiResponse(200, vendorRequestView(request, ownIds(req)), 'Request marked as fulfilled.')
     );
 });
 
@@ -752,7 +753,7 @@ export const requestExtension = asyncHandler(async (req, res) => {
     });
 
     res.status(200).json(
-        new ApiResponse(200, updated, `Extension request submitted. Awaiting customer approval.`)
+        new ApiResponse(200, vendorRequestView(updated, ownIds(req)), `Extension request submitted. Awaiting customer approval.`)
     );
 });
 

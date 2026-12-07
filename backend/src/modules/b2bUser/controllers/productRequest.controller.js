@@ -7,7 +7,6 @@ import ProductRequest from '../../../models/ProductRequest.model.js';
 import Notification from '../../../models/Notification.model.js';
 import Vendor from '../../../models/Vendor.model.js';
 import ManagedShop from '../../../models/ManagedShop.model.js';
-import ManagedVendorUser from '../../../models/ManagedVendorUser.model.js';
 import Product from '../../../models/Product.model.js';
 import Order from '../../../models/Order.model.js';
 import Address from '../../../models/Address.model.js';
@@ -30,10 +29,8 @@ import { createRazorpayOrder } from '../../../services/razorpay.service.js';
 import { assertWithinSpendingLimits } from '../../../services/b2bSpendingLimit.service.js';
 import { moderateMessage, MODERATION_ACTION } from '../../../services/chatModeration.service.js';
 import { sendProductRequestReceivedEmail } from '../../../services/customerNotification.service.js';
-import {
-    sendSourceNowSubmittedEmail,
-    sendVendorNewSourcingRequestEmail
-} from '../../../services/sourcingNotification.service.js';
+import { sendSourceNowSubmittedEmail } from '../../../services/sourcingNotification.service.js';
+import { STATES, STATE_LABELS, setState, currentState, activeProposal, allocationHistoryFor } from '../../../services/sourceNowTransaction.service.js';
 
 // Custom helper since we need REQ- format
 const generateRequestId = () => {
@@ -61,6 +58,9 @@ export const createProductRequest = asyncHandler(async (req, res) => {
 
     if (!productName || !category || !quantity || !expectedBudget) {
         throw new ApiError(400, 'Please provide all required fields');
+    }
+    if (!Number.isInteger(Number(quantity)) || Number(quantity) < 1) {
+        throw new ApiError(400, 'Quantity must be a whole number of at least 1.');
     }
 
     const userId = req.user.id || req.user._id;
@@ -91,6 +91,7 @@ export const createProductRequest = asyncHandler(async (req, res) => {
     // Validate shop/vendor details if SHOP_SPECIFIC
     const isShopSpecific = requestType === 'SHOP_SPECIFIC';
     let finalTargetId = targetEntityId;
+    let targetName = '';
     if (isShopSpecific) {
         if (!targetEntityType || !targetEntityId) {
             throw new ApiError(400, 'Please provide targetEntityType and targetEntityId for shop-specific requests.');
@@ -113,6 +114,7 @@ export const createProductRequest = asyncHandler(async (req, res) => {
             if (vendor.status !== 'approved') {
                 throw new ApiError(400, 'Selected vendor is not active.');
             }
+            targetName = vendor.storeName || vendor.name || '';
         } else {
             const shop = await ManagedShop.findById(targetEntityId);
             if (!shop) {
@@ -121,6 +123,7 @@ export const createProductRequest = asyncHandler(async (req, res) => {
             if (shop.status !== 'active') {
                 throw new ApiError(400, 'Selected shop is inactive.');
             }
+            targetName = shop.name || '';
         }
     }
 
@@ -154,55 +157,21 @@ export const createProductRequest = asyncHandler(async (req, res) => {
         request
     }).catch(err => console.warn(`[SourceNowSubmittedEmail] Failed: ${err.message}`));
 
-    // Notify Super Admin
+    // Every SourceNow request reaches PLE Admin first (Procurement Requirements §5, §6).
+    // The selected vendor (vendor-specific requests) is NOT notified here: it is told once
+    // Admin allocates the request to it (admin productRequest.controller openVendorWindow / assignSourcing).
     await Notification.create({
         recipientType: 'admin',
         type: 'system',
-        title: 'New Product Request',
-        message: `A new product request for "${productName}" has been submitted by ${req.user.name}.`,
+        title: isShopSpecific ? 'New Vendor-specific SourceNow Request' : 'New SourceNow Request',
+        message: isShopSpecific
+            ? `${req.user.name} requested "${productName}" specifically from ${request.targetEntityType === 'ManagedShop' ? 'PLE shop' : 'vendor'} ${targetName || ''}. Review and allocate it to that ${request.targetEntityType === 'ManagedShop' ? 'shop' : 'vendor'}.`.replace(/\s+\./, '.')
+            : `A new SourceNow request for "${productName}" has been submitted by ${req.user.name}. Review it and allocate suitable vendors.`,
         data: {
             relatedId: request._id.toString(),
             onModel: 'ProductRequest'
         }
     });
-
-    // Notify target vendor/shop owners
-    if (isShopSpecific) {
-        if (targetEntityType === 'Vendor') {
-            await Notification.create({
-                recipientId: finalTargetId,
-                recipientType: 'vendor',
-                type: 'system',
-                title: 'New Store Product Request',
-                message: `A customer has requested a product specifically from your store: "${productName}".`,
-                data: {
-                    relatedId: request._id.toString(),
-                    onModel: 'ProductRequest'
-                }
-            });
-
-            // Dispatch Vendor New Sourcing Request Email (Item 205)
-            sendVendorNewSourcingRequestEmail({
-                vendor: finalTargetId,
-                request
-            }).catch(err => console.warn(`[VendorSourcingRequestEmail] Failed: ${err.message}`));
-        } else if (targetEntityType === 'ManagedShop') {
-            const managedUsers = await ManagedVendorUser.find({ shopId: finalTargetId });
-            for (const mUser of managedUsers) {
-                await Notification.create({
-                    recipientId: mUser._id,
-                    recipientType: 'vendor',
-                    type: 'system',
-                    title: 'New Shop Product Request',
-                    message: `A customer has requested a product specifically from your shop: "${productName}".`,
-                    data: {
-                        relatedId: request._id.toString(),
-                        onModel: 'ProductRequest'
-                    }
-                });
-            }
-        }
-    }
 
     res.status(201).json(
         new ApiResponse(201, request, 'Product request submitted successfully')
@@ -264,7 +233,12 @@ export const getUserProductRequests = asyncHandler(async (req, res) => {
 
     res.status(200).json(
         new ApiResponse(200, {
-            requests,
+            // Customers get the cleaned allocation history (no admin notes or internal IDs), as on the detail page.
+            requests: requests.map((r) => {
+                const o = r.toObject();
+                o.allocationHistory = allocationHistoryFor(r, 'customer');
+                return o;
+            }),
             statusCounts,
             pagination: {
                 total,
@@ -304,6 +278,10 @@ export const getProductRequestById = asyncHandler(async (req, res) => {
 
     // Summary of the order created when the proposal was accepted (lets the buyer finish an unpaid payment).
     const data = request.toObject();
+    data.procurementState = currentState(request);
+    data.procurementStateLabel = STATE_LABELS[data.procurementState];
+    // §9.3: the customer sees who the request was allocated to and when, never admin notes or internal IDs.
+    if (!isAdmin) data.allocationHistory = allocationHistoryFor(request, 'customer');
     if (request.associatedOrderId) {
         data.associatedOrder = await Order.findById(request.associatedOrderId)
             .select('orderId subtotal tax total taxBreakdown placeOfSupply paymentStatus status shippingAddress')
@@ -359,6 +337,10 @@ export const confirmProductRequestProposal = asyncHandler(async (req, res) => {
     const userId = req.user.id || req.user._id;
     const request = await ProductRequest.findOne({ requestId: req.params.id, userId });
     if (!request) throw new ApiError(404, 'Product request not found or unauthorized.');
+    // Transaction Box purchases are confirmed by both parties and paid from the Transaction Box.
+    if ((request.transactionProposals || []).length) {
+        throw new ApiError(409, 'Confirm and pay this purchase from its Transaction Box.');
+    }
 
     // Already has an order from an earlier attempt?
     if (request.associatedOrderId) {
@@ -522,6 +504,12 @@ export const approveQuotation = asyncHandler(async (req, res) => {
 
     if (String(request.userId) !== String(userId)) {
         throw new ApiError(403, 'You do not own this product request.');
+    }
+
+    // Transaction Box requests: a quotation is not a purchase. The customer confirms the vendor's FINAL
+    // proposal and the vendor confirms too (POST /:id/transaction/confirm), §11.
+    if ((request.transactionProposals || []).length) {
+        throw new ApiError(409, "Confirm the vendor's final proposal in the Transaction Box. A quotation alone cannot be approved as a purchase.");
     }
 
     if (request.status !== 'Quotation Submitted') {
@@ -703,6 +691,10 @@ export const requestChanges = asyncHandler(async (req, res) => {
         latestQuotation.status = 'NegotiationRequested';
         latestQuotation.respondedAt = new Date();
     }
+    // The customer is answering the current Transaction Box proposal: it is declined (kept in history).
+    const openProposal = activeProposal(request);
+    if (openProposal) openProposal.status = 'rejected';
+    setState(request, STATES.NEGOTIATION_IN_PROGRESS, { by: userId, byRole: 'customer', note: openProposal ? `Customer asked for changes to v${openProposal.version}.` : 'Customer asked for changes.' });
 
     request.status = 'Negotiation';
     const now = new Date();

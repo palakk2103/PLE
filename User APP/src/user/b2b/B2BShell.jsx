@@ -4,7 +4,7 @@ import LinearGradient from 'react-native-linear-gradient';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
   Menu, Bell, ArrowLeft, ShoppingBag, Sun, Moon, Home, Users, Briefcase, User, Settings, LogOut, X, FileText,
-  TrendingUp, MessageCircle, DollarSign, MessageSquare, CreditCard, HelpCircle, AlertTriangle,
+  TrendingUp, MessageCircle, DollarSign, MessageSquare, CreditCard, HelpCircle, AlertTriangle, Layers,
 } from 'lucide-react-native';
 import { useLocation, useNavigate } from '../../router';
 import { Text } from '../../kit/Text';
@@ -21,6 +21,7 @@ const NAV = [
   ['Employee Purchases', '/b2b-dashboard/employee-purchases', ShoppingBag],
   ['Wallet Requests', '/b2b-dashboard/wallet-requests', DollarSign],
   ['RFQs', '/b2b-dashboard/rfqs', FileText],
+  ['Multi-item RFQs', '/b2b-dashboard/multi-rfqs', Layers],
   ['Quotations', '/b2b-dashboard/quotations', TrendingUp],
   ['Source Now', '/b2b-dashboard/product-requests', Briefcase],
   ['RFQ Discussions', '/b2b-dashboard/discussions', MessageCircle],
@@ -38,7 +39,7 @@ const NAV = [
   ['Settings', '/b2b-dashboard/settings', Settings],
 ];
 // Which employee permission unlocks each menu item (admins see everything).
-const EMPLOYEE_MENU_PERMISSION = { RFQs: 'rfq', Quotations: 'rfq', 'RFQ Discussions': 'rfq', 'Source Now': 'sourceNow', 'Shop Chats': 'shopChats', 'Support Desk': 'supportDesk' };
+const EMPLOYEE_MENU_PERMISSION = { RFQs: 'rfq', 'Multi-item RFQs': 'rfq', Quotations: 'rfq', 'RFQ Discussions': 'rfq', 'Source Now': 'sourceNow', 'Shop Chats': 'shopChats', 'Support Desk': 'supportDesk' };
 const EMPLOYEE_ALWAYS_VISIBLE = ['Order Confirmations', 'PO Requests'];
 
 /** B2BAdmin/components/CompanyLogo: the company's logo, or a briefcase on the brand gradient. */

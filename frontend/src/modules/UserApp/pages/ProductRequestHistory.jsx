@@ -16,9 +16,10 @@ const ACTION_STATUSES = ["Quotation Submitted", "Final Proposal", "Seller Respon
 const ACTIVE_STATUSES = [
   "Submitted", "Under Review", "Admin Review", "PLE Sourcing", "Vendor Sourcing",
   "Vendor Window Open", "Vendor Accepted", "Vendor Fulfillment", "Vendor Released",
-  "Negotiation", "Quotation Approved", "Customer Approved", "Accepted",
+  "Negotiation", "Quotation Approved", "Customer Approved", "Accepted", "Disputed",
 ];
-const DONE_STATUSES = ["Confirmed", "Completed", "Product Added"];
+// "Transaction Confirmed": both parties confirmed the SourceNow terms (payment may still be due).
+const DONE_STATUSES = ["Transaction Confirmed", "Confirmed", "Completed", "Product Added"];
 const CLOSED_STATUSES = [
   "Rejected", "Cancelled", "Expired", "Vendor Window Expired", "Fulfillment Window Expired",
 ];
@@ -42,6 +43,9 @@ const STATUS_LABELS = {
   "Vendor Sourcing": "Sourcing",
   "Seller Responded": "Seller responded",
   "Admin Review": "Under review",
+  "Customer Approved": "Waiting for seller to confirm",
+  "Transaction Confirmed": "Deal confirmed",
+  "Disputed": "Under dispute",
   "Vendor Window Expired": "Window expired",
   "Fulfillment Window Expired": "Window expired",
 };
@@ -64,7 +68,7 @@ const groupOf = (status) => {
 const STEPS = ["Submitted", "Sourcing", "Quote", "Confirmed", "Completed"];
 const stepIndexOf = (status) => {
   if (status === "Completed" || status === "Product Added") return 4;
-  if (status === "Confirmed") return 3;
+  if (status === "Confirmed" || status === "Transaction Confirmed") return 3;
   if (["Quotation Submitted", "Final Proposal", "Seller Responded", "Negotiation",
        "Quotation Approved", "Customer Approved", "Accepted"].includes(status)) return 2;
   if (status === "Submitted") return 0;
@@ -109,6 +113,7 @@ const actionHint = (req) => {
   if (req.status === "Quotation Submitted") return "Review the seller's quotation";
   if (req.status === "Final Proposal") return "Your proposal is ready — confirm to proceed";
   if (req.status === "Seller Responded") return "A seller has responded to your request";
+  if (req.status === "Transaction Confirmed" && req.procurementState === "PAYMENT_PENDING") return "Payment due: pay in the Transaction Box";
   return null;
 };
 

@@ -27,6 +27,7 @@ import b2bUserRoutes from './b2bUser.routes.js';
 import cmsRoutes from './cms.routes.js';
 import * as managedShopController from '../controllers/managedShop.controller.js';
 import * as productRequestController from '../controllers/productRequest.controller.js';
+import * as sourceNowTx from '../../../controllers/sourceNowTransaction.controller.js';
 import * as productEnquiryController from '../controllers/productEnquiry.controller.js';
 import * as accountTeamController from '../controllers/accountTeam.controller.js';
 import * as auditLogController from '../controllers/auditLog.controller.js';
@@ -86,6 +87,29 @@ import { auditAdminMutation } from '../../../middlewares/auditLogger.middleware.
 const router = Router();
 const superAdminAuth = [authenticate, authorize('admin', 'superadmin'), enforceAccountStatus, auditAdminMutation];
 const adminAuth = [authenticate, authorize('admin', 'superadmin', 'account_team'), enforceAccountStatus, auditAdminMutation];
+// Multi-item RFQs: monitor all; quote the PLE-owned lines.
+// Seller sales report (§14.5): every seller by category, PLE in-house sales, internal purchases apart.
+router.get('/sales-report', ...adminAuth, sellerSales.adminReport);
+router.get('/sales-report/transactions', ...adminAuth, sellerSales.adminTransactions);
+// Internal Purchase Requests / Internal POs (§13). Role rules live in the service.
+router.get('/internal-purchases/me', ...adminAuth, internalPurchase.me);
+router.get('/internal-purchases/suppliers', ...adminAuth, internalPurchase.suppliers);
+router.get('/internal-purchases/signatories', ...superAdminAuth, internalPurchase.listSignatories);
+router.put('/internal-purchases/signatories/:adminId', ...superAdminAuth, internalPurchase.setSignatory);
+router.post('/internal-purchases/attachments', ...adminAuth, uploadDocumentSingle('file'), internalPurchase.uploadAttachment);
+router.get('/internal-purchases', ...adminAuth, internalPurchase.list);
+router.post('/internal-purchases', ...adminAuth, internalPurchase.create);
+router.get('/internal-purchases/:id', ...adminAuth, internalPurchase.detail);
+router.post('/internal-purchases/:id/review', ...adminAuth, internalPurchase.review);
+router.post('/internal-purchases/:id/sign', ...adminAuth, internalPurchase.sign);
+router.post('/internal-purchases/:id/issue', ...adminAuth, internalPurchase.issue);
+router.post('/internal-purchases/:id/close', ...adminAuth, internalPurchase.close);
+router.post('/internal-purchases/:id/cancel', ...adminAuth, internalPurchase.cancel);
+router.get('/multi-rfq', ...adminAuth, multiRfqController.adminList);
+router.get('/multi-rfq/:id', ...adminAuth, multiRfqController.adminDetail);
+router.post('/multi-rfq/:id/quotations', ...adminAuth, multiRfqController.adminQuote);
+router.post('/multi-rfq/:id/quotations/:quotationId/withdraw', ...adminAuth, multiRfqController.adminWithdraw);
+
 router.put('/products/tax-pricing-rules', ...adminAuth, validate(taxPricingRulesSchema), catalogController.updateTaxPricingRules);
 
 router.put('/products/:id', ...adminAuth, validate(updateProductSchema), catalogController.updateProduct);
@@ -331,6 +355,12 @@ router.get('/product-requests/:id/chat-thread/:threadId', ...adminAuth, productR
 router.post('/product-requests/:id/open-vendor-window', ...adminAuth, productRequestController.openVendorWindow);
 router.post('/product-requests/:id/close-vendor-window', ...adminAuth, productRequestController.closeVendorWindow);
 router.post('/product-requests/:id/select-vendor-quotation', ...adminAuth, productRequestController.selectVendorQuotation);
+// --- SourceNow Transaction Box (admin view, cancellation decisions, disputes, legal wording) ---
+router.get('/product-requests/:id/transaction', ...adminAuth, sourceNowTx.adminGetTransaction);
+router.post('/product-requests/:id/transaction/cancellation-decision', ...adminAuth, sourceNowTx.adminCancellationDecision);
+router.post('/product-requests/:id/transaction/dispute-resolution', ...adminAuth, sourceNowTx.adminDisputeResolution);
+router.get('/sourcenow/terms', ...adminAuth, sourceNowTx.adminGetTerms);
+router.put('/sourcenow/terms', ...superAdminAuth, sourceNowTx.adminUpdateTerms);
 
 // Product Enquiries
 router.get('/enquiries', ...adminAuth, productEnquiryController.getAdminEnquiries);
@@ -452,6 +482,10 @@ router.delete('/support/ticket-types/:id', ...adminAuth, supportController.delet
 
 // ─── Finance, Withdrawals, Settlements & Settings ───────────────────────────
 import * as financeController from '../controllers/finance.controller.js';
+import * as multiRfqController from '../../../controllers/multiRfq.controller.js';
+import * as internalPurchase from '../../../controllers/internalPurchase.controller.js';
+import * as sellerSales from '../../../controllers/sellerSales.controller.js';
+import { uploadDocumentSingle } from '../../../middlewares/upload.js';
 router.get('/finance/overview', ...adminAuth, financeController.getFinanceOverview);
 router.get('/finance/withdrawals', ...adminAuth, financeController.getWithdrawals);
 router.get('/finance/withdrawals/:id', ...adminAuth, financeController.getWithdrawalById);

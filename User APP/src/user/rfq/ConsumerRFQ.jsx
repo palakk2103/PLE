@@ -156,7 +156,7 @@ export function ConsumerRFQs() {
 
 /* ───────────── DETAIL ───────────── */
 const Card = ({ children }) => <View className="bg-white dark:bg-zinc-900 border border-gray-200 dark:border-zinc-800 rounded-2xl p-4">{children}</View>;
-const Row = ({ k, v, strong }) => <View className="flex-row justify-between py-1.5"><Text className="text-sm text-gray-500 flex-1">{k}</Text><Text className={`text-sm text-right ${strong ? 'font-extrabold text-emerald-700' : 'font-bold text-gray-900 dark:text-white'}`}>{v}</Text></View>;
+const Row = ({ k, v, strong }) => <View className="flex-row justify-between py-1.5"><Text className="text-sm text-gray-500 flex-1">{k}</Text><Text className={`text-sm text-right flex-1 ml-3 ${strong ? 'font-extrabold text-emerald-700' : 'font-bold text-gray-900 dark:text-white'}`}>{v}</Text></View>;
 export function ConsumerRFQDetail() {
   const { id: rfqId } = useParams();
   const navigate = useNavigate();
@@ -264,6 +264,8 @@ export function ConsumerRFQDetail() {
         <Card>
           <Text className="font-bold text-gray-900 dark:text-white mb-2">Deal summary</Text>
           <Row k="Requested qty" v={rfq.quantity} />
+          {rfq.configuration ? <Row k="Configuration" v={rfq.configuration} /> : null}
+          {rfq.specifications ? <Row k="Specifications" v={rfq.specifications} /> : null}
           <Row k="Customer expected price" v={rfq.expectedPrice ? formatPrice(rfq.expectedPrice) : '-'} />
           <Row k="Latest quotation" v={rfq.quotedPrice ? formatPrice(rfq.quotedPrice) : '-'} />
           <Row k={`Current offer (${offer.by === 'customer' ? 'customer' : 'seller'})`} v={offer.price ? `${formatPrice(offer.price)} x ${offer.quantity}` : '-'} />

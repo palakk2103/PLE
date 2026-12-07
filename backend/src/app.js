@@ -1,4 +1,5 @@
 import express from 'express';
+import { razorpayWebhook } from './controllers/sourceNowTransaction.controller.js';
 import cors from 'cors';
 import helmet from 'helmet';
 import mongoSanitize from 'express-mongo-sanitize';
@@ -68,6 +69,8 @@ app.options('*', cors({
 
 // ─── Webhook Raw Body Routes (Must be mounted before global express.json) ─────
 app.use('/api/delivery', deliveryWebhookRoutes);
+// Razorpay webhook: the signature is computed over the exact raw body, so it must be read before express.json.
+app.post('/api/payments/razorpay/webhook', express.raw({ type: '*/*', limit: '1mb' }), razorpayWebhook);
 
 // ─── Body Parsing ────────────────────────────────────────────────────────────
 app.use(express.json({ limit: '10mb' }));

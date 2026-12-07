@@ -38,6 +38,8 @@ const iconMap = {
   "B2B Enquiries": FiInbox,
   "Business RFQs": FiFile,
   "Customer RFQs": FiFile,
+  "Multi-item RFQs": FiFile,
+  "Sales Report": FiBarChart2,
   "Product Enquiries": FiMessageSquare,
   "Source Now": FiInbox,
   "Product Requests": FiInbox,

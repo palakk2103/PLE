@@ -48,6 +48,9 @@ const VendorDirectRFQs = lazy(() => import("../modules/Vendor/pages/b2b/VendorDi
 const VendorDirectRFQDetail = lazy(() => import("../modules/Vendor/pages/b2b/VendorDirectRFQDetail"));
 const VendorB2BEnquiries = lazy(() => import("../modules/Vendor/pages/b2b/B2BEnquiries"));
 const VendorConsumerRFQs = lazy(() => import("../modules/Vendor/pages/consumerRfq/VendorConsumerRFQs").then((m) => ({ default: m.VendorConsumerRFQs })));
+const VendorMultiRFQs = lazy(() => import("../modules/Vendor/pages/multiRfq/VendorMultiRFQs").then((m) => ({ default: m.VendorMultiRFQs })));
+const VendorMultiRFQDetail = lazy(() => import("../modules/Vendor/pages/multiRfq/VendorMultiRFQs").then((m) => ({ default: m.VendorMultiRFQDetail })));
+const VendorSalesReport = lazy(() => import("../modules/Vendor/pages/salesReport/VendorSalesReport"));
 const VendorConsumerRFQDetail = lazy(() => import("../modules/Vendor/pages/consumerRfq/VendorConsumerRFQs").then((m) => ({ default: m.VendorConsumerRFQDetail })));
 const VendorB2BEnquiryDetail = lazy(() => import("../modules/Vendor/pages/b2b/B2BEnquiryDetail"));
 const VendorB2BCreateQuote = lazy(() => import("../modules/Vendor/pages/b2b/B2BCreateQuote"));
@@ -162,6 +165,9 @@ export default function VendorRoutes() {
 
         <Route path="consumer-rfqs" element={<VendorConsumerRFQs />} />
         <Route path="consumer-rfqs/:id" element={<VendorConsumerRFQDetail />} />
+        <Route path="multi-rfqs" element={<VendorMultiRFQs />} />
+        <Route path="multi-rfqs/:id" element={<VendorMultiRFQDetail />} />
+        <Route path="sales-report" element={<VendorSalesReport />} />
 
         {/* B2B Enquiry Routes */}
         <Route path="b2b-application" element={<VendorB2BSellerApplication />} />

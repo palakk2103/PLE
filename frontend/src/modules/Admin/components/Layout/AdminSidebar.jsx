@@ -30,6 +30,9 @@ import {
   FiAward,
   FiCreditCard,
   FiLayout,
+  FiLayers,
+  FiClipboard,
+  FiPieChart,
 } from "react-icons/fi";
 import { useAdminAuthStore } from "../../store/adminStore";
 import { ADMIN_BASE_ROUTE, ADMIN_DASHBOARD_ROUTE } from "../../config/adminRoutesConfig";
@@ -62,6 +65,9 @@ const iconMap = {
   "B2B Users": FiUsers,
   "RFQ Management": FiInbox,
   "Consumer RFQs": FiFileText,
+  "Multi-item RFQs": FiLayers,
+  "Internal Purchases": FiClipboard,
+  "Seller Sales Report": FiPieChart,
   "Product Enquiries": FiMessageCircle,
   "Source Now": FiInbox,
   "Product Requests": FiInbox,

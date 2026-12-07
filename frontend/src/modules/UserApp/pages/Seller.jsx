@@ -563,7 +563,7 @@ const Seller = () => {
                                 Can't find the product you're looking for?
                             </h3>
                             <p className="text-sm text-gray-500 mb-6 max-w-md mx-auto">
-                                Request this product directly from this store, and they will get back to you with custom options.
+                                Request it from this store. PLE reviews your request and passes it to this vendor, who will get back to you with custom options.
                             </p>
                             <button
                                 onClick={() => navigate(`/product-request/new?targetType=Vendor&targetId=${vendorId}&targetName=${encodeURIComponent(vendor.storeName || vendor.name)}`)}

@@ -342,6 +342,8 @@ export const ConsumerRFQDetail = ({ role, rfqId, backPath, orderLink }) => {
           <h2 className="font-bold text-gray-900 mb-3">Deal summary</h2>
           <dl className="grid grid-cols-2 gap-y-3 text-sm">
             <dt className="text-gray-500">Requested qty</dt><dd className="font-bold text-right">{rfq.quantity}</dd>
+            {rfq.configuration && (<><dt className="text-gray-500">Configuration</dt><dd className="font-semibold text-right break-words" data-testid="rfq-configuration">{rfq.configuration}</dd></>)}
+            {rfq.specifications && (<><dt className="text-gray-500">Specifications</dt><dd className="font-semibold text-right break-words whitespace-pre-line" data-testid="rfq-specifications">{rfq.specifications}</dd></>)}
             <dt className="text-gray-500">Customer expected price</dt><dd className="font-bold text-right">{rfq.expectedPrice ? formatPrice(rfq.expectedPrice) : '-'}</dd>
             <dt className="text-gray-500">Latest quotation</dt><dd className="font-bold text-right">{rfq.quotedPrice ? formatPrice(rfq.quotedPrice) : '-'}</dd>
             <dt className="text-gray-500">Current offer ({offer.by === 'customer' ? 'customer' : 'seller'})</dt>

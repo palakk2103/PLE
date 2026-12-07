@@ -4,6 +4,8 @@ import { FiSearch, FiLayers, FiAlertCircle, FiCheckCircle, FiXCircle, FiTrending
 import { motion, AnimatePresence } from "framer-motion";
 import toast from "react-hot-toast";
 import api from "../../../shared/utils/api";
+import TransactionBox from "../../../shared/components/sourceNow/TransactionBox";
+import TermsEditor from "../../../shared/components/sourceNow/TermsEditor";
 
 const ProductRequestsDashboard = () => {
   const [requests, setRequests] = useState([]);
@@ -20,6 +22,7 @@ const ProductRequestsDashboard = () => {
 
   // Full Details View state
   const [viewingDetailsReq, setViewingDetailsReq] = useState(null);
+  const [showTermsEditor, setShowTermsEditor] = useState(false);
 
   // Detailed Sourcing Workspace state
   const [sourcingReq, setSourcingReq] = useState(null);
@@ -42,6 +45,37 @@ const ProductRequestsDashboard = () => {
   const [vendorWindowNote, setVendorWindowNote] = useState("");
   const [vendorWindowDays, setVendorWindowDays] = useState(14);
   const [isOpeningWindow, setIsOpeningWindow] = useState(false);
+  // Vendors PLE Admin allocates the request to (a request never goes to all vendors).
+  const [windowVendorIds, setWindowVendorIds] = useState([]);
+  const [approvedVendors, setApprovedVendors] = useState([]);
+  const [vendorSearch, setVendorSearch] = useState("");
+  const [isLoadingVendors, setIsLoadingVendors] = useState(false);
+
+  const isVendorSpecificReq = (r) => r?.requestType === "SHOP_SPECIFIC";
+  const targetIdOf = (r) => String(r?.targetEntityId?._id || r?.targetEntityId || "");
+  const targetNameOf = (r) => r?.targetEntityId?.storeName || r?.targetEntityId?.name || "the selected vendor";
+
+  // Load approved vendors when the allocation modal opens; pre-select the current/locked allocation.
+  useEffect(() => {
+    if (!vendorWindowReq) return;
+    setVendorSearch("");
+    if (isVendorSpecificReq(vendorWindowReq)) {
+      setWindowVendorIds([targetIdOf(vendorWindowReq)]);
+      return;
+    }
+    setWindowVendorIds((vendorWindowReq.assignedVendors || []).map((a) => String(a.vendorId?._id || a.vendorId)));
+    let active = true;
+    setIsLoadingVendors(true);
+    api.get('/admin/vendors', { params: { status: 'approved', limit: 500 } })
+      .then((res) => { if (active) setApprovedVendors(res?.data?.vendors || []); })
+      .catch(() => { if (active) toast.error("Failed to load approved vendors."); })
+      .finally(() => { if (active) setIsLoadingVendors(false); });
+    return () => { active = false; };
+  }, [vendorWindowReq]);
+
+  const toggleWindowVendor = (id) => {
+    setWindowVendorIds((prev) => (prev.includes(id) ? prev.filter((v) => v !== id) : [...prev, id]));
+  };
 
   // Chat History Inspection state
   const [chatModalThread, setChatModalThread] = useState(null);
@@ -164,7 +198,7 @@ const ProductRequestsDashboard = () => {
         setSourcingData(null);
       }
     } catch (err) {
-      toast.error("Failed to assign sourcing targets.");
+      toast.error(err?.message || "Failed to assign sourcing targets.");
     }
   };
 
@@ -201,7 +235,7 @@ const ProductRequestsDashboard = () => {
         setProposalReq(null);
       }
     } catch (err) {
-      toast.error("Failed to submit proposal");
+      toast.error(err?.message || "Failed to submit proposal");
     }
   };
 
@@ -225,18 +259,29 @@ const ProductRequestsDashboard = () => {
 
   const handleOpenVendorWindow = async () => {
     if (!vendorWindowReq) return;
+    if (windowVendorIds.length === 0) {
+      toast.error("Select at least one vendor to allocate this request to.");
+      return;
+    }
+    const days = Number(vendorWindowDays);
+    if (!Number.isInteger(days) || days < 1 || days > 30) {
+      toast.error("The vendor window must be a whole number of days from 1 to 30.");
+      return;
+    }
     setIsOpeningWindow(true);
     try {
       const response = await api.post(`/admin/product-requests/${vendorWindowReq.id || vendorWindowReq.requestId}/open-vendor-window`, {
-        windowDays: Number(vendorWindowDays) || 14,
-        note: vendorWindowNote || undefined
+        windowDays: days,
+        note: vendorWindowNote || undefined,
+        vendorIds: windowVendorIds
       });
       if (response.success || response.statusCode === 200) {
-        toast.success(`✅ Vendor window opened! All approved vendors notified. Window closes in ${vendorWindowDays} days.`);
+        toast.success(`✅ Request allocated to ${windowVendorIds.length} vendor${windowVendorIds.length === 1 ? '' : 's'}. Window closes in ${vendorWindowDays} days.`);
         loadRequests();
         setVendorWindowReq(null);
         setVendorWindowNote("");
         setVendorWindowDays(14);
+        setWindowVendorIds([]);
       }
     } catch (err) {
       toast.error(err?.message || "Failed to open vendor window.");
@@ -348,10 +393,21 @@ const ProductRequestsDashboard = () => {
   return (
     <div className="space-y-6 max-w-7xl mx-auto p-4 lg:p-8">
       {/* Header */}
-      <div>
-        <h1 className="text-2xl lg:text-3xl font-black text-gray-800 mb-2">Source Now</h1>
-        <p className="text-sm text-gray-500">Manage buyer custom product requests, check PLE inventory, find vendors, assign RFQs, and submit final proposals</p>
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <h1 className="text-2xl lg:text-3xl font-black text-gray-800 mb-2">Source Now</h1>
+          <p className="text-sm text-gray-500">Manage buyer custom product requests, check PLE inventory, find vendors, assign RFQs, and submit final proposals</p>
+        </div>
+        <button data-testid="open-terms-editor" onClick={() => setShowTermsEditor(true)} className="px-4 py-2 rounded-xl border border-gray-200 bg-white text-sm font-bold text-gray-700 hover:bg-gray-50 flex items-center gap-2">
+          <FiSettings /> Terms &amp; legal wording
+        </button>
       </div>
+
+      {showTermsEditor && (
+        <div className="fixed inset-0 bg-black/50 z-50 flex items-start sm:items-center justify-center p-4 overflow-y-auto">
+          <TermsEditor onClose={() => setShowTermsEditor(false)} />
+        </div>
+      )}
 
       {/* Analytics Cards */}
       {!isLoading && (
@@ -690,12 +746,44 @@ const ProductRequestsDashboard = () => {
                 <div>
                   <span className="text-gray-400 font-medium block mb-0.5">Target Entity</span>
                   <strong className="text-gray-800 font-bold">
-                    {viewingDetailsReq.targetEntityId?.storeName || viewingDetailsReq.targetEntityId?.name || (viewingDetailsReq.requestType === 'SHOP_SPECIFIC' ? 'Direct Store' : 'All Vendors')}
+                    {viewingDetailsReq.targetEntityId?.storeName || viewingDetailsReq.targetEntityId?.name || (viewingDetailsReq.requestType === 'SHOP_SPECIFIC' ? 'Direct Store' : 'Vendors allocated by Admin')}
                   </strong>
                 </div>
                 <div>
                   <span className="text-gray-400 font-medium block mb-0.5">Submission Date</span>
                   <strong className="text-gray-800 font-bold">{new Date(viewingDetailsReq.date).toLocaleString()}</strong>
+                </div>
+              </div>
+
+              {/* SourceNow Transaction Box: proposals, confirmations, PO, cancellations, disputes */}
+              {viewingDetailsReq.acceptedVendorId && (viewingDetailsReq.transactionProposalCount > 0 || viewingDetailsReq.procurementState) && (
+                <TransactionBox role="admin" requestId={viewingDetailsReq.requestId || viewingDetailsReq.id} onChanged={loadRequests} />
+              )}
+
+              {/* Allocation (Admin allocation & reassignment history) */}
+              <div className="space-y-1.5" data-testid="allocation-section">
+                <h4 className="text-xs font-black text-gray-500 uppercase tracking-wider">Allocation</h4>
+                <div className="bg-gray-50 border border-gray-100 rounded-2xl p-3 text-xs space-y-2">
+                  <div>
+                    <span className="text-gray-400">Currently allocated to: </span>
+                    <strong className="text-gray-800">
+                      {(viewingDetailsReq.assignedVendors || []).length
+                        ? viewingDetailsReq.assignedVendors.map((a) => a.vendorName || 'Vendor').join(', ')
+                        : 'Not allocated yet — no vendor can see this request.'}
+                    </strong>
+                  </div>
+                  {(viewingDetailsReq.allocationHistory || []).length > 0 && (
+                    <ul className="space-y-1 border-t border-gray-100 pt-2">
+                      {[...viewingDetailsReq.allocationHistory].reverse().map((h, i) => (
+                        <li key={i} className="flex flex-wrap gap-x-2 text-gray-600">
+                          <span className="font-bold text-gray-800">{h.action}</span>
+                          <span>{(h.vendorNames || []).join(', ') || '—'}</span>
+                          <span className="text-gray-400">by {h.performedByName || 'Admin'} · {h.at ? new Date(h.at).toLocaleString() : ''}</span>
+                          {h.note ? <span className="w-full text-gray-500 italic">{h.note}</span> : null}
+                        </li>
+                      ))}
+                    </ul>
+                  )}
                 </div>
               </div>
 
@@ -1143,7 +1231,7 @@ const ProductRequestsDashboard = () => {
               ) : (
                 <div className="space-y-3">
                   <p className="text-xs text-amber-850 bg-amber-50/70 p-3 rounded-xl border border-amber-200">
-                    ⚠️ <strong>Stock not available in PLE Shop.</strong> Open the <strong>Vendor Window</strong> to broadcast this request to marketplace vendors for bidding.
+                    ⚠️ <strong>Stock not available in PLE Shop.</strong> Allocate this request to suitable vendors and open the <strong>Vendor Window</strong> for them.
                   </p>
                   <button
                     onClick={() => {
@@ -1154,7 +1242,7 @@ const ProductRequestsDashboard = () => {
                     }}
                     className="w-full py-3 bg-orange-600 hover:bg-orange-700 text-white font-black rounded-xl text-sm transition-all shadow-md flex items-center justify-center gap-2"
                   >
-                    🏪 Open Vendor Window for Vendors
+                    🏪 Allocate Vendors &amp; Open Window
                   </button>
                 </div>
               )}
@@ -1327,8 +1415,12 @@ const ProductRequestsDashboard = () => {
             >
               <div className="flex items-start justify-between">
                 <div>
-                  <h2 className="text-lg font-black text-gray-800">🏪 Open Vendor Window</h2>
-                  <p className="text-xs text-gray-500 mt-1">Broadcast this request to all approved vendors. First to accept wins the exclusive fulfillment window.</p>
+                  <h2 className="text-lg font-black text-gray-800">🏪 Allocate &amp; Open Vendor Window</h2>
+                  <p className="text-xs text-gray-500 mt-1">
+                    {isVendorSpecificReq(vendorWindowReq)
+                      ? "Vendor-specific request: it can only be allocated to the vendor the customer selected."
+                      : "Only the vendors you select below are notified and can accept. The first of them to accept gets the exclusive fulfillment window."}
+                  </p>
                 </div>
                 <button onClick={() => setVendorWindowReq(null)} className="p-2 hover:bg-gray-100 rounded-xl text-gray-400">
                   <FiX />
@@ -1341,6 +1433,45 @@ const ProductRequestsDashboard = () => {
               </div>
 
               <div className="space-y-3">
+                <div>
+                  <label className="text-xs font-bold text-gray-600 mb-1 block">Allocate to</label>
+                  {isVendorSpecificReq(vendorWindowReq) ? (
+                    <div className="flex items-center gap-2 px-4 py-2.5 border border-indigo-200 bg-indigo-50 rounded-xl text-sm text-indigo-800" data-testid="locked-vendor">
+                      <FiLock className="shrink-0" />
+                      <span className="font-bold">{targetNameOf(vendorWindowReq)}</span>
+                      <span className="text-[11px] text-indigo-500 ml-auto">Selected by customer</span>
+                    </div>
+                  ) : (
+                    <div className="border border-gray-200 rounded-xl">
+                      <input
+                        type="text"
+                        value={vendorSearch}
+                        onChange={(e) => setVendorSearch(e.target.value)}
+                        placeholder="Search approved vendors..."
+                        className="w-full px-4 py-2 border-b border-gray-100 rounded-t-xl text-sm focus:outline-none"
+                      />
+                      <div className="max-h-40 overflow-y-auto divide-y divide-gray-50" data-testid="vendor-allocation-list">
+                        {isLoadingVendors ? (
+                          <div className="p-3 text-xs text-gray-400">Loading vendors...</div>
+                        ) : approvedVendors
+                          .filter((v) => !vendorSearch.trim() || `${v.storeName || ''} ${v.name || ''}`.toLowerCase().includes(vendorSearch.trim().toLowerCase()))
+                          .map((v) => (
+                            <label key={v.id} className="flex items-center gap-2 px-4 py-2 text-sm cursor-pointer hover:bg-gray-50">
+                              <input type="checkbox" checked={windowVendorIds.includes(v.id)} onChange={() => toggleWindowVendor(v.id)} />
+                              <span className="font-semibold text-gray-800">{v.storeName || v.name}</span>
+                              {v.storeName && v.name ? <span className="text-[11px] text-gray-400">{v.name}</span> : null}
+                            </label>
+                          ))}
+                        {!isLoadingVendors && approvedVendors.length === 0 && (
+                          <div className="p-3 text-xs text-gray-400">No approved vendors found.</div>
+                        )}
+                      </div>
+                    </div>
+                  )}
+                  {!isVendorSpecificReq(vendorWindowReq) && (
+                    <p className="text-[11px] text-gray-400 mt-1">{windowVendorIds.length} vendor{windowVendorIds.length === 1 ? '' : 's'} selected.</p>
+                  )}
+                </div>
                 <div>
                   <label className="text-xs font-bold text-gray-600 mb-1 block">Window Duration (days)</label>
                   <input
@@ -1366,13 +1497,13 @@ const ProductRequestsDashboard = () => {
               </div>
 
               <div className="bg-amber-50 border border-amber-200 rounded-2xl p-3 text-xs text-amber-700">
-                <strong>How it works:</strong> All approved vendors will see this request and receive a notification. The first vendor to click "Accept" will lock in the request for 7 days to submit a quotation. If they release or their window expires, others can accept.
+                <strong>How it works:</strong> Only the allocated vendor{isVendorSpecificReq(vendorWindowReq) ? '' : 's'} will see this request and receive a notification. The first to click "Accept" locks the request for 7 days to submit a quotation. If they release it or their time runs out, the other allocated vendors can accept. Every allocation and change is recorded in the request's allocation history.
               </div>
 
               <div className="flex gap-3">
                 <button
                   onClick={handleOpenVendorWindow}
-                  disabled={isOpeningWindow}
+                  disabled={isOpeningWindow || windowVendorIds.length === 0}
                   className="flex-1 py-3 bg-orange-600 hover:bg-orange-700 text-white font-black rounded-2xl text-sm transition-colors disabled:opacity-60"
                 >
                   {isOpeningWindow ? "Opening..." : `🚀 Open Window (${vendorWindowDays} days)`}

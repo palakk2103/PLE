@@ -72,3 +72,23 @@ export const fetchRazorpayOrder = async (orderId) => {
         throw new ApiError(502, 'Could not confirm the payment with the gateway. Please try again.');
     }
 };
+
+/**
+ * Constant-time check of a webhook's X-Razorpay-Signature: HMAC-SHA256 of the exact raw body with
+ * RAZORPAY_WEBHOOK_SECRET (the secret set on the webhook in the Razorpay dashboard).
+ * Returns false when the secret is not configured: an unsigned webhook is never trusted.
+ */
+export const isValidWebhookSignature = (rawBody, signature) => {
+    const secret = process.env.RAZORPAY_WEBHOOK_SECRET;
+    if (!secret || !signature || rawBody == null) return false;
+    const expected = crypto.createHmac('sha256', secret).update(rawBody).digest('hex');
+    const a = Buffer.from(expected);
+    const b = Buffer.from(String(signature));
+    return a.length === b.length && crypto.timingSafeEqual(a, b);
+};
+
+/** Refund `amount` rupees of a captured payment. Throws the gateway error so the caller can fall back. */
+export const refundRazorpayPayment = async (paymentId, amount, notes = {}) => {
+    const rupees = Math.round(Number(amount) * 100) / 100;
+    return getClient().payments.refund(paymentId, { amount: Math.round(rupees * 100), speed: 'optimum', notes });
+};

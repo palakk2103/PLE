@@ -14,7 +14,7 @@ import { companyPoForPurchase } from './companyPoOrder.service.js';
 
 const round2 = (n) => Math.round((Number(n) + Number.EPSILON) * 100) / 100;
 
-const companyShippingAddress = (company) => ({
+export const companyShippingAddress = (company) => ({
     name: company.companyName,
     email: company.businessEmail,
     phone: company.businessPhone,
@@ -26,7 +26,7 @@ const companyShippingAddress = (company) => ({
 });
 
 /** Takes what stock there is (RFQ quantities may exceed it) and returns how much was taken. */
-const takeStock = async (productId, quantity, session) => {
+export const takeStock = async (productId, quantity, session) => {
     const product = await Product.findById(productId).select('stockQuantity lowStockThreshold').session(session);
     if (!product) return 0;
     const taken = Math.min(quantity, Math.max(0, product.stockQuantity || 0));

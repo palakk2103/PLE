@@ -11,6 +11,7 @@ import PageTransition from "../../../shared/components/PageTransition";
 import api from "../../../shared/utils/api";
 import socketService from "../../../shared/utils/socket";
 import SourceNowPayment from "../components/SourceNowPayment";
+import TransactionBox from "../../../shared/components/sourceNow/TransactionBox";
 
 const ProductRequestDetail = () => {
   const navigate = useNavigate();
@@ -278,14 +279,14 @@ const ProductRequestDetail = () => {
   ].includes(request.status) || Boolean(request.windowStatus && request.windowStatus !== 'NONE');
 
   const timelineSteps = isVendorWindowFlow ? [
-    { status: "Submitted", label: "Request Submitted" },
+    { status: "Submitted", label: "Awaiting PLE Admin Review" },
     { status: "Vendor Window Open", label: "Vendor Discovery Window" },
     { status: "Vendor Accepted", label: "Vendor Assigned" },
     { status: "Quotation Submitted", label: "Quotation Received" },
     { status: "Quotation Approved", label: "Quotation Approved" },
     { status: "Completed", label: "Order Fulfilled" }
   ] : [
-    { status: "Submitted", label: "Request Submitted" },
+    { status: "Submitted", label: "Awaiting PLE Admin Review" },
     { status: "Under Review", label: "Under Review" },
     { status: "Vendor Sourcing", label: "Vendor Sourcing" },
     { status: "Final Proposal", label: "Proposal Received" },
@@ -416,7 +417,7 @@ const ProductRequestDetail = () => {
                     )}
                   </div>
                   <p className="text-xs text-orange-700 mt-1">
-                    Your request is actively broadcast to qualified marketplace vendors. Once a vendor accepts, they will have 7 days to provide a detailed pricing quotation.
+                    {request.requestType === 'SHOP_SPECIFIC' ? 'PLE Admin has reviewed your request and shared it with the vendor you selected.' : 'PLE Admin has reviewed your request and shared it with selected vendors.'} Once a vendor accepts, they will have 7 days to provide a detailed pricing quotation.
                   </p>
                 </div>
               </div>
@@ -615,8 +616,29 @@ const ProductRequestDetail = () => {
             </AnimatePresence>
           )}
 
-          {/* Vendor Quotation Review Card */}
-          {request.vendorQuotation?.unitPrice && (
+          {/* SourceNow Transaction Box: versioned proposals, mutual confirmation, PO (Procurement Requirements §8, §11) */}
+          {(request.transactionProposals?.length > 0 || (request.acceptedVendorId && !["Cancelled", "Rejected", "Expired"].includes(request.status))) && (
+            <TransactionBox role="customer" requestId={request.requestId} onChanged={fetchRequestDetail} />
+          )}
+
+          {/* §9.3 allocation history: who PLE allocated the request to, and when (no internal notes) */}
+          {request.allocationHistory?.length > 0 && (
+            <div className="bg-white rounded-3xl p-5 border border-gray-100 shadow-sm" data-testid="allocation-history">
+              <h3 className="text-sm font-black text-gray-800 uppercase tracking-wide mb-3">Allocation history</h3>
+              <ol className="space-y-2">
+                {request.allocationHistory.map((h, i) => (
+                  <li key={i} className="text-sm border-l-2 border-indigo-200 pl-3">
+                    <span className="font-bold text-gray-800">{h.label}</span>
+                    {h.vendorNames?.length > 0 && <span className="text-gray-600"> · {h.vendorNames.join(", ")}</span>}
+                    <span className="block text-xs text-gray-500">{new Date(h.at).toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short" })}</span>
+                  </li>
+                ))}
+              </ol>
+            </div>
+          )}
+
+          {/* Vendor Quotation Review Card (requests handled before the Transaction Box) */}
+          {!(request.transactionProposals?.length > 0) && request.vendorQuotation?.unitPrice && (
             <div className="bg-white rounded-3xl p-6 border-2 border-indigo-200 shadow-md space-y-4">
               <div className="flex items-center justify-between border-b pb-3">
                 <div>

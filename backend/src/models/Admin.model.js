@@ -10,6 +10,14 @@ const adminSchema = new mongoose.Schema(
         avatar: { type: String },
         // Lets an account team member review company POs (admins and super admins always can).
         poReviewer: { type: Boolean, default: false },
+        // Authorised signatory for PLE's own Internal POs (§13.3), granted by a super admin.
+        // approvalLimit null = no limit recorded (unlimited delegated authority).
+        internalPoSignatory: {
+            enabled: { type: Boolean, default: false },
+            approvalLimit: { type: Number, min: 0, default: null },
+            grantedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'Admin' },
+            grantedAt: { type: Date },
+        },
         isActive: { type: Boolean, default: true },
         // Organizational Identity fields
         identityId: { type: String, unique: true, sparse: true, trim: true, uppercase: true },

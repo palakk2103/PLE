@@ -35,6 +35,7 @@ import {
   cancelVendorProposal,
 } from "../services/vendorService";
 import TransactionBox from "../../../shared/components/TransactionBox";
+import SourceNowTransactionBox from "../../../shared/components/sourceNow/TransactionBox";
 import socketService from "../../../shared/utils/socket";
 import MessageTicks from "../../../shared/components/Chat/MessageTicks";
 import { useChatReceipts } from "../../../shared/hooks/useChatReceipts";
@@ -793,6 +794,9 @@ const Chat = () => {
 
           {/* Desktop Right Column: Transaction Box */}
           <div className="hidden xl:flex xl:w-80 h-full flex-col flex-shrink-0 border-t xl:border-t-0 xl:border-l border-gray-200 dark:border-white/5 bg-[#14161F]">
+            {selectedChat?.productRequestId ? (
+              <div className="h-full w-full overflow-y-auto bg-gray-50 dark:bg-zinc-900"><div className="p-3"><SourceNowTransactionBox role="vendor" requestId={selectedChat.productRequestId} /></div></div>
+            ) : (
             <TransactionBox
               proposal={proposal}
               isVendor={true}
@@ -802,6 +806,7 @@ const Chat = () => {
               isSubmitting={submittingAction}
               className="h-full rounded-none border-0"
             />
+            )}
           </div>
         </div>
       ) : (
@@ -894,14 +899,17 @@ const Chat = () => {
       {/* Mobile Transaction Drawer / Bottom Sheet */}
       <AnimatePresence>
         {showMobileTransaction && (
-          <div className="fixed inset-0 z-50 bg-black/75 xl:hidden flex flex-col justify-end">
+          <div className="fixed inset-0 z-50 bg-black/75 xl:hidden flex flex-col justify-end pb-16 lg:pb-0">
             <motion.div
               initial={{ y: "100%" }}
               animate={{ y: 0 }}
               exit={{ y: "100%" }}
               transition={{ type: "spring", damping: 25, stiffness: 200 }}
-              className="w-full max-h-[85vh] h-[85vh] flex flex-col rounded-t-3xl overflow-hidden bg-[#14161F] shadow-2xl"
+              className="w-full max-h-[80vh] h-[80vh] flex flex-col rounded-t-3xl overflow-hidden bg-[#14161F] shadow-2xl"
             >
+              {selectedChat?.productRequestId ? (
+                <div className="h-full w-full overflow-y-auto bg-gray-50 dark:bg-zinc-900"><div className="flex justify-end p-2 border-b border-gray-100 dark:border-zinc-800"><button type="button" onClick={() => setShowMobileTransaction(false)} className="px-3 py-1 text-xs font-bold text-gray-600 dark:text-gray-300 rounded-lg hover:bg-gray-100 dark:hover:bg-zinc-800">Close</button></div><div className="p-3"><SourceNowTransactionBox role="vendor" requestId={selectedChat.productRequestId} /></div></div>
+              ) : (
               <TransactionBox
                 proposal={proposal}
                 isVendor={true}
@@ -912,6 +920,7 @@ const Chat = () => {
                 onCloseMobile={() => setShowMobileTransaction(false)}
                 className="h-full rounded-none border-0"
               />
+              )}
             </motion.div>
           </div>
         )}

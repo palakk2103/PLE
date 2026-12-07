@@ -30,6 +30,9 @@ const ShopChats = lazy(() => import("../modules/B2BAdmin/pages/ShopChats"));
 const UserProductRequestHistory = lazy(() => import("../modules/UserApp/pages/ProductRequestHistory"));
 const UserProductRequestDetail = lazy(() => import("../modules/UserApp/pages/ProductRequestDetail"));
 const UserProductRequestForm = lazy(() => import("../modules/UserApp/pages/ProductRequestForm"));
+const B2BMultiRFQs = lazy(() => import("../modules/B2BAdmin/pages/MultiRFQs").then((m) => ({ default: m.B2BMultiRFQs })));
+const B2BMultiRFQCart = lazy(() => import("../modules/B2BAdmin/pages/MultiRFQs").then((m) => ({ default: m.B2BMultiRFQCart })));
+const B2BMultiRFQDetail = lazy(() => import("../modules/B2BAdmin/pages/MultiRFQs").then((m) => ({ default: m.B2BMultiRFQDetail })));
 const AdminSupportDesk = lazy(() => import("../modules/B2BAdmin/pages/AdminSupportDesk"));
 
 const B2BIndexRoute = () => {
@@ -63,6 +66,9 @@ export default function B2BRoutes() {
         <Route path="rfqs/:id" element={<EmployeeAccessGuard permission="rfq"><B2BRFQDetail /></EmployeeAccessGuard>} />
         <Route path="rfqs/:id/edit" element={<EmployeeAccessGuard permission="rfq"><B2BCreateRFQ /></EmployeeAccessGuard>} />
         <Route path="direct-rfqs/:id" element={<EmployeeAccessGuard permission="rfq"><B2BRFQDetail /></EmployeeAccessGuard>} />
+        <Route path="multi-rfqs" element={<EmployeeAccessGuard permission="rfq"><B2BMultiRFQs /></EmployeeAccessGuard>} />
+        <Route path="multi-rfqs/cart" element={<EmployeeAccessGuard permission="rfq"><B2BMultiRFQCart /></EmployeeAccessGuard>} />
+        <Route path="multi-rfqs/:id" element={<EmployeeAccessGuard permission="rfq"><B2BMultiRFQDetail /></EmployeeAccessGuard>} />
         <Route path="quotations" element={<EmployeeAccessGuard permission="rfq"><B2BQuotations /></EmployeeAccessGuard>} />
         <Route path="discussions" element={<EmployeeAccessGuard permission="rfq"><B2BRFQDiscussions /></EmployeeAccessGuard>} />
         <Route path="shop-chats" element={<EmployeeAccessGuard permission="shopChats"><ShopChats /></EmployeeAccessGuard>} />

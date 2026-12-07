@@ -141,6 +141,9 @@ const rfqSchema = new mongoose.Schema(
         convertedAt: { type: Date },
         convertedOrderId: { type: mongoose.Schema.Types.ObjectId, ref: 'Order' },
         requirementDetails: { type: String },
+        // Single-item RFQ (§2): the customer's configuration and specifications for the listed product.
+        configuration: { type: String, trim: true, maxlength: 1000 },
+        specifications: { type: String, trim: true, maxlength: 2000 },
         qualityStandards: { type: String },
         termsConditions: { type: String },
         expectedDeliveryDate: { type: Date },

@@ -68,6 +68,7 @@ export const ROUTES = [
   { name: 'VendorEarningsSection', path: '/vendor/earnings/:section', vendor: true, web: 'Vendor/pages/Earnings' },
   { name: 'VendorWalletHistory', path: '/vendor/wallet-history', vendor: true, web: 'Vendor/pages/WalletHistory' },
   { name: 'VendorAnalytics', path: '/vendor/analytics', vendor: true, web: 'Vendor/pages/Analytics' },
+  { name: 'VendorSalesReport', path: '/vendor/sales-report', vendor: true, web: 'Vendor/pages/salesReport/VendorSalesReport' },
   { name: 'VendorReports', path: '/vendor/reports', vendor: true, web: 'Vendor/pages/Reports' },
   { name: 'VendorPerformanceMetrics', path: '/vendor/performance-metrics', vendor: true, web: 'Vendor/pages/PerformanceMetrics' },
   { name: 'VendorFestivalCampaigns', path: '/vendor/festival-campaigns', vendor: true, web: 'Vendor/pages/FestivalCampaigns' },
@@ -89,6 +90,8 @@ export const ROUTES = [
   /* ── consumer RFQs, B2B enquiries, direct RFQs ── */
   { name: 'VendorConsumerRFQs', path: '/vendor/consumer-rfqs', vendor: true, web: 'Vendor/pages/consumerRfq/VendorConsumerRFQs' },
   { name: 'VendorConsumerRFQDetail', path: '/vendor/consumer-rfqs/:id', vendor: true, web: 'Vendor/pages/consumerRfq/VendorConsumerRFQs' },
+  { name: 'VendorMultiRFQs', path: '/vendor/multi-rfqs', vendor: true, web: 'Vendor/pages/multiRfq/VendorMultiRFQs' },
+  { name: 'VendorMultiRFQDetail', path: '/vendor/multi-rfqs/:id', vendor: true, web: 'Vendor/pages/multiRfq/VendorMultiRFQs' },
   { name: 'VendorB2BSellerApplication', path: '/vendor/b2b-application', aliases: ['/vendor/b2b-enquiries/application'], vendor: true, web: 'Vendor/pages/b2b/B2BSellerApplication' },
   { name: 'VendorB2BEnquiries', path: '/vendor/b2b-enquiries', aliases: ['/vendor/b2b-enquiries/all'], vendor: true, web: 'Vendor/pages/b2b/B2BEnquiries' },
   { name: 'VendorB2BOrders', path: '/vendor/b2b-enquiries/orders', vendor: true, web: 'Vendor/pages/b2b/VendorB2BOrders' },

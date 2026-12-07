@@ -5,6 +5,7 @@ import LinearGradient from 'react-native-linear-gradient';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
   ArrowLeft, Heart, Share2, ShoppingBag, CheckCircle, Star, Minus, Plus, Trash2, FileText, BarChart2,
+  Layers,
 } from 'lucide-react-native';
 import toast from 'react-hot-toast';
 import api from '../../shared/utils/api';
@@ -120,6 +121,21 @@ export function ProductDetail() {
   useEffect(() => { fetchConfig(); }, [fetchConfig]);
 
   const [quoteOpen, setQuoteOpen] = useState(false);
+  // Multi-item RFQ (§3): collect catalogue products in the server-side RFQ cart shared with the web app.
+  const [addingToRfqCart, setAddingToRfqCart] = useState(false);
+  const addToRfqCart = async () => {
+    if (!isMongoId(product?.id)) { toast.error('This product cannot be added to an RFQ.'); return; }
+    setAddingToRfqCart(true);
+    try {
+      const res = await api.post('/b2b-user/admin/rfq-cart/items', { productId: product.id, quantity: Math.max(1, Number(quantity) || 1) });
+      const count = res?.data?.count;
+      toast.success(`Added to RFQ cart${count ? ` (${count} product${count === 1 ? '' : 's'})` : ''}. Open B2B Dashboard → Multi-item RFQs to submit.`);
+    } catch (err) {
+      toast.error(err?.response?.data?.message || 'Could not add to the RFQ cart.');
+    } finally {
+      setAddingToRfqCart(false);
+    }
+  };
   const [enquiryOpen, setEnquiryOpen] = useState(false);
   const [consumerRfqOpen, setConsumerRfqOpen] = useState(false);
   const [pincode, setPincode] = useState('');
@@ -585,6 +601,9 @@ export function ProductDetail() {
           {rawIsBusiness ? (
             <>
               <Pressable onPress={handleEnquiry} disabled={startingEnquiry} className={`h-12 w-12 rounded-xl bg-[#7B0A0A]/10 border border-[#7B0A0A]/20 items-center justify-center ${startingEnquiry ? 'opacity-60' : ''}`} accessibilityLabel="Enquire Now"><FileText size={20} color="#7B0A0A" /></Pressable>
+              {isMongoId(product.id) ? (
+                <Pressable onPress={addToRfqCart} disabled={addingToRfqCart} className={`h-12 w-12 rounded-xl bg-white border border-dashed border-[#7B0A0A]/40 items-center justify-center ${addingToRfqCart ? 'opacity-60' : ''}`} accessibilityLabel="Add to RFQ cart"><Layers size={20} color="#7B0A0A" /></Pressable>
+              ) : null}
               <Pressable onPress={() => setQuoteOpen(true)} className="flex-1 h-12 bg-[#7B0A0A] rounded-xl flex-row items-center justify-center gap-1.5"><FileText size={16} color="#FFFFFF" /><Text className="text-white font-bold text-xs uppercase">Request RFQ</Text></Pressable>
             </>
           ) : null}

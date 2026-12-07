@@ -11,6 +11,7 @@ import {
   FiCheckCircle,
   FiTrash2,
   FiFileText,
+  FiLayers,
   FiPackage,
 } from "react-icons/fi";
 import { motion } from "framer-motion";
@@ -555,6 +556,10 @@ const MobileProductDetail = () => {
     ];
   }, [product, productImages, currentPrice, selectedAvailableStock]);
 
+  // State hooks must run on every render, so they sit above the early return below.
+  const [isAddingToRfqCart, setIsAddingToRfqCart] = useState(false);
+  const [isStartingEnquiry, setIsStartingEnquiry] = useState(false);
+
   if (!product) {
     return (
       <PageTransition>
@@ -595,7 +600,37 @@ const MobileProductDetail = () => {
 
   // "Enquire Now" opens a live chat with the seller about this product (one chat per product;
   // an open one is resumed). Demo products without a real id still use the old enquiry form.
-  const [isStartingEnquiry, setIsStartingEnquiry] = useState(false);
+  // Multi-item RFQ (§3): business buyers collect catalogue products in a server-side RFQ cart.
+  const handleAddToRfqCart = async () => {
+    if (!isMongoId(product?.id)) {
+      toast.error("This product cannot be added to an RFQ.");
+      return;
+    }
+    setIsAddingToRfqCart(true);
+    try {
+      const res = await api.post("/b2b-user/admin/rfq-cart/items", { productId: product.id, quantity: Math.max(1, Number(quantity) || 1) });
+      const count = res?.data?.count;
+      toast.success(
+        (t) => (
+          <span className="text-sm">
+            Added to RFQ cart{count ? ` (${count} product${count === 1 ? "" : "s"})` : ""}.{" "}
+            <button
+              className="font-bold underline"
+              onClick={() => { toast.dismiss(t.id); navigate("/b2b-dashboard/multi-rfqs/cart"); }}
+            >
+              View RFQ cart
+            </button>
+          </span>
+        ),
+        { duration: 5000 }
+      );
+    } catch (e) {
+      toast.error(e?.response?.data?.message || "Could not add to the RFQ cart.");
+    } finally {
+      setIsAddingToRfqCart(false);
+    }
+  };
+
   const handleEnquiryClick = async () => {
     if (!isAuthenticated) {
       toast.error("Please sign in or create an account to send inquiries.");
@@ -1493,6 +1528,17 @@ const MobileProductDetail = () => {
                       {!rawIsBusiness && <span className="ml-2">Share</span>}
                     </button>
                   </div>
+                  {rawIsBusiness && isMongoId(product?.id) && (
+                    <button
+                      onClick={handleAddToRfqCart}
+                      disabled={isAddingToRfqCart}
+                      data-testid="add-to-rfq-cart"
+                      className="col-span-6 py-3 disabled:opacity-60 bg-white text-[#7B0A0A] border-2 border-dashed border-[#7B0A0A]/40 hover:bg-[#7B0A0A]/5 rounded-xl font-bold transition-all duration-300 flex items-center justify-center gap-2 text-sm"
+                    >
+                      <FiLayers className="text-lg shrink-0" />
+                      <span className="truncate">{isAddingToRfqCart ? "Adding…" : "Add to RFQ cart (multi-item RFQ)"}</span>
+                    </button>
+                  )}
                 </div>
 
               </div>
@@ -1700,6 +1746,17 @@ const MobileProductDetail = () => {
               >
                 <FiFileText className="text-xl" />
               </button>
+              {isMongoId(product?.id) && (
+                <button
+                  onClick={handleAddToRfqCart}
+                  disabled={isAddingToRfqCart}
+                  className="h-12 w-12 shrink-0 disabled:opacity-60 bg-white text-[#7B0A0A] border border-dashed border-[#7B0A0A]/40 rounded-xl flex items-center justify-center transition-all duration-300 active:scale-95"
+                  title="Add to RFQ cart"
+                  aria-label="Add to RFQ cart"
+                >
+                  <FiLayers className="text-xl" />
+                </button>
+              )}
               <button
                 onClick={() => setIsQuoteModalOpen(true)}
                 className="flex-1 h-12 bg-[#7B0A0A] text-white rounded-xl font-bold text-[11px] sm:text-xs uppercase flex items-center justify-center gap-1 sm:gap-1.5 px-2 transition-all duration-300 active:scale-95 shadow-sm min-w-0"

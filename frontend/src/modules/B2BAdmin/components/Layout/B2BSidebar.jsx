@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { NavLink, useLocation, useNavigate } from 'react-router-dom';
-import { FiHome, FiUsers, FiBriefcase, FiUser, FiActivity, FiBell, FiSettings, FiLogOut, FiX, FiFileText, FiTrendingUp, FiMessageCircle, FiDollarSign, FiMessageSquare, FiCreditCard, FiArrowLeft, FiShoppingBag, FiHelpCircle } from 'react-icons/fi';
+import { FiHome, FiUsers, FiBriefcase, FiUser, FiActivity, FiBell, FiSettings, FiLogOut, FiX, FiFileText, FiTrendingUp, FiMessageCircle, FiDollarSign, FiMessageSquare, FiCreditCard, FiArrowLeft, FiShoppingBag, FiHelpCircle, FiLayers } from 'react-icons/fi';
 import { useB2BAdminStore } from '../../store/b2bAdminStore';
 import { useB2bStore } from '../../../../shared/store/b2bStore';
 import { performUserLogout } from '../../../../shared/utils/userLogout';
@@ -10,6 +10,7 @@ import { getMyB2BPermissions } from '../../services/b2bAdminService';
 // Which employee permission unlocks each menu item (admins see everything).
 const EMPLOYEE_MENU_PERMISSION = {
   'RFQs': 'rfq',
+  'Multi-item RFQs': 'rfq',
   'Quotations': 'rfq',
   'RFQ Discussions': 'rfq',
   'Source Now': 'sourceNow',
@@ -53,6 +54,7 @@ const B2BSidebar = ({ isOpen, setIsOpen, isMobile }) => {
     { name: 'Employee Purchases', path: '/b2b-dashboard/employee-purchases', icon: FiShoppingBag },
     { name: 'Wallet Requests', path: '/b2b-dashboard/wallet-requests', icon: FiDollarSign },
     { name: 'RFQs', path: '/b2b-dashboard/rfqs', icon: FiFileText },
+    { name: 'Multi-item RFQs', path: '/b2b-dashboard/multi-rfqs', icon: FiLayers },
     { name: 'Quotations', path: '/b2b-dashboard/quotations', icon: FiTrendingUp },
     { name: 'Source Now', path: '/b2b-dashboard/product-requests', icon: FiBriefcase },
     { name: 'RFQ Discussions', path: '/b2b-dashboard/discussions', icon: FiMessageCircle },

@@ -175,6 +175,15 @@ router.post('/product-requests/:id/reject-quotation', ...customerAuth, requireEm
 router.post('/product-requests/:id/request-changes', ...customerAuth, requireEmployeePermission('sourceNow'), productRequestController.requestChanges);
 router.post('/product-requests/:id/extension/approve', ...customerAuth, requireEmployeePermission('sourceNow'), productRequestController.approveExtension);
 router.post('/product-requests/:id/extension/reject', ...customerAuth, requireEmployeePermission('sourceNow'), productRequestController.rejectExtension);
+// --- SourceNow Transaction Box (mutual confirmation, cancellation, disputes) ---
+import * as sourceNowTx from '../../../controllers/sourceNowTransaction.controller.js';
+router.get('/product-requests/:id/transaction', ...customerAuth, requireEmployeePermission('sourceNow'), sourceNowTx.customerGetTransaction);
+router.post('/product-requests/:id/transaction/confirm', ...customerAuth, requireEmployeePermission('sourceNow'), sourceNowTx.customerConfirmTransaction);
+router.post('/product-requests/:id/transaction/pay', ...customerAuth, requireEmployeePermission('sourceNow'), sourceNowTx.customerStartPayment);
+router.post('/product-requests/:id/transaction/pay/verify', ...customerAuth, requireEmployeePermission('sourceNow'), sourceNowTx.customerVerifyPayment);
+router.post('/product-requests/:id/transaction/cancel', ...customerAuth, requireEmployeePermission('sourceNow'), sourceNowTx.customerCancel);
+router.post('/product-requests/:id/transaction/cancellation-response', ...customerAuth, requireEmployeePermission('sourceNow'), sourceNowTx.customerCancellationResponse);
+router.post('/product-requests/:id/transaction/dispute', ...customerAuth, requireEmployeePermission('sourceNow'), sourceNowTx.customerDispute);
 
 // Chat routes (protected)
 import * as customerChatController from '../controllers/customerChat.controller.js';
