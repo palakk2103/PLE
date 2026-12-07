@@ -63,8 +63,8 @@ const B2BOrders = () => {
     try {
       setLoading(true);
       const res = await api.get('/admin/purchase-orders');
-      if (res && res.data && res.data.data) {
-        const pos = res.data.data.purchaseOrders || [];
+      if (Array.isArray(res?.data)) {
+        const pos = res.data;
         const mappedOrders = pos.map(po => ({
           id: po.poNumber,
           backendId: po._id,
