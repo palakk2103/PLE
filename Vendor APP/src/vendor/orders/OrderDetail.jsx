@@ -79,7 +79,7 @@ export function VendorOrderDetail() {
   const options = STATUS_OPTIONS.filter((o) => (TRANSITIONS[currentStatus] || [currentStatus]).includes(o.value));
   const items = vi?.items?.length ? vi.items : (order?.items ?? []);
   const subtotal = vi?.subtotal ?? order?.subtotal ?? order?.total ?? 0;
-  const poBlocked = Boolean(order?.companyPo && order.companyPo.reviewStatus !== 'accepted');
+  const poBlocked = order?.companyPo?.reviewStatus === 'rejected';
   const address = order?.shippingAddress ?? order?.address ?? null;
   const customerName = (typeof order?.userId === 'object' && order?.userId?.name) || order?.shippingAddress?.name || order?.shippingAddress?.fullName || order?.guestInfo?.name || order?.customer?.name || 'Guest';
   const customerEmail = (typeof order?.userId === 'object' && order?.userId?.email) || order?.shippingAddress?.email || order?.guestInfo?.email || order?.customer?.email || 'N/A';
@@ -153,11 +153,9 @@ export function VendorOrderDetail() {
           <Text className="text-lg font-bold text-gray-800 dark:text-white">Order #{orderKey}</Text>
           <Pill label={badge.label} tone={badge.tone} />
         </View>
-        {order.companyPo?.reviewStatus && order.companyPo.reviewStatus !== 'accepted' && order.status !== 'cancelled' ? (
+        {poBlocked && order.status !== 'cancelled' ? (
           <Text className="text-xs font-semibold text-amber-900 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2">
-            {order.companyPo.reviewStatus === 'rejected'
-              ? "Do not ship: PLE rejected the buyer's Purchase Order. This order cannot be fulfilled."
-              : "On hold: do not process or ship this order until PLE verifies the buyer's Purchase Order."}
+            Do not ship: PLE rejected the buyer&apos;s Purchase Order. This order cannot be fulfilled.
           </Text>
         ) : null}
         <Text className="text-xs text-gray-500 dark:text-gray-400">Placed on {fmtDate(order.createdAt)}</Text>

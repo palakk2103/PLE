@@ -636,7 +636,7 @@ const MobileOrderDetail = () => {
                     className="w-full py-3 bg-[#7B0A0A] hover:bg-[#AE020B] text-white rounded-xl font-bold flex items-center justify-center gap-2 hover:shadow-md transition-all uppercase tracking-wide"
                   >
                     <FiCreditCard className="text-lg" />
-                    Retry Payment
+                    {order.awaitingPayment ? 'Pay Now' : 'Retry Payment'}
                   </button>
                 )}
                 <button

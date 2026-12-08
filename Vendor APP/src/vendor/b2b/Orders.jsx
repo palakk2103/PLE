@@ -42,7 +42,7 @@ const poHtml = (po) => {
       <tr class="total"><td>Total Contract Value</td><td style="text-align:right">${e(formatPrice(po.pricing?.total))}</td></tr></table>
     <p><b>Shipment Destination:</b> ${e(po.deliveryInformation?.shippingAddress || '-')}<br>
     <b>Target Sourcing Timeline:</b> ${e(po.deliveryInformation?.expectedDeliveryDate ? longDate(po.deliveryInformation.expectedDeliveryDate, { weekday: 'long' }) : 'Flexible / Per Sourcing Bid Terms')}</p>
-    <p><b>Payment net terms:</b> ${e(po.terms?.paymentTerms || 'NET 30 Days')} · <b>Fulfillment:</b> ${e(po.terms?.deliveryTerms || 'FOB Destination / Origin')} · <b>Warranty:</b> ${e(po.terms?.warranty || '1 Year Standard')}</p>
+    <p><b>Payment net terms:</b> ${e(po.terms?.paymentTerms || 'Full payment online')} · <b>Fulfillment:</b> ${e(po.terms?.deliveryTerms || 'FOB Destination / Origin')} · <b>Warranty:</b> ${e(po.terms?.warranty || '1 Year Standard')}</p>
     <p class="muted">${e(po.terms?.termsConditions || 'This Order Confirmation represents a binding sourcing contract between the B2B Entity and the Vendor. Delivery timeline commitments, quality tolerances, and dispute resolution parameters default to terms agreed upon inside the RFQ selection sheet.')}</p>
   </body></html>`;
 };
@@ -108,7 +108,7 @@ function PoSheet({ po, onClose }) {
           <View className="flex-row gap-2"><Calendar size={14} color="#6B7280" /><View className="flex-1"><Text className="text-[10px] font-bold uppercase text-gray-400">Target Sourcing Timeline</Text><Text className="text-xs text-gray-800 dark:text-gray-200">{d.expectedDeliveryDate ? longDate(d.expectedDeliveryDate, { weekday: 'long' }) : 'Flexible / Per Sourcing Bid Terms'}</Text></View></View>
         </View>
         <View className="p-3 rounded-xl bg-gray-50 dark:bg-white/5 gap-2">
-          {[['Payment net terms', po.terms?.paymentTerms || 'NET 30 Days'], ['Fulfillment Terms', po.terms?.deliveryTerms || 'FOB Destination / Origin'], ['Vendor Warranty', po.terms?.warranty || '1 Year Standard']].map(([k, val]) => (
+          {[['Payment net terms', po.terms?.paymentTerms || 'Full payment online'], ['Fulfillment Terms', po.terms?.deliveryTerms || 'FOB Destination / Origin'], ['Vendor Warranty', po.terms?.warranty || '1 Year Standard']].map(([k, val]) => (
             <View key={k}><Text className="text-[10px] font-bold uppercase text-gray-400">{k}</Text><Text className="text-xs font-semibold text-gray-900 dark:text-white">{val}</Text></View>
           ))}
           <View><Text className="text-[10px] font-bold uppercase text-gray-400">Purchase Agreement Terms</Text>

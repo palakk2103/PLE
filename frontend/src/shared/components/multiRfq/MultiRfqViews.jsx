@@ -381,9 +381,6 @@ const QuoteForm = ({ rfq, quotable, onSubmit, busy, previous }) => {
         <label className="text-xs font-bold text-gray-600">Warranty
           <input value={common.warranty} onChange={(e) => setCommon({ ...common, warranty: e.target.value })} className={input} />
         </label>
-        <label className="text-xs font-bold text-gray-600">Payment terms
-          <input value={common.paymentTerms} onChange={(e) => setCommon({ ...common, paymentTerms: e.target.value })} className={input} />
-        </label>
         <label className="text-xs font-bold text-gray-600">Remarks
           <input value={common.remarks} onChange={(e) => setCommon({ ...common, remarks: e.target.value })} className={input} />
         </label>
@@ -518,7 +515,7 @@ const AwardMatrix = ({ rfq, canAward, onAward, busy }) => {
   );
 };
 
-export const MultiRfqDetail = ({ role, id, backPath, canAward = false, poLink }) => {
+export const MultiRfqDetail = ({ role, id, backPath, canAward = false, poLink, onAwarded }) => {
   const [rfq, setRfq] = useState(null);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
@@ -598,7 +595,6 @@ export const MultiRfqDetail = ({ role, id, backPath, canAward = false, poLink })
         <Info label="Contact">{[rfq.contact?.name, rfq.contact?.phone, rfq.contact?.email].filter(Boolean).join(' · ')}</Info>
         <Info label="Deliver to">{[rfq.delivery?.address, rfq.delivery?.city, rfq.delivery?.state, rfq.delivery?.zipCode].filter(Boolean).join(', ')}</Info>
         <Info label="Required by">{day(rfq.delivery?.requiredBy)}</Info>
-        <Info label="Payment preference">{rfq.paymentPreference}</Info>
         <Info label="Submitted">{dt(rfq.createdAt)}{rfq.createdBy?.name ? ` by ${rfq.createdBy.name}` : ''}</Info>
         <div className="col-span-2"><Info label="Instructions">{rfq.commonInstructions}</Info></div>
         {rfq.attachments?.length > 0 && (
@@ -622,7 +618,7 @@ export const MultiRfqDetail = ({ role, id, backPath, canAward = false, poLink })
           <p className="text-xs text-gray-500 mb-3">Pick a quotation per line (lowest unit price in green). Lines can go to different sellers, and a line can be split by quantity. Each seller awarded gets its own purchase order.</p>
           <AwardMatrix
             rfq={rfq} busy={busy} canAward={canAward && ['Quotations Received', 'Partially Awarded'].includes(rfq.status)}
-            onAward={(body, reset) => act(() => api.post(`${base}/award`, body), 'Awarded').then((ok) => ok && reset())}
+            onAward={(body, reset) => act(() => api.post(`${base}/award`, body), 'Awarded').then((ok) => { if (ok) { reset(); onAwarded?.(); } })}
           />
         </section>
       )}

@@ -255,8 +255,8 @@ const RFQDetail = () => {
         setModalConfig(null); // Close modal
         const res = await api.post(`/b2b-user/admin/rfq/${id}/approve`, { companyPoId: companyPoId || undefined });
         if (res.success || res.data) {
-          toast.success(companyPoId ? 'Order placed. It is on hold until PLE verifies the company PO.' : 'Order placed successfully. See the Purchase Orders section.');
-          fetchRfqDetail();
+          toast.success('Quotation confirmed. Pay to send the order to the seller.');
+          navigate('/b2b-dashboard/rfq-payments');
         } else {
           toast.error('Approval failed. Please try again.');
         }
@@ -607,7 +607,7 @@ const RFQDetail = () => {
                     {/* Terms: exactly what the Purchase Order will carry */}
                     <div data-testid="quote-terms" className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                       {[
-                        ['Payment Terms', rfq.quotations[0].paymentTerms || 'NET 30 Days'],
+                        ['Payment Terms', rfq.quotations[0].paymentTerms || 'Full payment online'],
                         ['Shipping Terms', rfq.quotations[0].shippingTerms || 'FOB Origin'],
                         ['Quote Valid Until', rfq.quotations[0].validUntil ? new Date(rfq.quotations[0].validUntil).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' }) : 'Not specified']
                       ].map(([label, value]) => (

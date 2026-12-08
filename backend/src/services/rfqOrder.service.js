@@ -2,8 +2,7 @@
  * The fulfilment order created when a company approves an RFQ quotation, so RFQ purchases are
  * tracked, delivered, cancelled and charged to a company PO exactly like any other purchase.
  *
- * Payment is offline (bank transfer) as per the approved quote terms; PLE marks it paid.
- * No commission record is created, so no vendor wallet earnings arise from an unpaid order.
+ * Payment is online (rfqPayment.service.js). Until then the order is `awaitingPayment`.
  */
 import Order from '../models/Order.model.js';
 import Product from '../models/Product.model.js';
@@ -64,7 +63,7 @@ export const createRfqOrder = async ({ rfq, quote, pricing, company, product, ve
         session,
     });
 
-    const stockDeducted = product ? await takeStock(product._id, rfq.quantity, session) : 0;
+    const stockDeducted = 0; // taken when the order is paid
     const item = {
         productId: product?._id,
         vendorId: sellerId,
@@ -86,8 +85,9 @@ export const createRfqOrder = async ({ rfq, quote, pricing, company, product, ve
         items: [item],
         vendorItems: [{ vendorId: sellerId, vendorName: sellerName, items: [item], subtotal: pricing.subtotal, shipping: 0, tax: pricing.tax, discount: 0, status: 'pending' }],
         shippingAddress: companyShippingAddress(company),
-        paymentMethod: 'bank',
+        paymentMethod: 'card',
         paymentStatus: 'pending',
+        awaitingPayment: true,
         subtotal: pricing.subtotal,
         shipping: 0,
         tax: pricing.tax,

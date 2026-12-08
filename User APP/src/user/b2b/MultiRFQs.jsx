@@ -48,9 +48,10 @@ export function B2BMultiRFQs() {
 }
 
 export function B2BMultiRFQDetail() {
+  const navigate = useNavigate();
   const { id } = useParams();
   const isAdmin = useIsCompanyAdmin();
-  return <B2BShell><MultiRfqDetailView role="company" id={id} canAward={isAdmin} renderCompanyPo={(props) => <CompanyPoSelector productIds={[]} {...props} />} /></B2BShell>;
+  return <B2BShell><MultiRfqDetailView onAwarded={() => navigate('/b2b-dashboard/rfq-payments')} role="company" id={id} canAward={isAdmin} renderCompanyPo={(props) => <CompanyPoSelector productIds={[]} {...props} />} /></B2BShell>;
 }
 
 /* ───────────────────────────── RFQ cart ───────────────────────────── */
@@ -241,7 +242,6 @@ export function B2BMultiRFQCart() {
                 <View className="flex-1"><Label>PIN code *</Label><TextField value={form.zipCode} onChangeText={set('zipCode')} keyboardType="number-pad" /></View>
                 <View className="flex-1"><Label>Required by</Label><TextField value={form.requiredBy} onChangeText={set('requiredBy')} placeholder="YYYY-MM-DD" /></View>
               </View>
-              <View><Label>Payment preference</Label><TextField value={form.paymentPreference} onChangeText={set('paymentPreference')} placeholder="e.g. 30 days credit" /></View>
               <View><Label>Instructions for all sellers</Label><TextField value={form.commonInstructions} onChangeText={set('commonInstructions')} multiline /></View>
               <View className="gap-2">
                 <Label>Documents</Label>

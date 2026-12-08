@@ -18,6 +18,7 @@ import B2BCompany from '../../../models/B2BCompany.model.js';
 import User from '../../../models/User.model.js';
 import Product from '../../../models/Product.model.js';
 import ManagedShop from '../../../models/ManagedShop.model.js';
+import { CATALOGUE_ONLY_MESSAGE } from '../../../utils/rfqCatalogueOnly.js';
 
 // Consumer RFQs have their own section, and a company's draft has not been sent to anyone yet.
 const ADMIN_VISIBLE = { rfqType: { $ne: 'consumer' }, status: { $ne: 'Draft' } };
@@ -603,7 +604,7 @@ const generateAdminRfqId = () => {
 // It is marked as raised by the Super Admin and routed to that vendor/shop; replies come back to the Super Admin.
 export const createAdminRFQ = asyncHandler(async (req, res) => {
     const {
-        companyId, vendorId, shopId, productId, customProductName, title, quantity, targetPrice,
+        companyId, vendorId, shopId, productId, title, quantity, targetPrice,
         requirementDetails, expectedDeliveryDate, priority, category, message,
     } = req.body || {};
 
@@ -615,7 +616,7 @@ export const createAdminRFQ = asyncHandler(async (req, res) => {
     if (!Number.isInteger(Number(quantity)) || Number(quantity) <= 0) throw new ApiError(400, 'Quantity must be a positive whole number.');
     if (!(Number(targetPrice) > 0) || !Number.isFinite(Number(targetPrice))) throw new ApiError(400, 'Target price must be a positive number.');
     if (productId && !mongoose.isValidObjectId(productId)) throw new ApiError(400, 'Selected product is not valid.');
-    if (!productId && !String(customProductName || '').trim()) throw new ApiError(400, 'Choose a product or enter the item name.');
+    if (!productId) throw new ApiError(400, CATALOGUE_ONLY_MESSAGE);
     if (message) assertTextLength(message);
 
     const company = await B2BCompany.findById(companyId).select('companyName status').lean();
@@ -660,7 +661,6 @@ export const createAdminRFQ = asyncHandler(async (req, res) => {
         createdByAdminId: companyAdmin._id,
         initiatedBy: { role: 'SuperAdmin', id: req.user.id, name: adminName },
         productId: product?._id,
-        customProductName: product ? undefined : String(customProductName).trim().slice(0, 200),
         quantity: Number(quantity),
         targetPrice: Number(targetPrice),
         requirementDetails,

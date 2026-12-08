@@ -43,7 +43,7 @@ export function RFQDetail() {
   const accept = () => Alert.alert('Accept quote', "Are you sure you want to accept the seller's latest quote and place an order?", [
     { text: 'Cancel', style: 'cancel' },
     { text: 'Accept', onPress: async () => {
-      try { setBusy(true); const res = await api.post(`/user/rfq/${id}/accept`); toast.success(res?.message || 'Quote accepted! Order has been generated.'); navigate('/orders'); }
+      try { setBusy(true); const res = await api.post(`/user/rfq/${id}/accept`); toast.success(res?.message || 'Quote accepted. Pay now to send the order to the seller.'); navigate(res?.data?.order?.orderId ? `/orders/${res.data.order.orderId}` : '/orders'); }
       catch (error) { toast.error(error?.response?.data?.message || 'Failed to accept quote'); } finally { setBusy(false); }
     } },
   ]);

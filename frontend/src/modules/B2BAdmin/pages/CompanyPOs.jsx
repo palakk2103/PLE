@@ -85,7 +85,7 @@ const BalanceBar = ({ po }) => {
   );
 };
 
-/** Company admin: the PO registry. Lifecycle, usage and PLE review status are shown separately. */
+/** Company admin: the PO registry. Lifecycle and usage are shown separately. */
 const CompanyPOs = () => {
   const [tab, setTab] = useState('');
   const [search, setSearch] = useState('');
@@ -215,7 +215,7 @@ const CompanyPOs = () => {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="text-xl font-bold text-gray-900 flex items-center gap-2"><CompanyLogo size={32} rounded="rounded-lg" /> Company Purchase Orders</h1>
-          <p className="text-sm text-gray-500">Register your POs once and track their balance. Allowed employees can choose an active PO at checkout; PLE verifies each such order.</p>
+          <p className="text-sm text-gray-500">Register your POs once and track their balance. Allowed employees can choose an active PO at checkout; Those orders go straight to the seller.</p>
         </div>
         <button onClick={openAdd} className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-[#D71920] text-white text-sm font-semibold hover:bg-[#B51218]">
           <FiPlus /> Register PO
@@ -384,7 +384,6 @@ const CompanyPOs = () => {
             <div className="flex flex-wrap gap-2 items-center text-xs">
               <span className="text-gray-500">Lifecycle</span><StatusPill value={detail.lifecycleStatus} tone={LIFE_TONE[detail.lifecycleStatus]} />
               <span className="text-gray-500">Usage</span><StatusPill value={detail.usageStatus} tone={USAGE_TONE[detail.usageStatus]} />
-              <span className="text-gray-500">PLE review</span><StatusPill value={detail.pleReviewStatus} tone={REVIEW_TONE[detail.pleReviewStatus]} />
             </div>
 
             <BalanceBar po={detail} />
@@ -413,7 +412,7 @@ const CompanyPOs = () => {
                         <span className="font-semibold whitespace-nowrap">{money(o.total)}</span>
                       </div>
                       <p className="text-gray-500">
-                        {o.buyerName || 'Buyer'} · {fmtDate(o.createdAt)} · Order: {humanize(o.status)} · PLE: {humanize(o.reviewStatus)}
+                        {o.buyerName || 'Buyer'} · {fmtDate(o.createdAt)} · Order: {humanize(o.status)}
                       </p>
                       <p className="text-gray-500">Reserved {money(o.reservedAmount)} · Used {money(o.consumedAmount)}</p>
                     </li>

@@ -4,15 +4,13 @@ import { ApiError } from '../../../utils/ApiError.js';
 import { ApiResponse } from '../../../utils/ApiResponse.js';
 import { asyncHandler } from '../../../utils/asyncHandler.js';
 import { getIO } from '../../../config/socket.js';
-import crypto from 'crypto';
 import { moderateMessage, checkMultiMessageEvasion, validateMonetaryOffer, MODERATION_ACTION } from '../../../services/chatModeration.service.js';
 import ChatViolation from '../../../models/ChatViolation.model.js';
 import { createRFQ } from './rfq.controller.js';
 import { createNotification } from '../../../services/notification.service.js';
 import { assertTextLength } from '../../../utils/chatLimits.js';
-import mongoose from 'mongoose';
-import Vendor from '../../../models/Vendor.model.js';
 import B2BCompany from '../../../models/B2BCompany.model.js';
+import { CATALOGUE_ONLY_MESSAGE } from '../../../utils/rfqCatalogueOnly.js';
 
 /**
  * Who may read / write a Direct RFQ: the employee who created it, or a B2B admin of the SAME company.
@@ -26,68 +24,20 @@ const canAccessDirectRfq = (drfq, user, requester) => {
     return sameCompany && user.role === 'b2bAdmin';
 };
 
-const generateId = () => `DRFQ-${crypto.randomBytes(3).toString('hex').toUpperCase()}`;
 
 export const createDirectRFQ = asyncHandler(async (req, res) => {
-    const employeeId = req.user.id;
-    const employee = await User.findById(employeeId);
+    const employee = await User.findById(req.user.id);
     if (!employee || !employee.companyId) throw new ApiError(400, "User must belong to a B2B company");
-
-    let { vendorId, productId, customProductName, quantity, targetPrice, requirementDetails, category, expectedDeliveryDate, attachment } = req.body;
-
-    // Creating a Direct RFQ sends it immediately, so a draft request must not go through.
+    // Creating through this route sends the RFQ immediately, so a draft request must not go through.
     if (req.body.status === 'Draft') {
-        throw new ApiError(400, 'A Direct RFQ cannot be saved as a draft.');
+        throw new ApiError(400, 'This request cannot be saved as a draft.');
     }
 
-    // A catalogue product always goes to its owner (vendor or PLE admin) through the B2B RFQ flow,
-    // whatever vendor the client picked. Direct RFQs remain for custom items only.
-    if (productId) {
-        req.body.status = 'Submitted';
-        return createRFQ(req, res);
-    }
-    if (!vendorId) throw new ApiError(400, 'Please select a vendor.');
-    if (!mongoose.isValidObjectId(vendorId)) throw new ApiError(400, 'The selected vendor is not valid.');
-    const vendor = await Vendor.findById(vendorId).select('status isDeleted').lean();
-    if (!vendor || vendor.isDeleted || vendor.status !== 'approved') {
-        throw new ApiError(400, 'The selected vendor is not available. Please choose another vendor.');
-    }
-    if (!Number.isInteger(Number(quantity)) || Number(quantity) <= 0) {
-        throw new ApiError(400, 'Quantity must be a positive whole number.');
-    }
-    if (!(Number(targetPrice) > 0) || !Number.isFinite(Number(targetPrice))) {
-        throw new ApiError(400, 'Target price is required and must be a positive number.');
-    }
-    if (!String(customProductName || '').trim()) throw new ApiError(400, 'Please enter the item name.');
-
-    const drfq = await DirectRFQ.create({
-        directRfqId: generateId(),
-        employeeId,
-        companyId: employee.companyId,
-        vendorId,
-        productId,
-        customProductName,
-        quantity,
-        targetPrice,
-        requirementDetails,
-        category,
-        expectedDeliveryDate,
-        attachment,
-        status: 'Pending Vendor'
-    });
-
-    try {
-        await createNotification({
-            recipientId: drfq.vendorId, recipientType: 'vendor',
-            title: 'New Direct RFQ',
-            message: `${employee.name} sent you Direct RFQ ${drfq.directRfqId}.`,
-            type: 'system', data: { rfqId: drfq.directRfqId, id: String(drfq._id) },
-        });
-    } catch (nErr) {
-        console.warn('Direct RFQ notification failed:', nErr.message);
-    }
-
-    res.status(201).json(new ApiResponse(201, drfq, "Direct RFQ sent to vendor"));
+    // A catalogue product goes to its owner (vendor or PLE admin) through the B2B RFQ flow.
+    // Unlisted items are sourced through Source Now, so no new Direct RFQ can be created.
+    if (!req.body.productId) throw new ApiError(400, CATALOGUE_ONLY_MESSAGE);
+    req.body.status = 'Submitted';
+    return createRFQ(req, res);
 });
 
 export const getEmployeeDirectRFQs = asyncHandler(async (req, res) => {

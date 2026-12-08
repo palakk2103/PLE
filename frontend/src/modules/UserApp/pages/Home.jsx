@@ -40,7 +40,6 @@ import { useOffers } from "../../offers/hooks/useOffers";
 import OfferCarousel from "../../offers/components/OfferCarousel";
 import OfferModal from "../../offers/components/OfferModal";
 import { useBusinessBuyer } from "../hooks/useBusinessBuyer";
-import B2BRequestQuoteModal from "../components/B2B/B2BRequestQuoteModal";
 import B2BHome from "../components/B2B/B2BHome";
 import { useAuthStore } from "../../../shared/store/authStore";
 
@@ -260,7 +259,6 @@ const MobileHome = () => {
   const [homeVendors, setHomeVendors] = useState([]);
   const [homeBrands, setHomeBrands] = useState([]);
   const [selectedHomeOffer, setSelectedHomeOffer] = useState(null);
-  const [isCustomRfqOpen, setIsCustomRfqOpen] = useState(false);
 
   const { offers } = useOffers();
   const { isBusiness } = useBusinessBuyer();
@@ -271,7 +269,8 @@ const MobileHome = () => {
       toast.error("Please sign in or create a business account to request custom quotes.");
       return;
     }
-    setIsCustomRfqOpen(true);
+    toast("Open a product and tap Request RFQ. For unlisted items, use Source Now.");
+    navigate("/search");
   };
 
   const { categories: allCategories, getCategoryById, getCategoriesByParent, initialize: initializeCategories } = useCategoryStore();
@@ -721,7 +720,7 @@ const MobileHome = () => {
                     RFQ
                   </span>
                   <p className="text-xs font-semibold truncate">
-                    Need custom branding, size, or bulk rates?
+                    Need bulk rates on a listed product?
                   </p>
                 </div>
                 <button
@@ -1113,13 +1112,6 @@ const MobileHome = () => {
             isOpen={!!selectedHomeOffer}
             onClose={() => setSelectedHomeOffer(null)}
             offer={selectedHomeOffer}
-          />
-
-          {/* Custom General B2B RFQ Modal */}
-          <B2BRequestQuoteModal
-            isOpen={isCustomRfqOpen}
-            onClose={() => setIsCustomRfqOpen(false)}
-            product={null}
           />
 
           {/* Bottom Spacing */}

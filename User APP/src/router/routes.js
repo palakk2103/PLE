@@ -113,6 +113,7 @@ export const ROUTES = [
   { name: 'B2BRFQDiscussions', path: '/b2b-dashboard/discussions', b2b: true, permission: 'rfq', web: 'B2BAdmin/pages/RFQDiscussions' },
   { name: 'B2BShopChats', path: '/b2b-dashboard/shop-chats', b2b: true, permission: 'shopChats', web: 'B2BAdmin/pages/ShopChats' },
   { name: 'B2BPurchaseOrders', path: '/b2b-dashboard/purchase-orders', b2b: true, web: 'B2BAdmin/pages/PurchaseOrders' },
+  { name: 'B2BRfqPayments', path: '/b2b-dashboard/rfq-payments', b2b: true, adminOnly: true, web: 'B2BAdmin/pages/RfqPayments' },
   { name: 'B2BCompanyPOs', path: '/b2b-dashboard/company-pos', b2b: true, adminOnly: true, web: 'B2BAdmin/pages/CompanyPOs' },
   { name: 'B2BPOSignatories', path: '/b2b-dashboard/po-signatories', b2b: true, adminOnly: true, web: 'B2BAdmin/pages/POSignatories' },
   { name: 'B2BPORequests', path: '/b2b-dashboard/po-requests', b2b: true, web: 'B2BAdmin/pages/PORequests' },

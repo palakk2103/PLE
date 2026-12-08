@@ -308,9 +308,7 @@ const PurchaseOrders = () => {
                 </h3>
                 <div className="flex items-center gap-2">
                   {selectedPo.paymentStatus !== 'Paid' && selectedPo.sourceType !== 'DirectPurchase' && (
-                    <span className="text-[11px] font-semibold text-amber-700 bg-amber-50 border border-amber-200 rounded-xl px-3 py-1.5 max-w-[260px]">
-                      Pay by bank transfer as per the terms. PLE marks it paid once the money is received.
-                    </span>
+                    <a href="/b2b-dashboard/rfq-payments" className="py-1.5 px-3 bg-[#7B0A0A] text-white rounded-xl text-xs font-bold">Pay now</a>
                   )}
                   <button
                     onClick={handlePrint}
@@ -479,7 +477,7 @@ const PurchaseOrders = () => {
                   <div className="grid grid-cols-1 sm:grid-cols-3 gap-6">
                     <div>
                       <p className="font-bold text-gray-700 uppercase">Payment net terms</p>
-                      <p className="mt-1">{selectedPo.terms?.paymentTerms || 'NET 30 Days'}</p>
+                      <p className="mt-1">{selectedPo.terms?.paymentTerms || 'Full payment online'}</p>
                     </div>
                     <div>
                       <p className="font-bold text-gray-700 uppercase">Fulfillment Terms</p>

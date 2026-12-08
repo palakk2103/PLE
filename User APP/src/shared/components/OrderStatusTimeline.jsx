@@ -48,10 +48,9 @@ export default function OrderStatusTimeline({ order, returnRequest = null, showT
     else if (retStatus === 'approved') returnIndex = 1;
   }
   const isShowingReturn = isReturned && viewMode === 'return';
-  // An order waiting on its company PO is placed, not confirmed.
   const poReview = order.companyPo?.reviewStatus;
-  const deliverySteps = poReview && poReview !== 'accepted' && !isCancelled
-    ? [{ ...DELIVERY_STEPS[0], label: poReview === 'rejected' ? 'PO Rejected' : 'On Hold', description: poReview === 'rejected' ? 'PLE rejected the company PO' : 'Waiting for PLE to verify the company PO', icon: Clock }, ...DELIVERY_STEPS.slice(1)]
+  const deliverySteps = poReview === 'rejected' && !isCancelled
+    ? [{ ...DELIVERY_STEPS[0], label: 'PO Rejected', description: 'PLE rejected the company PO', icon: Clock }, ...DELIVERY_STEPS.slice(1)]
     : DELIVERY_STEPS;
   const steps = isShowingReturn ? RETURN_STEPS : deliverySteps;
   const activeIndex = isShowingReturn ? returnIndex : deliveryIndex;

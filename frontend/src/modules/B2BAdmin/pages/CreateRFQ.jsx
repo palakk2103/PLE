@@ -21,13 +21,10 @@ const CreateRFQ = () => {
   const { id } = useParams();
   const [searchParams] = useSearchParams();
   const { adminProfile, fetchAdminProfile } = useB2BAdminStore();
-  const isEmployee = adminProfile?.isEmployee || adminProfile?.role === 'b2bEmployee';
   const isEditing = !!id || searchParams.get('edit') === 'true';
 
   const [categories, setCategories] = useState([]);
   const [platformProducts, setPlatformProducts] = useState([]);
-  const [vendors, setVendors] = useState([]);
-  const [isCustomProduct, setIsCustomProduct] = useState(true);
   const [uploading, setUploading] = useState(false);
 
   // Form states
@@ -37,7 +34,8 @@ const CreateRFQ = () => {
   const [priority, setPriority] = useState('Medium');
   
   const [productId, setProductId] = useState('');
-  const [customProductName, setCustomProductName] = useState('');
+  // Set only for an older request made before RFQs became catalogue-only.
+  const [oldItemName, setOldItemName] = useState('');
   const [quantity, setQuantity] = useState('');
   const [targetRate, setTargetRate] = useState('');
   const [unit, setUnit] = useState('pcs');
@@ -47,7 +45,6 @@ const CreateRFQ = () => {
   const [qualityStandards, setQualityStandards] = useState('');
   const [termsConditions, setTermsConditions] = useState('');
   const [attachment, setAttachment] = useState('');
-  const [selectedVendorId, setSelectedVendorId] = useState('');
   const [submitting, setSubmitting] = useState(false);
 
   useEffect(() => {
@@ -60,14 +57,12 @@ const CreateRFQ = () => {
     // Fetch categories and platform products
     const loadFormData = async () => {
       try {
-        const [catRes, prodRes, vendorRes] = await Promise.all([
+        const [catRes, prodRes] = await Promise.all([
           api.get('/categories/all'),
-          api.get('/products'),
-          api.get('/b2b-user/admin/vendors').catch(() => ({ data: [] })) // Fallback if API doesn't exist
+          api.get('/products')
         ]);
         if (catRes && catRes.data) setCategories(catRes.data);
         if (prodRes && prodRes.data) setPlatformProducts(prodRes.data.products || prodRes.data || []);
-        if (vendorRes && vendorRes.data) setVendors(vendorRes.data.vendors || vendorRes.data || []);
       } catch (error) {
         console.error('Failed to load initial form data', error);
       }
@@ -87,10 +82,8 @@ const CreateRFQ = () => {
             setPriority(data.priority || 'Medium');
             if (data.productId) {
               setProductId(data.productId._id || data.productId);
-              setIsCustomProduct(false);
             } else {
-              setCustomProductName(data.customProductName || '');
-              setIsCustomProduct(true);
+              setOldItemName(data.customProductName || '');
             }
             setQuantity(data.quantity || '');
             setTargetRate(data.targetPrice || '');
@@ -138,20 +131,8 @@ const CreateRFQ = () => {
     }
   };
 
-  // A Direct RFQ goes to the vendor as soon as it is created; it has no draft state.
-  // Only a custom item can pick a vendor; a catalogue product always goes to its owner.
-  const isNewDirectRfq = !id && isEmployee && isCustomProduct && !!selectedVendorId;
-
   const handleSubmit = async (status) => {
-    if (isNewDirectRfq && status === 'Draft') {
-      toast.error('A Direct RFQ cannot be saved as a draft.');
-      return;
-    }
-    if (isCustomProduct && !customProductName.trim()) {
-      toast.error('Please specify a product name.');
-      return;
-    }
-    if (!isCustomProduct && !productId) {
+    if (!productId) {
       toast.error('Please select a platform product.');
       return;
     }
@@ -166,11 +147,10 @@ const CreateRFQ = () => {
     const targetPrice = Number(targetRate);
     
     const payload = {
-      title: title || customProductName || 'Procurement Request',
+      title: title || 'Procurement Request',
       category: category || 'General',
       priority,
-      productId: isCustomProduct ? undefined : productId,
-      customProductName: isCustomProduct ? customProductName : undefined,
+      productId,
       quantity: Number(quantity),
       targetPrice,
       requirementDetails: specifications,
@@ -178,8 +158,7 @@ const CreateRFQ = () => {
       termsConditions,
       expectedDeliveryDate,
       attachment,
-      status, // 'Draft' or 'Submitted'
-      vendorId: isNewDirectRfq ? selectedVendorId : undefined
+      status // 'Draft' or 'Submitted'
     };
 
     try {
@@ -191,17 +170,12 @@ const CreateRFQ = () => {
         if (status === 'Submitted' && res?.data?.status === 'Draft') {
           res = await api.post(`/b2b-user/admin/rfq/${id}/submit`);
         }
-      } else if (isNewDirectRfq) {
-        // Direct RFQ creation
-        res = await api.post('/b2b-user/employee/direct-rfq', payload);
       } else {
         res = await api.post('/b2b-user/admin/rfq', payload);
       }
 
       if (res.success || res.data) {
-        const sentTo = isNewDirectRfq ? 'Direct RFQ Sent to Vendor!'
-          : (!isCustomProduct ? 'RFQ sent to the product seller!' : 'RFQ Submitted to Super Admin!');
-        toast.success(status === 'Submitted' ? sentTo : 'RFQ Draft Saved!');
+        toast.success(status === 'Submitted' ? 'RFQ sent to the product seller!' : 'RFQ Draft Saved!');
         navigate('/b2b-dashboard/rfqs');
       }
     } catch (error) {
@@ -271,7 +245,7 @@ const CreateRFQ = () => {
               </select>
             </div>
 
-            <div className={isEmployee && !id ?"space-y-1.5" : "md:col-span-2 space-y-1.5"}>
+            <div className="md:col-span-2 space-y-1.5">
               <label className="text-xs font-bold text-gray-700">Category Selection *</label>
               <select
                 value={category}
@@ -294,24 +268,6 @@ const CreateRFQ = () => {
                 )}
               </select>
             </div>
-
-            {isEmployee && isCustomProduct && !id && (
-              <div className="space-y-1.5">
-                <label className="text-xs font-bold text-gray-700">Target Vendor (Optional Direct RFQ)</label>
-                <select
-                  value={selectedVendorId}
-                  onChange={(e) => setSelectedVendorId(e.target.value)}
-                  className="w-full bg-gray-50 border border-gray-200 rounded-xl p-3 text-xs focus:outline-none focus:ring-2 focus:ring-[#D71920] font-semibold text-gray-700"
-                >
-                  <option value="">Open to all vendors (Standard RFQ)</option>
-                  {vendors.map((v) => (
-                    <option key={v._id || v.id} value={v._id || v.id}>
-                      {v.storeName || v.name} ({v.email})
-                    </option>
-                  ))}
-                </select>
-              </div>
-            )}
           </div>
         </div>
 
@@ -322,42 +278,18 @@ const CreateRFQ = () => {
           <h3 className="text-xs font-extrabold text-gray-400 uppercase tracking-wider flex items-center gap-2">
             <FiInbox className="text-[#D71920]" /> Product / Sourcing Specifications
           </h3>
-          <div className="flex gap-4 p-1 bg-gray-150/60 rounded-xl w-fit mb-4">
-            <button
-              type="button"
-              onClick={() => setIsCustomProduct(true)}
-              className={`px-4 py-2 rounded-lg text-xs font-bold transition-all ${
-                isCustomProduct ? 'bg-white text-gray-800 shadow-sm' : 'text-gray-500 hover:text-gray-800'
-              }`}
-            >
-              Custom Sourcing Request
+          <p className="text-xs text-gray-500">
+            An RFQ is for a product listed on PLE. Item not listed?{' '}
+            <button type="button" onClick={() => navigate('/b2b-dashboard/product-requests/new')} className="font-bold underline text-[#D71920]">
+              Use Source Now
             </button>
-            <button
-              type="button"
-              onClick={() => setIsCustomProduct(false)}
-              className={`px-4 py-2 rounded-lg text-xs font-bold transition-all ${
-                !isCustomProduct ? 'bg-white text-gray-800 shadow-sm' : 'text-gray-500 hover:text-gray-800'
-              }`}
-            >
-              Source Existing Platform Product
-            </button>
-          </div>
+          </p>
+          {oldItemName && !productId && (
+            <p className="text-xs text-amber-700">This older request is for "{oldItemName}". Choose a listed product to send it as an RFQ.</p>
+          )}
 
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-            {isCustomProduct ? (
-              <div className="md:col-span-2 space-y-1.5">
-                <label className="text-xs font-bold text-gray-700">Custom Product Name *</label>
-                <input
-                  type="text"
-                  required
-                  value={customProductName}
-                  onChange={(e) => setCustomProductName(e.target.value)}
-                  placeholder="e.g. High Density EPS Packing Boxes"
-                  className="w-full bg-gray-50 border border-gray-200 rounded-xl p-3 text-xs focus:outline-none focus:ring-2 focus:ring-[#D71920] font-medium"
-                />
-              </div>
-            ) : (
-              <div className="md:col-span-2 space-y-1.5">
+            <div className="md:col-span-2 space-y-1.5">
                 <label className="text-xs font-bold text-gray-700">Select Platform Product *</label>
                 <select
                   value={productId}
@@ -370,7 +302,6 @@ const CreateRFQ = () => {
                   ))}
                 </select>
               </div>
-            )}
 
             <div className="space-y-1.5">
               <label className="text-xs font-bold text-gray-700">Required Quantity *</label>
@@ -490,7 +421,7 @@ const CreateRFQ = () => {
                   type="text"
                   value={termsConditions}
                   onChange={(e) => setTermsConditions(e.target.value)}
-                  placeholder="e.g. NET 30 Days payment timeline, inspection on arrival"
+                  placeholder="e.g. inspection on arrival, packing requirements"
                   className="w-full bg-gray-50 border border-gray-200 rounded-xl p-3 text-xs focus:outline-none focus:ring-2 focus:ring-[#D71920] font-medium"
                 />
               </div>
@@ -548,7 +479,6 @@ const CreateRFQ = () => {
             Cancel
           </button>
           
-          {!isNewDirectRfq && (
             <button
               type="button"
               onClick={() => handleSubmit('Draft')}
@@ -557,7 +487,6 @@ const CreateRFQ = () => {
             >
               Save as Draft
             </button>
-          )}
 
           <button
             type="button"

@@ -458,7 +458,7 @@ export function B2BProductDetailSections({ product }) {
   const specs = getWholesaleSpecs(product.id, product.price);
   const items = [
     [Percent, 'GST input credit', `${specs.gstSlab}% GST Claimable`], [Truck, 'Bulk Delivery', '3 - 5 Dispatch Days'],
-    [Briefcase, 'Credit Terms', 'NET 30 Available'], [Shield, 'Packaging', `${specs.unitsPerCarton} ${unitLabel(product.unit, true)}/Carton`],
+    [Briefcase, 'Payment', 'Full payment online'], [Shield, 'Packaging', `${specs.unitsPerCarton} ${unitLabel(product.unit, true)}/Carton`],
   ];
   return (
     <View className="pt-6 gap-4">

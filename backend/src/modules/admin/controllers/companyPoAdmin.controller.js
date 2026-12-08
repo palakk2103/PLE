@@ -58,30 +58,6 @@ export const setReviewerPermission = asyncHandler(async (req, res) => {
     res.status(200).json(new ApiResponse(200, { id: String(updated._id), canReview: updated.poReviewer }, 'Permission saved.'));
 });
 
-export const assignReviewer = asyncHandler(async (req, res) => {
-    if (!req.poReviewer.full) throw new ApiError(403, 'Only an admin can assign reviewers.');
-    if (!mongoose.isValidObjectId(req.params.id)) throw new ApiError(404, 'Order not found.');
-    const reviewerId = req.body?.reviewerId || null;
-    let reviewer = null;
-    if (reviewerId) {
-        reviewer = mongoose.isValidObjectId(reviewerId) ? await Admin.findById(reviewerId).select('name role poReviewer isActive') : null;
-        if (!reviewer || reviewer.isActive === false || !(FULL_ACCESS.includes(reviewer.role) || reviewer.poReviewer)) {
-            throw new ApiError(400, 'Choose a person who has permission to review POs.');
-        }
-    }
-    const order = await Order.findOne({ _id: req.params.id, 'companyPo.poId': { $exists: true } });
-    if (!order) throw new ApiError(404, 'Order not found.');
-    await Order.updateOne({ _id: order._id }, reviewer
-        ? { $set: { 'companyPo.assignedReviewerId': reviewer._id } }
-        : { $unset: { 'companyPo.assignedReviewerId': 1 } });
-    await CompanyPO.updateOne({ _id: order.companyPo.poId }, { $push: { history: { action: 'PO_REVIEWER_ASSIGNED', actorId: req.user.id, actorRole: req.user.role, at: new Date(), note: `Order ${order.orderId}: ${reviewer ? reviewer.name : 'unassigned'}` } } });
-    if (reviewer && String(reviewer._id) !== req.poReviewer.id) {
-        await createNotification({ recipientId: reviewer._id, recipientType: 'admin', title: 'PO review assigned to you', message: `Order ${order.orderId} is waiting for your PO review.`, type: 'system', data: { orderId: order.orderId } })
-            .catch((e) => console.warn('Reviewer notification failed:', e.message));
-    }
-    res.status(200).json(new ApiResponse(200, { assignedReviewerId: reviewer ? String(reviewer._id) : null }, reviewer ? `Assigned to ${reviewer.name}.` : 'Assignment removed.'));
-});
-
 /* ───────────────────────────── every company's POs ───────────────────────────── */
 
 export const listAllPOs = asyncHandler(async (req, res) => {

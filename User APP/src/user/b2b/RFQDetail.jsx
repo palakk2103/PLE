@@ -116,7 +116,7 @@ export function RFQDetail() {
       try {
         setApproving(true); setModal(null);
         const res = await api.post(`/b2b-user/admin/rfq/${id}/approve`, { companyPoId: companyPoId || undefined });
-        if (res.success || res.data) { toast.success(companyPoId ? 'Order placed. It is on hold until PLE verifies the company PO.' : 'Order placed successfully. See the Purchase Orders section.'); load(true); }
+        if (res.success || res.data) { toast.success('Quotation confirmed. Pay to send the order to the seller.'); navigate('/b2b-dashboard/rfq-payments'); }
         else toast.error('Approval failed. Please try again.');
       } catch (e) { toast.error(e.response?.data?.message || 'Failed to place the order. Please try again.'); } finally { setApproving(false); }
     } else {
@@ -238,7 +238,7 @@ export function RFQDetail() {
                 <View className="flex-row flex-wrap gap-3">
                   <Tile label="Unit Price" value={formatPrice(q.unitPrice)} /><Tile label="Total Price" value={formatPrice(q.totalPrice)} accent />
                   <Tile label="Delivery Time" value={q.deliveryTime || 'TBD'} /><Tile label="Warranty" value={q.warranty || 'Standard'} />
-                  <Tile label="Payment Terms" value={q.paymentTerms || 'NET 30 Days'} /><Tile label="Shipping Terms" value={q.shippingTerms || 'FOB Origin'} />
+                  <Tile label="Payment Terms" value={q.paymentTerms || 'Full payment online'} /><Tile label="Shipping Terms" value={q.shippingTerms || 'FOB Origin'} />
                   <Tile label="Quote Valid Until" value={q.validUntil ? new Date(q.validUntil).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' }) : 'Not specified'} />
                 </View>
                 {(q.attachments || []).length ? (

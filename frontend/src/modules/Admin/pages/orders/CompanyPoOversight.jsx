@@ -12,14 +12,14 @@ const select = 'border border-gray-200 rounded-lg px-3 py-2 text-sm bg-white';
 
 /* ── every company's PO records ── */
 export const AllCompanyPOs = () => {
-  const [query, setQuery] = useState({ q: '', status: '', pleReviewStatus: '', page: 1 });
+  const [query, setQuery] = useState({ q: '', status: '', page: 1 });
   const [search, setSearch] = useState('');
   const [list, setList] = useState(null);
   const [detail, setDetail] = useState(null);
 
   useEffect(() => {
     let active = true;
-    api.get('/admin/company-pos', { params: { ...query, q: query.q || undefined, status: query.status || undefined, pleReviewStatus: query.pleReviewStatus || undefined } })
+    api.get('/admin/company-pos', { params: { ...query, q: query.q || undefined, status: query.status || undefined } })
       .then((r) => { if (active) setList(r.data); })
       .catch(() => { if (active) setList({ items: [], pages: 1, total: 0 }); });
     return () => { active = false; };
@@ -36,17 +36,13 @@ export const AllCompanyPOs = () => {
           <option value="">All lifecycle</option>
           {['active', 'expired', 'revoked', 'closed'].map((s) => <option key={s} value={s}>{text(s)}</option>)}
         </select>
-        <select aria-label="PLE review" className={select} value={query.pleReviewStatus} onChange={(e) => change({ pleReviewStatus: e.target.value })}>
-          <option value="">All PLE review</option>
-          {['not_submitted', 'pending_verification', 'accepted', 'correction_requested', 'rejected', 'on_hold'].map((s) => <option key={s} value={s}>{text(s)}</option>)}
-        </select>
         <button type="submit" className="px-4 py-2 rounded-lg bg-gray-900 text-white text-sm font-bold">Search</button>
       </form>
 
       <div className="bg-white border border-gray-200 rounded-2xl overflow-x-auto">
         <table data-testid="all-company-pos" className="w-full text-sm text-left">
           <thead className="bg-gray-50 text-xs text-gray-500">
-            <tr>{['PO', 'Company', 'Value', 'Available', 'Lifecycle', 'Usage', 'PLE review', 'Orders', ''].map((h) => <th key={h} className="px-3 py-3">{h}</th>)}</tr>
+            <tr>{['PO', 'Company', 'Value', 'Available', 'Lifecycle', 'Usage', 'Orders', ''].map((h) => <th key={h} className="px-3 py-3">{h}</th>)}</tr>
           </thead>
           <tbody>
             {list?.items.map((po) => (
@@ -57,12 +53,11 @@ export const AllCompanyPOs = () => {
                 <td className="px-3 py-2">{formatPrice(po.availableAmount)}</td>
                 <td className="px-3 py-2 capitalize">{text(po.lifecycleStatus)}</td>
                 <td className="px-3 py-2 capitalize">{text(po.usageStatus)}</td>
-                <td className="px-3 py-2 capitalize">{text(po.pleReviewStatus)}</td>
                 <td className="px-3 py-2">{po.orderCount}</td>
                 <td className="px-3 py-2"><button type="button" onClick={() => open(po.id)} className="text-xs font-bold underline text-[#C07A3D]">View</button></td>
               </tr>
             ))}
-            {!list?.items.length && <tr><td colSpan={9} className="px-4 py-8 text-center text-gray-400">{list ? 'No purchase order found.' : 'Loading...'}</td></tr>}
+            {!list?.items.length && <tr><td colSpan={8} className="px-4 py-8 text-center text-gray-400">{list ? 'No purchase order found.' : 'Loading...'}</td></tr>}
           </tbody>
         </table>
       </div>
@@ -97,7 +92,7 @@ export const AllCompanyPOs = () => {
           <div>
             <p className="text-xs font-bold">Linked orders</p>
             {detail.linkedOrders.length ? detail.linkedOrders.map((o) => (
-              <p key={o.id} className="text-xs">{o.orderId} · {formatPrice(o.total)} · order {text(o.status)} · PLE {text(o.reviewStatus)} · {date(o.createdAt)}</p>
+              <p key={o.id} className="text-xs">{o.orderId} · {formatPrice(o.total)} · order {text(o.status)} · {date(o.createdAt)}</p>
             )) : <p className="text-xs text-gray-400">None.</p>}
           </div>
           <div className="max-h-56 overflow-y-auto border-t pt-2">
@@ -120,24 +115,11 @@ export const PoAnalytics = () => {
   const stats = [
     ['PO records', data.purchaseOrders], ['Active POs', data.activePurchaseOrders], ['Active value', formatPrice(data.activeValue)],
     ['Reserved', formatPrice(data.reservedValue)], ['Consumed', formatPrice(data.consumedValue)],
-    ['Acceptance rate', data.acceptanceRate == null ? '—' : `${data.acceptanceRate}%`],
-    ['Average verification time', data.averageVerificationHours == null ? '—' : `${data.averageVerificationHours} hours`],
-    ['Waiting under 1 day', data.pendingAgeing.underOneDay], ['Waiting 1 to 3 days', data.pendingAgeing.oneToThreeDays], ['Waiting over 3 days', data.pendingAgeing.overThreeDays],
   ];
   return (
     <div data-testid="po-analytics" className="space-y-3">
       <div className="grid grid-cols-2 lg:grid-cols-5 gap-3">
         {stats.map(([label, value]) => <div key={label} className={card}><p className="text-xs text-gray-500">{label}</p><p className="text-lg font-bold text-gray-900">{value}</p></div>)}
-      </div>
-      <div className={card}>
-        <p className="text-sm font-bold">PO orders by review status</p>
-        <p className="text-sm text-gray-700 capitalize">{Object.entries(data.ordersByReviewStatus).map(([k, v]) => `${text(k)}: ${v}`).join(' · ') || 'No PO orders yet.'}</p>
-      </div>
-      <div className={card}>
-        <p className="text-sm font-bold">Recent holds, corrections and rejections</p>
-        {data.recentExceptions.length
-          ? data.recentExceptions.map((x, n) => <p key={n} className="text-xs text-gray-600">{date(x.at)} · {x.poNumber} · {text(x.action).replace(/^po /i, '')} · {x.note}</p>)
-          : <p className="text-xs text-gray-400">None.</p>}
       </div>
     </div>
   );
@@ -162,13 +144,13 @@ export const PoReviewers = () => {
   if (!list) return <p className="text-sm text-gray-500">Loading...</p>;
   return (
     <div data-testid="po-reviewers" className={`${card} space-y-2`}>
-      <p className="text-xs text-gray-500">Admins can always review. A super admin can give account team members the PO Reviewer permission.</p>
+      <p className="text-xs text-gray-500">Admins can always view company POs. A super admin can give account team members the same access.</p>
       {list.map((p) => (
         <label key={p.id} className="flex items-center justify-between gap-3 text-sm border-b border-gray-100 last:border-0 pb-2">
           <span>{p.name} <span className="text-xs text-gray-400">{p.email} · {text(p.role)}</span></span>
           {p.role === 'account_team'
-            ? <input type="checkbox" aria-label={`PO Reviewer: ${p.name}`} checked={p.canReview} onChange={() => toggle(p)} />
-            : <span className="text-xs font-semibold text-emerald-700">Can review</span>}
+            ? <input type="checkbox" aria-label={`PO access: ${p.name}`} checked={p.canReview} onChange={() => toggle(p)} />
+            : <span className="text-xs font-semibold text-emerald-700">Can view</span>}
         </label>
       ))}
     </div>

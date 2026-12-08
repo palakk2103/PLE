@@ -186,7 +186,7 @@ export function CompanyPoSelector({ amount, productIds, value, onChange }) {
       </Text>
       {selected ? (
         <Text className="text-xs text-amber-800 bg-amber-100 rounded-lg p-2">
-          {amount ? `Reserving ${formatPrice(amount)} on ${selected.poNumber}. Balance after this order: ${formatPrice(Math.max(0, selected.availableAmount - amount))}.` : `The order total (including GST) will be reserved on ${selected.poNumber}.`} The order stays on hold until PLE verifies the PO.
+          {amount ? `Reserving ${formatPrice(amount)} on ${selected.poNumber}. Balance after this order: ${formatPrice(Math.max(0, selected.availableAmount - amount))}.` : `The order total (including GST) will be reserved on ${selected.poNumber}.`}
         </Text>
       ) : null}
     </View>

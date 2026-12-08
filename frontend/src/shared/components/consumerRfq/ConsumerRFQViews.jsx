@@ -221,6 +221,7 @@ export const ConsumerRFQDetail = ({ role, rfqId, backPath, orderLink }) => {
   const [note, setNote] = useState('');
   const [chat, setChat] = useState('');
   const [addressHint, setAddressHint] = useState(false);
+  const navigate = useNavigate();
 
   const load = useCallback(async (silent = false) => {
     if (!silent) setLoading(true);
@@ -245,6 +246,11 @@ export const ConsumerRFQDetail = ({ role, rfqId, backPath, orderLink }) => {
       const res = await api.post(`${API[role]}/${rfqId}/${path}`, body || {});
       toast.success(okMsg || res.message || 'Done');
       setPrice(''); setQty(''); setNote(''); setChat(''); setAddressHint(false);
+      // A new order is paid online right away.
+      if ((path === 'accept' || path === 'convert') && res.data?.order?.orderId) {
+        navigate(`/orders/${res.data.order.orderId}`);
+        return res.data;
+      }
       await load(true);
       return res.data;
     } catch (e) {
@@ -285,7 +291,7 @@ export const ConsumerRFQDetail = ({ role, rfqId, backPath, orderLink }) => {
   };
   const submitChat = (e) => { e.preventDefault(); if (chat.trim()) act('message', { message: chat.trim() }, 'Message sent'); };
   const confirmAccept = () => {
-    if (window.confirm(`Accept ${formatPrice(offer.price)} x ${offer.quantity} (total ${formatPrice(offerTotal)} + GST) and place the order? Payment is Cash on Delivery.`)) {
+    if (window.confirm(`Accept ${formatPrice(offer.price)} x ${offer.quantity} (total ${formatPrice(offerTotal)} + GST) and place the order? You will pay online on the next screen.`)) {
       act('accept', { offerVersion: offer.version }, 'Order placed');
     }
   };
@@ -369,7 +375,7 @@ export const ConsumerRFQDetail = ({ role, rfqId, backPath, orderLink }) => {
           )}
           {p.canConvert && (
             <div>
-              <p className="text-sm text-gray-600 mb-2">The seller accepted your offer of <b>{formatPrice(rfq.finalAgreedPrice)}</b>. Confirm to place the order (Cash on Delivery).</p>
+              <p className="text-sm text-gray-600 mb-2">The seller accepted your offer of <b>{formatPrice(rfq.finalAgreedPrice)}</b>. Confirm to place the order and pay online.</p>
               <button disabled={busy} onClick={() => act('convert', {}, 'Order placed')} className="px-5 py-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-sm flex items-center gap-2 disabled:opacity-50">
                 <FiShoppingBag /> Confirm &amp; place order
               </button>

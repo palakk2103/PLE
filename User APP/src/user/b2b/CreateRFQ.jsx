@@ -28,18 +28,17 @@ export function CreateRFQ() {
   const { id } = useParams();
   const [searchParams] = useSearchParams();
   const { adminProfile, fetchAdminProfile } = useB2BAdminStore();
-  const isEmployee = adminProfile?.isEmployee || adminProfile?.role === 'b2bEmployee';
   const isEditing = !!id || searchParams.get('edit') === 'true' || /\/edit$/.test(location.pathname || '');
 
   const [categories, setCategories] = useState([]);
   const [products, setProducts] = useState([]);
-  const [vendors, setVendors] = useState([]);
-  const [isCustom, setIsCustom] = useState(true);
+  // Set only for an older request made before RFQs became catalogue-only.
+  const [oldItemName, setOldItemName] = useState('');
   const [uploading, setUploading] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [f, setF] = useState({
-    title: '', rfqNumber: 'RFQ-AUTO-GEN', category: '', priority: 'Medium', productId: '', customProductName: '', quantity: '', targetRate: '',
-    unit: 'pcs', expectedDeliveryDate: '', specifications: '', qualityStandards: '', termsConditions: '', attachment: '', vendorId: '',
+    title: '', rfqNumber: 'RFQ-AUTO-GEN', category: '', priority: 'Medium', productId: '', quantity: '', targetRate: '',
+    unit: 'pcs', expectedDeliveryDate: '', specifications: '', qualityStandards: '', termsConditions: '', attachment: '',
   });
   const set = (k) => (v) => setF((x) => ({ ...x, [k]: v }));
 
@@ -47,13 +46,9 @@ export function CreateRFQ() {
   useEffect(() => {
     (async () => {
       try {
-        const [cat, prod, ven] = await Promise.all([
-          api.get('/categories/all'), api.get('/products'),
-          api.get('/b2b-user/admin/vendors', { skipErrorToast: true }).catch(() => ({ data: [] })),
-        ]);
+        const [cat, prod] = await Promise.all([api.get('/categories/all'), api.get('/products')]);
         if (cat?.data) setCategories(cat.data);
         if (prod?.data) setProducts(prod.data.products || prod.data || []);
-        if (ven?.data) setVendors(ven.data.vendors || ven.data || []);
       } catch { /* the form still works with fallbacks */ }
     })();
     if (id) {
@@ -62,10 +57,10 @@ export function CreateRFQ() {
           const res = await api.get(`/b2b-user/admin/rfq/${id}`);
           const d = res?.data;
           if (!d) return;
-          setIsCustom(!d.productId);
+          setOldItemName(d.productId ? '' : (d.customProductName || ''));
           setF((x) => ({
             ...x, title: d.title || '', rfqNumber: d.rfqId, category: d.category || '', priority: d.priority || 'Medium',
-            productId: d.productId ? (d.productId._id || d.productId) : '', customProductName: d.productId ? '' : (d.customProductName || ''),
+            productId: d.productId ? (d.productId._id || d.productId) : '',
             quantity: String(d.quantity || ''), targetRate: String(d.targetPrice || ''), unit: d.unit || 'pcs',
             expectedDeliveryDate: d.expectedDeliveryDate ? d.expectedDeliveryDate.slice(0, 10) : '',
             specifications: d.requirementDetails || '', qualityStandards: d.qualityStandards || '', termsConditions: d.termsConditions || '', attachment: d.attachment || '',
@@ -89,20 +84,15 @@ export function CreateRFQ() {
     } catch { /* the API client shows the server's reason */ } finally { setUploading(false); }
   };
 
-  // A Direct RFQ goes to the vendor as soon as it is created; it has no draft state.
-  const isNewDirect = !id && isEmployee && isCustom && !!f.vendorId;
   const submit = async (status) => {
-    if (isNewDirect && status === 'Draft') { toast.error('A Direct RFQ cannot be saved as a draft.'); return; }
-    if (isCustom && !f.customProductName.trim()) { toast.error('Please specify a product name.'); return; }
-    if (!isCustom && !f.productId) { toast.error('Please select a platform product.'); return; }
+    if (!f.productId) { toast.error('Please select a platform product.'); return; }
     if (!f.quantity || Number(f.quantity) <= 0) { toast.error('Please enter a valid quantity.'); return; }
     if (!f.targetRate || Number(f.targetRate) <= 0) { toast.error('Please enter a valid target rate per unit.'); return; }
     const payload = {
-      title: f.title || f.customProductName || 'Procurement Request', category: f.category || 'General', priority: f.priority,
-      productId: isCustom ? undefined : f.productId, customProductName: isCustom ? f.customProductName : undefined,
+      title: f.title || 'Procurement Request', category: f.category || 'General', priority: f.priority,
+      productId: f.productId,
       quantity: Number(f.quantity), targetPrice: Number(f.targetRate), requirementDetails: f.specifications, qualityStandards: f.qualityStandards,
       termsConditions: f.termsConditions, expectedDeliveryDate: f.expectedDeliveryDate, attachment: f.attachment, status,
-      vendorId: isNewDirect ? f.vendorId : undefined,
     };
     try {
       setSubmitting(true);
@@ -110,11 +100,9 @@ export function CreateRFQ() {
       if (id) {
         res = await api.put(`/b2b-user/admin/rfq/${id}`, payload);
         if (status === 'Submitted' && res?.data?.status === 'Draft') res = await api.post(`/b2b-user/admin/rfq/${id}/submit`);
-      } else if (isNewDirect) res = await api.post('/b2b-user/employee/direct-rfq', payload);
-      else res = await api.post('/b2b-user/admin/rfq', payload);
+      } else res = await api.post('/b2b-user/admin/rfq', payload);
       if (res.success || res.data) {
-        const sentTo = isNewDirect ? 'Direct RFQ Sent to Vendor!' : (!isCustom ? 'RFQ sent to the product seller!' : 'RFQ Submitted to Super Admin!');
-        toast.success(status === 'Submitted' ? sentTo : 'RFQ Draft Saved!');
+        toast.success(status === 'Submitted' ? 'RFQ sent to the product seller!' : 'RFQ Draft Saved!');
         navigate('/b2b-dashboard/rfqs');
       }
     } catch { /* the API client shows the error */ } finally { setSubmitting(false); }
@@ -139,21 +127,15 @@ export function CreateRFQ() {
           <View><Label>RFQ Title / Requirement Name *</Label><TextField value={f.title} onChangeText={set('title')} placeholder="e.g. Sourcing Bulk Cotton Uniforms for Logistics Team" /></View>
           <View><Label>Priority Level</Label><Select value={f.priority} onChange={set('priority')} options={[{ value: 'Low', label: 'Low Priority' }, { value: 'Medium', label: 'Medium Priority' }, { value: 'High', label: 'High Priority' }]} title="Priority" /></View>
           <View><Label>Category Selection *</Label><Select value={f.category} onChange={set('category')} options={categoryOptions} title="Category" /></View>
-          {isEmployee && isCustom && !id ? (
-            <View><Label>Target Vendor (Optional Direct RFQ)</Label><Select value={f.vendorId} onChange={set('vendorId')} options={[{ value: '', label: 'Open to all vendors (Standard RFQ)' }, ...vendors.map((v) => ({ value: v._id || v.id, label: `${v.storeName || v.name} (${v.email})` }))]} title="Target Vendor" /></View>
-          ) : null}
         </Section>
 
         <View className="h-px bg-gray-100" />
         <Section icon={Inbox} title="Product / Sourcing Specifications">
-          <View className="flex-row gap-1 p-1 bg-gray-100 rounded-xl">
-            {[[true, 'Custom Sourcing Request'], [false, 'Source Existing Platform Product']].map(([v, l]) => (
-              <Pressable key={l} onPress={() => setIsCustom(v)} className={`flex-1 px-3 py-2 rounded-lg ${isCustom === v ? 'bg-white' : ''}`}><Text className={`text-xs font-bold text-center ${isCustom === v ? 'text-gray-800' : 'text-gray-500'}`}>{l}</Text></Pressable>
-            ))}
-          </View>
-          {isCustom
-            ? <View><Label>Custom Product Name *</Label><TextField value={f.customProductName} onChangeText={set('customProductName')} placeholder="e.g. High Density EPS Packing Boxes" /></View>
-            : <View><Label>Select Platform Product *</Label><Select value={f.productId} onChange={set('productId')} options={[{ value: '', label: 'Search/Choose Platform Catalog' }, ...products.map((p) => ({ value: p._id, label: `${p.name} (Price: Rs. ${p.price})` }))]} title="Platform product" /></View>}
+          <Pressable onPress={() => navigate('/b2b-dashboard/product-requests/new')}>
+            <Text className="text-xs text-gray-500">An RFQ is for a product listed on PLE. Item not listed? <Text className="text-xs font-bold text-[#D71920] underline">Use Source Now</Text></Text>
+          </Pressable>
+          {oldItemName && !f.productId ? <Text className="text-xs text-amber-700">This older request is for "{oldItemName}". Choose a listed product to send it as an RFQ.</Text> : null}
+          <View><Label>Select Platform Product *</Label><Select value={f.productId} onChange={set('productId')} options={[{ value: '', label: 'Search/Choose Platform Catalog' }, ...products.map((p) => ({ value: p._id, label: `${p.name} (Price: Rs. ${p.price})` }))]} title="Platform product" /></View>
           <View>
             <Label>Required Quantity *</Label>
             <View className="flex-row gap-2">
@@ -170,7 +152,7 @@ export function CreateRFQ() {
         <Section icon={FileText} title="Procurement Requirements">
           <View><Label>Technical Specifications & Details</Label><TextField value={f.specifications} onChangeText={set('specifications')} multiline numberOfLines={4} placeholder="List size constraints, core material grade specifications, color hex codes, packaging requirements..." /></View>
           <View><Label>Quality Standards & Certificates</Label><TextField value={f.qualityStandards} onChangeText={set('qualityStandards')} placeholder="e.g. ISO 9001 certified, RoHS Compliant, OEKO-TEX standard" /></View>
-          <View><Label>Terms & Conditions</Label><TextField value={f.termsConditions} onChangeText={set('termsConditions')} placeholder="e.g. NET 30 Days payment timeline, inspection on arrival" /></View>
+          <View><Label>Terms & Conditions</Label><TextField value={f.termsConditions} onChangeText={set('termsConditions')} placeholder="e.g. inspection on arrival, packing requirements" /></View>
         </Section>
 
         <View className="h-px bg-gray-100" />
@@ -191,7 +173,7 @@ export function CreateRFQ() {
 
         <View className="flex-row justify-end gap-2 pt-4 border-t border-gray-100 flex-wrap">
           <Pressable onPress={() => navigate('/b2b-dashboard/rfqs')} className="px-4 py-2.5 bg-gray-50 rounded-xl"><Text className="text-xs font-bold text-gray-600">Cancel</Text></Pressable>
-          {!isNewDirect ? <Pressable onPress={() => submit('Draft')} disabled={submitting} className="px-4 py-2.5 border border-gray-200 rounded-xl"><Text className="text-xs font-bold text-gray-700">Save as Draft</Text></Pressable> : null}
+          <Pressable onPress={() => submit('Draft')} disabled={submitting} className="px-4 py-2.5 border border-gray-200 rounded-xl"><Text className="text-xs font-bold text-gray-700">Save as Draft</Text></Pressable>
           <Pressable onPress={() => submit('Submitted')} disabled={submitting} className={`px-5 py-2.5 bg-[#D71920] rounded-xl flex-row items-center gap-2 ${submitting ? 'opacity-60' : ''}`}>{submitting ? <Spinner size={12} /> : null}<Text className="text-white text-xs font-bold">Submit RFQ</Text></Pressable>
         </View>
       </View>

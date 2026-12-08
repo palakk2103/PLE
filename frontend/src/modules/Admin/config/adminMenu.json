@@ -267,7 +267,7 @@
         "route": "/ple-ops-desk/b2b-enquiries/all?status=Vendor Negotiation"
       },
       {
-        "title": "Company PO Reviews",
+        "title": "Company PO Orders",
         "route": "/ple-ops-desk/company-po-reviews"
       },
       {

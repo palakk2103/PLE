@@ -16,6 +16,7 @@ import { useVendorAuthStore } from '../../modules/Vendor/store/vendorAuthStore';
 import { useVendorNotificationStore } from '../../modules/Vendor/store/vendorNotificationStore';
 import { useThemeStore } from '../../shared/store/themeStore';
 import vendorMenu from '../../modules/Vendor/config/vendorMenu.json';
+import api from '../../shared/utils/api';
 
 /**
  * The web's VendorLayout on a phone: a header (menu, page title, theme,
@@ -76,7 +77,16 @@ function VendorDrawer({ open, onClose }) {
   const { vendor, logout } = useVendorAuthStore();
   const [expanded, setExpanded] = useState(null);
   const managed = vendor?.role === 'managed_vendor';
-  const items = managed ? vendorMenu.filter((i) => MANAGED_TITLES.includes(i.title)) : vendorMenu;
+  // Direct RFQs can no longer be created; the menu stays only for vendors who still have old ones.
+  const [hasDirectRfqs, setHasDirectRfqs] = useState(false);
+  useEffect(() => {
+    if (!open || managed) return;
+    api.get('/vendor/direct-rfq', { skipErrorToast: true })
+      .then((res) => setHasDirectRfqs(Array.isArray(res?.data) && res.data.length > 0))
+      .catch(() => {});
+  }, [open, managed]);
+  const items = (managed ? vendorMenu.filter((i) => MANAGED_TITLES.includes(i.title)) : vendorMenu)
+    .filter((i) => i.route !== '/vendor/direct-rfqs' || hasDirectRfqs);
 
   const go = (route) => { onClose(); navigate(route); };
   const isActive = (route) => (route === '/vendor/dashboard' ? pathname === route : pathname.startsWith(route));

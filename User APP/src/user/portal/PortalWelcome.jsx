@@ -50,7 +50,7 @@ export function PortalWelcome() {
   };
 
   const benefits = isB2B
-    ? ['Request custom RFQs & bulk quotes', 'Download 100% GST-compliant invoices', 'Access volume-based discount tiers']
+    ? ['Request bulk quotes (RFQ) & Source Now', 'Download 100% GST-compliant invoices', 'Access volume-based discount tiers']
     : ['View your wish list', 'Find & reorder past purchases', 'Track your active deliveries'];
 
   return (

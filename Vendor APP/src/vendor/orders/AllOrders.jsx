@@ -9,7 +9,7 @@ import { Pill, Empty, money, fmtDate, shareCsv } from '../components/ui';
 import { useVendorAuthStore } from '../../modules/Vendor/store/vendorAuthStore';
 import { getAllVendorOrders } from '../../modules/Vendor/services/vendorService';
 import {
-  vendorIdsOf, vendorItemOf, orderStatusOf, vendorSubtotalOf, orderTypeOf, ORDER_TYPE_BADGE, isPoHold, STATUS_OPTIONS, TYPE_OPTIONS,
+  vendorIdsOf, vendorItemOf, orderStatusOf, vendorSubtotalOf, orderTypeOf, ORDER_TYPE_BADGE, isPoRejected, STATUS_OPTIONS, TYPE_OPTIONS,
 } from './orderHelpers';
 
 /** Port of Vendor/pages/orders/AllOrders. The data table becomes a list of order cards. */
@@ -104,7 +104,7 @@ export function VendorAllOrders() {
               <View className="flex-row items-center gap-2 flex-wrap">
                 <Text className="text-xs text-gray-500">{fmtDate(o.createdAt)} · {count} item(s)</Text>
                 <Pill label={badge.label} tone={badge.tone} />
-                {isPoHold(o, st) ? <Pill label="On Hold (PO)" tone="orange" /> : null}
+                {isPoRejected(o, st) ? <Pill label="PO Rejected" tone="orange" /> : null}
                 <Pill label={st || 'N/A'} />
               </View>
             </Pressable>

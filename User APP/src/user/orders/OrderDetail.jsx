@@ -297,7 +297,7 @@ export function OrderDetail() {
           {order.paymentMethod === 'card' && order.paymentStatus !== 'paid' && status !== 'cancelled' ? (
             <Pressable onPress={handleRetryPayment} disabled={busy === 'pay'} className="py-3 rounded-xl bg-amber-500 flex-row items-center justify-center gap-2">
               {busy === 'pay' ? <Spinner size={14} /> : <CreditCard size={18} color="#FFFFFF" />}
-              <Text className="font-semibold text-white">Retry Payment</Text>
+              <Text className="font-semibold text-white">{order.awaitingPayment ? 'Pay Now' : 'Retry Payment'}</Text>
             </Pressable>
           ) : null}
           <Pressable onPress={handleReorder} className="py-3 rounded-xl bg-[#7B0A0A] flex-row items-center justify-center gap-2"><RotateCw size={18} color="#FFFFFF" /><Text className="font-semibold text-white">Reorder</Text></Pressable>

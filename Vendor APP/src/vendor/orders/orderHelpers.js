@@ -31,7 +31,7 @@ export const ORDER_TYPE_BADGE = {
 };
 
 /** A company-PO order waits for the buyer's PO to be accepted. */
-export const isPoHold = (order, status) => Boolean(order.companyPo && order.companyPo.reviewStatus !== 'accepted' && !['cancelled', 'canceled'].includes(status));
+export const isPoRejected = (order, status) => Boolean(order.companyPo?.reviewStatus === 'rejected' && !['cancelled', 'canceled'].includes(status));
 
 export const STATUS_OPTIONS = [
   { value: 'all', label: 'All Status' },

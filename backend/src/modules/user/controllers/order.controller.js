@@ -901,13 +901,6 @@ export const placeOrder = asyncHandler(async (req, res) => {
             // 10. Purchase Orders for B2B company buyers
             await ensurePurchaseOrdersForOrder(order, { session });
         });
-        if (companyPoId && order && !idempotentReplay) {
-            createNotification({
-                recipientType: 'admin', title: 'Company PO waiting for review',
-                message: `Order ${order.orderId} was placed with a company Purchase Order and is on hold until you review it.`,
-                type: 'system', data: { orderId: order.orderId },
-            }).catch((e) => console.warn('PO review notification failed:', e.message));
-        }
     } catch (err) {
         if (idempotencyKey && err?.code === 11000) {
             const existingOrder = await Order.findOne({ idempotencyScope, idempotencyKey })

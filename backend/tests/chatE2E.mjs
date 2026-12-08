@@ -32,6 +32,7 @@ const { default: app } = await imp('app.js');
 const { initSocket } = await imp('config/socket.js');
 const { signAccessToken } = await imp('config/jwt.js');
 await mongoose.connect(process.env.MONGO_URI);
+const { oldCustomRfq, oldDirectRfq } = await import('./helpers/legacyRfq.mjs');
 
 const server = http.createServer(app);
 initSocket(server);
@@ -417,9 +418,8 @@ await safe('CH-06', 'admin↔mv', async () => {
 let rfqId;
 await safe('CH-08/09', 'managed rfq', async () => {
     const C8 = 'CH-08 B2B↔Admin RFQ', C9 = 'CH-09 Admin↔Vendor RFQ';
-    const cr = await api(T.b2ba, 'POST', '/b2b-user/admin/rfq', { customProductName: 'Steel Bolts', quantity: 1000, targetPrice: 12, status: 'Submitted' });
-    rfqId = cr.data?._id;
-    check(C8, 'B2B admin creates RFQ', '201/200', [200, 201].includes(cr.status) && rfqId, `${cr.status} ${cr.body?.message}`);
+    rfqId = await oldCustomRfq(B2BA, { customProductName: 'Steel Bolts', quantity: 1000, targetPrice: 12 });
+    check(C8, 'Existing custom RFQ record', 'id', !!rfqId, rfqId);
     const sB = await connect(T.b2ba), sA = await connect(T.admin), sV = await connect(T.v1);
     const jb = await join(sB, 'join_rfq_room', rfqId);
     check(C8, 'B2B admin of that company joins RFQ live room', 'joined', jb === 'joined', jb);
@@ -483,9 +483,8 @@ await safe('CH-08/09', 'managed rfq', async () => {
 // ================================================================ CH-10 Direct RFQ
 await safe('CH-10', 'direct rfq', async () => {
     const C = 'CH-10 B2B Employee↔Vendor Direct RFQ';
-    const cr = await api(T.b2be, 'POST', '/b2b-user/employee/direct-rfq', { vendorId: String(V1), customProductName: 'Copper wire', quantity: 200, targetPrice: 80 });
-    const id = cr.data?._id;
-    check(C, 'Employee creates Direct RFQ', '201', cr.status === 201 && id, `${cr.status} ${cr.body?.message}`);
+    const id = await oldDirectRfq(B2BE, { vendorId: V1, customProductName: 'Copper wire', quantity: 200, targetPrice: 80 });
+    check(C, 'Existing Direct RFQ record', 'id', !!id, id);
     const sE = await connect(T.b2be), sV = await connect(T.v1), sX = await connect(T.b2bb);
     check(C, 'Employee joins live room', 'joined', (await join(sE, 'join_rfq_room', id)) === 'joined', 'ok');
     check(C, 'Vendor joins live room', 'joined', (await join(sV, 'join_rfq_room', id)) === 'joined', 'ok');
@@ -523,7 +522,7 @@ await safe('CH-10', 'direct rfq', async () => {
     check(C, 'A locked price cannot be accepted/changed again', '400', acc2.status === 400, `${acc2.status} ${acc2.body?.message || ''}`);
 
     // ---- CHT-032: price lock rules (fresh RFQ)
-    const r2 = (await api(T.b2be, 'POST', '/b2b-user/employee/direct-rfq', { vendorId: String(V1), customProductName: 'Brass fittings', quantity: 50, targetPrice: 90 })).data?._id;
+    const r2 = await oldDirectRfq(B2BE, { vendorId: V1, customProductName: 'Brass fittings', quantity: 50, targetPrice: 90 });
     const earlyLock = await api(T.b2be, 'POST', `/b2b-user/employee/direct-rfq/${r2}/message`, { action: 'accept', message: 'lock' });
     check(C, 'Employee cannot lock a price the vendor never offered', '400', earlyLock.status === 400, `${earlyLock.status} ${earlyLock.body?.message || ''}`);
     await api(T.b2be, 'POST', `/b2b-user/employee/direct-rfq/${r2}/message`, { message: 'I can pay 70', priceOffer: 70 });
@@ -537,7 +536,7 @@ await safe('CH-10', 'direct rfq', async () => {
     check(C, "Employee locks the vendor's accepted price for admin approval", 'Pending Admin Approval @ 70', eLock.status === 200 && r2doc2.status === 'Pending Admin Approval' && r2doc2.finalAgreedPrice === 70, `${eLock.status} ${r2doc2.status} final=${r2doc2.finalAgreedPrice}`);
     const repriceE = await api(T.b2be, 'POST', `/b2b-user/employee/direct-rfq/${r2}/message`, { message: 'make it 10', priceOffer: 10 });
     check(C, 'Employee cannot change the price once locked', '400', repriceE.status === 400, `${repriceE.status}`);
-    const r3 = (await api(T.b2be, 'POST', '/b2b-user/employee/direct-rfq', { vendorId: String(V1), customProductName: 'Steel rods', quantity: 10, targetPrice: 80 })).data?._id;
+    const r3 = await oldDirectRfq(B2BE, { vendorId: V1, customProductName: 'Steel rods', quantity: 10, targetPrice: 80 });
     const bareAccept = await api(T.v1, 'POST', `/vendor/direct-rfq/${r3}/message`, { action: 'accept' });
     const r3doc = await M.DirectRFQ.findById(r3).lean();
     check(C, 'Accept with no typed message works and takes the target price', '200 @ 80', bareAccept.status === 200 && r3doc.finalAgreedPrice === 80, `${bareAccept.status} final=${r3doc.finalAgreedPrice}`);

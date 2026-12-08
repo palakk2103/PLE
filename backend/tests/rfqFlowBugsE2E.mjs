@@ -24,6 +24,7 @@ const { default: app } = await imp('app.js');
 const { initSocket } = await imp('config/socket.js');
 const { signAccessToken } = await imp('config/jwt.js');
 await mongoose.connect(process.env.MONGO_URI);
+const { oldCustomRfq, oldDirectRfq } = await import('./helpers/legacyRfq.mjs');
 const server = http.createServer(app);
 initSocket(server);
 await new Promise((r) => server.listen(0, '127.0.0.1', r));
@@ -98,7 +99,7 @@ T.emp2 = tok(EMP2, 'b2bEmployee', { email: 'neha@example.com', companyId: String
 console.log('In-memory DB ready.\n');
 
 // Brokered RFQ with two invited vendors; Lumen declines (a Rs 0 "Rejected" entry), Volt quotes.
-const br = (await api(T.b2bAdmin, 'POST', '/b2b-user/admin/rfq', rfqBody({ customProductName: 'Brokered widget' }))).data;
+const br = { _id: await oldCustomRfq(B2B_ADMIN, rfqBody({ customProductName: 'Brokered widget' })) };
 await api(T.admin, 'POST', `/admin/rfq/${br._id}/assign-vendors`, { vendorIds: [String(V), String(V3)] });
 await api(T.vendor, 'POST', `/vendor/rfq/${br._id}/quote`, { unitPrice: 100, totalPrice: 1000, deliveryTime: '7 days' });
 await api(T.vendor3, 'POST', `/vendor/rfq/${br._id}/reject`, { notes: 'No capacity' });
@@ -146,7 +147,7 @@ await api(T.vendor, 'POST', `/vendor/rfq/${own._id}/quote`, { unitPrice: 440, to
 }
 
 // 6. Super Admin sees company drafts (not yet sent to anyone)
-const draft = (await api(T.b2bAdmin, 'POST', '/b2b-user/admin/rfq', rfqBody({ customProductName: 'Private draft', status: 'Draft' }))).data;
+const draft = { _id: await oldCustomRfq(B2B_ADMIN, rfqBody({ customProductName: 'Private draft', status: 'Draft' })) };
 {
     const list = await api(T.admin, 'GET', '/admin/rfq');
     const det = await api(T.admin, 'GET', `/admin/rfq/${draft._id}`);
@@ -156,7 +157,7 @@ const draft = (await api(T.b2bAdmin, 'POST', '/b2b-user/admin/rfq', rfqBody({ cu
 // 7. Messages can be posted on a draft (nobody is routed yet) or a rejected RFQ
 {
     const d = await api(T.b2bAdmin, 'POST', `/b2b-user/admin/rfq/${draft._id}/message`, { message: 'hello?' });
-    const rej = (await api(T.b2bAdmin, 'POST', '/b2b-user/admin/rfq', rfqBody({ customProductName: 'To reject' }))).data;
+    const rej = { _id: await oldCustomRfq(B2B_ADMIN, rfqBody({ customProductName: 'To reject' })) };
     await api(T.admin, 'POST', `/admin/rfq/${rej._id}/status`, { status: 'Rejected' });
     const r = await api(T.b2bAdmin, 'POST', `/b2b-user/admin/rfq/${rej._id}/message`, { message: 'still there?' });
     check('BUG-7 No messages on a draft or a rejected RFQ', d.status === 400 && r.status === 400, [d.status, r.status]);
@@ -184,7 +185,7 @@ const raised = (await api(T.admin, 'POST', '/admin/rfq', { companyId: String(COM
 }
 
 // 10. Company admin never sees employees' Direct RFQs, so it cannot approve them
-const d1 = (await api(T.emp, 'POST', '/b2b-user/employee/direct-rfq', { vendorId: String(V), customProductName: 'Cables', quantity: 10, targetPrice: 50 })).data;
+const d1 = { _id: await oldDirectRfq(EMP, { vendorId: V, customProductName: 'Cables', quantity: 10, targetPrice: 50 }) };
 {
     const mine = await api(T.b2bAdmin, 'GET', '/b2b-user/employee/direct-rfq');
     check('BUG-10 Company admin sees the Direct RFQs of the company\'s employees', mine.data?.some((x) => String(x._id) === String(d1?._id)), mine.data?.length);
@@ -192,14 +193,13 @@ const d1 = (await api(T.emp, 'POST', '/b2b-user/employee/direct-rfq', { vendorId
     check('  (a colleague still only sees their own)', !other.data?.some((x) => String(x._id) === String(d1?._id)), other.data?.length);
 }
 
-// 11. Direct RFQ to a bad / unapproved vendor
+// 11. No new Direct RFQ or custom item; an old custom draft cannot be sent
 {
-    const bad = await api(T.emp, 'POST', '/b2b-user/employee/direct-rfq', { vendorId: 'nope', customProductName: 'x', quantity: 1, targetPrice: 5 });
-    const pend = await api(T.emp, 'POST', '/b2b-user/employee/direct-rfq', { vendorId: String(PENDING_V), customProductName: 'x', quantity: 1, targetPrice: 5 });
-    const ghost = await api(T.emp, 'POST', '/b2b-user/employee/direct-rfq', { vendorId: String(new mongoose.Types.ObjectId()), customProductName: 'x', quantity: 1, targetPrice: 5 });
-    check('BUG-11 Direct RFQ only to an existing, approved vendor', bad.status === 400 && pend.status === 400 && ghost.status === 400, [bad.status, pend.status, ghost.status]);
-    const noPrice = await api(T.emp, 'POST', '/b2b-user/employee/direct-rfq', { vendorId: String(V), customProductName: 'x', quantity: 1 });
-    check('BUG-11b Missing target price gives a clear 400', noPrice.status === 400 && /target price/i.test(noPrice.body?.message || ''), `${noPrice.status} ${noPrice.body?.message}`);
+    const direct = await api(T.emp, 'POST', '/b2b-user/employee/direct-rfq', { vendorId: String(V), customProductName: 'x', quantity: 1, targetPrice: 5 });
+    check('A new Direct RFQ is refused', direct.status === 400 && /Source Now/.test(direct.body?.message || ''), `${direct.status} ${direct.body?.message}`);
+    const oldDraft = await oldCustomRfq(B2B_ADMIN, rfqBody({ customProductName: 'Old draft', status: 'Draft' }));
+    const send = await api(T.b2bAdmin, 'POST', `/b2b-user/admin/rfq/${oldDraft}/submit`);
+    check('An old custom draft cannot be submitted', send.status === 400, send.status);
 }
 
 // 12. Direct RFQ live message has no id/time (screens cannot de-duplicate it) and a company admin is labelled "Employee"

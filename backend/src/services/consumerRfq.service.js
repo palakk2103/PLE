@@ -24,7 +24,6 @@ import { generateOrderId } from '../utils/generateOrderId.js';
 import { generateTrackingNumber } from '../utils/generateTrackingNumber.js';
 import { resolveProductGST, calculateItemGST } from '../utils/gstUtils.js';
 import { createNotification } from './notification.service.js';
-import { generateInvoiceForOrder, sendOrderInvoiceEmail } from './invoice.service.js';
 import { handleOrderStatusTransition } from './orderStatus.service.js';
 import { getIO } from '../config/socket.js';
 import { moderateMessage, validateMonetaryOffer, MODERATION_ACTION } from './chatModeration.service.js';
@@ -471,7 +470,7 @@ const resolveShippingAddress = async (userId, shippingAddressId) => {
  * and the RFQ is converted into an Order in one transaction.
  *  - expectedVersion pins the exact quotation the customer saw (prevents accepting an outdated offer).
  *  - The claim, order, stock deduction and commission are atomic; duplicates / races get 409.
- *  - Payment is COD, matching the previous RFQ order behaviour (no new payment flow).
+ *  - Payment is online. The order is `awaitingPayment` until paid; stock is taken then.
  */
 export const acceptAndConvert = async (id, actor, { expectedVersion, shippingAddressId }) => {
     const rfq = await loadRfq(id, actor);
@@ -522,9 +521,6 @@ export const acceptAndConvert = async (id, actor, { expectedVersion, shippingAdd
                 .session(session);
             if (!product) throw new ApiError(404, 'The product for this RFQ no longer exists.');
             assertProductQuotable(product);
-            if (product.codAllowed === false) {
-                throw new ApiError(400, 'This product does not support Cash on Delivery, which is required for RFQ orders.');
-            }
 
             // Re-verify ownership against the DB at conversion time.
             const isManaged = !!product.shopId || (product.listingType && product.listingType !== 'vendor_direct');
@@ -538,18 +534,10 @@ export const acceptAndConvert = async (id, actor, { expectedVersion, shippingAdd
                 }
             }
 
-            // Deduct stock exactly once, atomically, with an oversell guard.
-            const updatedProduct = await Product.findOneAndUpdate(
-                { _id: product._id, stock: { $ne: 'out_of_stock' }, stockQuantity: { $gte: quantity } },
-                { $inc: { stockQuantity: -quantity } },
-                { new: true, session },
-            );
-            if (!updatedProduct) throw new ApiError(409, `Insufficient stock. Only ${product.stockQuantity} units available.`);
-            await Product.updateOne(
-                { _id: product._id },
-                { $set: { stock: updatedProduct.stockQuantity <= 0 ? 'out_of_stock' : (updatedProduct.stockQuantity <= updatedProduct.lowStockThreshold ? 'low_stock' : 'in_stock') } },
-                { session },
-            );
+            // Stock is taken when the order is paid; here it only has to be available.
+            if (product.stock === 'out_of_stock' || product.stockQuantity < quantity) {
+                throw new ApiError(409, `Insufficient stock. Only ${product.stockQuantity} units available.`);
+            }
 
             // Same vendor / commission semantics as normal checkout.
             const isManagedShop = !!product.shopId;
@@ -565,7 +553,7 @@ export const acceptAndConvert = async (id, actor, { expectedVersion, shippingAdd
 
             const item = {
                 productId: product._id, vendorId: vendorIdObj, name: product.name, image: product.image,
-                price: unitPrice, quantity, variant: {},
+                price: unitPrice, quantity, variant: {}, stockDeducted: 0,
                 gstMode: product.gstMode || 'category', gstRate, gstAmount, taxableAmount, taxIncluded: !!product.taxIncluded,
             };
 
@@ -575,8 +563,9 @@ export const acceptAndConvert = async (id, actor, { expectedVersion, shippingAdd
                 items: [item],
                 vendorItems: [{ vendorId: vendorIdObj, vendorName, items: [item], subtotal, shipping: 0, tax, discount: 0, status: 'pending' }],
                 shippingAddress,
-                paymentMethod: 'cod',
+                paymentMethod: 'card',
                 paymentStatus: 'pending',
+                awaitingPayment: true,
                 subtotal, shipping: 0, tax, discount: 0, total,
                 trackingNumber: generateTrackingNumber(),
                 estimatedDelivery: new Date(Date.now() + 5 * 24 * 60 * 60 * 1000),
@@ -632,17 +621,10 @@ export const acceptAndConvert = async (id, actor, { expectedVersion, shippingAdd
     });
     await safe(createNotification({
         recipientId: actor.id, recipientType: 'user', title: 'RFQ Converted To Order',
-        message: `Your RFQ ${finalRfq.rfqId} is now order ${order.orderId}.`, type: 'order',
+        message: `Your RFQ ${finalRfq.rfqId} is now order ${order.orderId}. Pay online to send it to the seller.`, type: 'order',
         data: { rfqId: finalRfq.rfqId, orderId: order.orderId },
     }));
-    if (finalRfq.targetType === 'vendor') {
-        try { getIO().to(`user_${finalRfq.sellerId}`).emit('new_order_placed', { orderId: order.orderId, dbOrderId: order._id, total: order.subtotal }); } catch { /* ignore */ }
-    }
     (async () => {
-        try {
-            const inv = await generateInvoiceForOrder(order._id);
-            if (inv) await sendOrderInvoiceEmail(order._id, { invoice: inv });
-        } catch (e) { console.error('[ConsumerRFQ] invoice error:', e?.message); }
         try {
             await handleOrderStatusTransition(order, 'pending', {
                 updatedBy: order.userId, updatedByRole: 'user',

@@ -16,6 +16,7 @@ import {
 import { assertWithinSpendingLimits } from './b2bSpendingLimit.service.js';
 import { creditUserWallet } from './wallet.service.js';
 import { sendAdminFinanceAlert } from './adminNotification.service.js';
+import { captureRfqPayment } from './rfqPayment.service.js';
 import { afterOrderPaid, claimOrderPaid, refundPaymentOnCancelledOrder, recordGatewayCharges } from './orderPaymentEffects.service.js';
 import { STATES, currentState, setState, postTransactionEvent, notify } from './sourceNowTransaction.service.js';
 
@@ -526,8 +527,15 @@ export const handleRazorpayWebhook = async ({ rawBody, signature, eventId }) => 
             target = 'SourceNow';
             result = await handleSourceNowEvent(request, event, payment);
         } else {
-            const order = await Order.findOne({ 'paymentDetails.razorpayOrderId': rzpOrderId });
-            if (order && !order.paymentPlan) {
+            const group = await Order.find({ 'paymentDetails.razorpayOrderId': rzpOrderId });
+            const order = group[0];
+            if (group.length > 1) {
+                target = 'Order';
+                const expected = Math.round(group.reduce((s, o) => s + o.total, 0) * 100);
+                if (event === 'payment.failed') result = 'ignored';
+                else if (Number(payment.amount) !== expected) result = 'amount_mismatch';
+                else result = (await captureRfqPayment({ orders: group, razorpayOrderId: rzpOrderId, razorpayPaymentId: payment.id, payment })) ? 'captured' : 'already_captured';
+            } else if (order && !order.paymentPlan) {
                 target = 'Order';
                 result = await handleOrderEvent(order, event, payment);
             }

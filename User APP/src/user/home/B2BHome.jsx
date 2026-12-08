@@ -13,7 +13,6 @@ import { useAuthStore } from '../../shared/store/authStore';
 import { useCartStore } from '../../shared/store/useStore';
 import { performUserLogout } from '../../shared/utils/userLogout';
 import { categories as fallbackCategories } from '../../data/categories';
-import { B2BRequestQuoteModal } from '../b2b/B2BRequestQuoteModal';
 import { Sidebar } from '../components/Sidebar';
 import {
   BrandLogosScroll, OfferCarousel, FeaturedVendorsSection, AnimatedBanner, NewArrivalsSection, DailyDealsSection, ProductGrid, SectionHeader,
@@ -34,7 +33,6 @@ export function B2BHome({
   const navigate = useNavigate();
   const { search } = useLocation();
   const insets = useSafeAreaInsets();
-  const [rfqOpen, setRfqOpen] = useState(false);
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [categoryTab, setCategoryTab] = useState('All');
   const [marketTab, setMarketTab] = useState(new URLSearchParams(search).get('tab') === 'marketplace' ? 'Marketplace' : 'Official Store');
@@ -62,7 +60,8 @@ export function B2BHome({
       toast.error('Please sign in or create a business account to request quotes.');
       return;
     }
-    setRfqOpen(true);
+    toast('Open a product and tap Request RFQ. For unlisted items, use Source Now.');
+    navigate('/search');
   };
 
   const gradient = isDark ? ['#1A0A0A', '#140808', '#0D0D0D'] : ['#9B1C1C', '#7B0A0A', '#4C0505'];
@@ -223,7 +222,6 @@ export function B2BHome({
       </ScrollView>
 
       <Sidebar isOpen={sidebarOpen} onClose={() => setSidebarOpen(false)} user={user} onLogout={() => performUserLogout('/')} />
-      <B2BRequestQuoteModal isOpen={rfqOpen} onClose={() => setRfqOpen(false)} product={null} />
     </View>
   );
 }

@@ -51,6 +51,7 @@ export const getVendorOrders = asyncHandler(async (req, res) => {
     const filter = status
         ? { vendorItems: { $elemMatch: { vendorId: { $in: vendorIdsToMatch }, status } } }
         : { 'vendorItems.vendorId': { $in: vendorIdsToMatch } };
+    filter.awaitingPayment = { $ne: true };
 
     const orders = await Order.find(filter)
         .populate('userId', 'name email phone')
@@ -76,6 +77,7 @@ export const getVendorOrderById = asyncHandler(async (req, res) => {
     const order = await Order.findOne({
         $or: idFilter,
         'vendorItems.vendorId': { $in: vendorIdsToMatch },
+        awaitingPayment: { $ne: true },
     }).populate('userId', 'name email phone');
     if (!order) throw new ApiError(404, 'Order not found.');
 
@@ -117,6 +119,7 @@ export const updateOrderStatus = asyncHandler(async (req, res) => {
         $and: [
             { $or: idFilter },
             { 'vendorItems.vendorId': { $in: vendorIdsToMatch } },
+            { awaitingPayment: { $ne: true } },
         ],
     });
     if (!order) throw new ApiError(404, 'Order not found.');
@@ -546,6 +549,7 @@ export const createShiprocketShipment = asyncHandler(async (req, res) => {
     const order = await Order.findOne({
         $or: idFilter,
         'vendorItems.vendorId': { $in: vendorIdsToMatch },
+        awaitingPayment: { $ne: true },
     });
 
     if (!order) throw new ApiError(404, 'Order not found or does not belong to your store.');

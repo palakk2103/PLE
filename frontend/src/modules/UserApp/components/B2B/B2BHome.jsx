@@ -25,7 +25,6 @@ import {
 import { toast } from "react-hot-toast";
 import { motion } from "framer-motion";
 import { Link, useNavigate, useLocation } from "react-router-dom";
-import B2BRequestQuoteModal from "./B2BRequestQuoteModal";
 import ProductCard from "../../../../shared/components/ProductCard";
 import AnimatedBanner from "../Mobile/AnimatedBanner";
 import NewArrivalsSection from "../Mobile/NewArrivalsSection";
@@ -58,7 +57,6 @@ const B2BHome = ({
   setSelectedHomeOffer
 }) => {
   const navigate = useNavigate();
-  const [isRfqOpen, setIsRfqOpen] = useState(false);
   const [activeCategoryTab, setActiveCategoryTab] = useState("All");
   const location = useLocation();
   const [activeMarketTab, setActiveMarketTab] = useState(
@@ -172,7 +170,8 @@ const B2BHome = ({
       toast.error("Please sign in or create a business account to request quotes.");
       return;
     }
-    setIsRfqOpen(true);
+    toast("Open a product and tap Request RFQ. For unlisted items, use Source Now.");
+    navigate("/search");
   };
 
   // Real categories (managed by admin) — only show what actually exists in the catalogue,
@@ -647,8 +646,14 @@ const B2BHome = ({
                 </p>
               </div>
               
-              <div className="relative z-10 flex items-center gap-4 mt-8">
-                <button 
+              <div className="relative z-10 flex flex-wrap items-center gap-4 mt-8">
+                <button
+                  onClick={handleRfqClick}
+                  className="flex items-center gap-2 px-6 py-3 bg-white hover:bg-red-50 text-red-600 font-extrabold text-xs uppercase rounded-xl transition-all shadow-md active:scale-95"
+                >
+                  <FiFileText className="shrink-0" /> Request Quote
+                </button>
+                <button
                   onClick={() => navigate('/b2b-dashboard/rfqs')}
                   className="flex items-center gap-2 px-6 py-3 bg-red-600 hover:bg-red-750 text-white font-extrabold text-xs uppercase rounded-xl transition-all shadow-md active:scale-95"
                 >
@@ -737,7 +742,7 @@ const B2BHome = ({
                     : "bg-red-50 border-red-100 text-gray-700"
                 }`}>
                   <FiFileText className="text-red-500 text-sm shrink-0 mt-0.5" />
-                  <span>Need bulk pricing or custom sourcing? Submit an RFQ and get best quotes.</span>
+                  <span>Need bulk pricing? Request an RFQ on any listed product.</span>
                 </div>
               </div>
 
@@ -1063,11 +1068,6 @@ const B2BHome = ({
         </div>
 
       {/* General B2B Request Quote Modal */}
-      <B2BRequestQuoteModal
-        isOpen={isRfqOpen}
-        onClose={() => setIsRfqOpen(false)}
-        product={null}
-      />
     </div>
   );
 };

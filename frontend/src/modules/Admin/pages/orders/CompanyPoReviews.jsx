@@ -1,21 +1,8 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import toast from 'react-hot-toast';
 import api from '../../../../shared/utils/api';
 import { formatPrice } from '../../../../shared/utils/helpers';
 import { openPrivateDocument } from '../../../B2BAdmin/utils/openPrivateDocument';
 import { AllCompanyPOs, PoAnalytics, PoReviewers } from './CompanyPoOversight';
-
-const FILTERS = [
-  ['pending_verification', 'Pending'], ['on_hold', 'On hold'], ['correction_requested', 'Correction'],
-  ['accepted', 'Accepted'], ['rejected', 'Rejected'], ['', 'All'],
-];
-const DECISIONS = [
-  ['accept', 'Accept', 'bg-emerald-600'],
-  ['request_correction', 'Request correction', 'bg-amber-600'],
-  ['hold', 'Hold', 'bg-gray-600'],
-  ['reject', 'Reject', 'bg-red-600'],
-];
-const OPEN = ['pending_verification', 'correction_requested', 'on_hold'];
 
 const text = (v) => (v ? String(v).replace(/_/g, ' ') : '—');
 const date = (v) => (v ? new Date(v).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' }) : '—');
@@ -37,35 +24,27 @@ const Section = ({ title, children }) => (
 const CompanyPoReviews = () => {
   const [view, setView] = useState('queue');
   const [access, setAccess] = useState(null);
-  const [reviewers, setReviewers] = useState([]);
   const [search, setSearch] = useState('');
   const [q, setQ] = useState('');
-  const [mineOnly, setMineOnly] = useState(false);
 
   useEffect(() => {
     api.get('/admin/company-po-access')
-      .then((r) => {
-        setAccess(r.data);
-        if (r.data?.canAssign) api.get('/admin/company-po-reviewers').then((x) => setReviewers((x.data || []).filter((p) => p.canReview))).catch(() => {});
-      })
+      .then((r) => setAccess(r.data))
       .catch(() => setAccess({}));
   }, [view]);
 
-  const [filter, setFilter] = useState('pending_verification');
   const [page, setPage] = useState(1);
   const [list, setList] = useState(null);
   const [detail, setDetail] = useState(null);
-  const [reason, setReason] = useState('');
-  const [saving, setSaving] = useState(false);
 
   const loadList = useCallback(async () => {
     try {
-      const res = await api.get('/admin/company-po-orders', { params: { status: filter || undefined, page, q: q || undefined, assigned: mineOnly ? 'me' : undefined } });
+      const res = await api.get('/admin/company-po-orders', { params: { page, q: q || undefined } });
       setList(res.data);
     } catch {
       setList({ items: [], pages: 1 });
     }
-  }, [filter, page, q, mineOnly]);
+  }, [page, q]);
 
   useEffect(() => { loadList(); }, [loadList]);
 
@@ -73,51 +52,22 @@ const CompanyPoReviews = () => {
     try {
       const res = await api.get(`/admin/company-po-orders/${id}`);
       setDetail(res.data);
-      setReason('');
-    } catch {
-      // The API client shows the server's reason.
-    }
-  };
-
-  const decide = async (decision) => {
-    if (decision !== 'accept' && reason.trim().length < 3) {
-      toast.error('Enter a reason for this decision.');
-      return;
-    }
-    try {
-      setSaving(true);
-      const res = await api.post(`/admin/company-po-orders/${detail.order.id}/decision`, { decision, reason });
-      toast.success(res.message || 'Decision saved.');
-      await Promise.all([open(detail.order.id), loadList()]);
-    } catch {
-      // The API client shows the server's reason.
-    } finally {
-      setSaving(false);
-    }
-  };
-
-  const assign = async (reviewerId) => {
-    try {
-      const res = await api.put(`/admin/company-po-orders/${detail.order.id}/reviewer`, { reviewerId: reviewerId || null });
-      toast.success(res.message || 'Saved.');
-      open(detail.order.id);
     } catch {
       // The API client shows the server's reason.
     }
   };
 
   const o = detail?.order;
-  const canDecide = o && o.status !== 'cancelled' && OPEN.includes(o.companyPo.reviewStatus);
 
   return (
     <div className="space-y-4">
       <div>
-        <h1 className="text-2xl font-bold text-gray-900">Company PO Reviews</h1>
-        <p className="text-sm text-gray-500">Orders placed with a company PO stay on hold until you accept the PO.</p>
+        <h1 className="text-2xl font-bold text-gray-900">Company PO Orders</h1>
+        <p className="text-sm text-gray-500">Orders placed with a company PO. View only: they go straight to the seller.</p>
       </div>
 
       <div className="flex flex-wrap gap-2 border-b border-gray-200 pb-3">
-        {[['queue', 'Review queue'], ['all', 'All company POs'], access?.canAssign && ['analytics', 'Analytics'], access?.canAssign && ['reviewers', 'Reviewers']].filter(Boolean).map(([key, label]) => (
+        {[['queue', 'PO orders'], ['all', 'All company POs'], access?.canAssign && ['analytics', 'Analytics'], access?.canAssign && ['reviewers', 'Who can view']].filter(Boolean).map(([key, label]) => (
           <button key={key} type="button" onClick={() => { setView(key); setDetail(null); }}
             className={`px-4 py-2 rounded-lg text-sm font-bold ${view === key ? 'bg-[#C07A3D] text-white' : 'bg-white text-gray-600 border border-gray-200'}`}>
             {label}
@@ -131,26 +81,14 @@ const CompanyPoReviews = () => {
       {view === 'queue' && (
       <>
       <form className="flex flex-wrap items-center gap-2" onSubmit={(e) => { e.preventDefault(); setQ(search.trim()); setPage(1); setDetail(null); }}>
-        <input aria-label="Search review queue" value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Order ID, PO number or company" className="border border-gray-200 rounded-lg px-3 py-2 text-sm flex-1 min-w-[240px]" />
+        <input aria-label="Search PO orders" value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Order ID, PO number or company" className="border border-gray-200 rounded-lg px-3 py-2 text-sm flex-1 min-w-[240px]" />
         <button type="submit" className="px-4 py-2 rounded-lg bg-gray-900 text-white text-sm font-bold">Search</button>
-        <label className="flex items-center gap-1.5 text-xs font-semibold text-gray-600">
-          <input type="checkbox" checked={mineOnly} onChange={(e) => { setMineOnly(e.target.checked); setPage(1); setDetail(null); }} /> Assigned to me
-        </label>
       </form>
-
-      <div className="flex flex-wrap gap-2">
-        {FILTERS.map(([key, label]) => (
-          <button key={label} onClick={() => { setFilter(key); setPage(1); setDetail(null); }}
-            className={`px-3 py-1.5 rounded-lg text-xs font-bold border ${filter === key ? 'bg-gray-900 text-white border-gray-900' : 'bg-white text-gray-600 border-gray-200'}`}>
-            {label}
-          </button>
-        ))}
-      </div>
 
       <div className="bg-white border border-gray-200 rounded-2xl overflow-x-auto">
         <table className="w-full text-sm text-left">
           <thead className="bg-gray-50 text-xs text-gray-500">
-            <tr>{['Order', 'Company / Buyer', 'PO number', 'Value', 'Order status', 'PLE review', 'Placed', ''].map((h) => <th key={h} className="px-4 py-3">{h}</th>)}</tr>
+            <tr>{['Order', 'Company / Buyer', 'PO number', 'Value', 'Order status', 'Placed', ''].map((h) => <th key={h} className="px-4 py-3">{h}</th>)}</tr>
           </thead>
           <tbody>
             {list?.items.map((row) => (
@@ -160,13 +98,12 @@ const CompanyPoReviews = () => {
                 <td className="px-4 py-3">{row.companyPo.poNumber}</td>
                 <td className="px-4 py-3 font-semibold">{formatPrice(row.total)}</td>
                 <td className="px-4 py-3 capitalize">{text(row.status)}</td>
-                <td className="px-4 py-3 capitalize">{text(row.companyPo.reviewStatus)}</td>
                 <td className="px-4 py-3 text-xs">{date(row.createdAt)}</td>
-                <td className="px-4 py-3"><button onClick={() => open(row._id)} className="text-xs font-bold text-[#C07A3D] underline">Review</button></td>
+                <td className="px-4 py-3"><button onClick={() => open(row._id)} className="text-xs font-bold text-[#C07A3D] underline">View</button></td>
               </tr>
             ))}
             {!list?.items.length && (
-              <tr><td colSpan={8} className="px-4 py-8 text-center text-gray-400">{list ? 'No orders here.' : 'Loading...'}</td></tr>
+              <tr><td colSpan={7} className="px-4 py-8 text-center text-gray-400">{list ? 'No orders here.' : 'Loading...'}</td></tr>
             )}
           </tbody>
         </table>
@@ -216,15 +153,6 @@ const CompanyPoReviews = () => {
               </Section>
             )}
 
-            {access?.canAssign && (
-              <label className="flex flex-wrap items-center gap-2 text-sm">
-                <span className="font-semibold">Assigned reviewer</span>
-                <select aria-label="Assigned reviewer" className="border border-gray-200 rounded-lg px-3 py-2 text-sm bg-white" value={o.companyPo.assignedReviewerId || ''} onChange={(e) => assign(e.target.value)}>
-                  <option value="">Not assigned</option>
-                  {reviewers.map((r) => <option key={r.id} value={r.id}>{r.name} ({text(r.role)})</option>)}
-                </select>
-              </label>
-            )}
           </div>
           <Section title={`PO ${detail.po.poNumber} (${detail.po.plePoId})`}>
             <dl className="grid grid-cols-2 gap-3">
@@ -288,19 +216,7 @@ const CompanyPoReviews = () => {
             </dl>
           </Section>
 
-          <Section title="PLE decision">
-            <p className="text-sm">Current: <b className="capitalize">{text(o.companyPo.reviewStatus)}</b> · order <b className="capitalize">{text(o.status)}</b></p>
-            {canDecide ? (
-              <>
-                <textarea rows={3} maxLength={500} value={reason} onChange={(e) => setReason(e.target.value)}
-                  placeholder="Reason (required for correction, hold and reject)" className="w-full border border-gray-200 rounded-xl p-3 text-sm" />
-                <div className="flex flex-wrap gap-2">
-                  {DECISIONS.map(([key, label, color]) => (
-                    <button key={key} disabled={saving} onClick={() => decide(key)} className={`${color} text-white px-3 py-2 rounded-lg text-xs font-bold disabled:opacity-50`}>{label}</button>
-                  ))}
-                </div>
-              </>
-            ) : <p className="text-xs text-gray-500">No further decision is possible for this order.</p>}
+          <Section title="PO history">
             <ul className="text-xs text-gray-600 space-y-1 border-t pt-2">
               {detail.po.history.map((h, n) => <li key={n}><b>{text(h.action).replace(/^po /i, '')}</b>{h.amount ? ` ${formatPrice(h.amount)}` : ''} · {new Date(h.at).toLocaleString('en-IN')} · {h.note}</li>)}
             </ul>

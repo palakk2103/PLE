@@ -143,7 +143,7 @@ export function CompanyPOs() {
     <B2BShell>
       <View className="gap-3">
         <View className="flex-row items-center gap-2"><CompanyLogo size={32} rounded={8} /><Text className="text-xl font-bold text-gray-900 dark:text-white flex-1">Company Purchase Orders</Text></View>
-        <Text className="text-sm text-gray-500">Register your POs once and track their balance. Allowed employees can choose an active PO at checkout; PLE verifies each such order.</Text>
+        <Text className="text-sm text-gray-500">Register your POs once and track their balance. Allowed employees can choose an active PO at checkout; Those orders go straight to the seller.</Text>
         <Pressable onPress={openAdd} className="self-start flex-row items-center gap-2 px-4 py-2 bg-[#D71920] rounded-lg"><Plus size={15} color="#FFFFFF" /><Text className="text-white text-sm font-semibold">Register PO</Text></Pressable>
       </View>
       <PoRequiredSetting load={getPoSettings} save={updatePoSettings} />
@@ -238,7 +238,6 @@ export function CompanyPOs() {
             <View className="flex-row flex-wrap gap-2 items-center">
               <Text className="text-xs text-gray-500">Lifecycle</Text><StatusPill value={detail.lifecycleStatus} tone={LIFE_TONE[detail.lifecycleStatus]} />
               <Text className="text-xs text-gray-500">Usage</Text><StatusPill value={detail.usageStatus} tone={USAGE_TONE[detail.usageStatus]} />
-              <Text className="text-xs text-gray-500">PLE review</Text><StatusPill value={detail.pleReviewStatus} tone={REVIEW_TONE[detail.pleReviewStatus]} />
             </View>
             <BalanceBar po={detail} />
             <View className="flex-row flex-wrap">
@@ -254,7 +253,7 @@ export function CompanyPOs() {
               {detail.linkedOrders?.length ? detail.linkedOrders.map((o) => (
                 <View key={o.id} className="border border-gray-100 rounded-lg p-2 mb-1.5">
                   <View className="flex-row justify-between gap-2"><Text className="text-xs font-semibold flex-1" numberOfLines={1}>{o.orderId}</Text><Text className="text-xs font-semibold">{money(o.total)}</Text></View>
-                  <Text className="text-xs text-gray-500">{o.buyerName || 'Buyer'} · {fmtDate(o.createdAt)} · Order: {humanize(o.status)} · PLE: {humanize(o.reviewStatus)}</Text>
+                  <Text className="text-xs text-gray-500">{o.buyerName || 'Buyer'} · {fmtDate(o.createdAt)} · Order: {humanize(o.status)}</Text>
                   <Text className="text-xs text-gray-500">Reserved {money(o.reservedAmount)} · Used {money(o.consumedAmount)}</Text>
                 </View>
               )) : <Text className="text-xs text-gray-500">No order has used this PO yet.</Text>}

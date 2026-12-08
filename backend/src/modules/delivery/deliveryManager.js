@@ -1,4 +1,4 @@
-import { isHeldForPoReview, PO_HOLD_MESSAGE } from '../../services/companyPoOrder.service.js';
+import { isPoRejected, PO_REJECTED_MESSAGE } from '../../services/companyPoOrder.service.js';
 import ApiError from '../../utils/ApiError.js';
 import deliveryProviderRegistry from './deliveryProviderRegistry.js';
 import { DeliveryShipment } from '../../models/DeliveryShipment.model.js';
@@ -8,7 +8,7 @@ export async function createShipment(context) {
     // Checked before the courier is called: a held order must not even get a shipment.
     if (context.orderMongoId || context.orderId) {
         const held = await Order.findOne(context.orderMongoId ? { _id: context.orderMongoId } : { orderId: String(context.orderId) }).select('companyPo');
-        if (isHeldForPoReview(held)) throw new ApiError(409, PO_HOLD_MESSAGE);
+        if (isPoRejected(held)) throw new ApiError(409, PO_REJECTED_MESSAGE);
     }
     const provider = deliveryProviderRegistry.getProvider(context.preferredProvider);
     const result = await provider.createShipment(context);

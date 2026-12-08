@@ -44,8 +44,8 @@ export const B2BProductDetailSections = ({ product }) => {
               <FiBriefcase size={20} />
             </div>
             <div>
-              <span className="text-[10px] text-gray-500 block">Credit Terms</span>
-              <span className="text-sm font-bold text-gray-800">NET 30 Available</span>
+              <span className="text-[10px] text-gray-500 block">Payment</span>
+              <span className="text-sm font-bold text-gray-800">Full payment online</span>
             </div>
           </div>
 

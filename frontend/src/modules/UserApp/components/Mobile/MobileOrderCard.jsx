@@ -33,12 +33,11 @@ const MobileOrderCard = ({ order }) => {
     }
   };
 
-  // An order waiting on its company PO is placed, not confirmed.
   const poReview = order?.companyPo?.reviewStatus;
-  const poHold = !!poReview && poReview !== 'accepted' && order.status?.toLowerCase() !== 'cancelled';
+  const poRejected = poReview === 'rejected' && order.status?.toLowerCase() !== 'cancelled';
 
   const getStatusLabel = (status) => {
-    if (poHold) return poReview === 'rejected' ? 'PO Rejected' : 'On Hold (PO)';
+    if (poRejected) return 'PO Rejected';
     switch (status?.toLowerCase()) {
       case 'pending':
         return 'Order Confirmed';

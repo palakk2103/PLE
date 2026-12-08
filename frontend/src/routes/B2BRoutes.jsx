@@ -23,6 +23,7 @@ const B2BRFQDetail = lazy(() => import("../modules/B2BAdmin/pages/RFQDetail"));
 const B2BQuotations = lazy(() => import("../modules/B2BAdmin/pages/Quotations"));
 const B2BRFQDiscussions = lazy(() => import("../modules/B2BAdmin/pages/RFQDiscussions"));
 const B2BPurchaseOrders = lazy(() => import("../modules/B2BAdmin/pages/PurchaseOrders"));
+const B2BRfqPayments = lazy(() => import("../modules/B2BAdmin/pages/RfqPayments"));
 const B2BCompanyPOs = lazy(() => import("../modules/B2BAdmin/pages/CompanyPOs"));
 const B2BPORequests = lazy(() => import("../modules/B2BAdmin/pages/PORequests"));
 const B2BPOSignatories = lazy(() => import("../modules/B2BAdmin/pages/POSignatories"));
@@ -73,6 +74,7 @@ export default function B2BRoutes() {
         <Route path="discussions" element={<EmployeeAccessGuard permission="rfq"><B2BRFQDiscussions /></EmployeeAccessGuard>} />
         <Route path="shop-chats" element={<EmployeeAccessGuard permission="shopChats"><ShopChats /></EmployeeAccessGuard>} />
         <Route path="purchase-orders" element={<B2BPurchaseOrders />} />
+        <Route path="rfq-payments" element={<B2BRfqPayments />} />
         <Route path="company-pos" element={<EmployeeAccessGuard adminOnly><B2BCompanyPOs /></EmployeeAccessGuard>} />
         <Route path="po-signatories" element={<EmployeeAccessGuard adminOnly><B2BPOSignatories /></EmployeeAccessGuard>} />
         <Route path="po-requests" element={<B2BPORequests />} />

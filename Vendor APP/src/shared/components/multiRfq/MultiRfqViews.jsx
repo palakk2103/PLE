@@ -203,7 +203,6 @@ function QuoteForm({ quotable, previous, busy, onSubmit }) {
         <View className="flex-1"><Label>Warranty</Label><TextField value={common.warranty} onChangeText={(t) => setCommon({ ...common, warranty: t })} /></View>
         <View className="flex-1"><Label>Valid until</Label><TextField value={common.validUntil} onChangeText={(t) => setCommon({ ...common, validUntil: t })} placeholder="YYYY-MM-DD" /></View>
       </View>
-      <View><Label>Payment terms</Label><TextField value={common.paymentTerms} onChangeText={(t) => setCommon({ ...common, paymentTerms: t })} /></View>
       <View><Label>Remarks</Label><TextField value={common.remarks} onChangeText={(t) => setCommon({ ...common, remarks: t })} multiline /></View>
       <Text className="text-sm text-gray-700 dark:text-gray-200">Quotation total (incl. GST & delivery): <Text className="font-bold">{money(total)}</Text></Text>
       <Btn icon={Send} disabled={busy} onPress={submit}>{previous ? 'Submit revised quotation' : 'Submit quotation'}</Btn>
@@ -270,7 +269,7 @@ function AwardPicker({ rfq, canAward, busy, onAward, renderCompanyPo }) {
 }
 
 /** `renderCompanyPo` (User app only): company-PO picker for awards; a prop so both app copies stay identical. */
-export function MultiRfqDetailView({ role, id, canAward = false, renderCompanyPo }) {
+export function MultiRfqDetailView({ role, id, canAward = false, renderCompanyPo, onAwarded }) {
   const [rfq, setRfq] = useState(null);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
@@ -311,7 +310,6 @@ export function MultiRfqDetailView({ role, id, canAward = false, renderCompanyPo
           <View><Label>Deliver to</Label><Text className="text-sm text-gray-800 dark:text-gray-100">{[rfq.delivery?.address, rfq.delivery?.city, rfq.delivery?.state, rfq.delivery?.zipCode].filter(Boolean).join(', ')}</Text></View>
           <View className="flex-row gap-4">
             <View className="flex-1"><Label>Required by</Label><Text className="text-sm text-gray-800 dark:text-gray-100">{day(rfq.delivery?.requiredBy)}</Text></View>
-            <View className="flex-1"><Label>Payment</Label><Text className="text-sm text-gray-800 dark:text-gray-100">{rfq.paymentPreference || '-'}</Text></View>
           </View>
           {rfq.commonInstructions ? <View><Label>Instructions</Label><Text className="text-sm text-gray-800 dark:text-gray-100">{rfq.commonInstructions}</Text></View> : null}
         </View>
@@ -335,7 +333,7 @@ export function MultiRfqDetailView({ role, id, canAward = false, renderCompanyPo
         <Card>
           <Text className="font-bold text-gray-900 dark:text-white">Compare quotations & award</Text>
           <AwardPicker rfq={rfq} busy={busy} renderCompanyPo={renderCompanyPo} canAward={canAward && ['Quotations Received', 'Partially Awarded'].includes(rfq.status)}
-            onAward={(body, reset) => act(() => api.post(`${base}/award`, body), 'Awarded').then((ok) => ok && reset())} />
+            onAward={(body, reset) => act(() => api.post(`${base}/award`, body), 'Awarded').then((ok) => { if (ok) { reset(); onAwarded?.(); } })} />
         </Card>
       )}
 

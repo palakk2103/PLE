@@ -29,6 +29,8 @@ const unpaidFilter = {
     paymentMethod: { $in: ['card', 'mixed'] },
     // Source Now orders have their own retry flow.
     orderType: { $ne: 'product_request' },
+    // Confirmed RFQ orders wait for the buyer to pay and hold no stock, so there is nothing to release.
+    awaitingPayment: { $ne: true },
 };
 
 const releaseOne = async (candidate) => {

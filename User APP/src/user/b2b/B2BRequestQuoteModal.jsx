@@ -1,8 +1,8 @@
-import { useEffect, useMemo, useState } from 'react';
-import { Modal, Pressable, ScrollView, View } from 'react-native';
+import { useState } from 'react';
+import { Modal, Pressable, View } from 'react-native';
 import { KeyboardAwareScrollView } from 'react-native-keyboard-controller';
 import LinearGradient from 'react-native-linear-gradient';
-import { X, CheckCircle, Send, FileText, Calendar, Briefcase, DollarSign, Paperclip, Search } from 'lucide-react-native';
+import { X, Send, FileText, Calendar, Briefcase, DollarSign, Paperclip } from 'lucide-react-native';
 import toast from 'react-hot-toast';
 import api from '../../shared/utils/api';
 import { unitLabel } from '../../shared/utils/helpers';
@@ -22,9 +22,8 @@ const Label = ({ icon: Icon, children, className = '' }) => (
 
 /**
  * Port of UserApp/components/B2B/B2BRequestQuoteModal.jsx: request a wholesale
- * quote for a product (or a custom item). Company admins post a company RFQ,
- * employees a direct RFQ to a vendor, other buyers a consumer RFQ, exactly as
- * on the web.
+ * quote for a listed product. The server routes it to the product's seller.
+ * Unlisted items go through Source Now, exactly as on the web.
  */
 export function B2BRequestQuoteModal({ isOpen, onClose, product }) {
   const { businessProfile, getWholesaleSpecs } = useBusinessBuyer();
@@ -37,37 +36,13 @@ export function B2BRequestQuoteModal({ isOpen, onClose, product }) {
 
   const [quantity, setQuantity] = useState(product ? specs.moq : 1);
   const [targetPrice, setTargetPrice] = useState(product ? Math.round(specs.tiers[2]?.price || product.price * 0.6) : 100);
-  const [customProductName, setCustomProductName] = useState('');
   const [businessName, setBusinessName] = useState(businessProfile?.companyName || '');
   const [expectedDeliveryDate, setExpectedDeliveryDate] = useState('');
   const [budgetRange, setBudgetRange] = useState('');
   const [notes, setNotes] = useState('');
   const [attachment, setAttachment] = useState(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const [vendors, setVendors] = useState([]);
-  const [selectedVendorId, setSelectedVendorId] = useState('');
-  const [category, setCategory] = useState(product ? (product.categoryName || product.category || 'General') : '');
-  const [vendorSearch, setVendorSearch] = useState('');
-
-  useEffect(() => {
-    if (!isEmployee || !isOpen) return;
-    api.get('/b2b-user/admin/vendors')
-      .then((res) => setVendors(res.data?.data?.vendors || res.data?.vendors || []))
-      .catch(() => {});
-  }, [isEmployee, isOpen]);
-
-  const filteredVendors = useMemo(() => {
-    let result = vendors;
-    if (category) {
-      result = result.filter((v) => Array.isArray(v.categories) && v.categories.some((c) => String(c).toLowerCase() === String(category).toLowerCase()));
-    }
-    if (vendorSearch) {
-      const q = vendorSearch.toLowerCase();
-      result = result.filter((v) => v.name?.toLowerCase().includes(q) || v.email?.toLowerCase().includes(q) || v.storeName?.toLowerCase().includes(q));
-    }
-    return result;
-  }, [vendors, category, vendorSearch]);
-
+  const [category] = useState(product ? (product.categoryName || product.category || 'General') : '');
   const pickAttachment = async () => {
     try {
       const f = await pickDocument(['application/pdf', 'image/*']);
@@ -80,7 +55,6 @@ export function B2BRequestQuoteModal({ isOpen, onClose, product }) {
       toast.error(`Quantity cannot be lower than MOQ (${specs.moq} ${unitLabel(product.unit, true)})`);
       return;
     }
-    if (!product && !customProductName.trim()) { toast.error('Please enter the custom product details'); return; }
     if (!businessName.trim()) { toast.error('Please enter business name'); return; }
     setIsSubmitting(true);
     try {
@@ -92,8 +66,7 @@ export function B2BRequestQuoteModal({ isOpen, onClose, product }) {
         attachmentUrl = up.data?.url || up.url || '';
       }
       const common = {
-        productId: product ? (product.id || product._id) : undefined,
-        customProductName: product ? undefined : customProductName,
+        productId: product.id || product._id,
         quantity,
         targetPrice,
         requirementDetails: notes,
@@ -101,12 +74,7 @@ export function B2BRequestQuoteModal({ isOpen, onClose, product }) {
         attachment: attachmentUrl,
       };
       if (isEmployee) {
-        if (!product && !selectedVendorId) {
-          toast.error('Please select a vendor');
-          setIsSubmitting(false);
-          return;
-        }
-        await api.post('/b2b-user/employee/direct-rfq', { ...common, vendorId: product ? undefined : selectedVendorId, category });
+        await api.post('/b2b-user/employee/direct-rfq', { ...common, category });
       } else if (isAdmin) {
         await api.post('/b2b-user/admin/rfq', { ...common, status: 'Submitted' });
       } else {
@@ -121,7 +89,7 @@ export function B2BRequestQuoteModal({ isOpen, onClose, product }) {
     }
   };
 
-  if (!isOpen) return null;
+  if (!isOpen || !product) return null;
   return (
     <Modal visible transparent animationType="fade" statusBarTranslucent onRequestClose={onClose}>
       <View className="flex-1 bg-black/50 justify-center p-4">
@@ -134,7 +102,6 @@ export function B2BRequestQuoteModal({ isOpen, onClose, product }) {
             <Pressable onPress={onClose} className="p-1.5 rounded-lg"><X size={20} color="#FEE2E2" /></Pressable>
           </LinearGradient>
           <KeyboardAwareScrollView bottomOffset={20} keyboardShouldPersistTaps="handled" contentContainerStyle={{ padding: 24, gap: 16 }}>
-            {product ? (
               <View className="bg-gray-50 p-3 rounded-xl border border-gray-100 gap-3">
                 <View>
                   <Text className="text-[10px] text-gray-500 font-bold uppercase tracking-wider mb-1">Product</Text>
@@ -150,42 +117,6 @@ export function B2BRequestQuoteModal({ isOpen, onClose, product }) {
                   </View>
                 ) : null}
               </View>
-            ) : (
-              <View className="gap-4">
-                <View>
-                  <Label>Requested Custom Product Details / Specifications</Label>
-                  <TextField value={customProductName} onChangeText={setCustomProductName} placeholder="e.g. Organic Cotton T-Shirts, Custom Sizes" />
-                </View>
-                {isEmployee ? (
-                  <View>
-                    <Label>RFQ Category</Label>
-                    <Select value={category} onChange={(v) => { setCategory(v); setSelectedVendorId(''); }} placeholder="Select Category"
-                      options={['Electronics', 'Fashion', 'Home & Garden', 'Health & Beauty', 'Industrial', 'General']} />
-                  </View>
-                ) : null}
-              </View>
-            )}
-
-            {isEmployee && !product ? (
-              <View className="p-4 bg-red-50/50 rounded-xl border border-red-100">
-                <Text className="text-xs font-bold text-[#AE020B] mb-2 uppercase tracking-wider">Select Target Vendor</Text>
-                <TextField icon={Search} value={vendorSearch} onChangeText={setVendorSearch} placeholder="Search vendors by name or email..." className="mb-3" />
-                <ScrollView nestedScrollEnabled style={{ height: 130 }} contentContainerStyle={{ gap: 8 }}>
-                  {filteredVendors.length === 0 ? (
-                    <View className="py-4 bg-white rounded-lg border border-gray-100"><Text className="text-center text-sm text-gray-500">No matching vendors found for this category or search.</Text></View>
-                  ) : filteredVendors.map((v) => (
-                    <Pressable key={v._id} onPress={() => setSelectedVendorId(v._id)}
-                      className={`p-3 rounded-lg border flex-row items-center justify-between ${selectedVendorId === v._id ? 'border-red-500 bg-red-50' : 'border-gray-200 bg-white'}`}>
-                      <View className="flex-1">
-                        <Text className="font-bold text-sm text-gray-900">{v.name || v.storeName}</Text>
-                        <Text className="text-xs text-gray-500">{v.email}</Text>
-                      </View>
-                      {selectedVendorId === v._id ? <CheckCircle size={20} color="#EF4444" /> : null}
-                    </Pressable>
-                  ))}
-                </ScrollView>
-              </View>
-            ) : null}
 
             <View className="flex-row gap-4">
               <View className="flex-1">

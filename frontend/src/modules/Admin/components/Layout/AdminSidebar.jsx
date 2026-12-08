@@ -37,6 +37,7 @@ import {
 import { useAdminAuthStore } from "../../store/adminStore";
 import { ADMIN_BASE_ROUTE, ADMIN_DASHBOARD_ROUTE } from "../../config/adminRoutesConfig";
 import adminMenu from "../../config/adminMenu.json";
+import api from "../../../../shared/utils/api";
 
 // Icon mapping for parent menu items
 const iconMap = {
@@ -219,6 +220,14 @@ const AdminSidebar = ({ isOpen, onClose }) => {
     return () => window.removeEventListener("resize", checkMobile);
   }, []);
 
+  // Direct RFQs can no longer be created; the monitor stays only while old records exist.
+  const [hasDirectRfqs, setHasDirectRfqs] = useState(false);
+  useEffect(() => {
+    api.get("/admin/direct-rfqs/stats", { skipErrorToast: true })
+      .then((res) => setHasDirectRfqs(res?.data?.total > 0))
+      .catch(() => {});
+  }, []);
+
   // Filter menu items based on role (Super Admin vs Account Team)
   const menuItems = useMemo(() => {
     const userRole = String(admin?.role || admin?.userType || "").toLowerCase();
@@ -232,15 +241,15 @@ const AdminSidebar = ({ isOpen, onClose }) => {
         return true;
       })
       .map((item) => {
-        if (item.children && item.children.length > 0 && !isSuperAdmin) {
-          return {
-            ...item,
-            children: item.children.filter((child) => !child.superAdminOnly),
-          };
-        }
-        return item;
+        if (!item.children?.length) return item;
+        return {
+          ...item,
+          children: item.children.filter((child) =>
+            (isSuperAdmin || !child.superAdminOnly) &&
+            (hasDirectRfqs || !child.route?.endsWith("/direct-rfqs"))),
+        };
       });
-  }, [admin?.role, admin?.userType]);
+  }, [admin?.role, admin?.userType, hasDirectRfqs]);
 
   // Helper to determine active child within a parent item
   const getActiveChildIndex = (item) => {

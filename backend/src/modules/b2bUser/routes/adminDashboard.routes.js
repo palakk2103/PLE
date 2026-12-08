@@ -35,6 +35,7 @@ import * as poSignatory from '../controllers/poSignatory.controller.js';
 import * as notificationController from '../../user/controllers/notification.controller.js';
 import { authenticate } from '../../../middlewares/authenticate.js';
 import { authorize } from '../../../middlewares/authorize.js';
+import * as rfqPayment from '../controllers/rfqPayment.controller.js';
 import { uploadDocumentSingle, uploadSingle } from '../../../middlewares/upload.js';
 
 const router = express.Router();
@@ -111,6 +112,11 @@ router.post('/rfq/:id/reject', requireAdmin, rfqController.rejectRFQRecommendati
 router.post('/rfq/:id/request-renegotiation', requireAdmin, rfqController.requestRenegotiation);
 
 // Multi-item RFQ (Procurement Requirements §3): RFQ cart → one master RFQ, per-line routing, per-line awards.
+// Online payment of RFQ orders (company admin, who also confirms and awards them).
+router.get('/rfq-payments', requireAdmin, rfqPayment.list);
+router.post('/rfq-payments', requireAdmin, rfqPayment.start);
+router.post('/rfq-payments/verify', requireAdmin, rfqPayment.verify);
+
 router.use('/rfq-cart', requireEmployeePermission('rfq'));
 router.get('/rfq-cart', multiRfq.getCart);
 router.post('/rfq-cart/items', multiRfq.addToCart);

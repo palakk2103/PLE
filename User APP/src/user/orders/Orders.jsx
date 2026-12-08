@@ -31,7 +31,7 @@ export const STATUS_TONE = {
 export function orderStatusLabel(order) {
   const po = order?.companyPo?.reviewStatus;
   const s = order?.status?.toLowerCase();
-  if (po && po !== 'accepted' && s !== 'cancelled') return po === 'rejected' ? 'PO Rejected' : 'On Hold (PO)';
+  if (po === 'rejected' && s !== 'cancelled') return 'PO Rejected';
   return { pending: 'Order Confirmed', processing: 'Packed', shipped: 'Shipped', out_for_delivery: 'Out for Delivery', delivered: 'Delivered', cancelled: 'Cancelled', returned: 'Returned' }[s] || order?.status || 'Confirmed';
 }
 

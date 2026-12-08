@@ -9,6 +9,7 @@ import { handleOrderStatusTransition } from './orderStatus.service.js';
 import { syncPurchaseOrdersAfterPayment } from './directPurchasePo.service.js';
 import { processOrderCancellationRefund } from './refund.service.js';
 import { ensureOrderCommissions } from './commission.service.js';
+import { takeStock } from './rfqOrder.service.js';
 
 /**
  * Adds the gateway's fee for one captured payment to the order. Call it only after the atomic claim of
@@ -74,8 +75,29 @@ export const refundPaymentOnCancelledOrder = async (orderMongoId, razorpayPaymen
     throw new ApiError(409, 'This order was already cancelled, so it was not confirmed. Any amount charged is being refunded.');
 };
 
+/** Hands a paid RFQ order to its seller and takes the stock. The conditional update makes it run once. */
+const releaseAwaitingOrder = async (order) => {
+    const released = await Order.findOneAndUpdate({ _id: order._id, awaitingPayment: true }, { $set: { awaitingPayment: false } }, { new: true });
+    if (!released) return;
+    const stock = new Map();
+    for (const item of released.items) {
+        if (item.productId) stock.set(String(item._id), await takeStock(item.productId, item.quantity));
+    }
+    for (const item of [...released.items, ...released.vendorItems.flatMap((g) => g.items)]) {
+        const match = released.items.find((i) => String(i.productId) === String(item.productId));
+        if (match && stock.has(String(match._id))) item.stockDeducted = stock.get(String(match._id));
+    }
+    await released.save();
+};
+
 /** Notifications, invoice, PO sync and the "order confirmed" lifecycle for a freshly paid order. */
 export const afterOrderPaid = async (order, { note = 'Payment verified via online gateway' } = {}) => {
+    try {
+        await releaseAwaitingOrder(order);
+    } catch (relErr) {
+        console.error('Failed to release the paid order to its seller:', relErr?.message);
+    }
+
     try {
         await completeProductRequestAfterPayment(order);
     } catch (prErr) {

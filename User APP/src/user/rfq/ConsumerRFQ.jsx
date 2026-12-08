@@ -185,6 +185,11 @@ export function ConsumerRFQDetail() {
       const res = await api.post(`${API}/${rfqId}/${path}`, body || {});
       toast.success(okMsg || res.message || 'Done');
       setPrice(''); setQty(''); setNote(''); setChat(''); setAddressHint(false);
+      // A new order is paid online right away.
+      if ((path === 'accept' || path === 'convert') && res.data?.order?.orderId) {
+        navigate(`/orders/${res.data.order.orderId}`);
+        return res.data;
+      }
       await load(true);
       return res.data;
     } catch (e) {
@@ -219,7 +224,7 @@ export function ConsumerRFQDetail() {
     if (p.canQuote) act('quote', body, 'Quotation sent'); else act('counter', body, 'Counter offer sent');
   };
   const confirmAccept = () => {
-    Alert.alert('Place order', `Accept ${formatPrice(offer.price)} x ${offer.quantity} (total ${formatPrice(offerTotal)} + GST) and place the order? Payment is Cash on Delivery.`, [
+    Alert.alert('Place order', `Accept ${formatPrice(offer.price)} x ${offer.quantity} (total ${formatPrice(offerTotal)} + GST) and place the order? You will pay online on the next screen.`, [
       { text: 'Cancel', style: 'cancel' },
       { text: 'Accept', onPress: () => act('accept', { offerVersion: offer.version }, 'Order placed') },
     ]);
@@ -288,7 +293,7 @@ export function ConsumerRFQDetail() {
               ) : null}
               {p.canConvert ? (
                 <View>
-                  <Text className="text-sm text-gray-600 mb-2">The seller accepted your offer of <Text className="text-sm font-bold text-gray-800">{formatPrice(rfq.finalAgreedPrice)}</Text>. Confirm to place the order (Cash on Delivery).</Text>
+                  <Text className="text-sm text-gray-600 mb-2">The seller accepted your offer of <Text className="text-sm font-bold text-gray-800">{formatPrice(rfq.finalAgreedPrice)}</Text>. Confirm to place the order and pay online.</Text>
                   <Pressable disabled={busy} onPress={() => act('convert', {}, 'Order placed')} className={`self-start px-5 py-3 rounded-xl bg-emerald-600 flex-row items-center gap-2 ${busy ? 'opacity-50' : ''}`}>
                     <ShoppingBag size={16} color="#FFFFFF" /><Text className="text-white font-bold text-sm">Confirm &amp; place order</Text>
                   </Pressable>

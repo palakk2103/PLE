@@ -8,11 +8,9 @@ import User from '../../../models/User.model.js';
 import Vendor from '../../../models/Vendor.model.js';
 import Order from '../../../models/Order.model.js';
 import Address from '../../../models/Address.model.js';
-import Commission from '../../../models/Commission.model.js';
 import { generateOrderId } from '../../../utils/generateOrderId.js';
 import { generateTrackingNumber } from '../../../utils/generateTrackingNumber.js';
 import { createNotification } from '../../../services/notification.service.js';
-import { generateInvoiceForOrder, sendOrderInvoiceEmail } from '../../../services/invoice.service.js';
 import { sendRfqSubmittedCustomerEmail } from '../../../services/customerNotification.service.js';
 import {
     sendRfqSubmittedEmail,
@@ -26,6 +24,7 @@ import {
     uploadLocalFileToCloudinaryAndCleanup,
     cleanupLocalFiles
 } from '../../../services/upload.service.js';
+import { CATALOGUE_ONLY_MESSAGE } from '../../../utils/rfqCatalogueOnly.js';
 
 // Generate a random RFQ ID
 const generateRfqId = () => {
@@ -58,26 +57,23 @@ export const uploadAttachment = asyncHandler(async (req, res) => {
 
 // POST /api/user/rfq
 export const createRFQ = asyncHandler(async (req, res) => {
-    const { productId, customProductName, quantity, targetPrice, requirementDetails, expectedDeliveryDate, attachment } = req.body;
+    const { productId, quantity, targetPrice, requirementDetails, expectedDeliveryDate, attachment } = req.body;
 
-    let sellerId = undefined;
-    let productName = customProductName || 'Custom Product';
-
-    if (productId) {
-        const product = await Product.findById(productId);
-        if (!product) {
-            throw new ApiError(404, 'Product not found.');
-        }
-        sellerId = product.vendorId;
-        productName = product.name;
+    if (!productId) {
+        throw new ApiError(400, CATALOGUE_ONLY_MESSAGE);
     }
+    const product = await Product.findById(productId);
+    if (!product) {
+        throw new ApiError(404, 'Product not found.');
+    }
+    const sellerId = product.vendorId;
+    const productName = product.name;
 
     const rfq = await RFQ.create({
         rfqId: generateRfqId(),
         buyerId: req.user.id,
         sellerId,
-        productId: productId || undefined,
-        customProductName: productId ? undefined : productName,
+        productId,
         quantity,
         targetPrice,
         requirementDetails,
@@ -260,7 +256,8 @@ export const buyerAcceptQuote = asyncHandler(async (req, res) => {
         image: rfq.productId.image,
         price: negotiatedPrice,
         quantity: negotiatedQty,
-        variant: {}
+        variant: {},
+        stockDeducted: 0 // taken when the order is paid
     };
 
     const session = await mongoose.startSession();
@@ -283,8 +280,9 @@ export const buyerAcceptQuote = asyncHandler(async (req, res) => {
                     status: 'pending'
                 }],
                 shippingAddress,
-                paymentMethod: 'cod',
+                paymentMethod: 'card',
                 paymentStatus: 'pending',
+                awaitingPayment: true,
                 status: 'pending',
                 subtotal,
                 shipping: 0,
@@ -295,24 +293,6 @@ export const buyerAcceptQuote = asyncHandler(async (req, res) => {
                 estimatedDelivery: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000),
                 orderType: 'rfq',
                 rfqId: rfq._id
-            }], { session });
-
-            // Deduct stock
-            await Product.findByIdAndUpdate(rfq.productId._id, {
-                $inc: { stockQuantity: -negotiatedQty }
-            }, { session });
-
-            // Record Commission
-            const commissionRate = rfq.sellerId.commissionRate || 10;
-            const commissionVal = parseFloat(((subtotal * commissionRate) / 100).toFixed(2));
-            await Commission.create([{
-                orderId: order[0]._id,
-                vendorId: rfq.sellerId._id,
-                vendorName: rfq.sellerId.storeName || rfq.sellerId.name,
-                subtotal,
-                commissionRate,
-                commission: commissionVal,
-                vendorEarnings: parseFloat((subtotal - commissionVal).toFixed(2))
             }], { session });
         });
     } finally {
@@ -334,8 +314,8 @@ export const buyerAcceptQuote = asyncHandler(async (req, res) => {
     await createNotification({
         recipientId: req.user.id,
         recipientType: 'user',
-        title: 'RFQ Converted To Order',
-        message: `Your RFQ ${rfq.rfqId} has been successfully accepted and converted to Order ${order[0].orderId}.`,
+        title: 'RFQ Accepted: Payment Pending',
+        message: `Pay online for order ${order[0].orderId} (RFQ ${rfq.rfqId}) to send it to the seller.`,
         type: 'system',
         data: {
             rfqId: rfq.rfqId,
@@ -346,8 +326,8 @@ export const buyerAcceptQuote = asyncHandler(async (req, res) => {
     await createNotification({
         recipientId: rfq.sellerId._id,
         recipientType: 'vendor',
-        title: 'RFQ Accepted & Ordered',
-        message: `Buyer accepted your quote for RFQ ${rfq.rfqId}. Order ${order[0].orderId} has been generated.`,
+        title: 'RFQ Accepted: Awaiting Payment',
+        message: `Buyer accepted your quote for RFQ ${rfq.rfqId}. The order reaches you once the buyer pays.`,
         type: 'system',
         data: {
             rfqId: rfq.rfqId,
@@ -368,24 +348,14 @@ export const buyerAcceptQuote = asyncHandler(async (req, res) => {
         }
     }).catch(err => console.error('[SourcingNotification] RFQ accepted email error:', err.message));
 
-    // Generate invoice and send customer invoice email idempotently
-    try {
-        const inv = await generateInvoiceForOrder(order[0]._id);
-        if (inv) {
-            await sendOrderInvoiceEmail(order[0]._id, { invoice: inv });
-        }
-    } catch (invErr) {
-        console.error("Automatic invoice / email generation error on RFQ order:", invErr?.message);
-    }
-
-    // The seller was fully populated for commission/email use above; never hand its
+    // The seller was fully populated for email use above; never hand its
     // contact, bank or identity fields back to the buyer.
     const rfqOut = typeof rfq.toObject === 'function' ? rfq.toObject() : { ...rfq };
     if (rfqOut.sellerId && typeof rfqOut.sellerId === 'object') {
         const { _id, storeName, name, storeLogo } = rfqOut.sellerId;
         rfqOut.sellerId = { _id, storeName, name, storeLogo };
     }
-    res.status(200).json(new ApiResponse(200, { rfq: rfqOut, order: order[0] }, 'RFQ accepted and converted to order successfully.'));
+    res.status(200).json(new ApiResponse(200, { rfq: rfqOut, order: order[0] }, 'Quote accepted. Pay now to send the order to the seller.'));
 });
 
 // POST /api/user/rfq/:id/reject

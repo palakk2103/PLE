@@ -2,8 +2,8 @@
  * Using a company PO (models/CompanyPO.model.js) on a checkout order.
  *
  *  - Checkout reserves the order total on the PO, atomically.
- *  - The order is held until PLE accepts the PO (see the guard in Order.model.js).
- *  - Value is consumed only when goods are delivered. Cancellation or PLE rejection releases it,
+ *  - The order goes straight to the seller. PLE only views company POs; there is no approval step.
+ *  - Value is consumed only when goods are delivered. Cancellation releases it,
  *    and a processed refund gives consumed value back.
  *
  * The balance is always recalculated from the order's current state (syncOrderPo), so running it
@@ -21,9 +21,10 @@ import { round2, inr, signatoryProblems } from './companyPO.service.js';
 
 export const FORWARD_ORDER_STATUSES = ['processing', 'shipped', 'out_for_delivery', 'delivered'];
 export const PO_VALUE_LOCKED_MESSAGE = 'The value of an order placed on a company Purchase Order cannot be changed. Cancel it and place a new order so the PO is authorized again.';
-export const PO_HOLD_MESSAGE = 'This order is on hold until PLE verifies the company Purchase Order. It cannot be processed or shipped yet.';
+export const PO_REJECTED_MESSAGE = 'PLE had rejected the company Purchase Order on this order, so it cannot be fulfilled. Please cancel it.';
 
-export const isHeldForPoReview = (order) => !!order?.companyPo?.poId && order.companyPo.reviewStatus !== 'accepted';
+// Only orders rejected while PLE still reviewed POs stay blocked: their PO value was already released.
+export const isPoRejected = (order) => !!order?.companyPo?.poId && order.companyPo.reviewStatus === 'rejected';
 
 const historyEntry = (action, actor, note, after) => ({
     action, actorId: actor?.id, actorRole: actor?.role, at: new Date(), note, after,
@@ -101,7 +102,6 @@ export const reservePoForOrder = async ({ poId, user, amount, lines, orderRef, s
         filter,
         {
             $inc: { reservedAmount: amount },
-            $set: { pleReviewStatus: 'pending_verification' },
             $push: {
                 history: {
                     $each: [
@@ -122,7 +122,7 @@ export const reservePoForOrder = async ({ poId, user, amount, lines, orderRef, s
         amount,
         reservedAmount: amount,
         consumedAmount: 0,
-        reviewStatus: 'pending_verification',
+        reviewStatus: 'not_required',
     };
 };
 

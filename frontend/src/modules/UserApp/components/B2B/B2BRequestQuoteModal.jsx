@@ -1,11 +1,11 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, } from 'react';
 import { unitLabel } from "../../../../shared/utils/helpers";
 import { createPortal } from 'react-dom';
 import { useBusinessBuyer } from '../../hooks/useBusinessBuyer';
 import { useAuthStore } from '../../../../shared/store/authStore';
 import { useB2BAdminStore } from '../../../B2BAdmin/store/b2bAdminStore';
 import { motion, AnimatePresence } from 'framer-motion';
-import { FiX, FiCheckCircle, FiSend, FiFileText, FiCalendar, FiBriefcase, FiDollarSign, FiPaperclip, FiSearch } from 'react-icons/fi';
+import { FiX, FiSend, FiFileText, FiCalendar, FiBriefcase, FiDollarSign, FiPaperclip, } from 'react-icons/fi';
 import toast from 'react-hot-toast';
 import api from '../../../../shared/utils/api';
 
@@ -22,7 +22,6 @@ export const B2BRequestQuoteModal = ({ isOpen, onClose, product }) => {
 
   const [quantity, setQuantity] = useState(product ? specs.moq : 1);
   const [targetPrice, setTargetPrice] = useState(product ? Math.round(specs.tiers[2]?.price || product.price * 0.6) : 100);
-  const [customProductName, setCustomProductName] = useState('');
   const [businessName, setBusinessName] = useState(businessProfile?.companyName || '');
   const [expectedDeliveryDate, setExpectedDeliveryDate] = useState('');
   const [budgetRange, setBudgetRange] = useState('');
@@ -30,56 +29,11 @@ export const B2BRequestQuoteModal = ({ isOpen, onClose, product }) => {
   const [attachmentFile, setAttachmentFile] = useState(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
-  // Vendor selection state for employees
-  const [vendors, setVendors] = useState([]);
-  const [selectedVendorId, setSelectedVendorId] = useState('');
-  const [category, setCategory] = useState(product ? (product.categoryName || product.category || 'General') : '');
-  const [vendorSearch, setVendorSearch] = useState('');
-
-  useEffect(() => {
-    if (isEmployee && isOpen) {
-      const fetchVendors = async () => {
-        try {
-          const res = await api.get('/b2b-user/admin/vendors');
-          setVendors(res.data?.data?.vendors || res.data?.vendors || []);
-        } catch (error) {
-          console.error("Failed to fetch vendors", error);
-        }
-      };
-      fetchVendors();
-    }
-  }, [isEmployee, isOpen]);
-
-  const filteredVendors = useMemo(() => {
-    let result = vendors;
-    if (category) {
-      result = result.filter((v) => {
-        if (!v.categories || !Array.isArray(v.categories)) return false;
-        return v.categories.some(
-          (c) => String(c).toLowerCase() === String(category).toLowerCase()
-        );
-      });
-    }
-    if (vendorSearch) {
-      const q = vendorSearch.toLowerCase();
-      result = result.filter(v => 
-        v.name?.toLowerCase().includes(q) || 
-        v.email?.toLowerCase().includes(q) || 
-        v.storeName?.toLowerCase().includes(q)
-      );
-    }
-    return result;
-  }, [vendors, category, vendorSearch]);
-
+  const [category] = useState(product ? (product.categoryName || product.category || 'General') : '');
   const handleSubmit = async (e) => {
     e.preventDefault();
     if (product && quantity < specs.moq) {
       toast.error(`Quantity cannot be lower than MOQ (${specs.moq} ${unitLabel(product.unit, true)})`);
-      return;
-    }
-
-    if (!product && !customProductName.trim()) {
-      toast.error('Please enter the custom product details');
       return;
     }
 
@@ -102,15 +56,9 @@ export const B2BRequestQuoteModal = ({ isOpen, onClose, product }) => {
       }
 
       if (isEmployee) {
-        if (!product && !selectedVendorId) {
-          toast.error('Please select a vendor');
-          setIsSubmitting(false);
-          return;
-        }
+        // The server routes a catalogue product to its owner.
         await api.post('/b2b-user/employee/direct-rfq', {
-          vendorId: product ? undefined : selectedVendorId, // for a product the server routes by ownership
-          productId: product ? (product.id || product._id) : undefined,
-          customProductName: product ? undefined : customProductName,
+          productId: product.id || product._id,
           quantity,
           targetPrice,
           requirementDetails: notes,
@@ -120,8 +68,7 @@ export const B2BRequestQuoteModal = ({ isOpen, onClose, product }) => {
         });
       } else if (isAdmin) {
         await api.post('/b2b-user/admin/rfq', {
-          productId: product ? (product.id || product._id) : undefined,
-          customProductName: product ? undefined : customProductName,
+          productId: product.id || product._id,
           quantity,
           targetPrice,
           requirementDetails: notes,
@@ -131,8 +78,7 @@ export const B2BRequestQuoteModal = ({ isOpen, onClose, product }) => {
         });
       } else {
         await api.post('/user/rfq', {
-          productId: product ? (product.id || product._id) : undefined,
-          customProductName: product ? undefined : customProductName,
+          productId: product.id || product._id,
           quantity,
           targetPrice,
           requirementDetails: notes,
@@ -151,7 +97,8 @@ export const B2BRequestQuoteModal = ({ isOpen, onClose, product }) => {
     }
   };
 
-  if (!isOpen) return null;
+  // An RFQ is always for a listed product; unlisted items go through Source Now.
+  if (!isOpen || !product) return null;
 
   return createPortal(
     <AnimatePresence>
@@ -189,7 +136,6 @@ export const B2BRequestQuoteModal = ({ isOpen, onClose, product }) => {
           {/* Form */}
           <form onSubmit={handleSubmit} className="p-6 space-y-4">
             {/* Product Info */}
-            {product ? (
               <div className="bg-gray-50 p-3 rounded-xl border border-gray-100 grid grid-cols-2 gap-4">
                 <div>
                   <span className="text-[10px] text-gray-500 font-bold uppercase tracking-wider block mb-1">
@@ -215,96 +161,6 @@ export const B2BRequestQuoteModal = ({ isOpen, onClose, product }) => {
                   </div>
                 )}
               </div>
-            ) : (
-              <div className="space-y-4">
-                <div>
-                  <label className="block text-xs font-bold text-gray-700 mb-1.5 uppercase tracking-wider truncate">
-                    Requested Custom Product Details / Specifications
-                  </label>
-                  <input
-                    type="text"
-                    value={customProductName}
-                    onChange={(e) => setCustomProductName(e.target.value)}
-                    className="w-full border border-gray-300 rounded-xl px-4 py-2.5 font-bold text-gray-900 focus:border-red-500 focus:outline-none focus:ring-1 focus:ring-red-500 transition-colors"
-                    placeholder="e.g. Organic Cotton T-Shirts, Custom Sizes"
-                    required
-                  />
-                </div>
-                {isEmployee && (
-                  <div>
-                    <label className="block text-xs font-bold text-gray-700 mb-1.5 uppercase tracking-wider">
-                      RFQ Category
-                    </label>
-                    <select
-                      value={category}
-                      onChange={(e) => {
-                        setCategory(e.target.value);
-                        setSelectedVendorId(''); // Reset vendor selection when category changes
-                      }}
-                      className="w-full border border-gray-300 rounded-xl px-4 py-2.5 font-bold text-gray-900 focus:border-red-500 focus:outline-none focus:ring-1 focus:ring-red-500 transition-colors"
-                      required
-                    >
-                      <option value="">Select Category</option>
-                      <option value="Electronics">Electronics</option>
-                      <option value="Fashion">Fashion</option>
-                      <option value="Home & Garden">Home & Garden</option>
-                      <option value="Health & Beauty">Health & Beauty</option>
-                      <option value="Industrial">Industrial</option>
-                      <option value="General">General</option>
-                    </select>
-                  </div>
-                )}
-              </div>
-            )}
-
-            {/* Vendor Selection (Employee Only) */}
-            {isEmployee && !product && (
-              <div className="p-4 bg-red-50/50 rounded-xl border border-red-100">
-                <label className="block text-xs font-bold text-[#AE020B] mb-2 uppercase tracking-wider">
-                  Select Target Vendor
-                </label>
-                
-                {/* Vendor Search input */}
-                <div className="relative mb-3">
-                  <FiSearch className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
-                  <input 
-                    type="text"
-                    placeholder="Search vendors by name or email..."
-                    value={vendorSearch}
-                    onChange={(e) => setVendorSearch(e.target.value)}
-                    className="w-full pl-9 pr-4 py-2 text-sm border border-gray-200 rounded-lg focus:outline-none focus:border-red-300"
-                  />
-                </div>
-
-                <div className="h-[130px] overflow-y-auto space-y-2 pr-2 custom-scrollbar">
-                  {filteredVendors.length === 0 ? (
-                    <div className="text-center py-4 text-sm text-gray-500 bg-white rounded-lg border border-gray-100">
-                      No matching vendors found for this category or search.
-                    </div>
-                  ) : (
-                    filteredVendors.map((v) => (
-                      <div
-                        key={v._id}
-                        onClick={() => setSelectedVendorId(v._id)}
-                        className={`p-3 rounded-lg border cursor-pointer transition-all flex items-center justify-between ${
-                          selectedVendorId === v._id
-                            ? 'border-red-500 bg-red-50 shadow-sm'
-                            : 'border-gray-200 bg-white hover:border-red-300'
-                        }`}
-                      >
-                        <div>
-                          <p className="font-bold text-sm text-gray-900">{v.name || v.storeName}</p>
-                          <p className="text-xs text-gray-500">{v.email}</p>
-                        </div>
-                        {selectedVendorId === v._id && (
-                          <FiCheckCircle className="text-red-500 w-5 h-5" />
-                        )}
-                      </div>
-                    ))
-                  )}
-                </div>
-              </div>
-            )}
 
             <div className="grid grid-cols-2 gap-4">
               {/* Quantity */}

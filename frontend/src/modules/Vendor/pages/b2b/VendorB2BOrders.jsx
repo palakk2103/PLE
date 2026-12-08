@@ -427,7 +427,7 @@ const VendorB2BOrders = () => {
                   <div className="grid grid-cols-1 sm:grid-cols-3 gap-6">
                     <div>
                       <p className="font-bold text-gray-700 uppercase">Payment net terms</p>
-                      <p className="mt-1">{selectedPo.terms?.paymentTerms || 'NET 30 Days'}</p>
+                      <p className="mt-1">{selectedPo.terms?.paymentTerms || 'Full payment online'}</p>
                     </div>
                     <div>
                       <p className="font-bold text-gray-700 uppercase">Fulfillment Terms</p>

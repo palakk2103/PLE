@@ -7,6 +7,7 @@ import { TextField } from '../../kit/form';
 import { BottomSheet } from '../../kit/BottomSheet';
 import Badge from '../../shared/components/Badge';
 import api from '../../shared/utils/api';
+import { useNavigate } from '../../router';
 import { formatPrice } from '../../shared/utils/helpers';
 import { printHtml, escapeHtml as e } from '../../services/print';
 import { B2BShell, CompanyLogo } from './B2BShell';
@@ -41,7 +42,7 @@ function poHtml(po) {
       <tr><td><b>${e(po.productDetails?.name)}</b><br><span class="muted">Ref ID: ${e(po.productId || 'Custom Catalog Item')}</span></td><td>${e((po.productDetails?.qty ?? 0).toLocaleString())}</td><td>${e(formatPrice(po.productDetails?.unitPrice))}</td><td>${e(formatPrice(po.pricing?.subtotal))}</td></tr></table>
     <p><b>Shipment Destination Address:</b> ${e(d.shippingAddress)}<br><b>Target Sourcing Timeline:</b> ${e(d.expectedDeliveryDate ? longDate(d.expectedDeliveryDate, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }) : 'Flexible / Per Sourcing Bid Terms')}</p>
     <table>${row('Items subtotal:', formatPrice(po.pricing?.subtotal))}${row('Estimated Sourcing Tax (GST):', formatPrice(po.pricing?.tax || 0))}<tr><td><b>Total Contract Value:</b></td><td style="text-align:right" class="total"><b>${e(formatPrice(po.pricing?.total))}</b></td></tr></table>
-    <p><b>Payment net terms:</b> ${e(t.paymentTerms || 'NET 30 Days')} · <b>Fulfillment Terms:</b> ${e(t.deliveryTerms || 'FOB Destination / Origin')} · <b>Vendor Warranty:</b> ${e(t.warranty || '1 Year Standard')}</p>
+    <p><b>Payment net terms:</b> ${e(t.paymentTerms || 'Full payment online')} · <b>Fulfillment Terms:</b> ${e(t.deliveryTerms || 'FOB Destination / Origin')} · <b>Vendor Warranty:</b> ${e(t.warranty || '1 Year Standard')}</p>
     <p><b>Purchase Agreement Terms</b><br>${e(t.termsConditions || DEFAULT_TERMS)}</p>
   </body></html>`;
 }
@@ -56,6 +57,7 @@ const P = ({ children, bold }) => <Text className={`text-xs ${bold ? 'font-black
 
 /** Port of B2BAdmin/pages/PurchaseOrders.jsx ("Order Confirmations"). Print uses Android's print service. */
 export function PurchaseOrders() {
+  const navigate = useNavigate();
   const [pos, setPos] = useState([]);
   const [loading, setLoading] = useState(true);
   const [query, setQuery] = useState('');
@@ -132,7 +134,7 @@ export function PurchaseOrders() {
       <BottomSheet open={!!s} onClose={() => setSelected(null)} title="Sourcing Purchase Agreement" fullScreen
         footer={s ? (
           <View className="gap-2">
-            {s.paymentStatus !== 'Paid' && s.sourceType !== 'DirectPurchase' ? <Text className="text-[11px] font-semibold text-amber-700">Pay by bank transfer as per the terms. PLE marks it paid once the money is received.</Text> : null}
+            {s.paymentStatus !== 'Paid' && s.sourceType !== 'DirectPurchase' ? <Pressable onPress={() => { setSelected(null); navigate('/b2b-dashboard/rfq-payments'); }} className="py-3 bg-[#7B0A0A] rounded-xl items-center"><Text className="text-white text-sm font-bold">Pay now</Text></Pressable> : null}
             <Pressable onPress={print} className="py-3 bg-gray-900 rounded-xl flex-row items-center justify-center gap-2"><Printer size={15} color="#FFFFFF" /><Text className="text-white text-sm font-bold">Print / PDF</Text></Pressable>
           </View>
         ) : null}
@@ -191,7 +193,7 @@ export function PurchaseOrders() {
               ) : null}
             </View>
             <View className="border-t border-gray-100 pt-5 gap-4">
-              {[['Payment net terms', s.terms?.paymentTerms || 'NET 30 Days'], ['Fulfillment Terms', s.terms?.deliveryTerms || 'FOB Destination / Origin'], ['Vendor Warranty', s.terms?.warranty || '1 Year Standard']].map(([k, v]) => (
+              {[['Payment net terms', s.terms?.paymentTerms || 'Full payment online'], ['Fulfillment Terms', s.terms?.deliveryTerms || 'FOB Destination / Origin'], ['Vendor Warranty', s.terms?.warranty || '1 Year Standard']].map(([k, v]) => (
                 <View key={k}><Text className="text-[10px] font-bold text-gray-700 uppercase">{k}</Text><Text className="text-xs text-gray-600 mt-1">{v}</Text></View>
               ))}
               <View className="bg-amber-50/50 p-4 rounded-xl border border-amber-100">

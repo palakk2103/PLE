@@ -1,4 +1,4 @@
-import { FORWARD_ORDER_STATUSES, PO_HOLD_MESSAGE, PO_VALUE_LOCKED_MESSAGE, isHeldForPoReview, syncOrderPo, poLineLedger } from '../services/companyPoOrder.service.js';
+import { FORWARD_ORDER_STATUSES, PO_REJECTED_MESSAGE, PO_VALUE_LOCKED_MESSAGE, isPoRejected, syncOrderPo, poLineLedger } from '../services/companyPoOrder.service.js';
 import ApiError from '../utils/ApiError.js';
 import mongoose from 'mongoose';
 import { companyScopePlugin } from '../utils/companyScope.js';
@@ -171,6 +171,8 @@ const orderSchema = new mongoose.Schema(
         deletedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'Admin' },
         requestProductId: { type: mongoose.Schema.Types.ObjectId, ref: 'ProductRequest', index: true },
         rfqId: { type: mongoose.Schema.Types.ObjectId, ref: 'RFQ', index: true },
+        // RFQ order not yet paid online: hidden from the seller, holds no stock, cannot move forward.
+        awaitingPayment: { type: Boolean },
         // Company PO chosen at checkout (see services/companyPoOrder.service.js). Absent on most orders.
         companyPo: {
             type: new mongoose.Schema(
@@ -181,7 +183,7 @@ const orderSchema = new mongoose.Schema(
                     amount: { type: Number, required: true },
                     reservedAmount: { type: Number, default: 0 },
                     consumedAmount: { type: Number, default: 0 },
-                    reviewStatus: { type: String, enum: ['pending_verification', 'accepted', 'correction_requested', 'rejected', 'on_hold'], default: 'pending_verification' },
+                    reviewStatus: { type: String, enum: ['not_required', 'pending_verification', 'accepted', 'correction_requested', 'rejected', 'on_hold'], default: 'not_required' },
                     reviewedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'Admin' },
                     assignedReviewerId: { type: mongoose.Schema.Types.ObjectId, ref: 'Admin' },
                     // Reserved / consumed split over the order's items, kept by the balance sync.
@@ -249,13 +251,14 @@ orderSchema.pre('save', function (next) {
     return next();
 });
 
-// One guard for every screen that saves an order: nothing moves forward until PLE accepts the PO.
+// One guard for every screen that saves an order: an unpaid RFQ order, or one whose PO was rejected, never moves forward.
 // Cancelling is always allowed.
 orderSchema.pre('save', function (next) {
-    if (!isHeldForPoReview(this)) return next();
+    const unpaid = this.awaitingPayment && this.paymentStatus !== 'paid';
+    if (!unpaid && !isPoRejected(this)) return next();
     const movesForward = (this.isModified('status') && FORWARD_ORDER_STATUSES.includes(this.status))
         || (this.isModified('vendorItems') && (this.vendorItems || []).some((v) => FORWARD_ORDER_STATUSES.includes(v.status)));
-    return next(movesForward ? new ApiError(409, PO_HOLD_MESSAGE) : undefined);
+    return next(movesForward ? new ApiError(409, unpaid ? 'This order is waiting for the buyer to pay.' : PO_REJECTED_MESSAGE) : undefined);
 });
 
 // Cancellation, delivery and PLE rejection all change what the order holds on its PO.

@@ -43,7 +43,8 @@ export const B2BMultiRFQs = () => {
 export const B2BMultiRFQDetail = () => {
   const { id } = useParams();
   const isAdmin = useIsCompanyAdmin();
-  return <MultiRfqDetail role="company" id={id} backPath="/b2b-dashboard/multi-rfqs" canAward={isAdmin} poLink={() => '/b2b-dashboard/purchase-orders'} />;
+  const navigate = useNavigate();
+  return <MultiRfqDetail role="company" id={id} backPath="/b2b-dashboard/multi-rfqs" canAward={isAdmin} onAwarded={() => navigate('/b2b-dashboard/rfq-payments')} poLink={() => '/b2b-dashboard/purchase-orders'} />;
 };
 
 /* ───────────────────────────── RFQ cart ───────────────────────────── */
@@ -282,7 +283,6 @@ export const B2BMultiRFQCart = () => {
                 <label className="text-xs font-bold text-gray-600">Required delivery date
                   <input type="date" value={form.requiredBy} min={new Date().toISOString().slice(0, 10)} onChange={set('requiredBy')} className={input} />
                 </label>
-                <label className="md:col-span-2 text-xs font-bold text-gray-600">Payment preference<input value={form.paymentPreference} onChange={set('paymentPreference')} maxLength={300} placeholder="e.g. 30 days credit, bank transfer" className={input} /></label>
                 <label className="md:col-span-2 text-xs font-bold text-gray-600">Instructions for all sellers
                   <textarea rows={3} value={form.commonInstructions} onChange={set('commonInstructions')} maxLength={3000} className={input} />
                 </label>

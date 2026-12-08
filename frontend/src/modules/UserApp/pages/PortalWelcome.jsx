@@ -59,7 +59,7 @@ const PortalWelcome = ({ type }) => {
 
   const benefits = isB2B
     ? [
-        'Request custom RFQs & bulk quotes',
+        'Request bulk quotes (RFQ) & Source Now',
         'Download 100% GST-compliant invoices',
         'Access volume-based discount tiers',
       ]

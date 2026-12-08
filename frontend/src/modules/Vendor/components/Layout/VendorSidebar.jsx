@@ -29,6 +29,7 @@ import {
 } from "react-icons/fi";
 import { useVendorAuthStore } from "../../store/vendorAuthStore";
 import vendorMenu from "../../config/vendorMenu.json";
+import api from "../../../../shared/utils/api";
 
 // Icon mapping for menu items
 const iconMap = {
@@ -117,6 +118,14 @@ const VendorSidebar = ({ isOpen, onClose, isCollapsed = false, onToggleCollapse 
   const { vendor } = useVendorAuthStore();
   const [expandedItems, setExpandedItems] = useState({});
   const [isMobile, setIsMobile] = useState(false);
+
+  // Direct RFQs can no longer be created; the menu stays only for vendors who still have old ones.
+  const [hasDirectRfqs, setHasDirectRfqs] = useState(false);
+  useEffect(() => {
+    api.get("/vendor/direct-rfq", { skipErrorToast: true })
+      .then((res) => setHasDirectRfqs(Array.isArray(res?.data) && res.data.length > 0))
+      .catch(() => {});
+  }, []);
 
   // Check if mobile on mount and resize
   useEffect(() => {
@@ -350,7 +359,9 @@ const VendorSidebar = ({ isOpen, onClose, isCollapsed = false, onToggleCollapse 
           const filteredMenu = isManagedVendor
             ? vendorMenu.filter((item) => allowedTitles.includes(item.title))
             : vendorMenu;
-          return filteredMenu.map((item) => renderMenuItem(item, collapsed));
+          return filteredMenu
+            .filter((item) => item.route !== "/vendor/direct-rfqs" || hasDirectRfqs)
+            .map((item) => renderMenuItem(item, collapsed));
         })()}
       </nav>
     </div>

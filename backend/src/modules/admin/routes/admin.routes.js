@@ -425,11 +425,7 @@ router.get('/company-po-orders', ...poReviewAuth, companyPoReview.listPoOrders);
 router.get('/company-po-orders/:id', ...poReviewAuth, companyPoReview.getPoOrder);
 router.get('/company-po-orders/:id/documents/:version/link', ...poReviewAuth, companyPoReview.getPoOrderDocumentLink);
 router.get('/company-po-orders/:id/evidence/link', ...poReviewAuth, companyPoReview.getPoOrderEvidenceLink);
-router.put('/company-po-orders/:id/reviewer', ...poReviewAuth, companyPoAdmin.assignReviewer);
-router.post('/company-po-orders/:id/decision', ...poReviewAuth, companyPoReview.decidePoOrder);
 router.get('/purchase-orders', ...adminAuth, orderController.getAllPurchaseOrders);
-router.patch('/purchase-orders/:id/status', ...adminAuth, orderController.updatePurchaseOrderStatus);
-router.patch('/purchase-orders/:id/payment', ...adminAuth, orderController.updatePurchaseOrderPayment);
 
 // ─── Products ─────────────────────────────────────────────────────────────────
 router.get('/products', ...adminAuth, catalogController.getAllProducts);

@@ -76,12 +76,6 @@ export const deleteOrder = (id) =>
 export const getAllPurchaseOrders = (params = {}) =>
     api.get('/admin/purchase-orders', { params });
 
-export const updatePurchaseOrderStatus = (id, status) =>
-    api.patch(`/admin/purchase-orders/${id}/status`, { status });
-
-export const updatePurchaseOrderPayment = (id, paymentStatus) =>
-    api.patch(`/admin/purchase-orders/${id}/payment`, { paymentStatus });
-
 // ─── Products ─────────────────────────────────────────────────────────────────
 export const getAllProducts = (params = {}) =>
     api.get('/admin/products', { params });

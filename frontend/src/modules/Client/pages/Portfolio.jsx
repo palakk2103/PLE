@@ -642,7 +642,7 @@ export default function Portfolio() {
                   className="relative inline-flex items-center gap-2 px-7 py-3.5 bg-client-primary hover:bg-client-primary-hover text-black font-extrabold text-[10px] uppercase tracking-wider rounded-xl transition-all duration-300 hover:shadow-[0_0_25px_rgba(215,25,32,0.4)] group cursor-pointer overflow-hidden"
                 >
                   <span className="absolute inset-0 bg-white/10 -translate-x-full group-hover:translate-x-full transition-transform duration-1000 ease-out" />
-                  <span>Request Custom RFQ</span>
+                  <span>Request a Quote</span>
                   <ArrowRight className="w-3.5 h-3.5 transition-transform duration-300 group-hover:translate-x-1" />
                 </Link>
               </div>

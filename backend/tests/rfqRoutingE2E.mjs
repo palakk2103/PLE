@@ -24,6 +24,7 @@ const { default: app } = await imp('app.js');
 const { initSocket } = await imp('config/socket.js');
 const { signAccessToken } = await imp('config/jwt.js');
 await mongoose.connect(process.env.MONGO_URI);
+const { oldCustomRfq } = await import('./helpers/legacyRfq.mjs');
 const server = http.createServer(app);
 initSocket(server);
 await new Promise((r) => server.listen(0, '127.0.0.1', r));
@@ -155,9 +156,12 @@ let R1;
 // ── 2. Brokered RFQ (custom item, no owner): the Super Admin is the buyer's counterpart
 let R2;
 {
-    const r = await api(T.b2bAdmin, 'POST', '/b2b-user/admin/rfq', rfqBody({ customProductName: 'Custom cable harness' }));
-    R2 = r.data?._id;
-    check('Custom-item RFQ is brokered by the Super Admin', r.status === 201 && r.data?.conversation?.mode === 'brokered' && r.data?.conversation?.adminInThread === true, r.data?.conversation?.mode);
+    const blocked = await api(T.b2bAdmin, 'POST', '/b2b-user/admin/rfq', rfqBody({ customProductName: 'Custom cable harness' }));
+    const blockedRaise = await api(T.admin, 'POST', '/admin/rfq', { companyId: String(COMPANY), vendorId: String(V3), customProductName: 'x', quantity: 1, targetPrice: 5 });
+    check('A new custom-item RFQ is refused (company and Super Admin)', blocked.status === 400 && blockedRaise.status === 400 && /Source Now/.test(blocked.body?.message || ''), [blocked.status, blockedRaise.status]);
+    R2 = await oldCustomRfq(B2B_ADMIN, rfqBody({ customProductName: 'Custom cable harness' }));
+    const r = await api(T.b2bAdmin, 'GET', `/b2b-user/admin/rfq/${R2}`);
+    check('Custom-item RFQ is brokered by the Super Admin', r.status === 200 && r.data?.conversation?.mode === 'brokered' && r.data?.conversation?.adminInThread === true, r.data?.conversation?.mode);
     const before = (await notes({ recipientType: 'admin', title: /New message on RFQ/ })).length;
     const m = await api(T.b2bAdmin, 'POST', `/b2b-user/admin/rfq/${R2}/message`, { message: 'Any update on vendors?' });
     check('Company admin message labelled Company Admin', m.data?.senderRole === 'Company Admin' && m.data?.senderName === 'Asha Admin', [m.data?.senderRole, m.data?.senderName]);

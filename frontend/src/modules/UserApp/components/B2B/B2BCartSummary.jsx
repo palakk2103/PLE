@@ -91,7 +91,7 @@ export const B2BCartSummary = ({ cartItems, subtotal }) => {
             <FiClock />
             <span>Payment Terms:</span>
           </span>
-          <span className="text-[11px] font-bold text-gray-900">NET 30 (Credit Available)</span>
+          <span className="text-[11px] font-bold text-gray-900">Full payment online</span>
         </div>
       </div>
     </div>

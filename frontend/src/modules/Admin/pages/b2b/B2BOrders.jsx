@@ -68,11 +68,12 @@ const B2BOrders = () => {
         const mappedOrders = pos.map(po => ({
           id: po.poNumber,
           backendId: po._id,
+          orderRef: po.orderId?._id || po.orderId || null,
           businessName: po.companyDetails?.name || 'Unknown Company',
           gstin: po.companyDetails?.gstin || 'N/A',
           date: po.createdAt,
           status: mapBackendStatusToFrontend(po.status),
-          paymentTerms: po.terms?.paymentTerms || 'NET 30 Days',
+          paymentTerms: po.terms?.paymentTerms || 'Full payment online',
           paymentStatus: po.paymentStatus || 'Unpaid',
           totalAmount: po.pricing?.total || 0,
           shippingAddress: po.deliveryInformation?.shippingAddress || po.companyDetails?.address || 'N/A',
@@ -105,6 +106,24 @@ const B2BOrders = () => {
   const [selectedPaymentTerms, setSelectedPaymentTerms] = useState("all");
   const [selectedOrder, setSelectedOrder] = useState(null);
 
+  // The tax invoice belongs to the order behind the PO.
+  const handleDownloadInvoice = async (po) => {
+    const toastId = toast.loading("Downloading invoice...");
+    try {
+      const res = await api.get(`/admin/orders/${po.orderRef}/invoice/pdf`, { responseType: "blob" });
+      const url = window.URL.createObjectURL(res instanceof Blob ? res : new Blob([res?.data || res], { type: "application/pdf" }));
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = `Invoice-${po.id}.pdf`;
+      document.body.appendChild(link);
+      link.click();
+      setTimeout(() => { link.remove(); window.URL.revokeObjectURL(url); }, 1500);
+      toast.success("Invoice downloaded.", { id: toastId });
+    } catch {
+      toast.error("Could not download the invoice.", { id: toastId });
+    }
+  };
+
   // Stats calculation
   const stats = useMemo(() => {
     return {
@@ -116,56 +135,6 @@ const B2BOrders = () => {
       revenue: orders.reduce((acc, o) => acc + o.totalAmount, 0),
     };
   }, [orders]);
-
-  // Update Status
-  const handleUpdateStatus = async (id, newStatus) => {
-    try {
-      let mappedBackendStatus = 'Sent';
-      if (newStatus === 'Processing') mappedBackendStatus = 'Sent';
-      if (newStatus === 'Shipped') mappedBackendStatus = 'Approved';
-      if (newStatus === 'Delivered') mappedBackendStatus = 'Completed';
-      if (newStatus === 'Pending') mappedBackendStatus = 'Cancelled';
-
-      const orderToUpdate = orders.find(o => o.id === id);
-      if (orderToUpdate && orderToUpdate.backendId) {
-        await api.patch(`/admin/purchase-orders/${orderToUpdate.backendId}/status`, { status: mappedBackendStatus });
-      }
-
-      setOrders((prev) =>
-        prev.map((order) =>
-          order.id === id ? { ...order, status: newStatus } : order
-        )
-      );
-      toast.success(`Order ${id} status updated to ${newStatus}`);
-      if (selectedOrder && selectedOrder.id === id) {
-        setSelectedOrder((prev) => ({ ...prev, status: newStatus }));
-      }
-    } catch (err) {
-      toast.error('Failed to update status');
-    }
-  };
-
-  // Toggle Payment Status
-  const handleTogglePayment = async (id, currentPayment) => {
-    const newPayment = currentPayment === "Paid" ? "Unpaid" : "Paid";
-    try {
-      const orderToUpdate = orders.find(o => o.id === id);
-      if (orderToUpdate && orderToUpdate.backendId) {
-        await api.patch(`/admin/purchase-orders/${orderToUpdate.backendId}/payment`, { paymentStatus: newPayment });
-      }
-      setOrders((prev) =>
-        prev.map((order) =>
-          order.id === id ? { ...order, paymentStatus: newPayment } : order
-        )
-      );
-      toast.success(`Order ${id} payment marked as ${newPayment}`);
-      if (selectedOrder && selectedOrder.id === id) {
-        setSelectedOrder((prev) => ({ ...prev, paymentStatus: newPayment }));
-      }
-    } catch (err) {
-      toast.error('Failed to update payment status');
-    }
-  };
 
   // Filter logic
   const filteredOrders = useMemo(() => {
@@ -522,15 +491,11 @@ const B2BOrders = () => {
                     </div>
                     <div>
                       <p className="text-gray-400 text-xs">Payment Status</p>
-                      <button
-                        onClick={() => handleTogglePayment(selectedOrder.id, selectedOrder.paymentStatus)}
-                        className="font-bold mt-0.5 text-left focus:outline-none flex items-center gap-1.5"
-                      >
+                      <div className="mt-0.5 flex">
                         <Badge variant={selectedOrder.paymentStatus === "Paid" ? "success" : "warning"}>
                           {selectedOrder.paymentStatus}
                         </Badge>
-                        <span className="text-[10px] text-primary-500 font-medium underline">(Change)</span>
-                      </button>
+                      </div>
                     </div>
                   </div>
                 </div>
@@ -595,36 +560,19 @@ const B2BOrders = () => {
                   <h3 className="text-xs font-semibold text-gray-400 uppercase tracking-wider">
                     Fulfillment Status
                   </h3>
-                  <div className="grid grid-cols-4 gap-2">
-                    {["Pending", "Processing", "Shipped", "Delivered"].map((status) => {
-                      const isCurrent = selectedOrder.status === status;
-                      return (
-                        <button
-                          key={status}
-                          onClick={() => handleUpdateStatus(selectedOrder.id, status)}
-                          className={`py-2 px-1 text-[10px] sm:text-xs font-bold rounded-xl border text-center transition-all ${
-                            isCurrent
-                              ? "bg-amber-600 border-amber-600 text-white shadow-sm shadow-amber-100"
-                              : "bg-white border-gray-200 text-gray-600 hover:bg-gray-50"
-                          }`}
-                        >
-                          {status}
-                        </button>
-                      );
-                    })}
-                  </div>
+                  {/* View only: the seller processes the order. */}
+                  <p className="text-sm font-bold text-gray-800">{selectedOrder.status}</p>
                 </div>
               </div>
 
               {/* Drawer Footer */}
               <div className="p-6 border-t border-gray-100 flex items-center justify-between gap-3">
                 <button
-                  onClick={() => {
-                    toast.success("GST Compliant Tax Invoice generated and downloaded!");
-                  }}
-                  className="flex-1 py-2.5 px-4 bg-gray-900 hover:bg-black text-white rounded-xl font-bold flex items-center justify-center gap-2 text-sm transition-colors"
+                  onClick={() => handleDownloadInvoice(selectedOrder)}
+                  disabled={!selectedOrder.orderRef}
+                  className="flex-1 py-2.5 px-4 bg-gray-900 hover:bg-black text-white rounded-xl font-bold flex items-center justify-center gap-2 text-sm transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
                 >
-                  Download B2B Invoice
+                  {selectedOrder.orderRef ? "Download B2B Invoice" : "No invoice: PO has no order yet"}
                 </button>
               </div>
             </motion.div>

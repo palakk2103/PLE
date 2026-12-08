@@ -262,7 +262,7 @@ console.log('\n— Awards: per line to different vendors, one PO per vendor awar
     check('V1 PO carries its awarded lines only (two own + 200 cable)', poV1.lineItems.length === 3 && poV1.lineItems.find((l) => l.lineId === L(3)).qty === 200 && poV1.pricing.deliveryCharge === 1000, poV1.lineItems.map((l) => `${l.name}×${l.qty}`));
     check('PO total = awarded lines + GST + delivery', poV1.pricing.total === round((100 * 200 + 40 * 300 + 200 * 85) * 1.18 + 1000), poV1.pricing.total);
     const orders = await M.Order.find({ multiRfqId: R3._id }).lean();
-    check('One fulfilment order per award, bank transfer, linked to its PO', orders.length === 3 && orders.every((o) => o.orderType === 'rfq' && o.paymentMethod === 'bank' && pos.some((p) => String(p.orderId) === String(o._id))), orders.map((o) => o.total));
+    check('One order per award, awaiting online payment, linked to its PO', orders.length === 3 && orders.every((o) => o.orderType === 'rfq' && o.awaitingPayment === true && o.paymentStatus === 'pending' && pos.some((p) => String(p.orderId) === String(o._id))), orders.map((o) => o.total));
     const oV2 = orders.find((o) => String(o.vendorItems[0].vendorId) === String(V2));
     check('Inter-state award (Karnataka → Maharashtra) charges IGST', oV2.items[0].supplyType === 'INTER_STATE' && oV2.shippingAddress.city === 'Pune' && oV2.shippingAddress.address === '7 Plant Road', oV2.items[0].supplyType);
 

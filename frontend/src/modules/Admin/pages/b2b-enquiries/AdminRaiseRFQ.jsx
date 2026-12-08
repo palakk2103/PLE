@@ -17,7 +17,7 @@ const AdminRaiseRFQ = () => {
   const [options, setOptions] = useState({ companies: [], vendors: [], shops: [] });
   const [products, setProducts] = useState([]);
   const [targetKind, setTargetKind] = useState("vendor");
-  const [form, setForm] = useState({ companyId: "", targetId: "", productId: "", customProductName: "", title: "", quantity: "", targetPrice: "", expectedDeliveryDate: "", priority: "Medium", requirementDetails: "", message: "" });
+  const [form, setForm] = useState({ companyId: "", targetId: "", productId: "", title: "", quantity: "", targetPrice: "", expectedDeliveryDate: "", priority: "Medium", requirementDetails: "", message: "" });
   const [saving, setSaving] = useState(false);
 
   const set = (k, v) => setForm((f) => ({ ...f, [k]: v }));
@@ -47,8 +47,7 @@ const AdminRaiseRFQ = () => {
       const res = await api.post("/admin/rfq", {
         companyId: form.companyId,
         [targetKind === "vendor" ? "vendorId" : "shopId"]: form.targetId,
-        productId: form.productId || undefined,
-        customProductName: form.productId ? undefined : form.customProductName,
+        productId: form.productId,
         title: form.title || undefined,
         quantity: Number(form.quantity),
         targetPrice: Number(form.targetPrice),
@@ -107,17 +106,11 @@ const AdminRaiseRFQ = () => {
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           <div>
             <label className={label}>Product (from this {targetKind === "vendor" ? "vendor" : "shop"})</label>
-            <select value={form.productId} onChange={(e) => set("productId", e.target.value)} className={field} disabled={!form.targetId} name="productId">
-              <option value="">Custom item (type below)</option>
+            <select required value={form.productId} onChange={(e) => set("productId", e.target.value)} className={field} disabled={!form.targetId} name="productId">
+              <option value="">Choose product...</option>
               {products.map((p) => <option key={p._id} value={p._id}>{p.name}</option>)}
             </select>
           </div>
-          {!form.productId && (
-            <div>
-              <label className={label}>Item name</label>
-              <input required value={form.customProductName} onChange={(e) => set("customProductName", e.target.value)} className={field} placeholder="e.g. 24-port network switch" name="customProductName" />
-            </div>
-          )}
         </div>
 
         <div className="grid grid-cols-2 md:grid-cols-4 gap-4">

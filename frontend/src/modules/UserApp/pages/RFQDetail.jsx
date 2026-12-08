@@ -55,8 +55,8 @@ const MobileRFQDetail = () => {
     try {
       setIsActionLoading(true);
       const res = await api.post(`/user/rfq/${id}/accept`);
-      toast.success(res.message || 'Quote accepted! Order has been generated.');
-      navigate('/orders');
+      toast.success(res.message || 'Quote accepted. Pay now to send the order to the seller.');
+      navigate(res.data?.order?.orderId ? `/orders/${res.data.order.orderId}` : '/orders');
     } catch (error) {
       console.error(error);
       toast.error(error.response?.data?.message || 'Failed to accept quote');

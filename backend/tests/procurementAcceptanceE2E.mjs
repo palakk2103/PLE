@@ -140,6 +140,19 @@ let singleOrderId;
     check('Customer accepts → one order with the vendor, linked to the RFQ', acc.status === 200 && order && String(order.vendorItems[0].vendorId) === String(V1) && order.rfqId && order.orderType === 'rfq', [acc.status, singleOrderId]);
     const again = await api(T.cust, 'POST', `/user/consumer-rfq/${id}/accept`, { offerVersion: d.currentOffer?.version, shippingAddressId: String(ADDR) });
     check('Accepting twice does not create a second order', again.status === 409 && (await M.Order.countDocuments({ rfqId: order.rfqId })) === 1, again.status);
+
+    // Online payment only: until it is paid the seller does not get the order and no stock is taken.
+    const stockOf = async () => (await M.Product.findById(P_SINGLE).lean()).stockQuantity;
+    const stockBefore = await stockOf();
+    const hidden = await api(T.v1, 'GET', `/vendor/orders/${singleOrderId}`);
+    const forced = await api(T.v1, 'PATCH', `/vendor/orders/${singleOrderId}/status`, { status: 'processing' });
+    check('Unpaid RFQ order: card payment due, hidden from the seller, cannot be processed', order.paymentMethod === 'card' && order.awaitingPayment === true && hidden.status === 404 && forced.status === 404, [order.paymentMethod, hidden.status, forced.status]);
+    const start = await api(T.cust, 'POST', '/user/payments/retry', { orderId: singleOrderId });
+    const rzpId = start.data?.id;
+    const paid = await api(T.cust, 'POST', '/user/payments/verify', { orderId: singleOrderId, razorpay_order_id: rzpId, razorpay_payment_id: 'pay_ACC_RFQ1', razorpay_signature: sign(rzpId, 'pay_ACC_RFQ1') });
+    const after = await M.Order.findOne({ orderId: singleOrderId }).lean();
+    const shown = await api(T.v1, 'GET', `/vendor/orders/${singleOrderId}`);
+    check('Paid online → the seller gets the order and stock is taken once', paid.status === 200 && after.paymentStatus === 'paid' && after.awaitingPayment === false && shown.status === 200 && (await stockOf()) === stockBefore - 20, [start.status, paid.status, shown.status, stockBefore, await stockOf()]);
 }
 
 // ═════════════ Test 2 — Multi-item RFQ, same vendor ═════════════
@@ -399,13 +412,17 @@ section('Test 13 — Seller sales: category-wise and consolidated');
     const regular = placed.data?.orderId || placed.data?.order?.orderId || placed.data?.orders?.[0]?.orderId;
     check('Regular checkout order placed', [200, 201].includes(placed.status) && !!regular, [placed.status, placed.body?.message]);
     await vendorOrderStatus(T.v1, regular, ['processing', 'shipped', 'delivered']);
-    // The single-item RFQ order (Test 1, cash on delivery) delivered by Alpha.
+    // The single-item RFQ order (Test 1, paid online) delivered by Alpha.
     await vendorOrderStatus(T.v1, singleOrderId, ['processing', 'shipped', 'delivered']);
-    // Multi-item RFQ: PLE Admin records Alpha's bank transfer, Alpha delivers.
+    // Multi-item RFQ: the company pays online (wallet), then Alpha delivers.
     const alphaPo = await M.PurchaseOrder.findOne({ multiRfqId: R3._id, vendorId: V1 }).lean() || (await M.PurchaseOrder.find({ multiRfqId: R3._id }).lean()).find(async (p) => String((await M.Order.findById(p.orderId).lean()).vendorItems[0].vendorId) === String(V1));
     const alphaMultiOrder = await M.Order.findById(alphaPo.orderId).lean();
-    const paid = await api(T.admin, 'PATCH', `/admin/purchase-orders/${alphaPo._id}/payment`, { paymentStatus: 'Paid' });
-    check('PLE Admin records the bank transfer for the multi-item RFQ PO', paid.status === 200 && (await M.Order.findById(alphaPo.orderId).lean()).paymentStatus === 'paid', paid.status);
+    const walletService = await imp('services/wallet.service.js');
+    const wallet = await walletService.getOrCreateWallet(B2BA);
+    wallet.balance = 10000000;
+    await wallet.save();
+    const paid = await api(T.b2bAdmin, 'POST', `${B}/rfq-payments`, { orderIds: [String(alphaPo.orderId)], method: 'wallet' });
+    check('The company pays the multi-item RFQ order online', paid.status === 200 && (await M.Order.findById(alphaPo.orderId).lean()).paymentStatus === 'paid', paid.status);
     await vendorOrderStatus(T.v1, alphaMultiOrder.orderId, ['processing', 'shipped', 'delivered']);
 
     const regularOrder = await M.Order.findOne({ orderId: regular }).lean();
@@ -420,7 +437,7 @@ section('Test 13 — Seller sales: category-wise and consolidated');
     check('Every sale has its seller commission record (none missing)', R.charges.salesWithoutCommissionRecord === 0 && R.charges.platformFee > 0, R.charges);
     check('Delivered sales reached the seller wallet (on hold during the return window)', R.wallet?.onHold > 0 && R.settlement.onHold > 0, [R.wallet?.onHold, R.settlement.onHold]);
     check('SourceNow sale is in fulfilment (awaiting delivery), counted once', R.categories.SOURCENOW.count === 1 && R.settlement.awaitingDelivery === 360000, R.settlement.awaitingDelivery);
-    check('Gateway charges reported separately', R.charges.gatewayFee === 507.2, R.charges.gatewayFee);
+    check('Gateway charges reported separately (SourceNow + single RFQ online payments)', R.charges.gatewayFee === 1014.4, R.charges.gatewayFee);
     const A = (await api(T.admin, 'GET', '/admin/sales-report')).data;
     const alpha = A.sellers.find((s) => s.sellerId === String(V1));
     check('PLE Admin sees the same Alpha figures', alpha && alpha.totalSales.gross === R.totalSales.gross, alpha?.totalSales?.gross);

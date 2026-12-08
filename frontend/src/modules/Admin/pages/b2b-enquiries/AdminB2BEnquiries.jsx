@@ -123,7 +123,7 @@ const mapDbRfqToAdminEnquiry = (rfq) => {
     })),
     sellerQuotation: latestSellerOffer ? {
       quotedValue: latestSellerOffer.price * latestSellerOffer.quantity,
-      paymentTerms: "NET 30 Days",
+      paymentTerms: "Full payment online",
       shippingTerms: "FOB Origin",
       validUntil: new Date(Date.now() + 15 * 24 * 60 * 60 * 1000).toISOString(),
       items: [
@@ -1176,7 +1176,7 @@ const AdminB2BEnquiries = () => {
                   <div className="grid grid-cols-1 sm:grid-cols-3 gap-6">
                     <div>
                       <p className="font-bold text-gray-700 uppercase">Payment net terms</p>
-                      <p className="mt-1">{selectedPo.terms?.paymentTerms || 'NET 30 Days'}</p>
+                      <p className="mt-1">{selectedPo.terms?.paymentTerms || 'Full payment online'}</p>
                     </div>
                     <div>
                       <p className="font-bold text-gray-700 uppercase">Fulfillment Terms</p>

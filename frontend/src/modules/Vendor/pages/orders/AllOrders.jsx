@@ -196,11 +196,11 @@ const AllOrders = () => {
       sortable: true,
       render: (_, row) => {
         const status = getOrderStatus(row);
-        const poHold = row.companyPo && row.companyPo.reviewStatus !== 'accepted' && !['cancelled', 'canceled'].includes(status);
+        const poRejected = row.companyPo?.reviewStatus === 'rejected' && !['cancelled', 'canceled'].includes(status);
         return (
           <>
-          {poHold && (
-            <span data-testid="order-hold-badge" className="mr-1 inline-block text-[10px] font-bold text-amber-900 bg-amber-100 border border-amber-200 rounded-md px-1.5 py-0.5">ON HOLD (PO)</span>
+          {poRejected && (
+            <span data-testid="order-hold-badge" className="mr-1 inline-block text-[10px] font-bold text-amber-900 bg-amber-100 border border-amber-200 rounded-md px-1.5 py-0.5">PO REJECTED</span>
           )}
           <Badge
             variant={

@@ -11,7 +11,7 @@ import PurchaseOrder from '../models/PurchaseOrder.model.js';
 import Order from '../models/Order.model.js';
 import { resolveOwnership } from './consumerRfq.service.js';
 import { createNotification } from './notification.service.js';
-import { companyShippingAddress, takeStock } from './rfqOrder.service.js';
+import { companyShippingAddress } from './rfqOrder.service.js';
 import { companyPoForPurchase } from './companyPoOrder.service.js';
 import { generateOrderId } from '../utils/generateOrderId.js';
 import { generateTrackingNumber } from '../utils/generateTrackingNumber.js';
@@ -445,7 +445,7 @@ const awardedFrom = (rfq, quotationId, lineId) => rfq.awards
 
 const fmtAddress = (a) => [a.address, a.city, a.state].filter(Boolean).join(', ') + (a.zipCode ? ` - ${a.zipCode}` : '');
 
-/** One fulfilment order (bank transfer, like every RFQ purchase) for one vendor award. */
+/** One fulfilment order, paid online, for one vendor award. */
 const createAwardOrder = async ({ rfq, award, company, approverId, companyPoId, session }) => {
     const orderId = generateOrderId();
     const shippingAddress = {
@@ -479,7 +479,7 @@ const createAwardOrder = async ({ rfq, award, company, approverId, companyPoId, 
             gstAmount: al.taxAmount,
             taxableAmount: al.subtotal,
             taxIncluded: false,
-            stockDeducted: await takeStock(line.productId, al.quantity, session),
+            stockDeducted: 0, // taken when the order is paid
         }, supplyType);
         items.push(item);
         const key = String(sellerId);
@@ -512,8 +512,9 @@ const createAwardOrder = async ({ rfq, award, company, approverId, companyPoId, 
         items,
         vendorItems,
         shippingAddress,
-        paymentMethod: 'bank',
+        paymentMethod: 'card',
         paymentStatus: 'pending',
+        awaitingPayment: true,
         subtotal: award.subtotal,
         shipping: award.deliveryCharge || 0,
         tax: award.taxAmount,
@@ -566,7 +567,7 @@ const createAwardPo = async ({ rfq, award, quotation, company, order, session })
         lineItems: award.lines.map((l) => ({ lineId: l.lineId, productId: l.productId, name: l.productName, qty: l.quantity, unitPrice: l.unitPrice, gstRate: l.gstRate, tax: l.taxAmount, total: l.lineTotal })),
         terms: {
             warranty: quotation.warranty || 'As quoted',
-            paymentTerms: quotation.paymentTerms || rfq.paymentPreference || 'Bank transfer as agreed',
+            paymentTerms: 'Full payment online',
             deliveryTerms: quotation.deliveryTime ? `Delivery: ${quotation.deliveryTime}` : 'As agreed',
             termsConditions: `Awarded from Multi-item RFQ ${rfq.masterRfqId}, quotation ${quotation.quotationId} v${quotation.version}.${quotation.remarks ? ` Vendor remarks: ${quotation.remarks}` : ''}`,
         },
@@ -680,7 +681,7 @@ export const awardLines = async ({ id, companyId, approver, body }) => {
         await session.endSession();
     }
     for (const a of created) {
-        const msg = `${rfq.companyName || 'The buyer'} awarded you ${a.lines.length} line(s) of ${rfq.masterRfqId}. Purchase Order ${a.poNumber}, order ${a.orderNumber} (₹${a.total}).`;
+        const msg = `${rfq.companyName || 'The buyer'} awarded you ${a.lines.length} line(s) of ${rfq.masterRfqId}. Purchase Order ${a.poNumber} (₹${a.total}). The order reaches you once the buyer pays.`;
         if (a.vendorId) await notify('vendor', a.vendorId, 'Multi-item RFQ awarded', msg, rfq);
         else await notify('admin', null, 'Multi-item RFQ awarded to PLE', msg, rfq);
     }

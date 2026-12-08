@@ -25,6 +25,7 @@ import {
     cleanupLocalFiles
 } from '../../../services/upload.service.js';
 import { getIO } from '../../../config/socket.js';
+import { CATALOGUE_ONLY_MESSAGE } from '../../../utils/rfqCatalogueOnly.js';
 
 // Helper to get company ID from request
 const getCompanyId = async (req) => {
@@ -155,7 +156,6 @@ export const createRFQ = asyncHandler(async (req, res) => {
         category,
         priority,
         productId,
-        customProductName,
         quantity,
         targetPrice,
         requirementDetails,
@@ -166,6 +166,9 @@ export const createRFQ = asyncHandler(async (req, res) => {
         status // 'Draft' or 'Submitted'
     } = req.body;
 
+    if (!productId) {
+        throw new ApiError(400, CATALOGUE_ONLY_MESSAGE);
+    }
     if (!quantity || !targetPrice) {
         throw new ApiError(400, 'Quantity and target rate/price are required.');
     }
@@ -179,12 +182,7 @@ export const createRFQ = asyncHandler(async (req, res) => {
     if (productId && !mongoose.isValidObjectId(productId)) {
         throw new ApiError(400, 'Selected product is not valid. Please choose it again.');
     }
-    let productName = customProductName || 'Custom Product';
-    if (productId) {
-        const product = await Product.findById(productId);
-        if (!product) throw new ApiError(404, 'Selected product was not found.');
-        productName = product.name;
-    }
+    if (!await Product.exists({ _id: productId })) throw new ApiError(404, 'Selected product was not found.');
 
     const initialStatus = status === 'Submitted' ? 'Submitted' : 'Draft';
 
@@ -194,7 +192,6 @@ export const createRFQ = asyncHandler(async (req, res) => {
         companyId,
         companyName: company.companyName,
         productId: productId || undefined,
-        customProductName: productId ? undefined : productName,
         quantity,
         targetPrice,
         requirementDetails,
@@ -294,8 +291,11 @@ export const updateRFQ = asyncHandler(async (req, res) => {
         if (product) productName = product.name;
     }
 
-    // A custom name with no product means the buyer switched away from the catalogue product.
-    rfq.productId = !productId && customProductName ? undefined : (productId || rfq.productId);
+    // A catalogue RFQ cannot be turned into a custom item. Older custom RFQs can still be edited.
+    if (!productId && customProductName && rfq.productId) {
+        throw new ApiError(400, CATALOGUE_ONLY_MESSAGE);
+    }
+    rfq.productId = productId || rfq.productId;
     rfq.customProductName = rfq.productId ? undefined : productName;
     rfq.quantity = quantity || rfq.quantity;
     rfq.targetPrice = targetPrice || rfq.targetPrice;
@@ -336,6 +336,9 @@ export const submitRFQ = asyncHandler(async (req, res) => {
 
     if (rfq.status !== 'Draft') {
         throw new ApiError(400, 'Only Draft RFQs can be submitted.');
+    }
+    if (!rfq.productId) {
+        throw new ApiError(400, CATALOGUE_ONLY_MESSAGE);
     }
 
     rfq.status = 'Submitted';
@@ -484,8 +487,8 @@ export const confirmQuote = asyncHandler(async (req, res) => {
     // Send notifications to Super Admin and Vendor
     await createNotification({
         recipientType: 'admin',
-        title: order.companyPo ? 'RFQ order waiting for Company PO review' : 'RFQ Confirmed & Order Placed',
-        message: `B2B Admin confirmed RFQ ${rfq.rfqId}. Order ${order.orderId} (${po.poNumber}) has been placed${order.companyPo ? ' and is on hold until you review its company PO' : ''}.`,
+        title: 'RFQ Confirmed: Awaiting Payment',
+        message: `B2B Admin confirmed RFQ ${rfq.rfqId}. Order ${order.orderId} (${po.poNumber}) will go to the seller once the buyer pays.`,
         type: 'system',
         data: { rfqId: rfq.rfqId, poNumber: po.poNumber, orderId: order.orderId }
     });
@@ -494,14 +497,14 @@ export const confirmQuote = asyncHandler(async (req, res) => {
         await createNotification({
             recipientId: vendor._id,
             recipientType: 'vendor',
-            title: 'New RFQ Order Received',
-            message: `You have received order ${order.orderId} for RFQ ${rfq.rfqId}.${order.companyPo ? ' It is on hold until PLE verifies the buyer\'s Purchase Order.' : ''}`,
+            title: 'RFQ Confirmed: Awaiting Payment',
+            message: `Your quotation for RFQ ${rfq.rfqId} was accepted. The order reaches you once the buyer pays.`,
             type: 'system',
             data: { rfqId: rfq.rfqId, poNumber: po.poNumber, orderId: order.orderId }
         });
     }
 
-    res.status(201).json(new ApiResponse(201, { rfq, po, order: { _id: order._id, orderId: order.orderId, total: order.total, companyPo: order.companyPo } }, 'Quotation confirmed and order placed successfully.'));
+    res.status(201).json(new ApiResponse(201, { rfq, po, order: { _id: order._id, orderId: order.orderId, total: order.total, companyPo: order.companyPo } }, 'Quotation confirmed. Pay now to send the order to the seller.'));
 });
 
 const approveQuotation = async ({ req, companyId, companyPoId, session }) => {
@@ -660,7 +663,7 @@ const approveQuotation = async ({ req, companyId, companyPoId, session }) => {
         terms: {
             warranty: selectedQuote.warranty || '1 Year Standard',
             // The terms of the quote the company approved; the defaults cover quotes that carry none.
-            paymentTerms: selectedQuote.paymentTerms || 'NET 30 Days',
+            paymentTerms: 'Full payment online',
             deliveryTerms: selectedQuote.shippingTerms || 'FOB Origin',
             termsConditions: 'All goods must comply with provided specifications.'
         },
@@ -889,7 +892,7 @@ export const getPurchaseOrderDetail = asyncHandler(async (req, res) => {
 // PATCH /api/b2b-user/admin/purchase-orders/:id/pay
 export const payPurchaseOrder = asyncHandler(async () => {
     // This used to mark an order paid without any money moving.
-    throw new ApiError(410, 'Online payment is not available here. Pay by bank transfer as per the agreed terms; PLE marks the order paid once the money is received.');
+    throw new ApiError(410, 'Pay from the RFQ payment page.');
 });
 
 // POST /api/b2b-user/admin/rfq/upload
