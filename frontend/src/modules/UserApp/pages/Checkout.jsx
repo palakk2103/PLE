@@ -97,7 +97,6 @@ const MobileCheckout = () => {
   const [useWallet, setUseWallet] = useState(false);
 
   const userWalletBalance = user?.role === 'b2bEmployee' ? (user?.b2bWalletBalance || 0) : (walletBalance || 0);
-  const isWalletZero = isAuthenticated && userWalletBalance <= 0;
   // B2B employee spending limits (per order + per month) apply to the whole order total.
   const isEmployee = user?.role === 'b2bEmployee';
   const [spendSummary, setSpendSummary] = useState(null);
@@ -1589,7 +1588,7 @@ const MobileCheckout = () => {
                               {isApplyingCoupon ? "Applying..." : "Apply"}
                             </button>
                           </div>
-                          {!isWalletZero && availableCoupons.length > 0 && (
+                          {availableCoupons.length > 0 && (
                             <div className="mt-3 bg-gray-50 rounded-xl p-3 border border-gray-200">
                               <h4 className="text-sm font-semibold text-gray-800 mb-2 flex items-center gap-2">
                                 <FiTag className="text-brand-600" />

@@ -227,6 +227,13 @@ export const handleOrderStatusTransition = async (order, nextStatus, options = {
         } catch (cancelErr) {
             console.error(`[OrderStatus] Failed to handle cancellation earnings for order ${orderId}:`, cancelErr.message);
         }
+        // Covers admin, vendor and carrier cancellations. Runs at most once per order.
+        try {
+            const { releaseCouponUsage } = await import('./coupon.service.js');
+            await releaseCouponUsage(order._id, session);
+        } catch (couponErr) {
+            console.error(`[OrderStatus] Failed to release coupon usage for order ${orderId}:`, couponErr.message);
+        }
     }
 
     // Handle Customer Notifications

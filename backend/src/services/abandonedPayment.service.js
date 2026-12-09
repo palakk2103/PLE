@@ -3,7 +3,6 @@
 // nothing else ever gives it back.
 import mongoose from 'mongoose';
 import Order from '../models/Order.model.js';
-import Coupon from '../models/Coupon.model.js';
 import User from '../models/User.model.js';
 import { fetchRazorpayOrder } from './razorpay.service.js';
 import { processOrderCancellationRefund } from './refund.service.js';
@@ -50,9 +49,7 @@ const releaseOne = async (candidate) => {
             if (!order) return; // paid or cancelled in the meantime
             const buyer = order.userId ? await User.findById(order.userId).select('role').session(session) : null;
             await cancelOrderInSession(order, { reason: REASON, userId: order.userId, role: buyer?.role, session });
-            if (order.couponCode) {
-                await Coupon.updateOne({ code: order.couponCode, usedCount: { $gt: 0 } }, { $inc: { usedCount: -1 } }, { session });
-            }
+            // cancelOrderInSession gives the coupon use back.
             released = true;
         });
     } finally {

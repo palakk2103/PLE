@@ -12,12 +12,25 @@ const UserPoints = () => {
   const [adjustType, setAdjustType] = useState("add"); // "add" | "deduct"
   const [adjustReason, setAdjustReason] = useState("");
   const [isLoading, setIsLoading] = useState(true);
+  const [page, setPage] = useState(1);
+  const [totalPages, setTotalPages] = useState(1);
+  const [totalUsers, setTotalUsers] = useState(0);
+  const [debouncedSearch, setDebouncedSearch] = useState("");
+  const PAGE_SIZE = 20;
 
-  const fetchUsers = async (query = "") => {
+  const fetchUsers = async (query = debouncedSearch, pageNo = page) => {
+    setIsLoading(true);
     try {
-      const res = await api.get(`/admin/loyalty/users?search=${query}`);
+      const params = new URLSearchParams({
+        search: query,
+        page: String(pageNo),
+        limit: String(PAGE_SIZE),
+      });
+      const res = await api.get(`/admin/loyalty/users?${params.toString()}`);
       if (res && res.data) {
         setUsersList(res.data.users || []);
+        setTotalUsers(res.data.total || 0);
+        setTotalPages(res.data.totalPages || 1);
       }
     } catch (err) {
       console.error("Failed to load users", err);
@@ -26,9 +39,19 @@ const UserPoints = () => {
     }
   };
 
+  // Debounce search input and reset to first page on a new search
   useEffect(() => {
-    fetchUsers(searchTerm);
+    const t = setTimeout(() => {
+      setDebouncedSearch(searchTerm.trim());
+      setPage(1);
+    }, 300);
+    return () => clearTimeout(t);
   }, [searchTerm]);
+
+  useEffect(() => {
+    fetchUsers(debouncedSearch, page);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [debouncedSearch, page]);
 
   const handleOpenModal = (user) => {
     setSelectedUser(user);
@@ -63,7 +86,7 @@ const UserPoints = () => {
       toast.success(
         `Successfully ${adjustType === "add" ? "added" : "deducted"} ${amount} points for ${selectedUser.name}`
       );
-      fetchUsers(searchTerm);
+      fetchUsers();
       handleCloseModal();
     } catch (err) {
       toast.error(err?.response?.data?.message || "Failed to adjust points balance.");
@@ -91,7 +114,7 @@ const UserPoints = () => {
             type="text"
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
-            placeholder="Search users by name or email..."
+            placeholder="Search users by name, email or phone..."
             className="w-full pl-12 pr-4 py-3 rounded-xl border-2 border-gray-250/70 focus:outline-none focus:border-amber-500 bg-white transition-colors text-sm"
           />
         </div>
@@ -137,15 +160,52 @@ const UserPoints = () => {
                   </td>
                 </tr>
               ))}
-              {usersList.length === 0 && (
+              {!isLoading && usersList.length === 0 && (
                 <tr>
                   <td colSpan={5} className="py-8 text-center text-gray-400 font-semibold">
                     No users matching search filters.
                   </td>
                 </tr>
               )}
+              {isLoading && usersList.length === 0 && (
+                <tr>
+                  <td colSpan={5} className="py-8 text-center text-gray-400 font-semibold">
+                    Loading users...
+                  </td>
+                </tr>
+              )}
             </tbody>
           </table>
+        </div>
+
+        {/* Pagination */}
+        <div className="flex flex-col sm:flex-row items-center justify-between gap-3 px-6 py-4 border-t border-gray-100 text-sm">
+          <span className="text-gray-500">
+            {totalUsers === 0
+              ? "0 users"
+              : `Showing ${(page - 1) * PAGE_SIZE + 1}–${Math.min(page * PAGE_SIZE, totalUsers)} of ${totalUsers} users`}
+          </span>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setPage((p) => Math.max(1, p - 1))}
+              disabled={page <= 1 || isLoading}
+              className="px-3.5 py-2 rounded-xl border border-gray-200 font-semibold text-gray-600 hover:bg-gray-50 disabled:opacity-40 disabled:cursor-not-allowed"
+            >
+              Previous
+            </button>
+            <span className="text-gray-600 font-semibold">
+              Page {page} of {totalPages}
+            </span>
+            <button
+              type="button"
+              onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+              disabled={page >= totalPages || isLoading}
+              className="px-3.5 py-2 rounded-xl border border-gray-200 font-semibold text-gray-600 hover:bg-gray-50 disabled:opacity-40 disabled:cursor-not-allowed"
+            >
+              Next
+            </button>
+          </div>
         </div>
       </div>
 

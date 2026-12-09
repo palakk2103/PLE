@@ -79,7 +79,6 @@ export function Checkout() {
   const [useWallet, setUseWallet] = useState(false);
   const isEmployee = user?.role === 'b2bEmployee';
   const walletUsable = isEmployee ? (user?.b2bWalletBalance || 0) : (walletBalance || 0);
-  const isWalletZero = isAuthenticated && walletUsable <= 0;
   const [spendSummary, setSpendSummary] = useState(null);
 
   useEffect(() => {
@@ -621,7 +620,7 @@ export function Checkout() {
                     <TextField className="flex-1" value={couponCode} onChangeText={setCouponCode} placeholder="Enter code" autoCapitalize="characters" />
                     <Pressable onPress={() => applyCoupon()} disabled={applyingCoupon} className={`px-4 justify-center rounded-xl bg-[#7B0A0A] ${applyingCoupon ? 'opacity-50' : ''}`}><Text className="text-white font-bold text-sm">{applyingCoupon ? 'Applying...' : 'Apply'}</Text></Pressable>
                   </View>
-                  {!isWalletZero && availableCoupons.length ? (
+                  {availableCoupons.length ? (
                     <View className="gap-2">
                       <View className="flex-row items-center gap-1.5"><Tag size={13} color="#7B0A0A" /><Text className="text-xs font-bold text-gray-700">Available coupons</Text></View>
                       {availableCoupons.slice(0, 8).map((c) => (

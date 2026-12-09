@@ -9,6 +9,7 @@ const couponSchema = new mongoose.Schema(
         minOrderValue: { type: Number, default: 0 },
         maxDiscount: { type: Number }, // cap for percentage coupons
         usageLimit: { type: Number }, // null = unlimited
+        perUserLimit: { type: Number }, // uses allowed per customer; null = unlimited
         usedCount: { type: Number, default: 0 },
         isActive: { type: Boolean, default: true },
         startsAt: { type: Date },

@@ -11,6 +11,7 @@ import Category from '../models/Category.model.js';
 import Brand from '../models/Brand.model.js';
 import Vendor from '../models/Vendor.model.js';
 import Coupon from '../models/Coupon.model.js';
+import { assertPerUserCouponLimit } from '../services/coupon.service.js';
 import Banner from '../models/Banner.model.js';
 import Campaign from '../models/Campaign.model.js';
 import { calculateVendorShippingForGroups } from '../services/vendorShipping.service.js';
@@ -20,8 +21,6 @@ import PortfolioPage from '../models/PortfolioPage.model.js';
 import { getPortfolioPage } from '../modules/admin/controllers/cms.controller.js';
 
 import ManagedShop from '../models/ManagedShop.model.js';
-import Wallet from '../models/Wallet.model.js';
-import User from '../models/User.model.js';
 import { optionalAuth } from '../middlewares/authenticate.js';
 import { resolveProductGST } from '../utils/gstUtils.js';
 import { resolveSpecTemplate } from '../services/productSpecs.service.js';
@@ -738,7 +737,7 @@ router.get('/vendors/:id/products', asyncHandler(async (req, res) => {
 }));
 
 // POST /api/coupons/validate
-router.post('/coupons/validate', asyncHandler(async (req, res) => {
+router.post('/coupons/validate', optionalAuth, asyncHandler(async (req, res) => {
     const rawCode = String(req.body?.code || '').trim();
     const cartTotal = Number(req.body?.cartTotal);
 
@@ -755,6 +754,7 @@ router.post('/coupons/validate', asyncHandler(async (req, res) => {
     if (coupon.expiresAt && coupon.expiresAt < Date.now()) throw new ApiError(400, 'Coupon has expired.');
     if (coupon.usageLimit && coupon.usedCount >= coupon.usageLimit) throw new ApiError(400, 'Coupon usage limit reached.');
     if (cartTotal < coupon.minOrderValue) throw new ApiError(400, `Minimum order value for this coupon is Rs.${coupon.minOrderValue}.`);
+    await assertPerUserCouponLimit(coupon, req.user?.id);
 
     let discount = 0;
     if (coupon.type === 'percentage') {
@@ -769,27 +769,6 @@ router.post('/coupons/validate', asyncHandler(async (req, res) => {
 
 // GET /api/coupons/available
 router.get('/coupons/available', optionalAuth, asyncHandler(async (req, res) => {
-    // If a customer is logged in, check their wallet balance
-    if (req.user?.id) {
-        let balance = 0;
-        const wallet = await Wallet.findOne({ userId: req.user.id });
-        if (wallet) {
-            balance = Number(wallet.balance || 0);
-        }
-
-        if (req.user.role === 'b2bEmployee') {
-            const userDoc = await User.findById(req.user.id).select('b2bWalletBalance');
-            if (userDoc && typeof userDoc.b2bWalletBalance === 'number') {
-                balance = userDoc.b2bWalletBalance;
-            }
-        }
-
-        // If customer's wallet has 0 rupees (or less), do not show any coupons
-        if (balance <= 0) {
-            return res.status(200).json(new ApiResponse(200, [], 'Available coupons fetched.'));
-        }
-    }
-
     const now = new Date();
     const coupons = await Coupon.find({
         isActive: true,
@@ -798,7 +777,7 @@ router.get('/coupons/available', optionalAuth, asyncHandler(async (req, res) => 
             { $or: [{ expiresAt: null }, { expiresAt: { $exists: false } }, { expiresAt: { $gte: now } }] }
         ]
     })
-        .select('code name type value minOrderValue maxDiscount expiresAt usageLimit usedCount')
+        .select('code name type value minOrderValue maxDiscount expiresAt usageLimit usedCount perUserLimit')
         .sort({ createdAt: -1 })
         .limit(30)
         .lean();

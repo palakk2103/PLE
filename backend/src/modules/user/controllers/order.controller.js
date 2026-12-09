@@ -49,6 +49,7 @@ import {
 } from '../../../utils/gstUtils.js';
 import { generateInvoiceForOrder, sendOrderInvoiceEmail } from '../../../services/invoice.service.js';
 import { handleOrderStatusTransition } from '../../../services/orderStatus.service.js';
+import { assertPerUserCouponLimit, releaseCouponUsage } from '../../../services/coupon.service.js';
 import { sendReturnRequestSubmittedNotification } from '../../../services/customerNotification.service.js';
 import {
     sendVendorNewOrderNotification,
@@ -450,6 +451,7 @@ export const placeOrder = asyncHandler(async (req, res) => {
         if (coupon.expiresAt && coupon.expiresAt < Date.now()) throw new ApiError(400, 'Coupon has expired.');
         if (coupon.usageLimit && coupon.usedCount >= coupon.usageLimit) throw new ApiError(400, 'Coupon usage limit reached.');
         if (subtotal < coupon.minOrderValue) throw new ApiError(400, `Minimum order value for this coupon is Rs.${coupon.minOrderValue}.`);
+        await assertPerUserCouponLimit(coupon, userId);
 
         if (coupon.type === 'percentage') {
             couponDiscount = (subtotal * coupon.value) / 100;
@@ -1108,6 +1110,9 @@ export const cancelOrderInSession = async (order, { reason, userId, role, sessio
         }));
     }
     await order.save({ session });
+
+    // Give the coupon use back so it counts again towards the coupon's limits.
+    await releaseCouponUsage(order._id, session);
 
     // Restore stock and status
     for (const item of order.items) {

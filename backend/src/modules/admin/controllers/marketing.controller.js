@@ -218,6 +218,16 @@ const normalizeCouponPayload = (payload, { partial = false } = {}) => {
         }
     }
 
+    if (payload.perUserLimit !== undefined) {
+        if (payload.perUserLimit === '' || payload.perUserLimit === null) {
+            normalized.perUserLimit = null;
+        } else {
+            const perUserLimit = Number(payload.perUserLimit);
+            if (!Number.isInteger(perUserLimit)) throw new ApiError(400, 'Per customer limit must be an integer');
+            normalized.perUserLimit = perUserLimit <= 0 ? null : perUserLimit;
+        }
+    }
+
     if (payload.isActive !== undefined) {
         const isActive = toBooleanOrNull(payload.isActive);
         if (isActive === null) throw new ApiError(400, 'isActive must be a boolean');

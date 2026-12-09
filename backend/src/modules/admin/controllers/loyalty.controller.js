@@ -85,35 +85,48 @@ export const getLoyaltyTransactions = asyncHandler(async (req, res) => {
 // @route   GET /api/admin/loyalty/users
 // @access  Private/Admin
 export const getLoyaltyUsers = asyncHandler(async (req, res) => {
-    const { search = '', page = 1, limit = 20 } = req.query;
+    const search = String(req.query.search || '').trim();
+    const page = Math.max(1, parseInt(req.query.page, 10) || 1);
+    const limit = Math.min(100, Math.max(1, parseInt(req.query.limit, 10) || 20));
     const skip = (page - 1) * limit;
 
     const filter = { role: { $in: ['customer', 'b2bAdmin', 'b2bEmployee'] } };
     if (search) {
+        const rx = new RegExp(search.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i');
         filter.$or = [
-            { name: new RegExp(search, 'i') },
-            { email: new RegExp(search, 'i') }
+            { name: rx },
+            { firstName: rx },
+            { lastName: rx },
+            { email: rx },
+            { phone: rx }
         ];
     }
 
     const [users, total] = await Promise.all([
         User.find(filter)
-            .select('name email loyaltyPointsBalance lifetimeEarned lifetimeRedeemed')
+            .select('name firstName lastName email phone loyaltyPointsBalance lifetimeEarned lifetimeRedeemed')
+            .sort({ createdAt: -1, _id: -1 })
             .skip(skip)
-            .limit(Number(limit)),
+            .limit(limit),
         User.countDocuments(filter)
     ]);
 
     const formatted = users.map(u => ({
         id: u._id,
-        name: u.name,
-        email: u.email,
+        name: u.name || [u.firstName, u.lastName].filter(Boolean).join(' ') || u.phone || 'Unnamed User',
+        email: u.email || u.phone || '',
         currentPoints: u.loyaltyPointsBalance || 0,
         earnedPoints: u.lifetimeEarned || 0,
         redeemedPoints: u.lifetimeRedeemed || 0
     }));
 
-    res.status(200).json(new ApiResponse(200, { users: formatted, total }, 'Loyalty users fetched.'));
+    res.status(200).json(new ApiResponse(200, {
+        users: formatted,
+        total,
+        page,
+        limit,
+        totalPages: Math.max(1, Math.ceil(total / limit))
+    }, 'Loyalty users fetched.'));
 });
 
 // @desc    Get details of specific user loyalty state

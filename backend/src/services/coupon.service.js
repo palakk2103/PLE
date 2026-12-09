@@ -27,6 +27,53 @@ export const validateCoupon = async (code, cartTotal) => {
 };
 
 /**
+ * How many times this customer has used the coupon. Cancelled orders do not count.
+ */
+export const countUserCouponUses = async (userId, code, session = null) => {
+    if (!userId || !code) return 0;
+    const Order = (await import('../models/Order.model.js')).default;
+    return Order.countDocuments({
+        userId,
+        couponCode: String(code).toUpperCase(),
+        status: { $ne: 'cancelled' },
+        isDeleted: { $ne: true },
+    }).session(session);
+};
+
+/**
+ * Throws if the customer has already used the coupon as many times as it allows.
+ */
+export const assertPerUserCouponLimit = async (coupon, userId, session = null) => {
+    const limit = Number(coupon?.perUserLimit);
+    if (!userId || !Number.isInteger(limit) || limit <= 0) return;
+    const used = await countUserCouponUses(userId, coupon.code, session);
+    if (used >= limit) {
+        throw new ApiError(400, limit === 1
+            ? 'You have already used this coupon.'
+            : `You can use this coupon only ${limit} times.`);
+    }
+};
+
+/**
+ * Gives back the coupon use of a cancelled order. Runs at most once per order.
+ */
+export const releaseCouponUsage = async (orderId, session = null) => {
+    const Order = (await import('../models/Order.model.js')).default;
+    const order = await Order.findOneAndUpdate(
+        { _id: orderId, couponCode: { $nin: [null, ''] }, couponUsageReleased: { $ne: true } },
+        { $set: { couponUsageReleased: true } },
+        { new: true, session }
+    ).select('couponCode');
+    if (!order) return false;
+    await Coupon.updateOne(
+        { code: String(order.couponCode).toUpperCase(), usedCount: { $gt: 0 } },
+        { $inc: { usedCount: -1 } },
+        { session }
+    );
+    return true;
+};
+
+/**
  * Increment coupon usage count
  */
 export const incrementCouponUsage = async (couponId) => {

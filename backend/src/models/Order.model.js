@@ -111,6 +111,8 @@ const orderSchema = new mongoose.Schema(
         discount: { type: Number, default: 0 },
         total: { type: Number, default: 0 },
         couponCode: { type: String },
+        // Set once the coupon use of a cancelled order has been given back, so it is never given back twice.
+        couponUsageReleased: { type: Boolean, default: false },
         couponDiscount: { type: Number, default: 0 },
         loyaltyPointsEarned: { type: Number, default: 0 },
         loyaltyPointsRedeemed: { type: Number, default: 0 },

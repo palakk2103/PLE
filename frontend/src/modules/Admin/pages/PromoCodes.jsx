@@ -153,6 +153,9 @@ const PromoCodes = () => {
           <span className="text-sm font-medium text-gray-800">
             {row.usedCount} / {value === null || value === undefined ? 'Unlimited' : value}
           </span>
+          {row.perUserLimit ? (
+            <span className="block text-[11px] text-gray-500">{row.perUserLimit} per customer</span>
+          ) : null}
           <div className="w-full bg-gray-200 rounded-full h-1.5 mt-1">
             <div
               className="bg-primary-600 h-1.5 rounded-full"
@@ -223,7 +226,7 @@ const PromoCodes = () => {
           <p className="text-sm sm:text-base text-gray-600">Create and manage discount codes</p>
         </div>
         <button
-          onClick={() => setEditingCode({ code: '', type: 'percentage', value: '', minPurchase: 0, maxDiscount: '', usageLimit: '', startDate: '', endDate: '', status: 'active', isActive: true })}
+          onClick={() => setEditingCode({ code: '', type: 'percentage', value: '', minPurchase: 0, maxDiscount: '', usageLimit: '', perUserLimit: '', startDate: '', endDate: '', status: 'active', isActive: true })}
           className="flex items-center gap-2 px-4 py-2 gradient-green text-white rounded-lg hover:shadow-glow-green transition-all font-semibold text-sm"
         >
           <FiPlus />
@@ -364,6 +367,8 @@ const PromoCodes = () => {
                     const type = formData.get('type');
                     const usageLimitRaw = formData.get('usageLimit');
                     const usageLimit = usageLimitRaw === '' ? null : parseInt(usageLimitRaw, 10);
+                    const perUserLimitRaw = formData.get('perUserLimit');
+                    const perUserLimit = perUserLimitRaw === '' || perUserLimitRaw === null ? null : parseInt(perUserLimitRaw, 10);
                     const maxDiscountRaw = formData.get('maxDiscount');
                     const isFreeShip = type === 'freeship';
 
@@ -374,6 +379,7 @@ const PromoCodes = () => {
                       minOrderValue: parseFloat(formData.get('minPurchase')) || 0,
                       maxDiscount: type === 'percentage' && maxDiscountRaw !== '' ? parseFloat(maxDiscountRaw) : null,
                       usageLimit: usageLimit === null || usageLimit < 0 ? null : usageLimit,
+                      perUserLimit: perUserLimit === null || !(perUserLimit > 0) ? null : perUserLimit,
                       startsAt: startDate,
                       expiresAt: endDate,
                       isActive: formData.get('status') === 'active',
@@ -476,6 +482,20 @@ const PromoCodes = () => {
                       className="w-full px-4 py-2 border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-500"
                     />
                     <p className="text-xs text-gray-500 mt-1">Enter -1 for unlimited usage</p>
+                  </div>
+
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700 mb-2">Uses Per Customer</label>
+                    <input
+                      type="number"
+                      name="perUserLimit"
+                      defaultValue={editingCode.perUserLimit ?? ''}
+                      placeholder="Leave empty for unlimited"
+                      min="0"
+                      step="1"
+                      className="w-full px-4 py-2 border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-500"
+                    />
+                    <p className="text-xs text-gray-500 mt-1">How many times one customer can use this code. Cancelled orders don't count.</p>
                   </div>
 
                   <div className="grid grid-cols-2 gap-4">
