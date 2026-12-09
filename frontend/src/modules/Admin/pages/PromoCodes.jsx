@@ -169,7 +169,7 @@ const PromoCodes = () => {
       key: 'endDate',
       label: 'Valid Until',
       sortable: true,
-      render: (value) => formatDateTime(value),
+      render: (value) => (value ? formatDateTime(value) : 'No expiry'),
     },
     {
       key: 'status',
