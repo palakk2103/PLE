@@ -37,7 +37,6 @@ export function Offers() {
 
   useEffect(() => { if (isAuthenticated) fetchWallet().catch(() => null); }, [isAuthenticated, fetchWallet]);
   const userWallet = user?.role === 'b2bEmployee' ? (user?.b2bWalletBalance || 0) : (walletBalance || 0);
-  const isWalletZero = isAuthenticated && userWallet <= 0;
   useEffect(() => { initialize(); }, [initialize]);
   const categories = useMemo(() => storeCategories.filter((c) => c.isActive !== false), [storeCategories]);
 
@@ -85,7 +84,7 @@ export function Offers() {
           </View>
         </View>
       </LinearGradient>
-      {!isWalletZero && coupons.length ? (
+      {coupons.length ? (
         <View className="bg-white dark:bg-zinc-900 border border-gray-200 rounded-xl p-3">
           <View className="flex-row items-center gap-2 mb-2"><Tag size={14} color="#DC2626" /><Text className="text-sm font-bold text-gray-800 dark:text-white">Available Coupons</Text></View>
           <View className="gap-2">

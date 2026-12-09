@@ -32,7 +32,6 @@ export function FestivalLandingPage() {
 
   useEffect(() => { if (isAuthenticated) fetchWallet().catch(() => null); }, [isAuthenticated, fetchWallet]);
   const userWallet = user?.role === 'b2bEmployee' ? (user?.b2bWalletBalance || 0) : (walletBalance || 0);
-  const isWalletZero = isAuthenticated && userWallet <= 0;
   useEffect(() => { initCampaigns(); fetchProducts(); initCategories(); }, [initCampaigns, fetchProducts, initCategories]);
 
   const campaign = useMemo(() => campaigns.find((c) => {
@@ -106,7 +105,7 @@ export function FestivalLandingPage() {
         </View>
       </View>
 
-      {!isWalletZero && coupons.length ? (
+      {coupons.length ? (
         <View>
           <View className="flex-row items-center gap-2 mb-3"><Gift size={18} color="#EF4444" /><Text className="text-base font-bold text-gray-800 dark:text-white">Special Festival Coupons</Text></View>
           <View className="gap-3">

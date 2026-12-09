@@ -64,7 +64,6 @@ const MobileOffers = () => {
   }, [isAuthenticated, fetchWallet]);
 
   const userWalletBalance = user?.role === 'b2bEmployee' ? (user?.b2bWalletBalance || 0) : (walletBalance || 0);
-  const isWalletZero = isAuthenticated && userWalletBalance <= 0;
 
   const [showFilters, setShowFilters] = useState(false);
   const [viewMode, setViewMode] = useState("grid");
@@ -434,7 +433,7 @@ const MobileOffers = () => {
             </div>
           </div>
 
-          {!isWalletZero && availableCoupons.length > 0 && (
+          {availableCoupons.length > 0 && (
             <div className="px-4 pt-4">
               <div className="bg-white border border-gray-200 rounded-xl p-3">
                 <h3 className="text-sm font-bold text-gray-800 mb-2 flex items-center gap-2">
