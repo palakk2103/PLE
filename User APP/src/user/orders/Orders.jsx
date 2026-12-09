@@ -67,7 +67,7 @@ export function OrderCard({ order }) {
       <View className="flex-row items-center justify-between">
         <View className="flex-row items-center gap-1.5 flex-wrap flex-1">
           <View className={`px-3 py-1 rounded-lg border ${box}`}><Text className={`text-xs font-semibold ${text}`}>{orderStatusLabel(order)}</Text></View>
-          {order.loyaltyPointsEarned > 0 ? <View className="bg-emerald-50 px-2 py-0.5 rounded"><Text className="text-[10px] font-bold text-emerald-700">+{order.loyaltyPointsEarned} Pts</Text></View> : null}
+          {order.loyaltyPointsEarned > 0 && !['cancelled', 'returned'].includes(order.status) ? <View className="bg-emerald-50 px-2 py-0.5 rounded"><Text className="text-[10px] font-bold text-emerald-700">+{order.loyaltyPointsEarned} Pts{order.status !== 'delivered' ? ' (pending)' : ''}</Text></View> : null}
           {order.loyaltyPointsRedeemed > 0 ? <View className="bg-rose-50 px-2 py-0.5 rounded"><Text className="text-[10px] font-bold text-rose-700">-{order.loyaltyPointsRedeemed} Pts</Text></View> : null}
         </View>
         <Text className="text-xs text-gray-500">View Details</Text>

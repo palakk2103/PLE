@@ -125,9 +125,9 @@ const MobileOrderCard = ({ order }) => {
             >
               {getStatusLabel(order.status)}
             </span>
-            {order.loyaltyPointsEarned > 0 && (
+            {order.loyaltyPointsEarned > 0 && !["cancelled", "returned"].includes(order.status) && (
               <span className="bg-emerald-50 text-emerald-700 border border-emerald-100 px-2 py-0.5 rounded-lg text-[10px] font-black">
-                +{order.loyaltyPointsEarned} Pts
+                +{order.loyaltyPointsEarned} Pts{order.status !== "delivered" ? " (pending)" : ""}
               </span>
             )}
             {order.loyaltyPointsRedeemed > 0 && (

@@ -344,16 +344,7 @@ export const updateDeliveryStatus = asyncHandler(async (req, res) => {
         notifyCustomer: true,
     });
 
-    if (status === 'delivered') {
-        try {
-            const loyaltyService = await import('../../../services/loyalty.service.js');
-            if (order.loyaltyPointsEarned > 0 && order.userId) {
-                await loyaltyService.earnPoints(order.userId, order._id, order.subtotal - (order.couponDiscount || 0) - (order.loyaltyDiscount || 0));
-            }
-        } catch (err) {
-            console.error('Failed to credit loyalty points on delivery:', err);
-        }
-    }
+    // Loyalty points are credited inside handleOrderStatusTransition.
 
     const statusNotificationTasks = [];
     if (order.userId) {

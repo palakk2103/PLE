@@ -1281,7 +1281,11 @@ export const createReturnRequest = asyncHandler(async (req, res) => {
 
     const requestedItems = Array.isArray(req.body.items) ? req.body.items : [];
     const fallbackReason = String(req.body.reason || '').trim();
-    const refundDestination = req.body.refundDestination || 'Original Payment Method';
+    // Only B2B accounts can spend wallet money, so only they may ask for a wallet refund.
+    const canUseWallet = ['b2bAdmin', 'b2bEmployee'].includes(req.user?.role);
+    const refundDestination = (req.body.refundDestination === 'Wallet' && canUseWallet)
+        ? 'Wallet'
+        : 'Original Payment Method';
 
     let request;
     const session = await mongoose.startSession();

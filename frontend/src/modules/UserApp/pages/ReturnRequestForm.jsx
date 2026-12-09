@@ -369,6 +369,8 @@ const ReturnRequestForm = () => {
               </p>
 
               <div className="space-y-2.5">
+                {/* Only B2B accounts can spend wallet money, so only they get the wallet option. */}
+                {['b2bAdmin', 'b2bEmployee'].includes(user?.role) && (
                 <label
                   onClick={() => setRefundDestination('Wallet')}
                   className={`flex items-start gap-3 p-3.5 rounded-xl border cursor-pointer transition-all ${
@@ -397,6 +399,7 @@ const ReturnRequestForm = () => {
                     </p>
                   </div>
                 </label>
+                )}
 
                 <label
                   onClick={() => setRefundDestination('Original Payment Method')}

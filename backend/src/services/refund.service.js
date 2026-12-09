@@ -26,6 +26,16 @@ export const getRazorpayInstance = () => {
     return null;
 };
 
+// Only B2B accounts can spend wallet money, so only they may be refunded to the wallet.
+// A B2C customer refunded to the wallet would be left with a balance they cannot use.
+const WALLET_REFUND_ROLES = ['b2bAdmin', 'b2bEmployee'];
+
+export const canReceiveWalletRefund = async (userId) => {
+    if (!userId) return false;
+    const user = await User.findById(userId).select('role').lean();
+    return WALLET_REFUND_ROLES.includes(user?.role);
+};
+
 /**
  * Execute an automated refund when an order is cancelled.
  * 
@@ -62,9 +72,11 @@ export const processOrderCancellationRefund = async (order, options = {}) => {
         walletRefunded: 0,
         gatewayRefunded: 0,
         gatewayRefundId: null,
+        manualRefundRequired: 0,
         success: true,
         errors: [],
     };
+    const walletFallbackAllowed = await canReceiveWalletRefund(userId);
 
     // 1. Refund any wallet balance used
     if (walletUsed > 0 && userId) {
@@ -93,8 +105,12 @@ export const processOrderCancellationRefund = async (order, options = {}) => {
 
     if (paidViaOnline && onlineAmountToRefund > 0) {
         if (!paymentId) {
-            console.warn(`[RefundService] Online paid order ${order.orderId} missing razorpayPaymentId. Falling back to wallet credit.`);
-            if (userId) {
+            console.warn(`[RefundService] Online paid order ${order.orderId} missing razorpayPaymentId.`);
+            if (userId && !walletFallbackAllowed) {
+                refundResults.manualRefundRequired = onlineAmountToRefund;
+                refundResults.errors.push(`Gateway payment ID missing for order ${order.orderId}. Refund ₹${onlineAmountToRefund} to the customer's original payment method manually.`);
+                refundResults.success = false;
+            } else if (userId) {
                 try {
                     await walletService.creditUserWallet({
                         userId,
@@ -135,7 +151,12 @@ export const processOrderCancellationRefund = async (order, options = {}) => {
                 } catch (rzpErr) {
                     console.error('[RefundService] Razorpay payments.refund failed:', rzpErr);
                     // If Razorpay API rejects, fallback to crediting user wallet so user is never shortchanged
-                    if (userId) {
+                    // (B2B only: a B2C customer cannot spend wallet money, so their refund goes to manual payout).
+                    if (userId && !walletFallbackAllowed) {
+                        refundResults.manualRefundRequired = onlineAmountToRefund;
+                        refundResults.errors.push(`Razorpay refund failed (${rzpErr.message}). Refund ₹${onlineAmountToRefund} to the customer's original payment method manually.`);
+                        refundResults.success = false;
+                    } else if (userId) {
                         try {
                             console.log(`[RefundService] Falling back to wallet credit for order ${order.orderId}`);
                             await walletService.creditUserWallet({
@@ -227,6 +248,28 @@ export const processOrderCancellationRefund = async (order, options = {}) => {
                 reason: `Customer cancellation refund exceeded threshold: ${reason}`,
             }).catch(err => console.warn(`[AdminFinanceAlert] Large refund alert failed: ${err.message}`));
         }
+    } else if (refundResults.manualRefundRequired > 0) {
+        // B2C online refund could not be sent automatically: record it so finance can pay it manually.
+        order.refundDetails = {
+            gatewayRefundId: null,
+            walletAmountRefunded: 0,
+            gatewayAmountRefunded: 0,
+            totalRefunded: 0,
+            status: 'manual_required',
+            reason: `${reason} — ₹${refundResults.manualRefundRequired} to be refunded manually to the original payment method`,
+        };
+        await order.save();
+
+        if (userId) {
+            await createNotification({
+                recipientId: userId,
+                recipientType: 'user',
+                title: 'Refund in Progress',
+                message: `Your refund of ₹${refundResults.manualRefundRequired.toFixed(2)} for cancelled order ${order.orderId} is being processed to your original payment method. Our team will complete it shortly.`,
+                type: 'order',
+                data: { orderId: String(order.orderId || order._id), manualRefund: refundResults.manualRefundRequired },
+            }).catch((err) => console.error('[RefundService] Notification error:', err.message));
+        }
     }
 
     // Admin Notification Item 149: Refund failure alert
@@ -262,7 +305,11 @@ export const processReturnRequestRefund = async (returnRequest, options = {}) =>
     if (!order) throw new ApiError(404, 'Associated order not found.');
 
     const userId = returnRequest.userId?._id || returnRequest.userId;
-    const destination = returnRequest.refundDestination || 'Original Payment Method';
+    const walletFallbackAllowed = await canReceiveWalletRefund(userId);
+    // B2C customers cannot use the wallet: a 'Wallet' choice on older requests goes to the original method.
+    const destination = (returnRequest.refundDestination === 'Wallet' && !walletFallbackAllowed)
+        ? 'Original Payment Method'
+        : (returnRequest.refundDestination || 'Original Payment Method');
 
     const result = {
         success: true,
@@ -313,7 +360,24 @@ export const processReturnRequestRefund = async (returnRequest, options = {}) =>
                 console.log(`[RefundService] Razorpay return refund successful (${rzpRefund?.id}, RRN: ${result.gatewayRrn}) for request ${returnRequest._id}`);
             } catch (rzpErr) {
                 console.error('[RefundService] Razorpay refund failed for return request:', rzpErr);
-                // Fallback to wallet credit if bank reject/window expired
+                if (!walletFallbackAllowed) {
+                    // B2C: no wallet fallback. Mark the refund failed so it can be retried
+                    // (failed -> processed) or paid manually, and stop here so nothing else runs.
+                    returnRequest.refundStatus = 'failed';
+                    returnRequest.refundDetails = {
+                        destination: 'Original Payment Method',
+                        amount,
+                    };
+                    await returnRequest.save();
+                    sendAdminFinanceAlert({
+                        alertType: 'refund_failure',
+                        amount,
+                        transactionId: order.orderId,
+                        reason: `Return #${returnRequest._id}: ${rzpErr.message}. Retry the refund or pay the customer manually.`,
+                    }).catch(err => console.warn(`[AdminFinanceAlert] Refund failure alert failed: ${err.message}`));
+                    throw new ApiError(502, `Online refund failed: ${rzpErr.message}`);
+                }
+                // Fallback to wallet credit if bank reject/window expired (B2B only)
                 console.log(`[RefundService] Fallback: Crediting return refund to PLE Wallet for request ${returnRequest._id}`);
                 const walletTx = await walletService.creditUserWallet({
                     userId,
@@ -340,6 +404,16 @@ export const processReturnRequestRefund = async (returnRequest, options = {}) =>
             });
             result.destination = 'Wallet';
             result.walletTransactionId = walletTx?.transaction?._id || null;
+        } else if (!walletFallbackAllowed) {
+            // COD or offline payment by a B2C customer: there is no online payment to reverse and
+            // they cannot use the wallet, so finance pays it by bank/UPI transfer.
+            result.destination = 'Bank/UPI Transfer (Manual)';
+            sendAdminFinanceAlert({
+                alertType: 'manual_refund_required',
+                amount,
+                transactionId: order.orderId,
+                reason: `Return #${returnRequest._id} on a ${order.paymentMethod || 'COD'} order: pay ₹${amount} to the customer by bank/UPI transfer.`,
+            }).catch(err => console.warn(`[AdminFinanceAlert] Manual refund alert failed: ${err.message}`));
         } else {
             // COD or offline payment: Fallback to user wallet
             const walletTx = await walletService.creditUserWallet({

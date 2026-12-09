@@ -281,10 +281,13 @@ export function OrderDetail() {
               </View>
             ) : null}
             <View className="border-t border-gray-200 dark:border-zinc-800 pt-2"><Row label="Total" strong>{formatPrice(order.total)}</Row></View>
-            {order.loyaltyPointsEarned > 0 ? (
-              <View className="flex-row items-center justify-between bg-emerald-50 rounded-lg px-3 py-2">
-                <Text className="text-sm text-emerald-700">🎯 Earned:</Text>
-                <Text className="text-sm font-bold text-emerald-700">{order.loyaltyPointsEarned} Loyalty Points</Text>
+            {order.loyaltyPointsEarned > 0 && !['cancelled', 'returned'].includes(order.status) ? (
+              <View className="bg-emerald-50 rounded-lg px-3 py-2">
+                <View className="flex-row items-center justify-between">
+                  <Text className="text-sm text-emerald-700">{order.status === 'delivered' ? '🎯 Earned:' : '🎯 You will earn:'}</Text>
+                  <Text className="text-sm font-bold text-emerald-700">{order.loyaltyPointsEarned} Loyalty Points</Text>
+                </View>
+                {order.status !== 'delivered' ? <Text className="text-[11px] text-gray-500 mt-1">Points are credited once the order is delivered.</Text> : null}
               </View>
             ) : null}
           </View>

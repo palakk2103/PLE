@@ -127,6 +127,36 @@ export const earnPoints = async (userId, orderId, amount, session = null) => {
     return pointsToEarn;
 };
 
+/**
+ * Credits points for this user's delivered orders that never got an 'earn' entry
+ * (e.g. orders delivered from a path that skipped crediting). Safe to call repeatedly.
+ */
+export const creditMissedDeliveredOrders = async (userId) => {
+    const Order = (await import('../models/Order.model.js')).default;
+    const orders = await Order.find({
+        userId,
+        status: 'delivered',
+        loyaltyPointsEarned: { $gt: 0 },
+        isDeleted: { $ne: true },
+    }).select('_id subtotal couponDiscount loyaltyDiscount').lean();
+    if (!orders.length) return 0;
+
+    const credited = await LoyaltyTransaction.find({
+        userId,
+        type: 'earn',
+        orderId: { $in: orders.map((o) => o._id) },
+    }).distinct('orderId');
+    const creditedSet = new Set(credited.map(String));
+
+    let total = 0;
+    for (const o of orders) {
+        if (creditedSet.has(String(o._id))) continue;
+        const amount = (o.subtotal || 0) - (o.couponDiscount || 0) - (o.loyaltyDiscount || 0);
+        total += await earnPoints(userId, o._id, amount);
+    }
+    return total;
+};
+
 export const redeemPoints = async (userId, orderId, pointsToRedeem, session = null) => {
     if (pointsToRedeem <= 0) return 0;
 

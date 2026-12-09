@@ -609,12 +609,17 @@ const MobileOrderDetail = () => {
                     <span>Total</span>
                     <span className="text-[#7B0A0A]">{formatPrice(order.total)}</span>
                   </div>
-                  {order.loyaltyPointsEarned > 0 && (
-                    <div className="mt-3 pt-3 border-t border-gray-150 text-center text-xs text-emerald-800 font-semibold flex items-center justify-center gap-1">
-                      <span>🎯 Earned:</span>
-                      <span className="bg-emerald-50 text-emerald-700 px-2.5 py-0.5 rounded-full font-black">
-                        {order.loyaltyPointsEarned} Loyalty Points
-                      </span>
+                  {order.loyaltyPointsEarned > 0 && !["cancelled", "returned"].includes(order.status) && (
+                    <div className="mt-3 pt-3 border-t border-gray-150 text-center text-xs text-emerald-800 font-semibold flex flex-col items-center justify-center gap-1">
+                      <div className="flex items-center gap-1">
+                        <span>{order.status === "delivered" ? "🎯 Earned:" : "🎯 You will earn:"}</span>
+                        <span className="bg-emerald-50 text-emerald-700 px-2.5 py-0.5 rounded-full font-black">
+                          {order.loyaltyPointsEarned} Loyalty Points
+                        </span>
+                      </div>
+                      {order.status !== "delivered" && (
+                        <span className="text-[11px] text-gray-500 font-medium">Points are credited once the order is delivered.</span>
+                      )}
                     </div>
                   )}
                 </div>

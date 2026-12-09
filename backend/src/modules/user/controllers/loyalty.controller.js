@@ -10,6 +10,11 @@ import * as loyaltyService from '../../../services/loyalty.service.js';
 // @access  Private
 export const getBalance = asyncHandler(async (req, res) => {
     const userId = req.user.id;
+    try {
+        await loyaltyService.creditMissedDeliveredOrders(userId);
+    } catch (err) {
+        console.error('[Loyalty] Failed to credit missed delivered orders:', err.message);
+    }
     const user = await User.findById(userId);
     if (!user) throw new ApiError(404, 'User not found.');
 

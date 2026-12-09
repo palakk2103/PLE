@@ -411,11 +411,24 @@ export const updateRefurbishedReturn = asyncHandler(async (req, res) => {
     if (trackingStep) returnReq.trackingStep = trackingStep;
 
     // Process refund automatically if status is changed to refund_processed
-    if (status === 'refund_processed' && returnReq.refundStatus !== 'processed') {
+    const refundService = await import('../../../services/refund.service.js');
+    const isB2CRefund = status === 'refund_processed' && returnReq.refundStatus !== 'processed'
+        && !(await refundService.canReceiveWalletRefund(returnReq.userId));
+    if (isB2CRefund) {
+        // B2C customers cannot use the wallet: refund to the original payment method instead.
+        try {
+            await refundService.processReturnRequestRefund(returnReq, {
+                triggeredBy: req.user?._id || req.user?.id,
+                triggeredByRole: 'admin',
+            });
+        } catch (refundErr) {
+            console.error('[AdminRefurbishedReturn] Error processing refund:', refundErr.message);
+        }
+    } else if (status === 'refund_processed' && returnReq.refundStatus !== 'processed') {
         returnReq.refundStatus = 'processed';
-        
+
         const amount = Number(returnReq.refundAmount) || 1000; // Mock amount if not set
-        
+
         // creditUserWallet also restores b2bWalletBalance for B2B employees
         await walletService.creditUserWallet({
             userId: returnReq.userId,

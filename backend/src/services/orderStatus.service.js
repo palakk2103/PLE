@@ -209,6 +209,18 @@ export const handleOrderStatusTransition = async (order, nextStatus, options = {
         } catch (walletErr) {
             console.error(`[OrderStatus] Failed to record delivered earnings for order ${orderId}:`, walletErr.message);
         }
+        // Credit the customer's loyalty points here so every delivery path (admin, rider, vendor,
+        // carrier webhook) does it. earnPoints is idempotent per order.
+        try {
+            if (order.userId && Number(order.loyaltyPointsEarned) > 0) {
+                const { earnPoints } = await import('./loyalty.service.js');
+                const userRef = order.userId?._id || order.userId;
+                const amount = (order.subtotal || 0) - (order.couponDiscount || 0) - (order.loyaltyDiscount || 0);
+                await earnPoints(userRef, order._id, amount, session);
+            }
+        } catch (loyaltyErr) {
+            console.error(`[OrderStatus] Failed to credit loyalty points for order ${orderId}:`, loyaltyErr.message);
+        }
     } else if (normalizedNextStatus === ORDER_STATUSES.CANCELLED) {
         try {
             await handleOrderCancellation(order);

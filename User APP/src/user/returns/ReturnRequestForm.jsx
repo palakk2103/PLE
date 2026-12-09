@@ -194,7 +194,7 @@ export function ReturnRequestForm() {
           <Text className="text-sm font-bold text-gray-800 dark:text-white mb-1">Choose Refund Destination</Text>
           <Text className="text-xs text-gray-500 mb-3">Select where you want your refund credited once approved.</Text>
           <View className="gap-2.5">
-            <DestinationOption active={refundDestination === 'Wallet'} onPress={() => setRefundDestination('Wallet')} title="PLE Wallet" tag="⚡ INSTANT" tagClass={['bg-emerald-100', 'font-extrabold text-emerald-800']} body="Credited instantly upon approval. Can be used anytime for any future order." />
+            {['b2bAdmin', 'b2bEmployee'].includes(user?.role) && <DestinationOption active={refundDestination === 'Wallet'} onPress={() => setRefundDestination('Wallet')} title="PLE Wallet" tag="⚡ INSTANT" tagClass={['bg-emerald-100', 'font-extrabold text-emerald-800']} body="Credited instantly upon approval. Can be used anytime for any future order." />}
             <DestinationOption active={refundDestination === 'Original Payment Method'} onPress={() => setRefundDestination('Original Payment Method')} title="Original Payment Method" tag="3-5 Business Days" tagClass={['bg-gray-100', 'font-semibold text-gray-700']} body="Refunded directly back to your original Bank Account, Card, or UPI ID." />
           </View>
         </Card>
