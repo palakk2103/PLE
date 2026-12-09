@@ -19,8 +19,18 @@ import {
     determineSupplyType,
     splitGST,
     summarizeGST,
+    groupGstChargedOnTop,
 } from '../utils/gstUtils.js';
 import { normalizeState } from '../utils/gstStates.js';
+
+/**
+ * What the buyer paid for one seller's part of the order. GST of tax-inclusive lines is already
+ * inside `subtotal`, so only the GST charged on top is added (the same rule checkout uses).
+ */
+const sellerGroupTotal = (vi = {}) => {
+    const total = Number(vi.subtotal || 0) + Number(vi.shipping || 0) + groupGstChargedOnTop(vi) - Number(vi.discount || 0);
+    return Math.round(total * 100) / 100;
+};
 
 const idOf = (v) => (v?._id || v)?.toString();
 
@@ -165,6 +175,17 @@ export const generateInvoiceForOrder = async (orderId, session = null) => {
             else if (order.userId?.role === 'b2bAdmin' || order.userId?.role === 'b2bEmployee' || !!order.userId?.companyId) backfilledType = 'b2b';
             if (backfilledType && existingInvoice.orderType !== backfilledType) {
                 existingInvoice.orderType = backfilledType;
+                isModified = true;
+            }
+        }
+        // Correct seller totals of invoices issued while GST of tax-inclusive lines was counted twice.
+        for (const sb of existingInvoice.sellerBreakdown || []) {
+            const vi = (order.vendorItems || []).find((g) => idOf(g.vendorId) === idOf(sb.vendorId));
+            if (!vi) continue;
+            const correctTotal = sellerGroupTotal(vi);
+            if (Math.abs(Number(sb.total || 0) - correctTotal) >= 0.01) {
+                sb.total = correctTotal;
+                existingInvoice.markModified('sellerBreakdown');
                 isModified = true;
             }
         }
@@ -357,11 +378,12 @@ export const generateInvoiceForOrder = async (orderId, session = null) => {
             const shipping = vi.shipping ?? 0;
             const tax = vi.tax ?? 0;
             const discount = vi.discount ?? 0;
-            const total = subtotal + shipping + tax - discount;
+            const total = sellerGroupTotal(vi);
 
             const commissionRate = commDoc?.commissionRate ?? vendorDoc?.commissionRate ?? 10;
             const commissionAmount = commDoc?.commission ?? parseFloat(((subtotal * commissionRate) / 100).toFixed(2));
-            const sellerPayableAmount = commDoc?.vendorEarnings ?? parseFloat((subtotal - commissionAmount).toFixed(2));
+            // Same rule as the commission record: the GST charged on top belongs to the seller.
+            const sellerPayableAmount = commDoc?.vendorEarnings ?? parseFloat((subtotal - commissionAmount + groupGstChargedOnTop(vi)).toFixed(2));
 
             totalPlatformCommission += commissionAmount;
             totalSellerEarnings += sellerPayableAmount;

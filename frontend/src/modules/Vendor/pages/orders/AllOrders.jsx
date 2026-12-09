@@ -14,6 +14,7 @@ import { formatPrice } from '../../../../shared/utils/helpers';
 import { useVendorAuthStore } from '../../store/vendorAuthStore';
 import { getAllVendorOrders, updateVendorOrderStatus } from '../../services/vendorService';
 import toast from 'react-hot-toast';
+import { paymentOf } from '../../utils/paymentInfo';
 
 const AllOrders = () => {
   const navigate = useNavigate();
@@ -171,6 +172,22 @@ const AllOrders = () => {
       ),
     },
     {
+      key: 'paymentMethod',
+      label: 'Payment',
+      sortable: true,
+      render: (_, row) => {
+        const pay = paymentOf(row);
+        return (
+          <div data-testid="order-payment" className="flex flex-col items-start gap-1">
+            <Badge variant={pay.isCod ? 'warning' : 'info'}>{pay.label}</Badge>
+            <span className={`text-[11px] font-semibold capitalize ${pay.status === 'paid' ? 'text-emerald-600' : 'text-gray-500'}`}>
+              {pay.status}
+            </span>
+          </div>
+        );
+      },
+    },
+    {
       key: 'orderType',
       label: 'Type',
       sortable: true,
@@ -317,6 +334,8 @@ const AllOrders = () => {
                   { label: 'Date', accessor: (row) => row.createdAt ? new Date(row.createdAt).toLocaleDateString() : '—' },
                   { label: 'Amount', accessor: (row) => formatPrice(getVendorSubtotal(row)) },
                   { label: 'Status', accessor: (row) => getOrderStatus(row) },
+                  { label: 'Payment Method', accessor: (row) => paymentOf(row).label },
+                  { label: 'Payment Status', accessor: (row) => paymentOf(row).status },
                 ]}
                 filename="vendor-orders"
               />

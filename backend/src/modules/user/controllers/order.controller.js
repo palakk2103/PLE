@@ -45,6 +45,7 @@ import {
     determineSupplyType,
     applyGSTSplit,
     summarizeGST,
+    gstChargedOnTop,
 } from '../../../utils/gstUtils.js';
 import { generateInvoiceForOrder, sendOrderInvoiceEmail } from '../../../services/invoice.service.js';
 import { handleOrderStatusTransition } from '../../../services/orderStatus.service.js';
@@ -846,7 +847,10 @@ export const placeOrder = asyncHandler(async (req, res) => {
             }
 
             // 8. Record commissions
+            // The seller of record files and pays the GST, so the GST the buyer paid on top of the
+            // prices is passed to the seller with its earnings (the commission is unchanged).
             const commissionDocs = Object.values(vendorMap).map((v) => {
+                const gstCollected = gstChargedOnTop(v.items);
                 if (v.isManagedListing) {
                     const supplyEarnings = parseFloat(Number(v.supplySubtotal || 0).toFixed(2));
                     const adminMargin = parseFloat(Math.max(0, v.subtotal - supplyEarnings).toFixed(2));
@@ -857,7 +861,8 @@ export const placeOrder = asyncHandler(async (req, res) => {
                         subtotal: v.subtotal,
                         commissionRate: 0,
                         commission: adminMargin, // Admin retained commercial margin
-                        vendorEarnings: supplyEarnings, // Contracted supply price payable to managed shop
+                        gstCollected,
+                        vendorEarnings: round2(supplyEarnings + gstCollected), // Contracted supply price (+ GST) payable to managed shop
                     };
                 }
 
@@ -870,7 +875,8 @@ export const placeOrder = asyncHandler(async (req, res) => {
                     subtotal: v.subtotal,
                     commissionRate: v.commissionRate,
                     commission: comm,
-                    vendorEarnings: parseFloat((v.subtotal - comm).toFixed(2)),
+                    gstCollected,
+                    vendorEarnings: round2(v.subtotal - comm + gstCollected),
                 };
             });
             await Commission.insertMany(commissionDocs, { session });

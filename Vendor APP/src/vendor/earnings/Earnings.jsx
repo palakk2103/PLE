@@ -308,6 +308,7 @@ export function VendorEarnings() {
                   { label: 'Date', accessor: (r) => new Date(r.createdAt).toLocaleDateString() },
                   { label: 'Subtotal', accessor: (r) => money(r.subtotal) },
                   { label: 'Commission', accessor: (r) => money(r.commission) },
+                  { label: 'GST Collected', accessor: (r) => money(r.gstCollected || 0) },
                   { label: 'Your Earnings', accessor: (r) => money(r.vendorEarnings) },
                   { label: 'Status', accessor: (r) => r.status },
                 ], 'vendor-commissions')} />
@@ -324,6 +325,7 @@ export function VendorEarnings() {
                     <Row label="Date" value={fmtDate(c.createdAt)} />
                     <Row label="Subtotal" value={money(c.subtotal)} />
                     <Row label={`Commission (${c.commissionRate}%)`} value={`-${money(c.commission)}`} valueClass="text-red-500" />
+                    {Number(c.gstCollected) > 0 ? <Row label="GST Collected" value={`+${money(c.gstCollected)}`} /> : null}
                     <Row label="Net Seller Earnings" value={money(c.vendorEarnings)} valueClass="text-emerald-600 font-bold" />
                     <Pressable onPress={() => navigate(`/vendor/orders/${c.orderRef || (typeof c.orderId === 'object' ? c.orderId?.orderId || c.orderId?._id : c.orderId)}`)} className="self-start mt-1.5 px-3 py-1.5 rounded-lg bg-purple-600">
                       <Text className="text-xs font-semibold text-white">View Order</Text>

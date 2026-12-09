@@ -20,6 +20,7 @@ import AnimatedSelect from '../../../Admin/components/AnimatedSelect';
 import InvoiceModal from '../../../../shared/components/InvoiceModal';
 import api from '../../../../shared/utils/api';
 import toast from 'react-hot-toast';
+import { paymentOf } from '../../utils/paymentInfo';
 
 const OrderDetail = () => {
     const { id } = useParams();
@@ -400,6 +401,14 @@ const OrderDetail = () => {
                             >
                                 {currentStatus.toUpperCase()}
                             </Badge>
+                        </div>
+                        <div data-testid="order-payment" className="flex items-center justify-between mt-3 pt-3 border-t border-gray-100">
+                            <span className="text-gray-600">Payment Method</span>
+                            <Badge variant={paymentOf(order).isCod ? 'warning' : 'info'}>{paymentOf(order).label}</Badge>
+                        </div>
+                        <div className="flex items-center justify-between mt-2">
+                            <span className="text-gray-600">Payment Status</span>
+                            <span className={`font-bold capitalize ${paymentOf(order).status === 'paid' ? 'text-emerald-600' : 'text-amber-600'}`}>{paymentOf(order).status}</span>
                         </div>
                         <div className="flex items-center justify-between mt-3 pt-3 border-t border-gray-100">
                             <span className="text-gray-600">Loyalty Points Earned</span>

@@ -19,6 +19,16 @@ import {
     sendRfqRejectedEmail
 } from '../../../services/sourcingNotification.service.js';
 import mongoose from 'mongoose';
+import {
+    resolveProductGST,
+    calculateItemGST,
+    gstChargedOnTop,
+    resolveSellerState,
+    resolveBuyerState,
+    determineSupplyType,
+    applyGSTSplit,
+    summarizeGST,
+} from '../../../utils/gstUtils.js';
 
 import {
     uploadLocalFileToCloudinaryAndCleanup,
@@ -202,7 +212,8 @@ export const buyerCounterOffer = asyncHandler(async (req, res) => {
 // POST /api/user/rfq/:id/accept
 export const buyerAcceptQuote = asyncHandler(async (req, res) => {
     const rfq = await RFQ.findOne({ _id: req.params.id, buyerId: req.user.id, rfqType: { $ne: 'consumer' } })
-        .populate('productId')
+        // Category is needed to resolve the product's GST rate (same rule as checkout).
+        .populate({ path: 'productId', populate: { path: 'categoryId', select: 'name gstRate parentId' } })
         .populate('sellerId');
 
     if (!rfq) {
@@ -245,20 +256,34 @@ export const buyerAcceptQuote = asyncHandler(async (req, res) => {
         };
     }
 
-    const subtotal = negotiatedPrice * negotiatedQty;
-    const tax = parseFloat((subtotal * 0.18).toFixed(2));
-    const total = parseFloat((subtotal + tax).toFixed(2));
+    // GST: the product's configured rate (product -> seller category -> seller default -> category),
+    // honouring a tax-inclusive price, exactly like checkout. Only GST charged on top is added.
+    const product = rfq.productId;
+    const subtotal = parseFloat((negotiatedPrice * negotiatedQty).toFixed(2));
+    const gstRate = resolveProductGST(product, product.categoryId, rfq.sellerId);
+    const { taxableAmount, gstAmount } = calculateItemGST(negotiatedPrice, negotiatedQty, gstRate, 0, product.taxIncluded);
+    const tax = parseFloat(gstAmount.toFixed(2));
 
-    const orderItem = {
-        productId: rfq.productId._id,
+    // CGST+SGST (same state) or IGST (different states): seller state vs delivery state.
+    const buyerState = resolveBuyerState(shippingAddress);
+    const supplyType = determineSupplyType(resolveSellerState(rfq.sellerId), buyerState);
+    const orderItem = applyGSTSplit({
+        productId: product._id,
         vendorId: rfq.sellerId._id,
-        name: rfq.productId.name,
-        image: rfq.productId.image,
+        name: product.name,
+        image: product.image,
         price: negotiatedPrice,
         quantity: negotiatedQty,
         variant: {},
+        gstMode: product.gstMode || 'category',
+        gstRate,
+        gstAmount: tax,
+        taxableAmount,
+        taxIncluded: !!product.taxIncluded,
         stockDeducted: 0 // taken when the order is paid
-    };
+    }, supplyType);
+    const total = parseFloat((subtotal + gstChargedOnTop([orderItem])).toFixed(2));
+    const taxBreakdown = summarizeGST([orderItem]);
 
     const session = await mongoose.startSession();
     let order = null;
@@ -277,7 +302,11 @@ export const buyerAcceptQuote = asyncHandler(async (req, res) => {
                     shipping: 0,
                     tax,
                     discount: 0,
-                    status: 'pending'
+                    status: 'pending',
+                    supplyType,
+                    cgst: taxBreakdown.cgst,
+                    sgst: taxBreakdown.sgst,
+                    igst: taxBreakdown.igst,
                 }],
                 shippingAddress,
                 paymentMethod: 'card',
@@ -287,6 +316,8 @@ export const buyerAcceptQuote = asyncHandler(async (req, res) => {
                 subtotal,
                 shipping: 0,
                 tax,
+                taxBreakdown,
+                placeOfSupply: buyerState ? { state: buyerState.name, code: buyerState.code } : undefined,
                 discount: 0,
                 total,
                 trackingNumber: generateTrackingNumber(),

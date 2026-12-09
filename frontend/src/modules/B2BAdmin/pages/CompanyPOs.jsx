@@ -445,7 +445,15 @@ const CompanyPOs = () => {
                 <button onClick={() => openEdit(detail)} className="px-4 py-2 rounded-lg border border-gray-200 text-sm font-semibold hover:bg-gray-50">Edit</button>
               )}
               {['draft', 'pending_company_approval', 'awaiting_signature'].includes(detail.storedLifecycleStatus) && (
-                <button onClick={() => act(() => activateCompanyPO(detail.id), 'PO is now active')} className="px-4 py-2 rounded-lg bg-green-600 text-white text-sm font-semibold hover:bg-green-700">Activate</button>
+                detail.submittedByEmployee ? (
+                  <p className="text-xs text-amber-700 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2 self-center">
+                    {detail.storedLifecycleStatus === 'draft'
+                      ? 'Employee draft: not submitted yet. It can be approved only after the employee submits it.'
+                      : 'Employee request: approve or reject it under PO Requests (Approvals tab).'}
+                  </p>
+                ) : (
+                  <button onClick={() => act(() => activateCompanyPO(detail.id), 'PO is now active')} className="px-4 py-2 rounded-lg bg-green-600 text-white text-sm font-semibold hover:bg-green-700">Activate</button>
+                )
               )}
               {detail.storedLifecycleStatus === 'active' && (
                 <button onClick={() => { if (window.confirm('Close this PO? It will no longer be selectable.')) act(() => closeCompanyPO(detail.id, {}), 'PO closed'); }} className="px-4 py-2 rounded-lg border border-gray-200 text-sm">Close</button>

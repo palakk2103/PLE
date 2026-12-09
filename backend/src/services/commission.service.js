@@ -1,5 +1,6 @@
 import Commission from '../models/Commission.model.js';
 import Vendor from '../models/Vendor.model.js';
+import { groupGstChargedOnTop } from '../utils/gstUtils.js';
 
 /**
  * Calculate commission for a vendor order item group
@@ -65,14 +66,16 @@ export const ensureOrderCommissions = async (order, { session } = {}) => {
         if (!vendor) continue;
         const commissionRate = vendor.commissionRate || 10;
         const commission = parseFloat(((subtotal * commissionRate) / 100).toFixed(2));
+        // GST the buyer paid on top goes to the seller with its earnings (it files and pays it).
+        const gstCollected = groupGstChargedOnTop(g);
         // eslint-disable-next-line no-await-in-loop
         const res = await Commission.updateOne(
             { orderId: order._id, vendorId: g.vendorId },
             {
                 $setOnInsert: {
                     orderId: order._id, vendorId: g.vendorId, vendorName: g.vendorName || vendor.storeName,
-                    subtotal: parseFloat(subtotal.toFixed(2)), commissionRate, commission,
-                    vendorEarnings: parseFloat((subtotal - commission).toFixed(2)),
+                    subtotal: parseFloat(subtotal.toFixed(2)), commissionRate, commission, gstCollected,
+                    vendorEarnings: parseFloat((subtotal - commission + gstCollected).toFixed(2)),
                     status: 'pending', clearanceStatus: 'pending_delivery',
                 },
             },

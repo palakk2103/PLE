@@ -9,7 +9,7 @@ import { Pill, Empty, money, fmtDate, shareCsv } from '../components/ui';
 import { useVendorAuthStore } from '../../modules/Vendor/store/vendorAuthStore';
 import { getAllVendorOrders } from '../../modules/Vendor/services/vendorService';
 import {
-  vendorIdsOf, vendorItemOf, orderStatusOf, vendorSubtotalOf, orderTypeOf, ORDER_TYPE_BADGE, isPoRejected, STATUS_OPTIONS, TYPE_OPTIONS,
+  vendorIdsOf, vendorItemOf, orderStatusOf, vendorSubtotalOf, orderTypeOf, ORDER_TYPE_BADGE, isPoRejected, paymentOf, STATUS_OPTIONS, TYPE_OPTIONS,
 } from './orderHelpers';
 
 /** Port of Vendor/pages/orders/AllOrders. The data table becomes a list of order cards. */
@@ -53,6 +53,8 @@ export function VendorAllOrders() {
     { label: 'Date', accessor: (r) => (r.createdAt ? new Date(r.createdAt).toLocaleDateString() : '—') },
     { label: 'Amount', accessor: (r) => money(vendorSubtotalOf(r, ids)) },
     { label: 'Status', accessor: (r) => orderStatusOf(r, ids) },
+    { label: 'Payment Method', accessor: (r) => paymentOf(r).label },
+    { label: 'Payment Status', accessor: (r) => paymentOf(r).status },
   ], 'vendor-orders');
 
   const header = (
@@ -106,6 +108,7 @@ export function VendorAllOrders() {
                 <Pill label={badge.label} tone={badge.tone} />
                 {isPoRejected(o, st) ? <Pill label="PO Rejected" tone="orange" /> : null}
                 <Pill label={st || 'N/A'} />
+                <Pill label={`${paymentOf(o).label} · ${paymentOf(o).status}`} tone={paymentOf(o).isCod ? 'yellow' : 'blue'} />
               </View>
             </Pressable>
           );

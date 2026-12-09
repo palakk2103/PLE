@@ -8,6 +8,9 @@ const commissionSchema = new mongoose.Schema(
         subtotal: { type: Number, required: true },
         commissionRate: { type: Number, required: true },
         commission: { type: Number, required: true },
+        // GST the buyer paid on top of `subtotal`. It belongs to the seller (who files and pays it),
+        // so it is included in vendorEarnings: vendorEarnings = subtotal - commission + gstCollected.
+        gstCollected: { type: Number, default: 0 },
         vendorEarnings: { type: Number, required: true },
         status: {
             type: String,

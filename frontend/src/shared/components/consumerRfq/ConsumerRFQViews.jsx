@@ -291,7 +291,8 @@ export const ConsumerRFQDetail = ({ role, rfqId, backPath, orderLink }) => {
   };
   const submitChat = (e) => { e.preventDefault(); if (chat.trim()) act('message', { message: chat.trim() }, 'Message sent'); };
   const confirmAccept = () => {
-    if (window.confirm(`Accept ${formatPrice(offer.price)} x ${offer.quantity} (total ${formatPrice(offerTotal)} + GST) and place the order? You will pay online on the next screen.`)) {
+    const gstNote = rfq.productId?.taxIncluded ? 'GST included' : '+ GST';
+    if (window.confirm(`Accept ${formatPrice(offer.price)} x ${offer.quantity} (total ${formatPrice(offerTotal)} ${gstNote}) and place the order? You will pay online on the next screen.`)) {
       act('accept', { offerVersion: offer.version }, 'Order placed');
     }
   };

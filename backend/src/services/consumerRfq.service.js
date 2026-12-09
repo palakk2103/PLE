@@ -22,7 +22,7 @@ import { User } from '../models/User.model.js';
 import ApiError from '../utils/ApiError.js';
 import { generateOrderId } from '../utils/generateOrderId.js';
 import { generateTrackingNumber } from '../utils/generateTrackingNumber.js';
-import { resolveProductGST, calculateItemGST } from '../utils/gstUtils.js';
+import { resolveProductGST, calculateItemGST, gstChargedOnTop } from '../utils/gstUtils.js';
 import { createNotification } from './notification.service.js';
 import { handleOrderStatusTransition } from './orderStatus.service.js';
 import { getIO } from '../config/socket.js';
@@ -165,7 +165,7 @@ const awaitingFor = (rfq) => {
 };
 
 const POPULATE = [
-    { path: 'productId', select: 'name image images price unit stockQuantity stock listingType' },
+    { path: 'productId', select: 'name image images price unit stockQuantity stock listingType taxIncluded' },
     { path: 'sellerId', select: 'storeName name' },
     { path: 'convertedOrderId', select: 'orderId status total paymentMethod' },
 ];
@@ -549,13 +549,15 @@ export const acceptAndConvert = async (id, actor, { expectedVersion, shippingAdd
             const { taxableAmount, gstAmount } = calculateItemGST(unitPrice, quantity, gstRate, 0, product.taxIncluded);
             const subtotal = money(unitPrice * quantity);
             const tax = money(gstAmount);
-            const total = money(subtotal + tax);
 
             const item = {
                 productId: product._id, vendorId: vendorIdObj, name: product.name, image: product.image,
                 price: unitPrice, quantity, variant: {}, stockDeducted: 0,
                 gstMode: product.gstMode || 'category', gstRate, gstAmount, taxableAmount, taxIncluded: !!product.taxIncluded,
             };
+            // Same rule as checkout: a tax-inclusive price already contains its GST, so only GST
+            // charged on top is added to what the customer pays. `tax` still reports the full GST.
+            const total = money(subtotal + gstChargedOnTop([item]));
 
             const [created] = await Order.create([{
                 orderId: generateOrderId(),
@@ -574,16 +576,18 @@ export const acceptAndConvert = async (id, actor, { expectedVersion, shippingAdd
             }], { session });
             order = created;
 
+            // GST paid on top of the price goes to the seller with its earnings (it files and pays it).
+            const gstCollected = gstChargedOnTop([item]);
             let commissionDoc;
             if (isManagedListing) {
                 const supply = money((product.negotiatedSupplyPrice || unitPrice) * quantity);
-                commissionDoc = { subtotal, commissionRate: 0, commission: money(Math.max(0, subtotal - supply)), vendorEarnings: supply };
+                commissionDoc = { subtotal, commissionRate: 0, commission: money(Math.max(0, subtotal - supply)), gstCollected, vendorEarnings: money(supply + gstCollected) };
             } else if (isManagedShop) {
-                commissionDoc = { subtotal, commissionRate: 0, commission: 0, vendorEarnings: subtotal };
+                commissionDoc = { subtotal, commissionRate: 0, commission: 0, gstCollected, vendorEarnings: money(subtotal + gstCollected) };
             } else {
                 const rate = product.vendorId.commissionRate || 10;
                 const comm = money((subtotal * rate) / 100);
-                commissionDoc = { subtotal, commissionRate: rate, commission: comm, vendorEarnings: money(subtotal - comm) };
+                commissionDoc = { subtotal, commissionRate: rate, commission: comm, gstCollected, vendorEarnings: money(subtotal - comm + gstCollected) };
             }
             await Commission.create([{ orderId: created._id, vendorId: vendorIdObj, vendorName, ...commissionDoc }], { session });
 

@@ -2,6 +2,7 @@ import asyncHandler from '../../../utils/asyncHandler.js';
 import ApiResponse from '../../../utils/ApiResponse.js';
 import ApiError from '../../../utils/ApiError.js';
 import Order from '../../../models/Order.model.js';
+import { groupGstChargedOnTop } from '../../../utils/gstUtils.js';
 
 const toPositiveNumber = (value) => {
     const parsed = Number(value);
@@ -46,7 +47,8 @@ const getVendorItemTotal = (order, vendorIdsToMatch) => {
     if (!vendorItem) return 0;
     const subtotal = toPositiveNumber(vendorItem?.subtotal);
     const shipping = toPositiveNumber(vendorItem?.shipping);
-    const tax = toPositiveNumber(vendorItem?.tax);
+    // GST of tax-inclusive lines is already inside the subtotal: add only GST charged on top.
+    const tax = toPositiveNumber(groupGstChargedOnTop(vendorItem));
     const discount = toPositiveNumber(vendorItem?.discount);
     return Math.max(0, subtotal + shipping + tax - discount);
 };

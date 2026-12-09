@@ -272,7 +272,13 @@ export function CompanyPOs() {
             </View>
             <View className="flex-row flex-wrap gap-2">
               {!['revoked', 'closed'].includes(detail.storedLifecycleStatus) ? <Pressable onPress={() => openEdit(detail)} className="px-4 py-2 rounded-lg border border-gray-200"><Text className="text-sm text-gray-700">Edit</Text></Pressable> : null}
-              {['draft', 'pending_company_approval', 'awaiting_signature'].includes(detail.storedLifecycleStatus) ? <Pressable onPress={() => act(() => activateCompanyPO(detail.id), 'PO is now active')} className="px-4 py-2 rounded-lg bg-green-600"><Text className="text-sm text-white font-semibold">Activate</Text></Pressable> : null}
+              {['draft', 'pending_company_approval', 'awaiting_signature'].includes(detail.storedLifecycleStatus) ? (
+                detail.submittedByEmployee ? (
+                  <View className="px-3 py-2 rounded-lg bg-amber-50 border border-amber-200 self-center"><Text className="text-xs text-amber-700">{detail.storedLifecycleStatus === 'draft' ? 'Employee draft: not submitted yet. It can be approved only after the employee submits it.' : 'Employee request: approve or reject it under PO Requests (Approvals tab).'}</Text></View>
+                ) : (
+                  <Pressable onPress={() => act(() => activateCompanyPO(detail.id), 'PO is now active')} className="px-4 py-2 rounded-lg bg-green-600"><Text className="text-sm text-white font-semibold">Activate</Text></Pressable>
+                )
+              ) : null}
               {detail.storedLifecycleStatus === 'active' ? (
                 <Pressable onPress={() => Alert.alert('Close PO', 'Close this PO? It will no longer be selectable.', [{ text: 'Cancel', style: 'cancel' }, { text: 'Close PO', onPress: () => act(() => closeCompanyPO(detail.id, {}), 'PO closed') }])} className="px-4 py-2 rounded-lg border border-gray-200"><Text className="text-sm text-gray-700">Close</Text></Pressable>
               ) : null}

@@ -144,6 +144,25 @@ export const summarizeGST = (items = []) => {
 };
 
 /**
+ * GST the buyer paid ON TOP of the item prices (tax-inclusive lines are skipped: their GST is
+ * already inside the price, and so already inside any subtotal built from those prices).
+ */
+export const gstChargedOnTop = (items = []) => round2(
+    (items || []).reduce((sum, it) => sum + (it?.taxIncluded ? 0 : (Number(it?.gstAmount) || 0)), 0)
+);
+
+/**
+ * GST collected on top of a seller's subtotal for one vendor group. Uses the stored tax total,
+ * minus the GST of tax-inclusive lines, so older orders whose lines lack gstAmount still resolve.
+ */
+export const groupGstChargedOnTop = (group = {}) => {
+    const items = group?.items || [];
+    const insidePrice = items.reduce((sum, it) => sum + (it?.taxIncluded ? (Number(it?.gstAmount) || 0) : 0), 0);
+    const tax = Number(group?.tax);
+    return Number.isFinite(tax) ? Math.max(0, round2(tax - insidePrice)) : gstChargedOnTop(items);
+};
+
+/**
  * Calculates taxable amount and GST amount for a given unit price, quantity, and GST rate.
  */
 export const calculateItemGST = (unitPrice, quantity = 1, gstRate = 18, itemDiscount = 0, taxIncluded = false) => {

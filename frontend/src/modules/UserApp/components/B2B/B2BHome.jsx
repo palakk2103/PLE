@@ -413,11 +413,11 @@ const B2BHome = ({
                   
                   <div className="grid grid-cols-2 gap-2 mt-4 relative z-10 w-full max-w-[340px]">
                     <button 
-                      onClick={handleRfqClick}
+                      onClick={() => navigate('/b2b-dashboard/rfqs')}
                       className="flex items-center justify-center gap-1 px-2.5 py-2 bg-[#AE020B] hover:bg-[#8B0208] text-white font-extrabold text-[10px] sm:text-xs uppercase rounded-lg transition-all shadow-md active:scale-95 cursor-pointer w-full text-center"
                     >
                       <FiFileText className="text-xs shrink-0" />
-                      Request Quote
+                      RFQ Details
                     </button>
                     <button 
                       onClick={() => navigate('/product-request/new')}
@@ -432,7 +432,7 @@ const B2BHome = ({
                 {/* 4 Quick Action Cards */}
                 <div className="grid grid-cols-2 gap-3">
                   <div 
-                    onClick={handleRfqClick}
+                    onClick={() => navigate('/b2b-dashboard/rfqs')}
                     className={`flex items-start gap-3 p-3 border rounded-xl cursor-pointer transition-colors ${
                       isDark 
                         ? "bg-zinc-955 border-zinc-900 hover:border-zinc-800" 
@@ -445,8 +445,8 @@ const B2BHome = ({
                       <FiFileText className="text-lg" />
                     </div>
                     <div className="min-w-0">
-                      <h4 className={`text-xs font-bold ${isDark ? "text-white" : "text-gray-900"}`}>Request Quote</h4>
-                      <p className={`text-[10px] mt-0.5 leading-tight ${isDark ? "text-zinc-500" : "text-gray-500"}`}>Get best quotes for your needs</p>
+                      <h4 className={`text-xs font-bold ${isDark ? "text-white" : "text-gray-900"}`}>RFQ Details</h4>
+                      <p className={`text-[10px] mt-0.5 leading-tight ${isDark ? "text-zinc-500" : "text-gray-500"}`}>View all your RFQs</p>
                     </div>
                   </div>
        

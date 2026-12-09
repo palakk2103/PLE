@@ -11,7 +11,7 @@ import { Card, Pill, Thumb, money, fmtDate } from '../components/ui';
 import { useVendorAuthStore } from '../../modules/Vendor/store/vendorAuthStore';
 import { getVendorOrderById, updateVendorOrderStatus, createShiprocketShipment } from '../../modules/Vendor/services/vendorService';
 import { downloadAndShare } from '../../services/files';
-import { vendorIdsOf, vendorItemOf, orderTypeOf } from './orderHelpers';
+import { vendorIdsOf, vendorItemOf, orderTypeOf, paymentOf } from './orderHelpers';
 
 const STATUS_OPTIONS = [
   { value: 'pending', label: 'Pending' },
@@ -203,6 +203,8 @@ export function VendorOrderDetail() {
 
       <Card title="Order Summary">
         <View className="flex-row items-center justify-between"><Text className="text-sm text-gray-600 dark:text-gray-300">Your items status</Text><Pill label={currentStatus} /></View>
+        <View className="flex-row items-center justify-between mt-3 pt-3 border-t border-gray-100 dark:border-white/10"><Text className="text-sm text-gray-600 dark:text-gray-300">Payment Method</Text><Pill label={paymentOf(order).label} tone={paymentOf(order).isCod ? 'yellow' : 'blue'} /></View>
+        <View className="flex-row items-center justify-between mt-2"><Text className="text-sm text-gray-600 dark:text-gray-300">Payment Status</Text><Pill label={paymentOf(order).status} tone={paymentOf(order).status === 'paid' ? 'green' : 'orange'} /></View>
         <View className="flex-row items-center justify-between mt-3 pt-3 border-t border-gray-100 dark:border-white/10"><Text className="text-sm text-gray-600 dark:text-gray-300">Loyalty Points Earned</Text><Text className="font-bold text-emerald-600">+{order.loyaltyPointsEarned ?? 0} Pts</Text></View>
         <View className="flex-row items-center justify-between mt-2"><Text className="text-sm text-gray-600 dark:text-gray-300">Loyalty Points Redeemed</Text><Text className="font-bold text-rose-600">-{order.loyaltyPointsRedeemed ?? 0} Pts</Text></View>
       </Card>

@@ -753,6 +753,7 @@ const Earnings = ({ defaultTab }) => {
                           { label: "Date", accessor: (row) => new Date(row.createdAt).toLocaleDateString() },
                           { label: "Subtotal", accessor: (row) => formatPrice(row.subtotal) },
                           { label: "Commission", accessor: (row) => formatPrice(row.commission) },
+                          { label: "GST Collected", accessor: (row) => formatPrice(row.gstCollected || 0) },
                           { label: "Your Earnings", accessor: (row) => formatPrice(row.vendorEarnings) },
                           { label: "Status", accessor: (row) => row.status },
                         ]}
@@ -793,7 +794,7 @@ const Earnings = ({ defaultTab }) => {
                                 </span>
                               )}
                             </div>
-                            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
+                            <div className={`grid grid-cols-2 ${Number(commission.gstCollected) > 0 ? "sm:grid-cols-5" : "sm:grid-cols-4"} gap-3 text-xs`}>
                               <div>
                                 <p className="text-gray-500">Date</p>
                                 <p className="font-semibold text-gray-800 dark:text-gray-200">
@@ -812,6 +813,14 @@ const Earnings = ({ defaultTab }) => {
                                   -{formatPrice(commission.commission)}
                                 </p>
                               </div>
+                              {Number(commission.gstCollected) > 0 && (
+                                <div data-testid="earning-gst-collected">
+                                  <p className="text-gray-500" title="GST the customer paid on top of the price. You file and pay it to the government.">GST Collected</p>
+                                  <p className="font-semibold text-gray-800 dark:text-gray-200">
+                                    +{formatPrice(commission.gstCollected)}
+                                  </p>
+                                </div>
+                              )}
                               <div>
                                 <p className="text-gray-500">Net Seller Earnings</p>
                                 <p className="font-bold text-emerald-600 dark:text-emerald-400">

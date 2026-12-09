@@ -30,6 +30,16 @@ export const ORDER_TYPE_BADGE = {
   rfq: { label: 'RFQ', tone: 'purple' },
 };
 
+/** How the customer is paying: cash on delivery, or online (with the method used). */
+export const paymentOf = (order) => {
+  const method = String(order?.paymentMethod || '').toLowerCase();
+  const status = String(order?.paymentStatus || 'pending').toLowerCase();
+  const isCod = method === 'cod' || method === 'cash';
+  const names = { card: 'Card', upi: 'UPI', bank: 'Bank', wallet: 'Wallet' };
+  const label = !method ? 'N/A' : isCod ? 'COD' : `Online${names[method] ? ` (${names[method]})` : ''}`;
+  return { isCod, label, status };
+};
+
 /** A company-PO order waits for the buyer's PO to be accepted. */
 export const isPoRejected = (order, status) => Boolean(order.companyPo?.reviewStatus === 'rejected' && !['cancelled', 'canceled'].includes(status));
 

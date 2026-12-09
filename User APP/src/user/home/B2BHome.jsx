@@ -3,7 +3,6 @@ import { ImageBackground, Pressable, RefreshControl, ScrollView, View } from 're
 import LinearGradient from 'react-native-linear-gradient';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ShoppingBag, FileText, Clock, ChevronRight, Plus, Search, Menu, User, Sun, Moon, FileCheck } from 'lucide-react-native';
-import toast from 'react-hot-toast';
 import { useLocation, useNavigate } from '../../router';
 import { Text } from '../../kit/Text';
 import { Img } from '../../kit/web';
@@ -55,19 +54,12 @@ export function B2BHome({
     });
   }, [allCategories, getRootCategories]);
 
-  const handleRfq = () => {
-    if (!isAuthenticated) {
-      toast.error('Please sign in or create a business account to request quotes.');
-      return;
-    }
-    toast('Open a product and tap Request RFQ. For unlisted items, use Source Now.');
-    navigate('/search');
-  };
+  const openRfqs = () => navigate('/b2b-dashboard/rfqs');
 
   const gradient = isDark ? ['#1A0A0A', '#140808', '#0D0D0D'] : ['#9B1C1C', '#7B0A0A', '#4C0505'];
   const card = isDark ? 'bg-zinc-950 border-zinc-900' : 'bg-white border-gray-200';
   const QUICK = [
-    { icon: FileText, title: 'Request Quote', text: 'Get best quotes for your needs', tint: ['bg-red-50', '#DC2626'], onPress: handleRfq },
+    { icon: FileText, title: 'RFQ Details', text: 'View all your RFQs', tint: ['bg-red-50', '#DC2626'], onPress: openRfqs },
     { icon: Plus, title: 'Source Now', text: 'Request custom or unlisted items', tint: ['bg-blue-50', '#2563EB'], onPress: () => navigate('/product-request/new') },
     { icon: Clock, title: 'Track Orders', text: 'Real-time status of your orders', tint: ['bg-green-50', '#16A34A'], onPress: () => navigate('/orders') },
     { icon: FileCheck, title: 'GST Invoices', text: '100% GST compliant invoicing', tint: ['bg-amber-50', '#D97706'], onPress: () => navigate('/orders') },
@@ -141,9 +133,9 @@ export function B2BHome({
                     <Text className="text-xs font-medium mt-1 leading-relaxed text-zinc-300">GST-compliant sourcing, bulk quotes and business purchasing made easy.</Text>
                   </View>
                   <View className="flex-row gap-2 mt-4">
-                    <Pressable onPress={handleRfq} className="flex-1 flex-row items-center justify-center gap-1 px-2.5 py-2 bg-[#AE020B] rounded-lg">
+                    <Pressable onPress={openRfqs} className="flex-1 flex-row items-center justify-center gap-1 px-2.5 py-2 bg-[#AE020B] rounded-lg">
                       <FileText size={12} color="#FFFFFF" />
-                      <Text className="text-white font-extrabold text-[10px] uppercase">Request Quote</Text>
+                      <Text className="text-white font-extrabold text-[10px] uppercase">RFQ Details</Text>
                     </Pressable>
                     <Pressable onPress={() => navigate('/product-request/new')} className="flex-1 flex-row items-center justify-center gap-1 px-2.5 py-2 border border-white/20 bg-white/10 rounded-lg">
                       <Plus size={12} color="#FFFFFF" />

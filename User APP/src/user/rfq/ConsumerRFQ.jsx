@@ -224,7 +224,8 @@ export function ConsumerRFQDetail() {
     if (p.canQuote) act('quote', body, 'Quotation sent'); else act('counter', body, 'Counter offer sent');
   };
   const confirmAccept = () => {
-    Alert.alert('Place order', `Accept ${formatPrice(offer.price)} x ${offer.quantity} (total ${formatPrice(offerTotal)} + GST) and place the order? You will pay online on the next screen.`, [
+    const gstNote = rfq.productId?.taxIncluded ? 'GST included' : '+ GST';
+    Alert.alert('Place order', `Accept ${formatPrice(offer.price)} x ${offer.quantity} (total ${formatPrice(offerTotal)} ${gstNote}) and place the order? You will pay online on the next screen.`, [
       { text: 'Cancel', style: 'cancel' },
       { text: 'Accept', onPress: () => act('accept', { offerVersion: offer.version }, 'Order placed') },
     ]);
