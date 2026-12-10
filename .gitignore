@@ -28,5 +28,5 @@ google-services.json
 *.apk
 *.aab
 
-# Client documents (PDF): kept locally, not in the repo
-docs/testing/*.pdf
+# Client testing documents: kept locally, not in the repo
+docs/testing/
