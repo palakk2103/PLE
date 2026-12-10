@@ -27,3 +27,6 @@ keystore.properties
 google-services.json
 *.apk
 *.aab
+
+# Client documents (PDF): kept locally, not in the repo
+docs/testing/*.pdf
