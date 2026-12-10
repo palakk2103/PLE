@@ -46,8 +46,9 @@ const TwoFactorToggle = ({ apiPrefix }) => {
         toast.success('Verification code sent to your email.');
         setStep('otp_prompt');
       } else {
-        // For disabling, we need OTP. Request OTP using the normal enable endpoint or we prompt for both password and OTP directly
-        toast.success('Please enter your password and current 2FA code.');
+        // Disabling: check the password and email a fresh code to confirm.
+        await api.post(`${apiPrefix}/2fa/enable`, { password, purpose: 'disable' });
+        toast.success('Verification code sent to your email.');
         setStep('otp_prompt');
       }
     } catch (err) {

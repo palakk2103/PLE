@@ -462,7 +462,7 @@ const PurchaseOrders = () => {
                     </div>
                     {selectedPo.paymentStatus === 'Paid' && selectedPo.paymentDetails && (
                       <div className="mt-4 p-4 bg-emerald-50 rounded-2xl border border-emerald-100 text-xs font-semibold text-emerald-900 space-y-1 text-left">
-                        <p className="font-bold uppercase text-[9px] tracking-wide text-emerald-800">Simulated Payment Details</p>
+                        <p className="font-bold uppercase text-[9px] tracking-wide text-emerald-800">Payment Details</p>
                         <p>Status: <span className="font-bold">Success</span></p>
                         <p>Method: <span className="font-bold">{selectedPo.paymentMethod}</span></p>
                         <p>Txn ID: <span className="font-mono font-bold">{selectedPo.paymentDetails.transactionId}</span></p>

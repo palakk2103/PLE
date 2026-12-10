@@ -373,7 +373,7 @@ export default function AdminRoutes() {
         <Route path="about-page/*" element={<AboutPageDashboard />} />
         <Route path="portfolio-page/*" element={<PortfolioPageDashboard />} />
         <Route path="chat-moderation" element={<ChatModerationDashboard />} />
-        <Route path="*" element={<Navigate to="dashboard" replace />} />
+        <Route path="*" element={<Navigate to={getAdminPath('dashboard')} replace />} />
 
       </Route>
       <Route path="*" element={<Navigate to={getAdminPath('login')} replace />} />

@@ -1,5 +1,6 @@
 import { Briefcase, CheckSquare, FileText, RefreshCw, Shield, Truck, Users } from 'lucide-react-native';
 import { Text } from '../../kit/Text';
+import { Navigate } from '../../router';
 import { LegalDoc, FooterNote, MailLink, TelLink, useIsB2BUser } from './LegalDoc';
 import { useBusinessBuyer } from '../../modules/UserApp/hooks/useBusinessBuyer';
 
@@ -100,6 +101,9 @@ export function ReturnPolicy() {
 }
 
 export function WarrantyPolicy() {
+  // This document is the business policy; retail customers get the retail one.
+  const b2b = useIsB2BUser();
+  if (!b2b) return <Navigate to="/portal/policies/b2c?policy=warranty-policy" replace />;
   return (
     <LegalDoc
       icon={FileText}
@@ -114,6 +118,9 @@ export function WarrantyPolicy() {
 }
 
 export function ShippingDeliveryPolicy() {
+  // This document is the business policy; retail customers get the retail one.
+  const b2b = useIsB2BUser();
+  if (!b2b) return <Navigate to="/portal/policies/b2c?policy=shipping-policy" replace />;
   return (
     <LegalDoc
       icon={Truck}

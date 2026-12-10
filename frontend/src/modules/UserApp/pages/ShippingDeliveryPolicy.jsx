@@ -1,12 +1,17 @@
 import React from "react";
 import { FiTruck, FiArrowLeft, FiShield, FiFileText } from "react-icons/fi";
-import { useNavigate } from "react-router-dom";
+import { Navigate, useNavigate } from "react-router-dom";
+import { useAuthStore } from "../../../shared/store/authStore";
+import { useB2bStore } from "../../../shared/store/b2bStore";
 import { motion } from "framer-motion";
 import MobileLayout from "../components/Layout/MobileLayout";
 import PageTransition from "../../../shared/components/PageTransition";
 
 const ShippingDeliveryPolicy = () => {
   const navigate = useNavigate();
+  const { user } = useAuthStore();
+  const b2bUserRole = useB2bStore((state) => state.userRole);
+  const isB2BUser = user?.role === 'b2bAdmin' || user?.role === 'b2bEmployee' || user?.isEmployee || b2bUserRole === 'business_buyer';
 
   const sections = [
     {
@@ -989,6 +994,11 @@ Unless otherwise agreed under the applicable Purchase Order, executed commercial
 shall be payable in accordance with applicable law and the terms of the transaction.`
     }
   ];
+
+  // This document is the business policy; retail customers get the retail one.
+  if (!isB2BUser) {
+    return <Navigate to="/portal/policies/b2c?policy=shipping-policy" replace />;
+  }
 
   return (
     <PageTransition>

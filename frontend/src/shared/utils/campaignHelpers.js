@@ -26,11 +26,7 @@ export const createCampaignBanner = (campaign, bannerConfig = null) => {
   const bannerData = {
     type: "promotional",
     title: bannerConfig?.title || campaign.name,
-    subtitle:
-      bannerConfig?.subtitle ||
-      (campaign.discountType === "percentage"
-        ? `${campaign.discountValue}% OFF`
-        : campaign.description || "Special Offer"),
+    subtitle: bannerConfig?.subtitle || campaign.description || "Special Offer",
     description: bannerConfig?.description || campaign.description || "",
     image: bannerConfig?.image || beautyPromoImg, // Default promotional image
     link: campaign.route || `/sale/${campaign.slug}`,

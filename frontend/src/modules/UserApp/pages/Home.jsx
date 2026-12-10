@@ -236,8 +236,8 @@ const fallbackSubcategories = {
 
 const categoryBanners = {
   "1": { title: "Casual co-ords Under ₹449", subtitle: "Hurry, limited picks!", image: "https://images.unsplash.com/photo-1490481651871-ab68de25d43d?w=800&fit=crop" },
-  "2": { title: "Step Up In Style", subtitle: "Flat 40% Off on Top Brands", image: "https://images.unsplash.com/photo-1549298916-b41d501d3772?w=800&fit=crop" },
-  "3": { title: "Carry Your World", subtitle: "Up to 60% Off on Premium Bags", image: "https://images.unsplash.com/photo-1590874103328-eac38a683ce7?w=800&fit=crop" },
+  "2": { title: "Step Up In Style", subtitle: "Fresh picks from top brands", image: "https://images.unsplash.com/photo-1549298916-b41d501d3772?w=800&fit=crop" },
+  "3": { title: "Carry Your World", subtitle: "Explore premium bags", image: "https://images.unsplash.com/photo-1590874103328-eac38a683ce7?w=800&fit=crop" },
   "4": { title: "Shine Brighter", subtitle: "Exclusive Designs For You", image: "https://images.unsplash.com/photo-1535632066927-ab7c9ab60908?w=800&fit=crop" },
   "5": { title: "Perfect Finish", subtitle: "Style Essentials Under ₹299", image: "https://images.unsplash.com/photo-1509631179647-0177331693ae?w=800&fit=crop" },
   "6": { title: "Push Your Limits", subtitle: "Best Activewear Collections", image: "https://images.unsplash.com/photo-1517838277536-f5f99be501cd?w=800&fit=crop" }

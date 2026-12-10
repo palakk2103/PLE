@@ -4,43 +4,55 @@ import { Link } from "react-router-dom";
 import { FiClock, FiZap } from "react-icons/fi";
 import ProductCard from "../../../../shared/components/ProductCard";
 import { getDailyDeals } from "../../data/catalogData";
+import api from "../../../../shared/utils/api";
+
+/**
+ * Time left on the running Daily Deal campaign (the one ending first).
+ * null when no campaign with an end date is running, so no timer is shown.
+ */
+function useDailyDealCountdown() {
+  const [endsAt, setEndsAt] = useState(null);
+  const [now, setNow] = useState(() => Date.now());
+
+  useEffect(() => {
+    let cancelled = false;
+    api
+      .get("/campaigns", { params: { type: "daily_deal", limit: 20 } })
+      .then((res) => {
+        const list = res?.data ?? res;
+        const ends = (Array.isArray(list) ? list : [])
+          .map((campaign) => new Date(campaign?.endDate || 0).getTime())
+          .filter((time) => time > Date.now());
+        if (!cancelled && ends.length) setEndsAt(Math.min(...ends));
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!endsAt) return undefined;
+    const interval = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(interval);
+  }, [endsAt]);
+
+  const difference = endsAt ? endsAt - now : 0;
+  if (difference <= 0) return null;
+  return {
+    days: Math.floor(difference / 86400000),
+    hours: Math.floor((difference / 3600000) % 24),
+    minutes: Math.floor((difference / 60000) % 60),
+    seconds: Math.floor((difference / 1000) % 60),
+  };
+}
 
 const DailyDealsSection = ({ products = null }) => {
   const fallback = getDailyDeals().slice(0, 5);
   const dailyDeals = Array.isArray(products) && products.length > 0
     ? products.slice(0, 5)
     : fallback;
-  const [timeLeft, setTimeLeft] = useState({
-    hours: 23,
-    minutes: 59,
-    seconds: 59,
-  });
-
-  // Countdown timer - resets daily
-  useEffect(() => {
-    const calculateTimeLeft = () => {
-      const now = new Date();
-      const endOfDay = new Date();
-      endOfDay.setHours(23, 59, 59, 999);
-
-      const difference = endOfDay - now;
-
-      if (difference > 0) {
-        const hours = Math.floor((difference / (1000 * 60 * 60)) % 24);
-        const minutes = Math.floor((difference / (1000 * 60)) % 60);
-        const seconds = Math.floor((difference / 1000) % 60);
-
-        setTimeLeft({ hours, minutes, seconds });
-      } else {
-        setTimeLeft({ hours: 0, minutes: 0, seconds: 0 });
-      }
-    };
-
-    calculateTimeLeft();
-    const interval = setInterval(calculateTimeLeft, 1000);
-
-    return () => clearInterval(interval);
-  }, []);
+  const timeLeft = useDailyDealCountdown();
 
   const formatTime = (value) => {
     return value.toString().padStart(2, "0");
@@ -72,7 +84,7 @@ const DailyDealsSection = ({ products = null }) => {
                   Daily Deals
                 </h2>
                 <p className="text-xs md:text-sm text-white/90 dark:text-[#AAAAAA] font-medium">
-                  Limited time offers - Up to 70% OFF
+                  Limited time offers
                 </p>
               </div>
             </div>
@@ -84,43 +96,56 @@ const DailyDealsSection = ({ products = null }) => {
           </div>
 
           {/* Prominent Countdown Timer */}
-          <motion.div
-            initial={{ opacity: 0, y: 10 }}
-            animate={{ opacity: 1, y: 0 }}
-            className="bg-white dark:bg-[#1A1A1A] rounded-xl p-3 sm:p-4 shadow-2xl border-2 border-white/50 dark:border-[rgba(123, 10, 10,0.25)]">
-            <div className="mb-1 sm:mb-2">
-              <p className="text-[11px] sm:text-xs font-semibold text-gray-700 dark:text-[#AAAAAA] mb-1.5 sm:mb-2 ml-8 sm:ml-11">
-                Deal ends in
-              </p>
-              <div className="flex flex-wrap items-center gap-2 sm:gap-3">
-                <div className="bg-gradient-to-br from-[#7B0A0A] to-[#AE020B] dark:from-[#7B0A0A] dark:to-[#AA1010] rounded-md p-1.5 shadow-md dark:shadow-[0_0_10px_rgba(123, 10, 10,0.3)] transform translate-y-[2px]">
-                  <FiClock className="text-white text-sm sm:text-base" />
-                </div>
-                <div className="flex items-center gap-1.5 sm:gap-2">
-                  <div className="bg-gradient-to-br from-[#7B0A0A] to-[#AE020B] dark:from-[#7B0A0A] dark:to-[#AA1010] text-white rounded-lg px-2 sm:px-2.5 py-1 sm:py-1.5 min-w-[2.4rem] sm:min-w-[2.8rem] text-center shadow-lg dark:shadow-[0_4px_12px_rgba(123, 10, 10,0.30)] border border-white/20 dark:border-[rgba(123, 10, 10,0.30)]">
-                    <div className="text-sm sm:text-base font-extrabold leading-tight">
-                      {formatTime(timeLeft.hours)}
-                    </div>
-                    <div className="text-[7px] sm:text-[8px] opacity-90 font-medium uppercase">Hrs</div>
+          {timeLeft && (
+            <motion.div
+              initial={{ opacity: 0, y: 10 }}
+              animate={{ opacity: 1, y: 0 }}
+              className="bg-white dark:bg-[#1A1A1A] rounded-xl p-3 sm:p-4 shadow-2xl border-2 border-white/50 dark:border-[rgba(123, 10, 10,0.25)]">
+              <div className="mb-1 sm:mb-2">
+                <p className="text-[11px] sm:text-xs font-semibold text-gray-700 dark:text-[#AAAAAA] mb-1.5 sm:mb-2 ml-8 sm:ml-11">
+                  Deal ends in
+                </p>
+                <div className="flex flex-wrap items-center gap-2 sm:gap-3">
+                  <div className="bg-gradient-to-br from-[#7B0A0A] to-[#AE020B] dark:from-[#7B0A0A] dark:to-[#AA1010] rounded-md p-1.5 shadow-md dark:shadow-[0_0_10px_rgba(123, 10, 10,0.3)] transform translate-y-[2px]">
+                    <FiClock className="text-white text-sm sm:text-base" />
                   </div>
-                  <span className="text-[#7B0A0A] font-bold text-base sm:text-lg">:</span>
-                  <div className="bg-gradient-to-br from-[#7B0A0A] to-[#AE020B] dark:from-[#7B0A0A] dark:to-[#AA1010] text-white rounded-lg px-2 sm:px-2.5 py-1 sm:py-1.5 min-w-[2.4rem] sm:min-w-[2.8rem] text-center shadow-lg dark:shadow-[0_4px_12px_rgba(123, 10, 10,0.30)] border border-white/20 dark:border-[rgba(123, 10, 10,0.30)]">
-                    <div className="text-sm sm:text-base font-extrabold leading-tight">
-                      {formatTime(timeLeft.minutes)}
+                  <div className="flex items-center gap-1.5 sm:gap-2">
+                    {timeLeft.days > 0 && (
+                      <>
+                        <div className="bg-gradient-to-br from-[#7B0A0A] to-[#AE020B] dark:from-[#7B0A0A] dark:to-[#AA1010] text-white rounded-lg px-2 sm:px-2.5 py-1 sm:py-1.5 min-w-[2.4rem] sm:min-w-[2.8rem] text-center shadow-lg dark:shadow-[0_4px_12px_rgba(123, 10, 10,0.30)] border border-white/20 dark:border-[rgba(123, 10, 10,0.30)]">
+                          <div className="text-sm sm:text-base font-extrabold leading-tight">
+                            {formatTime(timeLeft.days)}
+                          </div>
+                          <div className="text-[7px] sm:text-[8px] opacity-90 font-medium uppercase">Days</div>
+                        </div>
+                        <span className="text-[#7B0A0A] font-bold text-base sm:text-lg">:</span>
+                      </>
+                    )}
+                    <div className="bg-gradient-to-br from-[#7B0A0A] to-[#AE020B] dark:from-[#7B0A0A] dark:to-[#AA1010] text-white rounded-lg px-2 sm:px-2.5 py-1 sm:py-1.5 min-w-[2.4rem] sm:min-w-[2.8rem] text-center shadow-lg dark:shadow-[0_4px_12px_rgba(123, 10, 10,0.30)] border border-white/20 dark:border-[rgba(123, 10, 10,0.30)]">
+                      <div className="text-sm sm:text-base font-extrabold leading-tight">
+                        {formatTime(timeLeft.hours)}
+                      </div>
+                      <div className="text-[7px] sm:text-[8px] opacity-90 font-medium uppercase">Hrs</div>
                     </div>
-                    <div className="text-[7px] sm:text-[8px] opacity-90 font-medium uppercase">Min</div>
-                  </div>
-                  <span className="text-[#7B0A0A] font-bold text-base sm:text-lg">:</span>
-                  <div className="bg-gradient-to-br from-[#7B0A0A] to-[#AE020B] dark:from-[#7B0A0A] dark:to-[#AA1010] text-white rounded-lg px-2 sm:px-2.5 py-1 sm:py-1.5 min-w-[2.4rem] sm:min-w-[2.8rem] text-center shadow-lg dark:shadow-[0_4px_12px_rgba(123, 10, 10,0.30)] border border-white/20 dark:border-[rgba(123, 10, 10,0.30)] animate-pulse">
-                    <div className="text-sm sm:text-base font-extrabold leading-tight">
-                      {formatTime(timeLeft.seconds)}
+                    <span className="text-[#7B0A0A] font-bold text-base sm:text-lg">:</span>
+                    <div className="bg-gradient-to-br from-[#7B0A0A] to-[#AE020B] dark:from-[#7B0A0A] dark:to-[#AA1010] text-white rounded-lg px-2 sm:px-2.5 py-1 sm:py-1.5 min-w-[2.4rem] sm:min-w-[2.8rem] text-center shadow-lg dark:shadow-[0_4px_12px_rgba(123, 10, 10,0.30)] border border-white/20 dark:border-[rgba(123, 10, 10,0.30)]">
+                      <div className="text-sm sm:text-base font-extrabold leading-tight">
+                        {formatTime(timeLeft.minutes)}
+                      </div>
+                      <div className="text-[7px] sm:text-[8px] opacity-90 font-medium uppercase">Min</div>
                     </div>
-                    <div className="text-[7px] sm:text-[8px] opacity-90 font-medium uppercase">Sec</div>
+                    <span className="text-[#7B0A0A] font-bold text-base sm:text-lg">:</span>
+                    <div className="bg-gradient-to-br from-[#7B0A0A] to-[#AE020B] dark:from-[#7B0A0A] dark:to-[#AA1010] text-white rounded-lg px-2 sm:px-2.5 py-1 sm:py-1.5 min-w-[2.4rem] sm:min-w-[2.8rem] text-center shadow-lg dark:shadow-[0_4px_12px_rgba(123, 10, 10,0.30)] border border-white/20 dark:border-[rgba(123, 10, 10,0.30)] animate-pulse">
+                      <div className="text-sm sm:text-base font-extrabold leading-tight">
+                        {formatTime(timeLeft.seconds)}
+                      </div>
+                      <div className="text-[7px] sm:text-[8px] opacity-90 font-medium uppercase">Sec</div>
+                    </div>
                   </div>
                 </div>
               </div>
-            </div>
-          </motion.div>
+            </motion.div>
+          )}
         </div>
 
         {/* Products Grid */}

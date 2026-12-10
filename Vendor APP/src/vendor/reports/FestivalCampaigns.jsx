@@ -66,7 +66,6 @@ export function VendorFestivalCampaigns() {
               <View className="mt-3 gap-2">
                 <View>
                   <Img src={selected.bannerConfig?.image || FALLBACK_BANNER} style={{ width: '100%', height: 140, borderRadius: 12 }} />
-                  <View className="absolute top-2 left-2 px-2.5 py-1 rounded-full bg-[#AE020B]"><Text className="text-xs font-bold text-white">Flat {selected.discountValue}% OFF</Text></View>
                 </View>
                 <Text className="text-base font-bold text-gray-900 dark:text-white">{selected.name}</Text>
                 {selected.description ? <Text className="text-xs text-gray-600 dark:text-gray-300">{selected.description}</Text> : null}

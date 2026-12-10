@@ -150,11 +150,6 @@ const FestivalCampaigns = () => {
                       alt={selectedCampaign.name}
                       className="w-full h-full object-cover"
                     />
-                    <div className="absolute inset-0 bg-black/45 flex items-end p-3">
-                      <span className="bg-[#C07A3D] text-white text-[10px] font-bold px-2 py-0.5 rounded-full uppercase">
-                        Flat {selectedCampaign.discountValue}% OFF
-                      </span>
-                    </div>
                   </div>
                   <div>
                     <h3 className="font-bold text-gray-800 text-base">{selectedCampaign.name}</h3>

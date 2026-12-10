@@ -11,6 +11,7 @@ import { Text } from '../../kit/Text';
 import { Img, imageUri } from '../../kit/web';
 import ProductCard from '../../shared/components/ProductCard';
 import { useCategoryStore } from '../../shared/store/categoryStore';
+import api from '../../shared/utils/api';
 import { categories as fallbackCategories } from '../../data/categories';
 import { OFFER_TYPES } from '../../modules/offers/constants/offerTypes';
 
@@ -425,22 +426,52 @@ export function NewArrivalsSection({ products = [] }) {
 
 const pad = (v) => String(v).padStart(2, '0');
 
-/** DailyDealsSection: today's deals with the countdown to midnight. */
+/**
+ * Time left on the running Daily Deal campaign (the one ending first).
+ * null when no campaign with an end date is running, so no timer is shown.
+ */
+function useDailyDealCountdown() {
+  const [endsAt, setEndsAt] = useState(null);
+  const [now, setNow] = useState(() => Date.now());
+
+  useEffect(() => {
+    let cancelled = false;
+    api
+      .get('/campaigns', { params: { type: 'daily_deal', limit: 20 } })
+      .then((res) => {
+        const list = res?.data ?? res;
+        const ends = (Array.isArray(list) ? list : [])
+          .map((campaign) => new Date(campaign?.endDate || 0).getTime())
+          .filter((time) => time > Date.now());
+        if (!cancelled && ends.length) setEndsAt(Math.min(...ends));
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!endsAt) return undefined;
+    const interval = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(interval);
+  }, [endsAt]);
+
+  const difference = endsAt ? endsAt - now : 0;
+  if (difference <= 0) return null;
+  return {
+    days: Math.floor(difference / 86400000),
+    hours: Math.floor((difference / 3600000) % 24),
+    minutes: Math.floor((difference / 60000) % 60),
+    seconds: Math.floor((difference / 1000) % 60),
+  };
+}
+
+/** DailyDealsSection: today's deals with the countdown to the campaign end. */
 export function DailyDealsSection({ products = [] }) {
   const navigate = useNavigate();
   const deals = products.slice(0, 5);
-  const [left, setLeft] = useState({ hours: 23, minutes: 59, seconds: 59 });
-  useEffect(() => {
-    const tick = () => {
-      const end = new Date();
-      end.setHours(23, 59, 59, 999);
-      const d = end - new Date();
-      setLeft(d > 0 ? { hours: Math.floor((d / 3600000) % 24), minutes: Math.floor((d / 60000) % 60), seconds: Math.floor((d / 1000) % 60) } : { hours: 0, minutes: 0, seconds: 0 });
-    };
-    tick();
-    const t = setInterval(tick, 1000);
-    return () => clearInterval(t);
-  }, []);
+  const left = useDailyDealCountdown();
   if (!deals.length) return null;
   const Box = ({ v, l }) => (
     <LinearGradient colors={['#7B0A0A', '#AE020B']} style={{ borderRadius: 8, paddingHorizontal: 8, paddingVertical: 4, minWidth: 40, alignItems: 'center' }}>
@@ -456,24 +487,32 @@ export function DailyDealsSection({ products = [] }) {
             <View className="bg-white/20 rounded-full p-2"><Zap size={18} color="#FFFFFF" /></View>
             <View className="flex-1">
               <Text className="text-xl font-extrabold text-white uppercase">Daily Deals</Text>
-              <Text className="text-xs text-white/90 font-medium">Limited time offers - Up to 70% OFF</Text>
+              <Text className="text-xs text-white/90 font-medium">Limited time offers</Text>
             </View>
           </View>
           <Pressable onPress={() => navigate('/daily-deals')} className="bg-white/20 px-3 py-1.5 rounded-lg">
             <Text className="text-white text-xs font-bold">See All</Text>
           </Pressable>
         </View>
-        <View className="bg-white dark:bg-[#1A1A1A] rounded-xl p-3 mb-4">
-          <Text className="text-[11px] font-semibold text-gray-700 mb-1.5 ml-8">Deal ends in</Text>
-          <View className="flex-row items-center gap-2">
-            <LinearGradient colors={['#7B0A0A', '#AE020B']} style={{ borderRadius: 6, padding: 6 }}><Clock size={14} color="#FFFFFF" /></LinearGradient>
-            <Box v={left.hours} l="Hrs" />
-            <Text className="text-[#7B0A0A] font-bold text-base">:</Text>
-            <Box v={left.minutes} l="Min" />
-            <Text className="text-[#7B0A0A] font-bold text-base">:</Text>
-            <Box v={left.seconds} l="Sec" />
+        {left ? (
+          <View className="bg-white dark:bg-[#1A1A1A] rounded-xl p-3 mb-4">
+            <Text className="text-[11px] font-semibold text-gray-700 mb-1.5 ml-8">Deal ends in</Text>
+            <View className="flex-row items-center gap-2">
+              <LinearGradient colors={['#7B0A0A', '#AE020B']} style={{ borderRadius: 6, padding: 6 }}><Clock size={14} color="#FFFFFF" /></LinearGradient>
+              {left.days > 0 ? (
+                <>
+                  <Box v={left.days} l="Days" />
+                  <Text className="text-[#7B0A0A] font-bold text-base">:</Text>
+                </>
+              ) : null}
+              <Box v={left.hours} l="Hrs" />
+              <Text className="text-[#7B0A0A] font-bold text-base">:</Text>
+              <Box v={left.minutes} l="Min" />
+              <Text className="text-[#7B0A0A] font-bold text-base">:</Text>
+              <Box v={left.seconds} l="Sec" />
+            </View>
           </View>
-        </View>
+        ) : null}
         <ProductGrid products={deals} isFlashSale />
       </LinearGradient>
     </View>

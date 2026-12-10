@@ -90,11 +90,8 @@ const syncCampaignBanner = async (campaign, previousRoute = null) => {
     if (!campaign?.autoCreateBanner || !campaign?.route) return;
 
     const title = campaign.bannerConfig?.title || campaign.name || 'Special Offer';
-    const subtitle =
-        campaign.bannerConfig?.subtitle ||
-        (campaign.discountType === 'percentage'
-            ? `${campaign.discountValue || 0}% OFF`
-            : `Save ${campaign.discountValue || 0}`);
+    // Campaigns do not change prices, so the banner never advertises a campaign percentage.
+    const subtitle = campaign.bannerConfig?.subtitle || campaign.description || 'Special Offer';
 
     const image = campaign.bannerConfig?.image || '';
     const bannerPayload = {

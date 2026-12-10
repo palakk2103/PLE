@@ -17,7 +17,9 @@ const RouteWrapper = ({ children }) => {
   }, []);
 
   const isHomePage = location.pathname === '/' || location.pathname === '/home';
-  const key = isHomePage 
+  // Search reads every filter from the URL itself. Remounting it on each URL change closed the
+  // filter panel after the first character typed into the price boxes.
+  const key = isHomePage || location.pathname === '/search'
     ? location.pathname 
     : `${location.pathname}${location.search}`;
 

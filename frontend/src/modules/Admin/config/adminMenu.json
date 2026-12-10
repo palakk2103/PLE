@@ -329,6 +329,10 @@
     "icon": "Offers Management",
     "children": [
       {
+        "title": "Campaigns",
+        "route": "/ple-ops-desk/campaigns"
+      },
+      {
         "title": "Home Sliders",
         "route": "/ple-ops-desk/offers/home-sliders"
       },

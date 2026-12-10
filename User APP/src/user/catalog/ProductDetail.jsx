@@ -520,7 +520,7 @@ export function ProductDetail() {
               <View>
                 <Text className="text-lg font-bold text-gray-900 dark:text-white mb-3">Product Description</Text>
                 <Text className="text-sm text-gray-600 leading-relaxed">
-                  {product.description || `High-quality ${product.name.toLowerCase()} available in ${String(product.unit || 'piece').toLowerCase()}. This product is carefully selected to ensure the best quality and freshness.`}
+                  {product.description || 'No description has been added for this product yet.'}
                 </Text>
               </View>
             )}

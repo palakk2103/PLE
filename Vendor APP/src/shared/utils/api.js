@@ -446,6 +446,9 @@ api.interceptors.response.use(
           : error.message || ''
     );
 
+    // Screens that show error.message get the server's reason, not "Request failed with status code 400".
+    if (rawMessage) error.message = rawMessage;
+
     // Prevent flooding multiple identical network error toasts within 10 seconds
     const now = Date.now();
     const isRecentNetworkToast = isNetworkError && (now - (window._lastNetworkErrorToastTime || 0) < 10000);

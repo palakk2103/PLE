@@ -20,10 +20,20 @@ const text = (m) => {
   return m?.message ? String(m.message) : '';
 };
 
+// A failed request is announced once: api.js shows the server's message and puts it on
+// error.message, so a screen that shows error.message again would repeat it. Same error text
+// within a toast's lifetime is shown once.
+const recentErrors = new Map();
+
 function show(type, message, opts = {}) {
   const msg = text(message);
   if (!msg) return null;
-  const t = { message: msg, type, duration: opts.duration || (type === 'error' ? 4000 : 3000) };
+  if (type === 'error') {
+    const now = Date.now();
+    if (now - (recentErrors.get(msg) || 0) < 4000) return null;
+    recentErrors.set(msg, now);
+  }
+  const t ={ message: msg, type, duration: opts.duration || (type === 'error' ? 4000 : 3000) };
   if (!host) { queued.push(t); return null; }
   return host.addToast(t);
 }

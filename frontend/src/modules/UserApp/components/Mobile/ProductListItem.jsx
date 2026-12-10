@@ -92,8 +92,6 @@ const ProductListItem = ({ product, index, isFlashSale = false }) => {
     }
   };
 
-  const soldPercentage = product.stockQuantity ? Math.min(95, Math.floor(100 - (product.stockQuantity / 2))) : 75;
-
   return (
     <motion.div
       initial={{ opacity: 0, x: -20 }}
@@ -153,22 +151,6 @@ const ProductListItem = ({ product, index, isFlashSale = false }) => {
 
           {/* Vendor */}
 
-
-          {/* Flash Sale Progress */}
-          {isFlashSale && (
-            <div className="mb-2 space-y-1 max-w-[200px]">
-              <div className="flex justify-between text-[9px] font-bold">
-                <span className="text-gray-400 uppercase">Stock Left</span>
-                <span className="text-orange-600">{soldPercentage}% Sold</span>
-              </div>
-              <div className="h-1 w-full bg-gray-100 rounded-full overflow-hidden">
-                <div
-                  className="h-full bg-gradient-to-r from-red-500 to-orange-400 dark:from-[#7B0A0A] dark:to-[#AE020B] transition-all duration-1000"
-                  style={{ width: `${soldPercentage}%` }}
-                />
-              </div>
-            </div>
-          )}
 
           {/* Bottom Row: Price + Add Button */}
           <div className="mt-auto flex items-center justify-between gap-3 pt-2 border-t border-gray-50">

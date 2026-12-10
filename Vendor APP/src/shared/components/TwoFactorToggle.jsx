@@ -28,7 +28,9 @@ export default function TwoFactorToggle({ apiPrefix }) {
         await api.post(`${apiPrefix}/2fa/enable`, { password });
         toast.success('Verification code sent to your email.');
       } else {
-        toast.success('Please enter your password and current 2FA code.');
+        // Disabling: check the password and email a fresh code to confirm.
+        await api.post(`${apiPrefix}/2fa/enable`, { password, purpose: 'disable' });
+        toast.success('Verification code sent to your email.');
       }
       setStep('otp_prompt');
     } catch (err) {

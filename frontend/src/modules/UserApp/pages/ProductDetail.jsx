@@ -1566,11 +1566,7 @@ const MobileProductDetail = () => {
                     {product.description ? (
                       <p>{product.description}</p>
                     ) : (
-                      <p>
-                        High-quality {product.name.toLowerCase()} available in{" "}
-                        {product.unit.toLowerCase()}. This product is carefully
-                        selected to ensure the best quality and freshness.
-                      </p>
+                      <p>No description has been added for this product yet.</p>
                     )}
                   </div>
                 </div>

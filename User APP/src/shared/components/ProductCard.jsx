@@ -141,7 +141,6 @@ const ProductCard = memo(({ product, hideRating = false, isFlashSale = false, sh
 
   const discounted = Number(product?.originalPrice) > Number(product?.price);
   const outOfStock = product?.stock === 'out_of_stock';
-  const soldPercentage = product?.stockQuantity ? Math.min(95, Math.floor(100 - (product.stockQuantity / 2))) : 75;
   const refurbished = showCondition && product?.condition && product.condition !== 'brand_new';
 
   return (
@@ -209,18 +208,6 @@ const ProductCard = memo(({ product, hideRating = false, isFlashSale = false, sh
               <View className="flex-row items-center bg-yellow-50 px-1.5 py-0.5 rounded-md border border-yellow-100">
                 <Text className="text-[9px] font-bold text-yellow-700 mr-0.5">{product.rating}</Text>
                 <Star size={8} color="#EAB308" fill="#EAB308" />
-              </View>
-            </View>
-          ) : null}
-
-          {isFlashSale ? (
-            <View className="mb-3 gap-1">
-              <View className="flex-row justify-between">
-                <Text className="text-[8px] font-bold text-gray-500 uppercase">Available</Text>
-                <Text className="text-[8px] font-bold text-red-600">{soldPercentage}% Sold</Text>
-              </View>
-              <View className="h-1.5 w-full bg-gray-100 rounded-full overflow-hidden">
-                <LinearGradient colors={['#EF4444', '#DC2626']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={{ height: '100%', width: `${soldPercentage}%` }} />
               </View>
             </View>
           ) : null}

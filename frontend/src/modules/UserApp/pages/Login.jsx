@@ -281,6 +281,11 @@ const MobileLogin = ({ isB2BRoute }) => {
         } else {
           b2bState.setUserRole('customer');
         }
+        // Save the session the same way a normal password login does.
+        const refreshToken = payload.refreshToken || payload.data?.refreshToken;
+        useAuthStore.setState({ user, token: accessToken, refreshToken, isAuthenticated: true, pendingEmail: null, rememberMe: true });
+        localStorage.setItem('token', accessToken);
+        if (refreshToken) localStorage.setItem('refresh-token', refreshToken);
       }
 
       toast.success('Login successful!');

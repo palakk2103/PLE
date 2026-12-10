@@ -185,7 +185,7 @@ export function PurchaseOrders() {
               <View className="flex-row justify-between"><Text className="text-base font-black text-gray-900">Total Contract Value:</Text><Text className="text-base font-black text-[#C07A3D]">{formatPrice(s.pricing?.total)}</Text></View>
               {s.paymentStatus === 'Paid' && s.paymentDetails ? (
                 <View className="mt-3 p-3 bg-emerald-50 rounded-2xl border border-emerald-100 gap-0.5">
-                  <Text className="font-bold uppercase text-[9px] tracking-wider text-emerald-700">Simulated Payment Details</Text>
+                  <Text className="font-bold uppercase text-[9px] tracking-wider text-emerald-700">Payment Details</Text>
                   <Text className="text-xs text-emerald-800">Status: Success · Method: {s.paymentMethod}</Text>
                   <Text className="text-xs text-emerald-800">Txn ID: {s.paymentDetails.transactionId}</Text>
                   <Text className="text-xs text-emerald-800">Paid On: {new Date(s.paymentDetails.paidAt).toLocaleString('en-IN')}</Text>

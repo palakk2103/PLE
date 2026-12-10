@@ -11,8 +11,6 @@ import {
   FiEye,
   FiEyeOff,
   FiSave,
-  FiBell,
-  FiGlobe,
   FiMoon,
   FiSun,
   FiMapPin,
@@ -40,7 +38,7 @@ import {
   resendAdminPasswordChangeOTP,
 } from "../../B2BAdmin/services/b2bAdminService";
 
-const SECTIONS = ["general", "profile", "password", "notifications", "2fa"];
+const SECTIONS = ["general", "profile", "password", "2fa"];
 // Company admins use the same rule as B2B registration.
 const B2B_ADMIN_PASSWORD_RULE = /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d).{8,}$/;
 
@@ -53,7 +51,7 @@ const MobileSettings = () => {
   const requestedSection = searchParams.get("section");
   const [activeSection, setActiveSection] = useState(
     SECTIONS.includes(requestedSection) ? requestedSection : "general"
-  ); // 'general', 'profile', 'password', 'notifications', '2fa'
+  ); // 'general', 'profile', 'password', '2fa'
   const isCompanyAdmin = user?.role === "b2bAdmin";
   const [showSecretKey, setShowSecretKey] = useState(false);
   const [passwordOtp, setPasswordOtp] = useState({ open: false, pendingUpdateId: null });
@@ -61,46 +59,6 @@ const MobileSettings = () => {
   const [showCurrentPassword, setShowCurrentPassword] = useState(false);
   const [showNewPassword, setShowNewPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
-
-  // Mock settings for notifications & preferences (persisted in localStorage for demo)
-  const [notificationPrefs, setNotificationPrefs] = useState(() => {
-    try {
-      const saved = localStorage.getItem("user-notification-prefs");
-      if (saved) {
-        const parsed = JSON.parse(saved);
-        if (parsed && typeof parsed === "object") {
-          return {
-            orderUpdates: true,
-            promotions: false,
-            newsletter: true,
-            smsAlerts: false,
-            ...parsed,
-          };
-        }
-      }
-    } catch (e) {
-      console.warn("Failed to parse user-notification-prefs from localStorage", e);
-    }
-    return {
-      orderUpdates: true,
-      promotions: false,
-      newsletter: true,
-      smsAlerts: false,
-    };
-  });
-
-  const [language, setLanguage] = useState(() => {
-    return localStorage.getItem("user-language") || "en";
-  });
-
-  // Save preferences when they change
-  useEffect(() => {
-    localStorage.setItem("user-notification-prefs", JSON.stringify(notificationPrefs));
-  }, [notificationPrefs]);
-
-  useEffect(() => {
-    localStorage.setItem("user-language", language);
-  }, [language]);
 
   // Profile Form
   const {
@@ -183,14 +141,6 @@ const MobileSettings = () => {
     performUserLogout('/');
   };
 
-  const handleTogglePref = (key) => {
-    setNotificationPrefs((prev) => ({
-      ...prev,
-      [key]: !prev[key],
-    }));
-    toast.success("Notification preferences updated");
-  };
-
   return (
     <PageTransition>
       <MobileLayout showBottomNav={true} showCartBar={true}>
@@ -217,7 +167,6 @@ const MobileSettings = () => {
                 {activeSection === "general" && "Settings"}
                 {activeSection === "profile" && "Edit Profile"}
                 {activeSection === "password" && "Change Password"}
-                {activeSection === "notifications" && "Notification Preferences"}
               </h1>
             </div>
           </div>
@@ -291,47 +240,6 @@ const MobileSettings = () => {
                           />
                         </button>
                       </div>
-
-                      {/* Language Selection */}
-                      <div className="flex items-center justify-between p-4">
-                        <div className="flex items-center gap-3">
-                          <div className="w-10 h-10 rounded-xl bg-red-50 dark:bg-red-950/30 text-[#7B0A0A] dark:text-red-400 flex items-center justify-center">
-                            <FiGlobe className="text-lg" />
-                          </div>
-                          <div>
-                            <span className="font-bold text-gray-700 dark:text-gray-200 text-sm block">Language</span>
-                            <span className="text-gray-400 dark:text-gray-500 text-xs">Select your preferred language</span>
-                          </div>
-                        </div>
-                        <select
-                          value={language}
-                          onChange={(e) => {
-                            setLanguage(e.target.value);
-                            toast.success(`Language set to ${e.target.value === "en" ? "English" : "Hindi"}`);
-                          }}
-                          className="px-3 py-1.5 border border-gray-200 dark:border-white/10 rounded-xl bg-gray-50 dark:bg-[#222] text-gray-700 dark:text-gray-200 text-sm font-semibold focus:outline-none focus:ring-1 focus:ring-red-500"
-                        >
-                          <option value="en">English</option>
-                          <option value="hi">हिन्दी (Hindi)</option>
-                        </select>
-                      </div>
-
-                      {/* Notifications Page link */}
-                      <button
-                        onClick={() => setActiveSection("notifications")}
-                        className="w-full flex items-center justify-between p-4 hover:bg-gray-50 dark:hover:bg-white/5 transition-colors text-left"
-                      >
-                        <div className="flex items-center gap-3">
-                          <div className="w-10 h-10 rounded-xl bg-red-50 dark:bg-red-950/30 text-[#7B0A0A] dark:text-red-400 flex items-center justify-center">
-                            <FiBell className="text-lg" />
-                          </div>
-                          <div>
-                            <span className="font-bold text-gray-700 dark:text-gray-200 text-sm block">Notification Settings</span>
-                            <span className="text-gray-400 dark:text-gray-500 text-xs">Manage push & email notifications</span>
-                          </div>
-                        </div>
-                        <FiChevronRight className="text-gray-400" />
-                      </button>
                     </div>
                   </div>
 
@@ -684,100 +592,6 @@ const MobileSettings = () => {
                 </motion.div>
               )}
 
-              {/* Notification Preferences */}
-              {activeSection === "notifications" && (
-                <motion.div
-                  initial={{ opacity: 0, y: 15 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  exit={{ opacity: 0, y: -15 }}
-                  className="bg-white dark:bg-[#1A1A1A] rounded-2xl border border-gray-100 dark:border-white/5 shadow-sm divide-y divide-gray-50 dark:divide-white/5"
-                >
-                  <div className="flex items-center justify-between p-4">
-                    <div>
-                      <span className="font-bold text-gray-700 dark:text-gray-200 text-sm block">Order Updates</span>
-                      <span className="text-gray-400 dark:text-gray-500 text-xs">Emails for order placements and status changes</span>
-                    </div>
-                    <button
-                      onClick={() => handleTogglePref("orderUpdates")}
-                      className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors focus:outline-none ${
-                        notificationPrefs.orderUpdates ? "bg-[#7B0A0A]" : "bg-gray-200"
-                      }`}
-                    >
-                      <span
-                        className={`${
-                          notificationPrefs.orderUpdates ? "translate-x-6" : "translate-x-1"
-                        } inline-block h-4 w-4 transform rounded-full bg-white transition-transform`}
-                      />
-                    </button>
-                  </div>
-
-                  <div className="flex items-center justify-between p-4">
-                    <div>
-                      <span className="font-bold text-gray-700 dark:text-gray-200 text-sm block">Promotions & Discounts</span>
-                      <span className="text-gray-400 dark:text-gray-500 text-xs">Alerts on newly released discount coupons and sales</span>
-                    </div>
-                    <button
-                      onClick={() => handleTogglePref("promotions")}
-                      className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors focus:outline-none ${
-                        notificationPrefs.promotions ? "bg-[#7B0A0A]" : "bg-gray-200"
-                      }`}
-                    >
-                      <span
-                        className={`${
-                          notificationPrefs.promotions ? "translate-x-6" : "translate-x-1"
-                        } inline-block h-4 w-4 transform rounded-full bg-white transition-transform`}
-                      />
-                    </button>
-                  </div>
-
-                  <div className="flex items-center justify-between p-4">
-                    <div>
-                      <span className="font-bold text-gray-700 dark:text-gray-200 text-sm block">Newsletters</span>
-                      <span className="text-gray-400 dark:text-gray-500 text-xs">Weekly updates and curated product collections</span>
-                    </div>
-                    <button
-                      onClick={() => handleTogglePref("newsletter")}
-                      className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors focus:outline-none ${
-                        notificationPrefs.newsletter ? "bg-[#7B0A0A]" : "bg-gray-200"
-                      }`}
-                    >
-                      <span
-                        className={`${
-                          notificationPrefs.newsletter ? "translate-x-6" : "translate-x-1"
-                        } inline-block h-4 w-4 transform rounded-full bg-white transition-transform`}
-                      />
-                    </button>
-                  </div>
-
-                  <div className="flex items-center justify-between p-4">
-                    <div>
-                      <span className="font-bold text-gray-700 dark:text-gray-200 text-sm block">SMS Alerts</span>
-                      <span className="text-gray-400 dark:text-gray-500 text-xs">Immediate SMS updates for dispatch notifications</span>
-                    </div>
-                    <button
-                      onClick={() => handleTogglePref("smsAlerts")}
-                      className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors focus:outline-none ${
-                        notificationPrefs.smsAlerts ? "bg-[#7B0A0A]" : "bg-gray-200"
-                      }`}
-                    >
-                      <span
-                        className={`${
-                          notificationPrefs.smsAlerts ? "translate-x-6" : "translate-x-1"
-                        } inline-block h-4 w-4 transform rounded-full bg-white transition-transform`}
-                      />
-                    </button>
-                  </div>
-
-                  <div className="p-4 bg-gray-50 dark:bg-white/5 rounded-b-2xl">
-                    <button
-                      onClick={() => setActiveSection("general")}
-                      className="w-full py-2.5 bg-[#7B0A0A] hover:bg-[#AE020B] text-white font-bold rounded-xl transition-colors text-center text-sm"
-                    >
-                      Back to Settings
-                    </button>
-                  </div>
-                </motion.div>
-              )}
               {/* 2FA Toggle Section */}
               {activeSection === "2fa" && (
                 <motion.div

@@ -1,12 +1,17 @@
 import React from "react";
 import { FiFileText, FiArrowLeft, FiShield } from "react-icons/fi";
-import { useNavigate } from "react-router-dom";
+import { Navigate, useNavigate } from "react-router-dom";
+import { useAuthStore } from "../../../shared/store/authStore";
+import { useB2bStore } from "../../../shared/store/b2bStore";
 import { motion } from "framer-motion";
 import MobileLayout from "../components/Layout/MobileLayout";
 import PageTransition from "../../../shared/components/PageTransition";
 
 const WarrantyPolicy = () => {
   const navigate = useNavigate();
+  const { user } = useAuthStore();
+  const b2bUserRole = useB2bStore((state) => state.userRole);
+  const isB2BUser = user?.role === 'b2bAdmin' || user?.role === 'b2bEmployee' || user?.isEmployee || b2bUserRole === 'business_buyer';
 
   const sections = [
   {
@@ -50,6 +55,11 @@ const WarrantyPolicy = () => {
     "content": "8.1 Purpose This Chapter establishes the framework governing Manufacturer Warranties applicable to Products supplied through the Business-to-Business (\"B2B\") Platform operated by Peoples League Of Electronics Private Limited (\"Company\", \"PLE\"). The purpose of this Chapter is to define the relationship between Manufacturer Warranties, PLE Limited Warranties, suppliers, Original Equipment Manufacturers (\"OEMs\"), Marketplace Sellers, authorized service providers, and Business Users while ensuring that warranty obligations are administered in accordance with applicable contractual arrangements and governing law. Unless expressly agreed otherwise in writing, the Company primarily facilitates access to Manufacturer Warranty services and does not independently assume obligations beyond those expressly undertaken under this Policy or applicable Commercial Agreements.\n\n8.2 Pass-Through Warranty Where a Product is covered by a Manufacturer Warranty, the Company may pass through the benefits of such warranty to the Business User to the extent permitted by:\n• the manufacturer;\n• the Original Equipment Manufacturer (OEM);\n• the supplier;\n• the authorized distributor;\n• the applicable Commercial Agreement;\n• the Purchase Order; and\n• applicable law.  The scope, duration, conditions, remedies, exclusions, and limitations of the Manufacturer Warranty shall remain governed by the manufacturer's official warranty documentation. The Company shall not be deemed to have expanded or modified any Manufacturer Warranty solely by facilitating the sale of the Product.\n\n8.3 OEM Responsibilities The Original Equipment Manufacturer (OEM), manufacturer, or other applicable warranty provider shall remain responsible for obligations expressly assumed under its warranty documentation, including, where applicable:\n• repair services;\n• replacement of defective Products;\n• replacement of defective components;\n• firmware updates;\n• technical support;\n• Product recalls;\n• warranty extensions;\n• availability of spare parts; and\n• other warranty services expressly offered by the manufacturer.  The Company shall not assume responsibilities that remain exclusively with the OEM unless expressly agreed in writing.\n\n8.4 Manufacturer Service Programs Manufacturers may offer additional service programs including:\n• advance replacement programs;\n• extended warranty programs;\n• premium support services;\n• on-site maintenance;\n• preventive maintenance contracts;\n• accidental damage protection;\n• service-level agreements (SLAs);\n• technical support subscriptions; and\n• other manufacturer-specific service offerings.  Participation in such programs shall remain subject to the manufacturer's indepe <truncated 31467 bytes>\n\nNOTE: The output was truncated because it was too long. Use a more targeted query or a smaller range to get the information you need."
   }
 ];
+
+  // This document is the business policy; retail customers get the retail one.
+  if (!isB2BUser) {
+    return <Navigate to="/portal/policies/b2c?policy=warranty-policy" replace />;
+  }
 
   return (
     <PageTransition>

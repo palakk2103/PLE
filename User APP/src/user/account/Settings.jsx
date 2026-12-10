@@ -2,12 +2,12 @@ import { useEffect, useState } from 'react';
 import { BackHandler, Image, Pressable, ScrollView, Switch, View } from 'react-native';
 import LinearGradient from 'react-native-linear-gradient';
 import { useForm } from 'react-hook-form';
-import { ArrowLeft, User, Mail, Phone, Save, Bell, Globe, Moon, Sun, MapPin, ChevronRight, Shield, HelpCircle, LogOut, Lock } from 'lucide-react-native';
+import { ArrowLeft, User, Mail, Phone, Save, Moon, Sun, MapPin, ChevronRight, Shield, HelpCircle, LogOut, Lock } from 'lucide-react-native';
 import toast from 'react-hot-toast';
 import { useNavigate, useSearchParams } from '../../router';
 import { Text } from '../../kit/Text';
 import { Screen, imageUri } from '../../kit/web';
-import { FormInput, TextField, Select } from '../../kit/form';
+import { FormInput, TextField } from '../../kit/form';
 import { useAuthStore } from '../../shared/store/authStore';
 import { useThemeStore } from '../../shared/store/themeStore';
 import TwoFactorToggle from '../../shared/components/TwoFactorToggle';
@@ -16,17 +16,10 @@ import { performUserLogout } from '../../shared/utils/userLogout';
 import { requestAdminPasswordChange, verifyAdminPasswordChange, resendAdminPasswordChangeOTP } from '../../modules/B2BAdmin/services/b2bAdminService';
 import { OTPVerificationModal } from './ProfileParts';
 
-const SECTIONS = ['general', 'profile', 'password', 'notifications', '2fa'];
-const TITLES = { general: 'Settings', profile: 'Edit Profile', password: 'Change Password', notifications: 'Notification Preferences', '2fa': 'Two-Factor Authentication' };
+const SECTIONS = ['general', 'profile', 'password', '2fa'];
+const TITLES = { general: 'Settings', profile: 'Edit Profile', password: 'Change Password', '2fa': 'Two-Factor Authentication' };
 // Company admins use the same rule as B2B registration.
 const B2B_ADMIN_PASSWORD_RULE = /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d).{8,}$/;
-const DEFAULT_PREFS = { orderUpdates: true, promotions: false, newsletter: true, smsAlerts: false };
-const PREF_ROWS = [
-  ['orderUpdates', 'Order Updates', 'Emails for order placements and status changes'],
-  ['promotions', 'Promotions & Discounts', 'Alerts on newly released discount coupons and sales'],
-  ['newsletter', 'Newsletters', 'Weekly updates and curated product collections'],
-  ['smsAlerts', 'SMS Alerts', 'Immediate SMS updates for dispatch notifications'],
-];
 
 function IconBox({ icon: Icon }) {
   return <View className="w-10 h-10 rounded-xl bg-red-50 dark:bg-red-950/30 items-center justify-center"><Icon size={18} color="#7B0A0A" /></View>;
@@ -66,17 +59,6 @@ export function Settings() {
   const isCompanyAdmin = user?.role === 'b2bAdmin';
   const [passwordOtp, setPasswordOtp] = useState({ open: false, pendingUpdateId: null });
   const [submittingPassword, setSubmittingPassword] = useState(false);
-
-  const [prefs, setPrefs] = useState(() => {
-    try {
-      const saved = JSON.parse(localStorage.getItem('user-notification-prefs') || 'null');
-      if (saved && typeof saved === 'object') return { ...DEFAULT_PREFS, ...saved };
-    } catch { /* default below */ }
-    return DEFAULT_PREFS;
-  });
-  const [language, setLanguage] = useState(() => localStorage.getItem('user-language') || 'en');
-  useEffect(() => { localStorage.setItem('user-notification-prefs', JSON.stringify(prefs)); }, [prefs]);
-  useEffect(() => { localStorage.setItem('user-language', language); }, [language]);
 
   const profileForm = useForm({ defaultValues: { name: user?.name || '', phone: user?.phone || '' } });
   const passwordForm = useForm({ defaultValues: { currentPassword: '', newPassword: '', confirmPassword: '', secretKey: '' } });
@@ -119,7 +101,6 @@ export function Settings() {
     } catch (error) { toast.error(error?.message || 'Failed to change password'); }
   };
 
-  const togglePref = (key) => { setPrefs((p) => ({ ...p, [key]: !p[key] })); toast.success('Notification preferences updated'); };
   const back = () => (section !== 'general' ? setSection('general') : navigate(-1));
   const pe = profileForm.formState.errors;
   const we = passwordForm.formState.errors;
@@ -155,12 +136,6 @@ export function Settings() {
             <Group title="App Settings">
               {[
                 <Row key="t" icon={theme === 'dark' ? Moon : Sun} title="Dark Theme" subtitle="Switch between light and dark modes" right={<Switch value={theme === 'dark'} onValueChange={toggleTheme} trackColor={{ true: '#DC2626', false: '#E5E7EB' }} thumbColor="#FFFFFF" />} />,
-                <Row key="l" icon={Globe} title="Language" subtitle="Select your preferred language" right={(
-                  <View style={{ width: 120 }}>
-                    <Select value={language} onChange={(v) => { setLanguage(v); toast.success(`Language set to ${v === 'en' ? 'English' : 'Hindi'}`); }} options={[{ value: 'en', label: 'English' }, { value: 'hi', label: 'हिन्दी (Hindi)' }]} title="Language" />
-                  </View>
-                )} />,
-                <Row key="n" icon={Bell} title="Notification Settings" subtitle="Manage push & email notifications" onPress={() => setSection('notifications')} />,
               ]}
             </Group>
 
@@ -213,23 +188,6 @@ export function Settings() {
               </View>
             ) : null}
             <FormButtons onSubmit={passwordForm.handleSubmit(onPasswordSubmit)} disabled={isLoading || submittingPassword} label="Update Password" />
-          </View>
-        ) : null}
-
-        {section === 'notifications' ? (
-          <View className="gap-4">
-            <View className="bg-white dark:bg-[#1A1A1A] rounded-2xl border border-gray-100 dark:border-white/5 overflow-hidden">
-              {PREF_ROWS.map(([key, title, sub], i) => (
-                <View key={key} className={`flex-row items-center justify-between p-4 gap-3 ${i ? 'border-t border-gray-50 dark:border-white/5' : ''}`}>
-                  <View className="flex-1">
-                    <Text className="font-bold text-gray-700 dark:text-gray-200 text-sm">{title}</Text>
-                    <Text className="text-gray-400 dark:text-gray-500 text-xs">{sub}</Text>
-                  </View>
-                  <Switch value={!!prefs[key]} onValueChange={() => togglePref(key)} trackColor={{ true: '#7B0A0A', false: '#E5E7EB' }} thumbColor="#FFFFFF" />
-                </View>
-              ))}
-            </View>
-            <Pressable onPress={() => setSection('general')} className="py-3 rounded-xl bg-gray-100 dark:bg-white/10 items-center"><Text className="font-semibold text-gray-700 dark:text-gray-200">Back to Settings</Text></Pressable>
           </View>
         ) : null}
 

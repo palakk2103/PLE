@@ -36,8 +36,6 @@ const CampaignForm = ({ campaign, onClose, onSave }) => {
     name: "",
     type: "flash_sale",
     description: "",
-    discountType: "percentage",
-    discountValue: "",
     startDate: "",
     endDate: "",
     productIds: [],
@@ -163,8 +161,6 @@ const CampaignForm = ({ campaign, onClose, onSave }) => {
         name: campaign.name || "",
         type: campaign.type || "flash_sale",
         description: campaign.description || "",
-        discountType: campaign.discountType || "percentage",
-        discountValue: campaign.discountValue || "",
         startDate: campaign.startDate ? campaign.startDate.split("T")[0] : "",
         endDate: campaign.endDate ? campaign.endDate.split("T")[0] : "",
         productIds: Array.isArray(campaign.productIds)
@@ -459,7 +455,6 @@ const CampaignForm = ({ campaign, onClose, onSave }) => {
         slug: formData.slug || generatedSlug,
         startDate: new Date(formData.startDate).toISOString(),
         endDate: new Date(formData.endDate).toISOString(),
-        discountValue: parseFloat(formData.discountValue),
         productIds: formData.productIds.map((id) => String(id)),
       };
 
@@ -637,58 +632,6 @@ const CampaignForm = ({ campaign, onClose, onSave }) => {
                         Preview of the campaign page URL
                       </p>
                     </div>
-                  </div>
-                </div>
-              </div>
-
-              {/* Discount Settings */}
-              <div>
-                <h3 className="text-lg font-bold text-gray-800 mb-4">
-                  Discount Settings
-                </h3>
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                  <div>
-                    <label className="block text-sm font-semibold text-gray-700 mb-2">
-                      Discount Type <span className="text-red-500">*</span>
-                    </label>
-                    <AnimatedSelect
-                      name="discountType"
-                      value={formData.discountType}
-                      onChange={handleChange}
-                      required
-                      options={[
-                        { value: "percentage", label: "Percentage" },
-                        { value: "fixed", label: "Fixed Amount" },
-                      ]}
-                    />
-                  </div>
-
-                  <div>
-                    <label className="block text-sm font-semibold text-gray-700 mb-2">
-                      Discount Value <span className="text-red-500">*</span>
-                    </label>
-                    <input
-                      type="number"
-                      name="discountValue"
-                      value={formData.discountValue}
-                      onChange={handleChange}
-                      required
-                      min="0"
-                      step={
-                        formData.discountType === "percentage" ? "1" : "0.01"
-                      }
-                      className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-500"
-                      placeholder={
-                        formData.discountType === "percentage"
-                          ? "e.g., 20"
-                          : "e.g., 10.00"
-                      }
-                    />
-                    {formData.discountType === "percentage" && (
-                      <p className="text-xs text-gray-500 mt-1">
-                        Enter percentage (e.g., 20 for 20%)
-                      </p>
-                    )}
                   </div>
                 </div>
               </div>
@@ -1167,7 +1110,7 @@ const CampaignForm = ({ campaign, onClose, onSave }) => {
                       </div>
                       <div>
                         <label className="block text-sm font-semibold text-gray-700 mb-2">
-                          Banner Subtitle (Optional - defaults to discount info)
+                          Banner Subtitle (Optional - defaults to the description)
                         </label>
                         <input
                           type="text"

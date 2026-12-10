@@ -296,6 +296,7 @@ const AddressFormModal = ({
                 className={`w-full px-4 py-3 rounded-xl border-2 ${errors.city ? 'border-red-300' : 'border-gray-200'
                   } focus:outline-none focus:ring-2 focus:ring-red-500 text-base`}
               />
+              {errors.city && <p className="mt-1 text-sm text-red-600">{errors.city.message}</p>}
             </div>
             <div>
               <label className="block text-sm font-semibold text-gray-700 mb-2">State</label>
@@ -305,6 +306,7 @@ const AddressFormModal = ({
                 className={`w-full px-4 py-3 rounded-xl border-2 ${errors.state ? 'border-red-300' : 'border-gray-200'
                   } focus:outline-none focus:ring-2 focus:ring-red-500 text-base`}
               />
+              {errors.state && <p className="mt-1 text-sm text-red-600">{errors.state.message}</p>}
             </div>
             <div>
               <label className="block text-sm font-semibold text-gray-700 mb-2">Zip Code</label>
@@ -314,6 +316,7 @@ const AddressFormModal = ({
                 className={`w-full px-4 py-3 rounded-xl border-2 ${errors.zipCode ? 'border-red-300' : 'border-gray-200'
                   } focus:outline-none focus:ring-2 focus:ring-red-500 text-base`}
               />
+              {errors.zipCode && <p className="mt-1 text-sm text-red-600">{errors.zipCode.message}</p>}
             </div>
           </div>
           <div>
@@ -324,6 +327,7 @@ const AddressFormModal = ({
               className={`w-full px-4 py-3 rounded-xl border-2 ${errors.country ? 'border-red-300' : 'border-gray-200'
                 } focus:outline-none focus:ring-2 focus:ring-red-500 text-base`}
             />
+            {errors.country && <p className="mt-1 text-sm text-red-600">{errors.country.message}</p>}
           </div>
           <div className="flex gap-3 pt-4">
             <button

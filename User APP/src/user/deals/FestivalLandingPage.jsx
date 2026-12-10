@@ -4,6 +4,7 @@ import LinearGradient from 'react-native-linear-gradient';
 import Clipboard from '@react-native-clipboard/clipboard';
 import { ArrowLeft, Filter, Award, Gift } from 'lucide-react-native';
 import toast from 'react-hot-toast';
+import api from '../../shared/utils/api';
 import { useNavigate } from '../../router';
 import { Text } from '../../kit/Text';
 import { Screen, Img } from '../../kit/web';
@@ -50,15 +51,20 @@ export function FestivalLandingPage() {
   }, [campaignProducts, categories]);
   const filtered = useMemo(() => (selectedCategory === 'all' ? campaignProducts : campaignProducts.filter((p) => String(p.categoryId) === String(selectedCategory))), [campaignProducts, selectedCategory]);
   const trending = campaignProducts.slice(0, 4);
-  // The web shows these two codes for the running festival (FestivalLandingPage.jsx).
-  const coupons = useMemo(() => {
-    if (!campaign) return [];
-    const d = campaign.discountValue || 15;
-    return [
-      { code: `${campaign.name.toUpperCase().replace(/\s+/g, '')}${d}`, desc: `Flat ${d}% off on all items`, minOrder: 999 },
-      { code: 'FESTIVE500', desc: 'Flat ₹500 off on orders above ₹2999', minOrder: 2999 },
-    ];
-  }, [campaign]);
+  const [availableCoupons, setAvailableCoupons] = useState([]);
+  // Only coupons the admin has actually created, so every code shown here works at checkout.
+  useEffect(() => {
+    let cancelled = false;
+    api.get('/coupons/available')
+      .then((res) => {
+        const list = res?.data ?? res;
+        if (!cancelled) setAvailableCoupons(Array.isArray(list) ? list.filter((c) => !c.usageLimit || (c.usedCount || 0) < c.usageLimit) : []);
+      })
+      .catch(() => { if (!cancelled) setAvailableCoupons([]); });
+    return () => { cancelled = true; };
+  }, []);
+  const couponDescription = (c) => (c.type === 'percentage' ? `${c.value}% off${c.maxDiscount ? ` up to ${formatPrice(c.maxDiscount)}` : ''}` : c.type === 'fixed' ? `Flat ${formatPrice(c.value)} off` : 'Free shipping');
+  const coupons = availableCoupons.map((c) => ({ code: c.code, desc: couponDescription(c), minOrder: c.minOrderValue || 0 }));
   const copy = (code) => { Clipboard.setString(code); setCopied(code); toast.success(`Coupon "${code}" copied!`); setTimeout(() => setCopied(null), 2000); };
 
   if (!campaign) {
@@ -71,7 +77,6 @@ export function FestivalLandingPage() {
       </Screen>
     );
   }
-  const discountText = campaign.discountType === 'percentage' ? `Flat ${campaign.discountValue}% OFF` : `Flat ₹${campaign.discountValue} OFF`;
 
   const Chip = ({ id, label }) => {
     const on = String(selectedCategory) === String(id);
@@ -99,7 +104,6 @@ export function FestivalLandingPage() {
         <Img src={campaign.bannerConfig?.image || FALLBACK_BANNER} className="w-full h-full" />
         <LinearGradient colors={['rgba(220,38,38,0.9)', 'rgba(217,119,6,0.9)']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={{ position: 'absolute', top: 0, bottom: 0, left: 0, right: 0, opacity: 0.85 }} />
         <View className="absolute inset-0 justify-center px-6">
-          <View className="self-start bg-yellow-400 px-2.5 py-1 rounded-full mb-2"><Text className="text-red-950 text-xs font-black uppercase">{discountText}</Text></View>
           <Text className="text-3xl font-extrabold tracking-tight mb-2 uppercase text-white">{campaign.bannerConfig?.title || campaign.name}</Text>
           <Text className="text-sm text-white/90 font-medium">{campaign.bannerConfig?.subtitle || campaign.description}</Text>
         </View>
@@ -114,7 +118,7 @@ export function FestivalLandingPage() {
                 <View className="flex-1">
                   <Text className="text-sm font-bold text-red-700">{c.code}</Text>
                   <Text className="text-xs text-gray-600 mt-0.5">{c.desc}</Text>
-                  <Text className="text-[10px] text-gray-400 mt-1">Min Order: {formatPrice(c.minOrder)}</Text>
+                  {c.minOrder > 0 ? <Text className="text-[10px] text-gray-400 mt-1">Min Order: {formatPrice(c.minOrder)}</Text> : null}
                 </View>
                 <Pressable onPress={() => copy(c.code)} className="px-3.5 py-1.5 bg-red-600 rounded-lg"><Text className="text-white text-xs font-bold">{copied === c.code ? 'Copied!' : 'COPY'}</Text></Pressable>
               </View>

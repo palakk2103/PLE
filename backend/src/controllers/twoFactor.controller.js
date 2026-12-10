@@ -1,11 +1,10 @@
 import asyncHandler from '../utils/asyncHandler.js';
 import ApiResponse from '../utils/ApiResponse.js';
 import ApiError from '../utils/ApiError.js';
-import { getModelByRole, send2FAOtp, verify2FAOtp } from '../services/twoFactor.service.js';
+import { getModelByRole, send2FAOtp, verify2FAOtp, verifyPreAuthToken } from '../services/twoFactor.service.js';
 import { generateTokens } from '../utils/generateToken.js';
 import { persistRefreshSession } from '../services/refreshToken.service.js';
 import { sendSecurityAlert } from '../services/adminNotification.service.js';
-import jwt from 'jsonwebtoken';
 
 /**
  * GET status of 2FA
@@ -26,8 +25,10 @@ export const get2FAStatus = asyncHandler(async (req, res) => {
  * POST initiate enabling of 2FA
  */
 export const initiateEnable2FA = asyncHandler(async (req, res) => {
-    const { password } = req.body;
-    if (!password) throw new ApiError(400, 'Password is required to enable 2FA.');
+    // purpose 'disable': same password check, then a fresh code for switching 2FA off.
+    const { password, purpose } = req.body;
+    const forDisable = purpose === 'disable';
+    if (!password) throw new ApiError(400, forDisable ? 'Password is required to disable 2FA.' : 'Password is required to enable 2FA.');
 
     const Model = getModelByRole(req.user.role);
     if (!Model) throw new ApiError(400, 'Invalid user role.');
@@ -38,11 +39,14 @@ export const initiateEnable2FA = asyncHandler(async (req, res) => {
     const isMatch = await user.comparePassword(password);
     if (!isMatch) throw new ApiError(401, 'Invalid password.');
 
-    if (user.twoFactorEnabled) {
+    if (forDisable && !user.twoFactorEnabled) {
+        throw new ApiError(400, '2FA is not enabled on this account.');
+    }
+    if (!forDisable && user.twoFactorEnabled) {
         throw new ApiError(400, '2FA is already enabled on this account.');
     }
 
-    // Send 2FA setup OTP
+    // Send 2FA setup (or disable confirmation) OTP
     await send2FAOtp(user, req.user.role);
 
     return res.status(200).json(
@@ -126,16 +130,8 @@ export const verifyLogin2FA = asyncHandler(async (req, res) => {
         throw new ApiError(400, 'Temporary token and verification code are required.');
     }
 
-    let decoded;
-    try {
-        decoded = jwt.verify(tempToken, process.env.JWT_SECRET);
-    } catch (err) {
-        throw new ApiError(401, 'Session has expired. Please log in again.');
-    }
-
-    if (decoded.type !== '2fa_pending') {
-        throw new ApiError(400, 'Invalid authentication state.');
-    }
+    // Every login screen issues this token with signPreAuthToken, so check it the same way.
+    const decoded = verifyPreAuthToken(tempToken);
 
     const Model = getModelByRole(decoded.role);
     if (!Model) throw new ApiError(400, 'Invalid user role.');
@@ -179,16 +175,8 @@ export const resendLogin2FAOtp = asyncHandler(async (req, res) => {
     const { tempToken } = req.body;
     if (!tempToken) throw new ApiError(400, 'Temporary token is required.');
 
-    let decoded;
-    try {
-        decoded = jwt.verify(tempToken, process.env.JWT_SECRET);
-    } catch {
-        throw new ApiError(401, 'Session has expired. Please log in again.');
-    }
-
-    if (decoded.type !== '2fa_pending') {
-        throw new ApiError(400, 'Invalid authentication state.');
-    }
+    // Every login screen issues this token with signPreAuthToken, so check it the same way.
+    const decoded = verifyPreAuthToken(tempToken);
 
     const Model = getModelByRole(decoded.role);
     if (!Model) throw new ApiError(400, 'Invalid user role.');

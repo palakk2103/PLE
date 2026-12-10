@@ -32,7 +32,6 @@ export function CampaignSale() {
   }, [slug]);
 
   const title = campaign?.name || 'Special Offer';
-  const discount = useMemo(() => (!campaign ? '' : campaign.discountType === 'percentage' ? `${campaign.discountValue || 0}% OFF` : `Save ${campaign.discountValue || 0}`), [campaign]);
 
   return (
     <Screen className="bg-gray-50 dark:bg-black">
@@ -40,7 +39,7 @@ export function CampaignSale() {
         <Pressable onPress={() => navigate(-1)} className="p-2 rounded-full"><ArrowLeft size={20} color="#374151" /></Pressable>
         <View className="flex-1">
           <Text className="text-xl font-bold text-gray-800 dark:text-white">{title}</Text>
-          <Text className="text-xs text-gray-500">{discount}{products.length ? ` • ${products.length} products` : ''}</Text>
+          <Text className="text-xs text-gray-500">{products.length ? `${products.length} products` : ''}</Text>
         </View>
       </View>
       {!loading && !campaign ? (

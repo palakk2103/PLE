@@ -180,7 +180,6 @@ const Campaigns = () => {
               { label: 'ID', accessor: (row) => row._id },
               { label: 'Name', accessor: (row) => row.name },
               { label: 'Type', accessor: (row) => row.type },
-              { label: 'Discount', accessor: (row) => `${row.discountValue}${row.discountType === 'percentage' ? '%' : ''}` },
               { label: 'Start Date', accessor: (row) => formatDateTime(row.startDate) },
               { label: 'End Date', accessor: (row) => formatDateTime(row.endDate) },
               { label: 'Status', accessor: (row) => getCampaignStatus(row) },
@@ -227,13 +226,6 @@ const Campaigns = () => {
                         <span className="text-gray-600">Type:</span>
                         <span className="font-semibold text-gray-800">
                           {campaign.type.replace('_', ' ').toUpperCase()}
-                        </span>
-                      </div>
-                      <div className="flex items-center justify-between text-sm">
-                        <span className="text-gray-600">Discount:</span>
-                        <span className="font-semibold text-primary-600">
-                          {campaign.discountValue}
-                          {campaign.discountType === 'percentage' ? '%' : ' $'}
                         </span>
                       </div>
                       <div className="flex items-center justify-between text-sm">

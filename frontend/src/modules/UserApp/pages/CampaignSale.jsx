@@ -72,13 +72,6 @@ const CampaignSale = () => {
   }, [slug]);
 
   const title = useMemo(() => campaign?.name || "Special Offer", [campaign]);
-  const discount = useMemo(() => {
-    if (!campaign) return "";
-    if (campaign.discountType === "percentage") {
-      return `${campaign.discountValue || 0}% OFF`;
-    }
-    return `Save ${campaign.discountValue || 0}`;
-  }, [campaign]);
 
   return (
     <PageTransition>
@@ -95,8 +88,7 @@ const CampaignSale = () => {
               <div className="flex-1">
                 <h1 className="text-xl font-bold text-gray-800">{title}</h1>
                 <p className="text-xs text-gray-500">
-                  {discount}
-                  {products.length ? ` • ${products.length} products` : ""}
+                  {products.length ? `${products.length} products` : ""}
                 </p>
               </div>
             </div>

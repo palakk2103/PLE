@@ -50,7 +50,6 @@ const FestivalOffers = () => {
       return {
         id: campaign.id || campaign._id,
         title: campaign.name,
-        discount: campaign.discountValue,
         startDate: campaign.startDate,
         endDate: campaign.endDate,
         status,
@@ -81,14 +80,6 @@ const FestivalOffers = () => {
           <FiTag className="text-primary-600" />
           <span className="font-semibold text-gray-800">{value}</span>
         </div>
-      ),
-    },
-    {
-      key: "discount",
-      label: "Discount",
-      sortable: true,
-      render: (value) => (
-        <span className="font-bold text-green-600">{value}%</span>
       ),
     },
     {

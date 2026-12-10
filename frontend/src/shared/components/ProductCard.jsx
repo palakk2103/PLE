@@ -195,9 +195,6 @@ const ProductCard = memo(({ product, hideRating = false, isFlashSale = false, sh
     }
   };
 
-  // Calculate sold percentage for flash sale (mock logic)
-  const soldPercentage = product?.stockQuantity ? Math.min(95, Math.floor(100 - (product.stockQuantity / 2))) : 75;
-
   return (
     <>
       <motion.div
@@ -315,33 +312,10 @@ const ProductCard = memo(({ product, hideRating = false, isFlashSale = false, sh
                 </span>
               </div>
             )}
-            {isFlashSale && (
-              <span className="text-[9px] font-bold text-red-500 uppercase tracking-tighter hidden md:inline">
-                Ending Soon
-              </span>
-            )}
           </div>
 
           {/* (A delivery-time badge used to be shown here. It was invented from the product id, not
               from real courier data, so it was removed; the product page has a real pincode check.) */}
-
-          {/* Flash Sale Progress Bar */}
-          {isFlashSale && (
-            <div className="mb-3 space-y-1">
-              <div className="flex justify-between text-[8px] md:text-[10px] font-bold">
-                <span className="text-gray-500 uppercase">Available</span>
-                <span className="text-red-600 dark:text-[#7B0A0A]">{soldPercentage}% Sold</span>
-              </div>
-              <div className="h-1.5 w-full bg-gray-100 dark:bg-[#2A2A2A] rounded-full overflow-hidden">
-                <motion.div
-                  initial={{ width: 0 }}
-                  animate={{ width: `${soldPercentage}%` }}
-                  transition={{ duration: 1, delay: 0.2 }}
-                  className="h-full bg-gradient-to-r from-red-500 to-red-600 dark:from-[#7B0A0A] dark:to-[#CC1010]"
-                />
-              </div>
-            </div>
-          )}
 
           {/* Price */}
           {!isBusiness ? (

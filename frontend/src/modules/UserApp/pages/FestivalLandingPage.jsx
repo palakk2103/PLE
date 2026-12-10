@@ -11,6 +11,7 @@ import { useProductStore } from "../../../shared/store/productStore";
 import { useCategoryStore } from "../../../shared/store/categoryStore";
 import { formatPrice } from "../../../shared/utils/helpers";
 import toast from "react-hot-toast";
+import api from "../../../shared/utils/api";
 import { useAuthStore } from "../../../shared/store/authStore";
 import { useWalletStore } from "../../../shared/store/walletStore";
 
@@ -79,15 +80,20 @@ const FestivalLandingPage = () => {
     return campaignProducts.slice(0, 4);
   }, [campaignProducts]);
 
-  // Mock festival coupons
-  const festivalCoupons = useMemo(() => {
-    if (!activeCampaign) return [];
-    const discount = activeCampaign.discountValue || 15;
-    return [
-      { code: `${activeCampaign.name.toUpperCase().replace(/\s+/g, '')}${discount}`, desc: `Flat ${discount}% off on all items`, minOrder: 999 },
-      { code: `FESTIVE500`, desc: `Flat ₹500 off on orders above ₹2999`, minOrder: 2999 },
-    ];
-  }, [activeCampaign]);
+  const [availableCoupons, setAvailableCoupons] = useState([]);
+  // Only coupons the admin has actually created, so every code shown here works at checkout.
+  useEffect(() => {
+    let cancelled = false;
+    api.get('/coupons/available')
+      .then((res) => {
+        const list = res?.data ?? res;
+        if (!cancelled) setAvailableCoupons(Array.isArray(list) ? list.filter((c) => !c.usageLimit || (c.usedCount || 0) < c.usageLimit) : []);
+      })
+      .catch(() => { if (!cancelled) setAvailableCoupons([]); });
+    return () => { cancelled = true; };
+  }, []);
+  const couponDescription = (c) => (c.type === 'percentage' ? `${c.value}% off${c.maxDiscount ? ` up to ${formatPrice(c.maxDiscount)}` : ''}` : c.type === 'fixed' ? `Flat ${formatPrice(c.value)} off` : 'Free shipping');
+  const festivalCoupons = availableCoupons.map((c) => ({ code: c.code, desc: couponDescription(c), minOrder: c.minOrderValue || 0 }));
 
   const handleCopyCoupon = (code) => {
     navigator.clipboard.writeText(code);
@@ -115,10 +121,6 @@ const FestivalLandingPage = () => {
       </PageTransition>
     );
   }
-
-  const discountText = activeCampaign.discountType === 'percentage' 
-    ? `Flat ${activeCampaign.discountValue}% OFF` 
-    : `Flat ₹${activeCampaign.discountValue} OFF`;
 
   return (
     <PageTransition>
@@ -176,9 +178,6 @@ const FestivalLandingPage = () => {
               className="w-full h-48 md:h-64 object-cover transform group-hover:scale-105 transition-transform duration-700 pointer-events-none select-none"
             />
             <div className="absolute inset-0 z-20 flex flex-col justify-center px-6 md:px-12 text-white pointer-events-none select-none">
-              <span className="bg-yellow-400 text-red-950 text-xs font-black px-2.5 py-1 rounded-full w-max uppercase tracking-wider mb-2 animate-bounce select-none">
-                {discountText}
-              </span>
               <h2 className="text-3xl md:text-4xl font-extrabold tracking-tight mb-2 uppercase drop-shadow-md select-none">
                 {activeCampaign.bannerConfig?.title || activeCampaign.name}
               </h2>
@@ -204,7 +203,7 @@ const FestivalLandingPage = () => {
                     <div>
                       <p className="text-sm font-bold text-red-700 dark:text-red-300">{coupon.code}</p>
                       <p className="text-xs text-gray-600 dark:text-gray-400 mt-0.5">{coupon.desc}</p>
-                      <p className="text-[10px] text-gray-400 mt-1">Min Order: {formatPrice(coupon.minOrder)}</p>
+                      {coupon.minOrder > 0 && <p className="text-[10px] text-gray-400 mt-1">Min Order: {formatPrice(coupon.minOrder)}</p>}
                     </div>
                     <button
                       onClick={() => handleCopyCoupon(coupon.code)}

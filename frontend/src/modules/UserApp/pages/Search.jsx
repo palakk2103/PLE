@@ -310,7 +310,8 @@ const MobileSearch = () => {
     } else {
       newParams.delete(name);
     }
-    setSearchParams(newParams);
+    // replace: typing a price must not add one history entry per character
+    setSearchParams(newParams, { replace: true });
   };
 
   // Check if any filter is active

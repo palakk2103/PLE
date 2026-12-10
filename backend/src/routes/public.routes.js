@@ -931,7 +931,8 @@ router.get('/campaigns', asyncHandler(async (req, res) => {
     if (type) query.type = type;
 
     const campaigns = await Campaign.find(query)
-        .select('name slug type route discountType discountValue startDate endDate bannerConfig')
+        // isActive and productIds are needed by the festival page, which works from this list.
+        .select('name slug type route description isActive productIds discountType discountValue startDate endDate bannerConfig')
         .sort({ createdAt: -1 })
         .limit(parsedLimit);
 

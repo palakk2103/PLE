@@ -5,6 +5,15 @@ import { API_BASE_URL, AUTH_REDIRECT_LOCK_KEY, AUTH_REDIRECT_LOCK_MS } from './c
 import { products as mockProductsList } from '../../data/products';
 import { ADMIN_BASE_ROUTE, ADMIN_LOGIN_ROUTE } from '../../modules/Admin/config/adminRoutesConfig';
 
+// A failed request is announced once. The interceptor below shows the server's message and puts it
+// on error.message; a screen that then shows error.message again repeats the same text, which this
+// merges into the one toast already on screen (react-hot-toast updates a toast that has the same id).
+if (!toast.__mergedErrors) {
+  const showError = toast.error;
+  toast.error = (message, opts) =>
+    showError(message, typeof message === 'string' && !opts?.id ? { ...opts, id: `error:${message}` } : opts);
+  toast.__mergedErrors = true;
+}
 
 const AUTH_SCOPES = {
   admin: {
@@ -444,6 +453,9 @@ api.interceptors.response.use(
           ? 'Unable to connect to server. Please check your internet connection or server status.'
           : error.message || ''
     );
+
+    // Screens that show error.message get the server's reason, not "Request failed with status code 400".
+    if (rawMessage) error.message = rawMessage;
 
     // Prevent flooding multiple identical network error toasts within 10 seconds
     const now = Date.now();

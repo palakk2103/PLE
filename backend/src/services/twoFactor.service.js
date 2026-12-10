@@ -38,11 +38,15 @@ export const getModelByRole = (role) => {
     }
 };
 
+// Read at call time so it never depends on when .env was loaded.
+// A separate PRE_AUTH_SECRET can be set; otherwise the main JWT secret is used.
+const preAuthSecret = () => process.env.PRE_AUTH_SECRET || process.env.JWT_SECRET;
+
 /**
  * Signs a temporary short-lived token (5 mins) for 2FA validation step
  */
 export const signPreAuthToken = (payload) => {
-    return jwt.sign({ ...payload, isPreAuth: true }, PRE_AUTH_SECRET, { expiresIn: '5m' });
+    return jwt.sign({ ...payload, isPreAuth: true }, preAuthSecret(), { expiresIn: '5m' });
 };
 
 /**
@@ -50,7 +54,7 @@ export const signPreAuthToken = (payload) => {
  */
 export const verifyPreAuthToken = (token) => {
     try {
-        const decoded = jwt.verify(token, PRE_AUTH_SECRET);
+        const decoded = jwt.verify(token, preAuthSecret());
         if (!decoded || !decoded.isPreAuth) {
             throw new ApiError(401, 'Invalid authentication token.');
         }
