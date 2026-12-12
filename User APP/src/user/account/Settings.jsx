@@ -51,7 +51,7 @@ const Group = ({ title, children }) => (
 /** Port of UserApp/pages/Settings.jsx */
 export function Settings() {
   const navigate = useNavigate();
-  const { user, updateProfile, changePassword, isLoading } = useAuthStore();
+  const { user, updateProfile, changePassword, requestPasswordOtp, isLoading } = useAuthStore();
   const { theme, toggleTheme } = useThemeStore();
   const [searchParams] = useSearchParams();
   const requested = searchParams.get('section');
@@ -94,10 +94,9 @@ export function Settings() {
       return;
     }
     try {
-      await changePassword(data.currentPassword, data.newPassword);
-      toast.success('Password changed successfully!');
-      passwordForm.reset();
-      setSection('general');
+      const pendingUpdateId = await requestPasswordOtp(data.currentPassword, data.newPassword);
+      setPasswordOtp({ open: true, pendingUpdateId, current: data.currentPassword, next: data.newPassword });
+      toast.success('We emailed you a verification code.');
     } catch (error) { toast.error(error?.message || 'Failed to change password'); }
   };
 
@@ -158,7 +157,7 @@ export function Settings() {
           <View className="bg-white dark:bg-[#1A1A1A] rounded-2xl p-5 border border-gray-100 dark:border-white/5 gap-4">
             <FormInput control={profileForm.control} name="name" label="Full Name" icon={User} placeholder="Your name" error={pe.name}
               rules={{ required: 'Name is required', minLength: { value: 2, message: 'Name must be at least 2 characters' } }} />
-            <FormInput control={profileForm.control} name="phone" label="Phone Number" icon={Phone} placeholder="Your phone number" keyboardType="phone-pad" error={pe.phone}
+            <FormInput control={profileForm.control} name="phone" label="Phone Number" icon={Phone} placeholder="Your phone number" keyboardType="phone-pad" error={pe.phone} editable={!(user?.role === 'customer' && user?.phone)}
               rules={{ validate: (v) => !v || isValidPhone(v) || 'Please enter a valid phone number' }} />
             <View>
               <Text className="text-xs font-semibold text-gray-700 dark:text-zinc-300 mb-1.5">Email Address (Read Only)</Text>
@@ -204,12 +203,26 @@ export function Settings() {
         email={user?.email}
         onClose={() => setPasswordOtp({ open: false, pendingUpdateId: null })}
         onVerify={async (otp) => {
+          if (!isCompanyAdmin) {
+            await changePassword(passwordOtp.current, passwordOtp.next, { pendingUpdateId: passwordOtp.pendingUpdateId, otp });
+            toast.success('Password changed successfully!');
+            passwordForm.reset();
+            setPasswordOtp({ open: false, pendingUpdateId: null });
+            setSection('general');
+            return;
+          }
           await verifyAdminPasswordChange({ pendingUpdateId: passwordOtp.pendingUpdateId, otp });
           toast.success('Password changed successfully. Other devices have been signed out.');
           passwordForm.reset();
           setSection('general');
         }}
         onResend={async () => {
+          if (!isCompanyAdmin) {
+            const pendingUpdateId = await requestPasswordOtp(passwordOtp.current, passwordOtp.next);
+            setPasswordOtp((v) => ({ ...v, pendingUpdateId }));
+            toast.success('OTP resent.');
+            return;
+          }
           await resendAdminPasswordChangeOTP({ pendingUpdateId: passwordOtp.pendingUpdateId });
           toast.success('OTP resent.');
         }}

@@ -344,6 +344,15 @@ export const updateProfile = asyncHandler(async (req, res) => {
     const normalizedName = String(name || '').trim();
     const normalizedPhone = String(phone || '').replace(/\D/g, '').slice(-10);
 
+    // A retail customer's phone number is fixed once set; only support can change it.
+    if (phone !== undefined && req.user.role === 'customer') {
+        const current = await User.findById(req.user.id).select('phone').lean();
+        const stored = String(current?.phone || '').replace(/\D/g, '').slice(-10);
+        if (stored && normalizedPhone !== stored) {
+            throw new ApiError(400, 'Your phone number cannot be changed. Please contact Help & Support.');
+        }
+    }
+
     const updatePayload = {};
     if (normalizedName) updatePayload.name = normalizedName;
     if (phone !== undefined) updatePayload.phone = normalizedPhone || "";
@@ -387,7 +396,7 @@ export const verifyProfileOTP = asyncHandler(async (req, res) => {
         throw new ApiError(400, 'pendingUpdateId and OTP are required.');
     }
 
-    const pendingData = await verifyProfileUpdateOTP(pendingUpdateId, otp);
+    const pendingData = await verifyProfileUpdateOTP(pendingUpdateId, otp, req.user.id);
     const existingUser = await User.findById(req.user.id);
     const previousEmail = existingUser?.email;
     const previousPhone = existingUser?.phone;
@@ -429,8 +438,8 @@ export const resendProfileOTP = asyncHandler(async (req, res) => {
     res.status(200).json(new ApiResponse(200, null, 'OTP resent successfully. Please check your email.'));
 });
 
-// POST /api/user/auth/change-password
-export const changePassword = asyncHandler(async (req, res) => {
+// Checks both passwords and returns the signed-in user. Shared by the two password-change steps.
+const checkPasswordChange = async (req) => {
     const { currentPassword, newPassword } = req.body;
 
     if (!currentPassword || !newPassword) {
@@ -453,6 +462,33 @@ export const changePassword = asyncHandler(async (req, res) => {
     if (String(newPassword).length < 6) {
         throw new ApiError(400, 'New password must be at least 6 characters.');
     }
+
+    return user;
+};
+
+// POST /api/user/auth/change-password/request-otp
+export const requestPasswordChangeOTP = asyncHandler(async (req, res) => {
+    const user = await checkPasswordChange(req);
+    const pendingUpdateId = await initiateProfileUpdateOTP({
+        userId: user._id,
+        userModel: 'User',
+        role: user.role,
+        email: user.email,
+        pendingData: { action: 'change-password' },
+        purpose: 'changing your password',
+    });
+    res.status(200).json(new ApiResponse(200, { pendingUpdateId }, 'We emailed you a verification code.'));
+});
+
+// POST /api/user/auth/change-password
+export const changePassword = asyncHandler(async (req, res) => {
+    const { newPassword, pendingUpdateId, otp } = req.body;
+    const user = await checkPasswordChange(req);
+    if (!pendingUpdateId || !otp) {
+        throw new ApiError(400, 'Enter the verification code sent to your email. If you do not see that step, please update the app.');
+    }
+    const pending = await verifyProfileUpdateOTP(pendingUpdateId, otp, user._id);
+    if (pending?.action !== 'change-password') throw new ApiError(400, 'That code is not for changing the password.');
 
     user.password = newPassword;
     user.refreshTokenHash = undefined;

@@ -25,7 +25,7 @@ export function Register() {
   }, [isBusinessMode, setUserRole]);
 
   const { control, handleSubmit, formState: { errors } } = useForm({
-    defaultValues: { firstName: '', lastName: '', email: '', phone: '', password: '' },
+    defaultValues: { firstName: '', lastName: '', email: '', phone: '', password: '', confirmPassword: '' },
   });
 
   const onSubmit = async (data) => {
@@ -107,6 +107,17 @@ export function Register() {
           autoComplete="new-password"
           error={errors.password}
           rules={{ required: 'Password is required', minLength: { value: 6, message: 'Password must be at least 6 characters' } }}
+        />
+        <FormInput
+          control={control}
+          name="confirmPassword"
+          label="Confirm Password"
+          icon={Lock}
+          placeholder="Type the password again"
+          secure
+          autoComplete="new-password"
+          error={errors.confirmPassword}
+          rules={{ required: 'Please confirm your password', validate: (v, form) => v === form.password || 'Passwords do not match' }}
         />
         <Pressable
           onPress={handleSubmit(onSubmit)}

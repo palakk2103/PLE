@@ -113,6 +113,11 @@ export function MobileHeader() {
       <Pressable onPress={toggleTheme} className="p-2 rounded-full" accessibilityLabel={dark ? 'Switch to Light Mode' : 'Switch to Dark Mode'}>
         {dark ? <Sun size={20} color="#EAB308" /> : <Moon size={20} color="#FFFFFF" />}
       </Pressable>
+      {!isAuthenticated ? (
+        <Pressable onPress={() => navigate('/')} className="px-2 py-1 rounded-full border border-white/20" accessibilityLabel="Switch portal">
+          <Text className="text-[11px] font-semibold text-white">Switch portal</Text>
+        </Pressable>
+      ) : null}
       <Pressable onPress={() => navigate(isAuthenticated ? '/profile' : '/login')} className="p-2 rounded-full border border-white/20" accessibilityLabel="Profile">
         <User size={20} color="#FFFFFF" />
       </Pressable>

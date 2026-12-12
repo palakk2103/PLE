@@ -64,4 +64,6 @@ export const updateProfileSchema = Joi.object({
 export const changePasswordSchema = Joi.object({
     currentPassword: Joi.string().required(),
     newPassword: Joi.string().min(6).required(),
+    pendingUpdateId: Joi.string().hex().length(24).optional(),
+    otp: Joi.string().pattern(/^\d{6}$/).optional(),
 });

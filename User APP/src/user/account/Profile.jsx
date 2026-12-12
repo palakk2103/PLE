@@ -86,7 +86,7 @@ export function Profile() {
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
   const { isBusiness } = useBusinessBuyer();
-  const { user, updateProfile, verifyProfileOTP, resendProfileOTP, uploadProfileAvatar, changePassword, isLoading } = useAuthStore();
+  const { user, updateProfile, verifyProfileOTP, resendProfileOTP, uploadProfileAvatar, changePassword, requestPasswordOtp, isLoading } = useAuthStore();
   const [showOtp, setShowOtp] = useState(false);
   const [pendingUpdateId, setPendingUpdateId] = useState(null);
   const activeTab = searchParams.get('tab') || 'menu';
@@ -139,12 +139,16 @@ export function Profile() {
   const newPassword = password.watch('newPassword');
   useEffect(() => { personal.reset(personalDefaults); /* eslint-disable-next-line */ }, [user]);
 
+  const [editing, setEditing] = useState(false);
+  const [passwordOtp, setPasswordOtp] = useState(null); // { current, next, pendingUpdateId }
+
   const onPersonalSubmit = async (data) => {
     try {
       const res = await updateProfile({
         name: data?.name, phone: data?.phone, gender: data?.gender, dob: data?.dob,
         ...(!isB2BUser && data?.email ? { email: data.email.trim() } : {}),
       });
+      setEditing(false);
       if (res?.pendingUpdateId) {
         setPendingUpdateId(res.pendingUpdateId);
         setShowOtp(true);
@@ -159,9 +163,9 @@ export function Profile() {
 
   const onPasswordSubmit = async (data) => {
     try {
-      await changePassword(data.currentPassword, data.newPassword);
-      toast.success('Password changed successfully!');
-      password.reset();
+      const pendingUpdateId = await requestPasswordOtp(data.currentPassword, data.newPassword);
+      setPasswordOtp({ current: data.currentPassword, next: data.newPassword, pendingUpdateId });
+      toast.success('We emailed you a verification code.');
     } catch (error) {
       toast.error(error.message || 'Failed to change password');
     }
@@ -180,7 +184,7 @@ export function Profile() {
     setSubmittingDelete(true);
     try {
       const res = await api.post('/user/account-deletion-request', { password: deletePassword, reason: deleteReason, additionalFeedback: deleteNotes.trim() });
-      toast.success(res?.message || 'Account deletion request sent to Admin for review!');
+      toast.success(res?.message || 'Account deletion request sent to the Company for review!');
       setShowDelete(false);
       setDeletePassword('');
       setDeleteNotes('');
@@ -340,6 +344,7 @@ export function Profile() {
               </View>
             </View>
 
+            <View pointerEvents={editing ? 'auto' : 'none'} className={`gap-4 ${editing ? '' : 'opacity-70'}`}>
             <FormInput control={personal.control} name="name" label="Full Name" icon={User} placeholder="Your full name" error={personal.formState.errors.name}
               rules={{ required: 'Name is required', minLength: { value: 2, message: 'Name must be at least 2 characters' } }} />
             <View>
@@ -351,7 +356,7 @@ export function Profile() {
                   : isB2BUser ? 'Your sign-in email. Ask your company admin to change it.' : 'Changing your email requires OTP verification.'}
               </Text>
             </View>
-            <FormInput control={personal.control} name="phone" label="Phone Number" icon={Phone} placeholder="1234567890" keyboardType="phone-pad"
+            <FormInput control={personal.control} name="phone" label="Phone Number" icon={Phone} placeholder="1234567890" keyboardType="phone-pad" editable={isB2BUser || !user?.phone}
               error={personal.formState.errors.phone} rules={{ validate: (v) => !v || isValidPhone(v) || 'Please enter a valid phone number' }} />
             <View className="flex-row gap-4">
               <View className="flex-1">
@@ -365,10 +370,17 @@ export function Profile() {
                   className="border-2 border-gray-200 rounded-xl px-3 py-3" />
               </View>
             </View>
+            {!isB2BUser && user?.phone ? <Text className="text-xs text-gray-500">Your phone number cannot be changed. Contact Help & Support if you have lost it.</Text> : null}
+            </View>
+            {editing ? (
             <Pressable onPress={personal.handleSubmit(onPersonalSubmit)} disabled={isLoading} className={`rounded-xl overflow-hidden ${isLoading ? 'opacity-50' : ''}`}>
               <LinearGradient colors={['#7B0A0A', '#AE020B']} start={{ x: 0, y: 0.5 }} end={{ x: 1, y: 0.5 }} style={{ paddingVertical: 12, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 }}>
                 <Save size={16} color="#FFFFFF" /><Text className="text-white font-semibold">{isLoading ? 'Saving...' : 'Save Changes'}</Text>
               </LinearGradient>
+            </Pressable>
+            ) : null}
+            <Pressable onPress={() => { if (editing) personal.reset(personalDefaults); setEditing(!editing); }} className={`rounded-xl py-3 items-center ${editing ? 'bg-gray-100' : 'bg-[#7B0A0A]'}`}>
+              <Text className={`font-semibold ${editing ? 'text-gray-700' : 'text-white'}`}>{editing ? 'Cancel' : 'Edit Profile'}</Text>
             </Pressable>
 
             {isBusiness || user?.companyName ? (
@@ -393,7 +405,7 @@ export function Profile() {
                   <View className="flex-row items-center gap-2.5">
                     <View className="p-2 rounded-xl bg-amber-200/70"><Clock size={18} color="#92400E" /></View>
                     <View className="flex-1">
-                      <Text className="font-extrabold text-amber-900 text-sm">Account Deletion Request Under Admin Review</Text>
+                      <Text className="font-extrabold text-amber-900 text-sm">Account Deletion Request Under Company Review</Text>
                       <Text className="text-xs text-amber-700">Submitted on: {deletion?.request?.createdAt ? new Date(deletion.request.createdAt).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' }) : '—'}</Text>
                     </View>
                   </View>
@@ -401,7 +413,7 @@ export function Profile() {
                     <Text className="text-xs text-gray-700"><Text className="font-bold text-gray-900 text-xs">Reason:</Text> {deletion?.request?.reason || 'Not specified'}</Text>
                     {deletion?.request?.additionalFeedback ? <Text className="text-xs text-gray-600"><Text className="font-bold text-gray-900 text-xs">Additional Notes:</Text> {deletion.request.additionalFeedback}</Text> : null}
                   </View>
-                  <Text className="text-xs text-amber-800 leading-relaxed">Your account deletion request has been sent to the admin for verification. Your account will be deleted only after the admin reviews it, and stays fully active until then.</Text>
+                  <Text className="text-xs text-amber-800 leading-relaxed">Your account deletion request has been sent to the Company for verification. Your account will be deleted only after the Company reviews it, and stays fully active until then.</Text>
                   <Pressable onPress={cancelDelete} disabled={cancellingDelete} className={`self-start px-4 py-2 bg-white border border-amber-300 rounded-xl ${cancellingDelete ? 'opacity-50' : ''}`}>
                     <Text className="text-amber-900 font-bold text-xs">{cancellingDelete ? 'Cancelling...' : 'Cancel Deletion Request'}</Text>
                   </Pressable>
@@ -411,17 +423,17 @@ export function Profile() {
                   {deletion?.request?.status === 'REJECTED' && !dismissRejection ? (
                     <View className="border border-rose-300 bg-rose-50/80 rounded-2xl p-4 gap-2">
                       <View className="flex-row items-start justify-between gap-2">
-                        <View className="flex-row items-center gap-2 flex-1"><AlertTriangle size={15} color="#E11D48" /><Text className="text-rose-800 font-bold text-sm flex-1">Previous Deletion Request Declined by Admin</Text></View>
+                        <View className="flex-row items-center gap-2 flex-1"><AlertTriangle size={15} color="#E11D48" /><Text className="text-rose-800 font-bold text-sm flex-1">Previous Deletion Request Declined by the Company</Text></View>
                         <Text onPress={() => setDismissRejection(true)} className="text-rose-500 text-xs font-bold">✕ Dismiss</Text>
                       </View>
-                      <Text className="text-xs text-rose-700"><Text className="font-bold text-xs text-rose-700">Admin Remarks:</Text> {deletion.request.adminRemarks || 'Request could not be approved at this time.'}</Text>
+                      <Text className="text-xs text-rose-700"><Text className="font-bold text-xs text-rose-700">Company Remarks:</Text> {deletion.request.adminRemarks || 'Request could not be approved at this time.'}</Text>
                       <Text className="text-[11px] text-gray-500">Your account is active. If the issues are resolved or you&apos;d like to try again, you can submit a new request.</Text>
                     </View>
                   ) : null}
                   <View className="border border-red-200 bg-red-50/20 rounded-2xl p-5 gap-4">
                     <View>
                       <Text className="font-bold text-gray-800 text-sm">Delete Account</Text>
-                      <Text className="text-xs text-gray-500 mt-1">Account deletion requires Admin verification. A formal deletion request will be submitted to Admin for review and approval.</Text>
+                      <Text className="text-xs text-gray-500 mt-1">Account deletion requires Company verification. A formal deletion request will be submitted to the Company for review and approval.</Text>
                     </View>
                     <Pressable onPress={() => setShowDelete(true)} className="self-start py-2.5 px-4 bg-red-600 rounded-xl"><Text className="text-white font-bold text-xs">Request Account Deletion</Text></Pressable>
                   </View>
@@ -556,9 +568,9 @@ export function Profile() {
             <View className="items-center gap-2">
               <View className="w-14 h-14 rounded-full bg-red-50 items-center justify-center"><Trash2 size={26} color="#DC2626" /></View>
               <Text className="text-lg font-extrabold text-gray-900">Request Account Deletion</Text>
-              <Text className="text-xs text-gray-600 text-center">Note: Your account will <Text className="font-bold text-xs">not be deleted immediately</Text>. A formal deletion request will be submitted to our Admin team for verification and approval.</Text>
+              <Text className="text-xs text-gray-600 text-center">Note: Your account will <Text className="font-bold text-xs">not be deleted immediately</Text>. A formal deletion request will be submitted to the Company for verification and approval.</Text>
             </View>
-            <View className="flex-row items-center gap-2 bg-amber-50 p-3 rounded-xl"><Clock size={14} color="#B45309" /><Text className="text-[11px] text-amber-800 flex-1">Once submitted, the admin team will verify your request. Your account will be closed after approval.</Text></View>
+            <View className="flex-row items-center gap-2 bg-amber-50 p-3 rounded-xl"><Clock size={14} color="#B45309" /><Text className="text-[11px] text-amber-800 flex-1">Once submitted, the Company will verify your request. Your account will be closed after approval.</Text></View>
             <View>
               <Text className="text-xs font-bold text-gray-700 mb-1.5">Reason for leaving <Text className="text-red-500">*</Text></Text>
               <Select value={deleteReason} onChange={setDeleteReason} options={DELETE_REASONS} title="Reason for leaving" />
@@ -582,6 +594,22 @@ export function Profile() {
       ) : null}
 
       <OfferModal isOpen={!!selectedOffer} onClose={() => setSelectedOffer(null)} offer={selectedOffer} />
+      <OTPVerificationModal
+        isOpen={Boolean(passwordOtp)}
+        email={user?.email}
+        onClose={() => setPasswordOtp(null)}
+        onVerify={async (otp) => {
+          await changePassword(passwordOtp.current, passwordOtp.next, { pendingUpdateId: passwordOtp.pendingUpdateId, otp });
+          toast.success('Password changed successfully!');
+          password.reset();
+          setPasswordOtp(null);
+        }}
+        onResend={async () => {
+          const pendingUpdateId = await requestPasswordOtp(passwordOtp.current, passwordOtp.next);
+          setPasswordOtp((v) => ({ ...v, pendingUpdateId }));
+          toast.success('OTP resent successfully');
+        }}
+      />
       <OTPVerificationModal
         isOpen={showOtp}
         onClose={() => { setShowOtp(false); setPendingUpdateId(null); }}

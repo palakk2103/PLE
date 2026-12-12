@@ -44,7 +44,7 @@ const B2B_ADMIN_PASSWORD_RULE = /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d).{8,}$/;
 
 const MobileSettings = () => {
   const navigate = useNavigate();
-  const { user, updateProfile, changePassword, logout, isLoading } = useAuthStore();
+  const { user, updateProfile, changePassword, requestPasswordOtp, logout, isLoading } = useAuthStore();
   const { theme, toggleTheme } = useThemeStore();
 
   const [searchParams] = useSearchParams();
@@ -128,10 +128,9 @@ const MobileSettings = () => {
       return;
     }
     try {
-      await changePassword(data.currentPassword, data.newPassword);
-      toast.success("Password changed successfully!");
-      resetPassword();
-      setActiveSection("general");
+      const pendingUpdateId = await requestPasswordOtp(data.currentPassword, data.newPassword);
+      setPasswordOtp({ open: true, pendingUpdateId, current: data.currentPassword, next: data.newPassword });
+      toast.success("We emailed you a verification code.");
     } catch (error) {
       toast.error(error?.message || "Failed to change password");
     }
@@ -381,6 +380,8 @@ const MobileSettings = () => {
                             validate: (value) =>
                               !value || isValidPhone(value) || "Please enter a valid phone number",
                           })}
+                          readOnly={user?.role === "customer" && Boolean(user?.phone)}
+                          title={user?.role === "customer" && user?.phone ? "Contact Help & Support to change your phone number" : undefined}
                           className={`w-full pl-12 pr-4 py-3 rounded-xl border-2 ${
                             profileErrors.phone
                               ? "border-red-300 focus:border-red-500"
@@ -622,12 +623,26 @@ const MobileSettings = () => {
           onClose={() => setPasswordOtp({ open: false, pendingUpdateId: null })}
           onVerify={async (otp) => {
             // Throws on a wrong/expired code so the modal shows the error.
+            if (!isCompanyAdmin) {
+              await changePassword(passwordOtp.current, passwordOtp.next, { pendingUpdateId: passwordOtp.pendingUpdateId, otp });
+              toast.success("Password changed successfully!");
+              resetPassword();
+              setPasswordOtp({ open: false, pendingUpdateId: null });
+              setActiveSection("general");
+              return;
+            }
             await verifyAdminPasswordChange({ pendingUpdateId: passwordOtp.pendingUpdateId, otp });
             toast.success("Password changed successfully. Other devices have been signed out.");
             resetPassword();
             setActiveSection("general");
           }}
           onResend={async () => {
+            if (!isCompanyAdmin) {
+              const pendingUpdateId = await requestPasswordOtp(passwordOtp.current, passwordOtp.next);
+              setPasswordOtp((v) => ({ ...v, pendingUpdateId }));
+              toast.success("OTP resent.");
+              return;
+            }
             await resendAdminPasswordChangeOTP({ pendingUpdateId: passwordOtp.pendingUpdateId });
             toast.success("OTP resent.");
           }}

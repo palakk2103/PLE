@@ -11,7 +11,7 @@ const OTP_EXPIRY_MINUTES = 5;
 /**
  * Generates a new cryptographically secure 6-digit OTP and creates or updates a pending profile update.
  */
-export const initiateProfileUpdateOTP = async ({ userId, userModel, role, email, pendingData }) => {
+export const initiateProfileUpdateOTP = async ({ userId, userModel, role, email, pendingData, purpose = 'updating your profile' }) => {
     const otp = crypto.randomInt(100000, 999999).toString();
     const otpExpiry = new Date(Date.now() + OTP_EXPIRY_MINUTES * 60 * 1000);
 
@@ -34,9 +34,9 @@ export const initiateProfileUpdateOTP = async ({ userId, userModel, role, email,
     try {
         await sendEmail({
             to: email,
-            subject: 'Verify your profile update',
-            text: `Your verification OTP for updating your profile is ${otp}. It expires in 5 minutes.`,
-            html: `<p>Your verification OTP for updating your profile is <strong>${otp}</strong>. It expires in 5 minutes.</p>`,
+            subject: 'Your verification code',
+            text: `Your verification OTP for ${purpose} is ${otp}. It expires in 5 minutes.`,
+            html: `<p>Your verification OTP for ${purpose} is <strong>${otp}</strong>. It expires in 5 minutes.</p>`,
             retryable: false,
         });
     } catch (err) {
@@ -101,9 +101,10 @@ export const resendProfileUpdateOTP = async (pendingUpdateId, email) => {
 /**
  * Verifies the OTP and returns the pending data if successful.
  */
-export const verifyProfileUpdateOTP = async (pendingUpdateId, otp) => {
+export const verifyProfileUpdateOTP = async (pendingUpdateId, otp, userId = null) => {
     const pendingUpdate = await PendingProfileUpdate.findById(pendingUpdateId);
-    if (!pendingUpdate) {
+    // A code can only be used by the account that asked for it.
+    if (!pendingUpdate || (userId && String(pendingUpdate.userId) !== String(userId))) {
         throw new ApiError(404, 'Verification request not found or expired.');
     }
 

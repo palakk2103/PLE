@@ -145,7 +145,7 @@ export const approveDeletionRequest = asyncHandler(async (req, res) => {
                 recipientId: user._id,
                 recipientType: 'user',
                 title: 'Account Deletion Approved',
-                message: 'Your account deletion request has been approved by the Admin team. Your account is now closed.',
+                message: 'Your account deletion request has been approved by the Company. Your account is now closed.',
                 type: 'system',
                 data: {
                     requestId: String(request._id),
@@ -159,7 +159,7 @@ export const approveDeletionRequest = asyncHandler(async (req, res) => {
                     to: user.email,
                     subject: 'Your PLE Account Has Been Deleted',
                     text: `Hello ${user.name},\n\nYour request to delete your PLE account has been approved and processed. Your account is now closed.\n\nThank you,\nTeam PLE`,
-                    html: `<p>Hello <strong>${user.name}</strong>,</p><p>Your request to delete your PLE account has been approved and processed by our admin team. Your account is now closed.</p><p>Regards,<br/><strong>Team PLE</strong></p>`
+                    html: `<p>Hello <strong>${user.name}</strong>,</p><p>Your request to delete your PLE account has been approved and processed by the Company. Your account is now closed.</p><p>Regards,<br/><strong>Team PLE</strong></p>`
                 });
             } catch (mailErr) {
                 console.warn(`[Account Deletion] Email to customer failed: ${mailErr.message}`);
@@ -246,7 +246,7 @@ export const rejectDeletionRequest = asyncHandler(async (req, res) => {
                 recipientId: user._id,
                 recipientType: 'user',
                 title: 'Account Deletion Request Rejected',
-                message: `Your account deletion request was rejected by Admin. Reason: ${adminRemarks.trim()}`,
+                message: `Your account deletion request was rejected by the Company. Reason: ${adminRemarks.trim()}`,
                 type: 'system',
                 data: {
                     requestId: String(request._id),

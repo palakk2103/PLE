@@ -5,6 +5,7 @@ import { User } from '../../../models/User.model.js';
 import { AccountDeletionRequest } from '../../../models/AccountDeletionRequest.model.js';
 import Notification from '../../../models/Notification.model.js';
 import Admin from '../../../models/Admin.model.js';
+import { sendEmail } from '../../../services/email.service.js';
 
 // GET /api/user/account-deletion-request/status
 export const getCustomerDeletionStatus = asyncHandler(async (req, res) => {
@@ -62,7 +63,7 @@ export const submitCustomerDeletionRequest = asyncHandler(async (req, res) => {
     });
 
     if (existingPending) {
-        throw new ApiError(400, 'You already have a pending account deletion request under review by Admin.');
+        throw new ApiError(400, 'You already have a pending account deletion request under review by the Company.');
     }
 
     const newRequest = await AccountDeletionRequest.create({
@@ -87,13 +88,21 @@ export const submitCustomerDeletionRequest = asyncHandler(async (req, res) => {
         recipientId: user._id,
         recipientType: 'user',
         title: 'Account Deletion Request Submitted',
-        message: 'Your account deletion request has been submitted to Admin. It is currently under review.',
+        message: 'Your account deletion request has been submitted to the Company. It is currently under review.',
         type: 'system',
         data: {
             requestId: String(newRequest._id),
             status: 'PENDING'
         }
     }).catch(() => {});
+
+    // Confirmation email; the decision email is sent when the request is approved or rejected.
+    sendEmail({
+        to: user.email,
+        subject: 'We received your account deletion request',
+        text: `Hello ${user.name},\n\nWe received your request to delete your account. The Company will review it and email you the decision. Your account stays active until then, and you can cancel the request from your profile.\n\nRegards,\nTeam PLE`,
+        html: `<p>Hello <strong>${user.name}</strong>,</p><p>We received your request to delete your account. The Company will review it and email you the decision.</p><p>Your account stays active until then, and you can cancel the request from your profile.</p><p>Regards,<br/><strong>Team PLE</strong></p>`,
+    }).catch((err) => console.warn(`[Account Deletion] Confirmation email failed: ${err.message}`));
 
     // Notify admins
     const admins = await Admin.find({ isActive: true }).select('_id').lean();
@@ -120,7 +129,7 @@ export const submitCustomerDeletionRequest = asyncHandler(async (req, res) => {
         new ApiResponse(
             201,
             { request: newRequest },
-            'Your account deletion request has been sent to Admin for approval.'
+            'Your account deletion request has been sent to the Company for approval.'
         )
     );
 });

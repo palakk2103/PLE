@@ -395,6 +395,15 @@ const MobileHeader = () => {
               </motion.div>
             </button>
 
+            {!isAuthenticated && (
+              <button
+                onClick={() => navigate("/")}
+                className="px-2 py-1 text-[11px] font-semibold text-white border border-white/20 rounded-full whitespace-nowrap"
+              >
+                Switch portal
+              </button>
+            )}
+
             {/* Profile Button */}
             <button
               onClick={() => navigate(isAuthenticated ? "/profile" : "/login")}
@@ -613,6 +622,15 @@ const MobileHeader = () => {
               <FiSun className="text-xl text-yellow-500" />
             )}
           </button>
+
+          {!isAuthenticated && (
+            <button
+              onClick={() => navigate("/")}
+              className="px-2 py-1 text-[11px] font-semibold text-white border border-white/20 rounded-full whitespace-nowrap"
+            >
+              Switch portal
+            </button>
+          )}
 
           {/* 4. Profile Icon with circular border */}
           <button 

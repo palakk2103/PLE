@@ -65,6 +65,7 @@ router.put('/auth/profile', ...customerAuth, validate(updateProfileSchema), auth
 router.post('/auth/profile/verify-otp', ...customerAuth, authController.verifyProfileOTP);
 router.post('/auth/profile/resend-otp', ...customerAuth, authController.resendProfileOTP);
 router.post('/auth/profile/avatar', ...customerAuth, uploadSingle('avatar'), authController.uploadProfileAvatar);
+router.post('/auth/change-password/request-otp', ...customerAuth, otpLimiter, validate(changePasswordSchema), authController.requestPasswordChangeOTP);
 router.post('/auth/change-password', ...customerAuth, validate(changePasswordSchema), authController.changePassword);
 
 // Account Deletion Request routes (protected)

@@ -186,10 +186,20 @@ console.log('\n— ENT-007 / ENT-008: Password workflow');
 {
     const bypass = await api(TA, 'POST', '/user/auth/change-password', { currentPassword: 'Asha#Pass1', newPassword: 'Bypass#123' });
     check('secret-key bypass closed: general change-password refuses company admins', bypass.status === 403, bypass.msg);
-    const cust = await api(TC, 'POST', '/user/auth/change-password', { currentPassword: 'Cara#Pass1', newPassword: 'Cara#Pass2' });
-    check('customers can still change password normally', cust.status === 200, cust.msg);
-    const empPw = await api(TE, 'POST', '/user/auth/change-password', { currentPassword: 'Ravi#Pass1', newPassword: 'Ravi#Pass2' });
-    check('employees can still change their own password', empPw.status === 200, empPw.msg);
+    // Password change now needs an emailed code: request it, then confirm with it.
+    const PendingUpdate = (await imp('models/PendingProfileUpdate.model.js')).default;
+    const changeWithOtp = async (token, userId, currentPassword, newPassword) => {
+        const asked = await api(token, 'POST', '/user/auth/change-password/request-otp', { currentPassword, newPassword });
+        const pendingUpdateId = asked.data?.pendingUpdateId;
+        const { otp } = await PendingUpdate.findOne({ userId }).lean();
+        const bare = await api(token, 'POST', '/user/auth/change-password', { currentPassword, newPassword });
+        check('password change without the emailed code is refused', bare.status === 400, bare.msg);
+        return api(token, 'POST', '/user/auth/change-password', { currentPassword, newPassword, pendingUpdateId, otp });
+    };
+    const cust = await changeWithOtp(TC, CUSTOMER, 'Cara#Pass1', 'Cara#Pass2');
+    check('customers can change password with the emailed code', cust.status === 200, cust.msg);
+    const empPw = await changeWithOtp(TE, EMP, 'Ravi#Pass1', 'Ravi#Pass2');
+    check('employees can change their own password with the emailed code', empPw.status === 200, empPw.msg);
 
     const P = '/b2b-user/admin/account/change-password';
     const base = { currentPassword: 'Asha#Pass1', newPassword: 'NewPass#2026', confirmPassword: 'NewPass#2026', secretKey: SECRET };

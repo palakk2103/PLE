@@ -387,13 +387,28 @@ export const useAuthStore = create(
         }
       },
 
-      // Change password
-      changePassword: async (currentPassword, newPassword) => {
+      // Change password, step 1: check the passwords and email a code
+      requestPasswordOtp: async (currentPassword, newPassword) => {
+        set({ isLoading: true });
+        try {
+          const response = await api.post('/user/auth/change-password/request-otp', { currentPassword, newPassword });
+          set({ isLoading: false });
+          return (response?.data ?? response)?.pendingUpdateId;
+        } catch (error) {
+          set({ isLoading: false });
+          throw error;
+        }
+      },
+
+      // Change password, step 2: confirm with the emailed code
+      changePassword: async (currentPassword, newPassword, { pendingUpdateId, otp } = {}) => {
         set({ isLoading: true });
         try {
           await api.post('/user/auth/change-password', {
             currentPassword,
             newPassword,
+            pendingUpdateId,
+            otp,
           });
           set({ isLoading: false });
           return { success: true };

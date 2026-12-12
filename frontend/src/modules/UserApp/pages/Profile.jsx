@@ -34,6 +34,7 @@ import {
   FiCheckCircle,
   FiXCircle,
   FiLayers,
+  FiEdit2,
 } from "react-icons/fi";
 import api from "../../../shared/utils/api";
 
@@ -75,7 +76,7 @@ const MobileProfile = () => {
     verifyProfileOTP,
     resendProfileOTP,
     uploadProfileAvatar,
-    changePassword,
+    changePassword, requestPasswordOtp,
     logout,
     isLoading,
   } = useAuthStore();
@@ -152,6 +153,8 @@ const MobileProfile = () => {
   const employeesList = isB2BAdmin ? dbEmployees : (company?.employees || []);
 
   const [isEditingCompany, setIsEditingCompany] = useState(false);
+  const [isEditingPersonal, setIsEditingPersonal] = useState(false);
+  const [passwordOtp, setPasswordOtp] = useState(null); // { current, next, pendingUpdateId }
   const [companyForm, setCompanyForm] = useState({
     companyName: '',
     gstNumber: '',
@@ -341,6 +344,7 @@ const MobileProfile = () => {
         dob: data?.dob,
         ...(!isB2BUser && data?.email ? { email: data.email.trim() } : {}),
       });
+      setIsEditingPersonal(false);
       if (res?.pendingUpdateId) {
         setPendingUpdateId(res.pendingUpdateId);
         setShowOtpModal(true);
@@ -355,9 +359,9 @@ const MobileProfile = () => {
 
   const onPasswordSubmit = async (data) => {
     try {
-      await changePassword(data.currentPassword, data.newPassword);
-      toast.success("Password changed successfully!");
-      resetPassword();
+      const pendingUpdateId = await requestPasswordOtp(data.currentPassword, data.newPassword);
+      setPasswordOtp({ current: data.currentPassword, next: data.newPassword, pendingUpdateId });
+      toast.success("We emailed you a verification code.");
     } catch (error) {
       toast.error(error.message || "Failed to change password");
     }
@@ -403,7 +407,7 @@ const MobileProfile = () => {
         reason: deleteReason,
         additionalFeedback: additionalFeedback.trim()
       });
-      toast.success(res?.message || "Account deletion request sent to Admin for review!");
+      toast.success(res?.message || "Account deletion request sent to the Company for review!");
       setShowDeleteConfirm(false);
       setDeletePassword("");
       setAdditionalFeedback("");
@@ -1098,6 +1102,7 @@ const MobileProfile = () => {
                     onSubmit={handleSubmitPersonal(onPersonalSubmit)}
                     className="space-y-4"
                   >
+                    <fieldset disabled={!isEditingPersonal} className="space-y-4 min-w-0 [&_input:disabled]:bg-gray-50 [&_select:disabled]:bg-gray-50">
                     <div>
                       <label className="block text-sm font-semibold text-gray-700 mb-2">
                         Full Name
@@ -1191,6 +1196,7 @@ const MobileProfile = () => {
                               isValidPhone(value) ||
                               "Please enter a valid phone number",
                           })}
+                          readOnly={!isB2BUser && Boolean(user?.phone)}
                           className={`w-full pl-12 pr-4 py-3 rounded-xl border-2 ${personalErrors.phone
                               ? "border-red-300 focus:border-red-500"
                               : "border-gray-200 focus:border-primary-500"
@@ -1198,6 +1204,9 @@ const MobileProfile = () => {
                           placeholder="1234567890"
                         />
                       </div>
+                      {!isB2BUser && user?.phone && (
+                        <p className="mt-1 text-xs text-gray-500">Your phone number cannot be changed. Contact Help &amp; Support if you have lost it.</p>
+                      )}
                       <AnimatePresence>
                         {personalErrors.phone && (
                           <motion.p
@@ -1257,14 +1266,36 @@ const MobileProfile = () => {
                       </div>
                     </div>
 
-                    <button
-                      type="submit"
-                      disabled={isLoading}
-                      className="w-full gradient-green text-white py-3 rounded-xl font-semibold flex items-center justify-center gap-2 hover:shadow-glow-green transition-all duration-300 disabled:opacity-50 disabled:cursor-not-allowed"
-                    >
-                      <FiSave />
-                      {isLoading ? "Saving..." : "Save Changes"}
-                    </button>
+                    </fieldset>
+                    {isEditingPersonal ? (
+                      <div key="editing" className="flex gap-3">
+                        <button
+                          type="submit"
+                          disabled={isLoading}
+                          className="flex-1 gradient-green text-white py-3 rounded-xl font-semibold flex items-center justify-center gap-2 hover:shadow-glow-green transition-all duration-300 disabled:opacity-50 disabled:cursor-not-allowed"
+                        >
+                          <FiSave />
+                          {isLoading ? "Saving..." : "Save Changes"}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => { resetPersonal(); setIsEditingPersonal(false); }}
+                          className="px-6 py-3 rounded-xl font-semibold bg-gray-100 text-gray-700 hover:bg-gray-200"
+                        >
+                          Cancel
+                        </button>
+                      </div>
+                    ) : (
+                      <button
+                        key="viewing"
+                        type="button"
+                        onClick={(e) => { e.preventDefault(); setIsEditingPersonal(true); }}
+                        className="w-full gradient-green text-white py-3 rounded-xl font-semibold flex items-center justify-center gap-2"
+                      >
+                        <FiEdit2 />
+                        Edit Profile
+                      </button>
+                    )}
                   </form>
 
                   {/* Business Profile Details Section */}
@@ -1341,14 +1372,14 @@ const MobileProfile = () => {
                               <FiClock className="animate-spin-slow" />
                             </span>
                             <div>
-                              <h4 className="font-extrabold text-amber-900 text-sm">Account Deletion Request Under Admin Review</h4>
+                              <h4 className="font-extrabold text-amber-900 text-sm">Account Deletion Request Under Company Review</h4>
                               <p className="text-xs text-amber-700">
                                 Submitted on: {deletionData?.request?.createdAt ? new Date(deletionData.request.createdAt).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : 'Recently'}
                               </p>
                             </div>
                           </div>
                           <span className="px-3 py-1 bg-amber-200 text-amber-900 font-bold text-[11px] rounded-full uppercase tracking-wider">
-                            Pending Admin Approval
+                            Pending Company Approval
                           </span>
                         </div>
 
@@ -1365,7 +1396,7 @@ const MobileProfile = () => {
 
                         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 pt-1">
                           <p className="text-xs text-amber-800 leading-relaxed">
-                            Your account deletion request has been sent to the admin for verification. Your account will be deleted only after the admin reviews it, and stays fully active until then.
+                            Your account deletion request has been sent to the Company for verification. Your account will be deleted only after the Company reviews it, and stays fully active until then.
                           </p>
                           <button
                             type="button"
@@ -1385,7 +1416,7 @@ const MobileProfile = () => {
                             <div className="flex items-start justify-between gap-2">
                               <div className="flex items-center gap-2 text-rose-800 font-bold text-sm">
                                 <FiAlertTriangle className="text-rose-600 shrink-0" />
-                                <span>Previous Deletion Request Declined by Admin</span>
+                                <span>Previous Deletion Request Declined by the Company</span>
                               </div>
                               <button
                                 type="button"
@@ -1396,7 +1427,7 @@ const MobileProfile = () => {
                               </button>
                             </div>
                             <p className="text-xs text-rose-700">
-                              <strong>Admin Remarks:</strong> {deletionData.request.adminRemarks || "Request could not be approved at this time."}
+                              <strong>Company Remarks:</strong> {deletionData.request.adminRemarks || "Request could not be approved at this time."}
                             </p>
                             <p className="text-[11px] text-gray-500">
                               Your account is active. If the issues are resolved or you'd like to try again, you can submit a new request.
@@ -1408,7 +1439,7 @@ const MobileProfile = () => {
                           <div>
                             <h4 className="font-bold text-gray-800 text-sm">Delete Account</h4>
                             <p className="text-xs text-gray-500 mt-1">
-                              Account deletion requires Admin verification. A formal deletion request will be submitted to Admin for review and approval.
+                              Account deletion requires Company verification. A formal deletion request will be submitted to the Company for review and approval.
                             </p>
                           </div>
                           <button
@@ -2251,14 +2282,14 @@ const MobileProfile = () => {
                   </div>
                   <h3 className="text-lg font-bold text-gray-900">Request Account Deletion</h3>
                   <p className="text-xs text-gray-500 leading-relaxed">
-                    Note: Your account will <strong className="text-gray-700">not be deleted immediately</strong>. A formal deletion request will be submitted to our Admin team for verification and approval.
+                    Note: Your account will <strong className="text-gray-700">not be deleted immediately</strong>. A formal deletion request will be submitted to the Company for verification and approval.
                   </p>
                 </div>
 
                 <div className="bg-amber-50 rounded-2xl p-3 border border-amber-200 text-xs text-amber-900 flex items-start gap-2">
                   <FiClock className="text-amber-700 text-base shrink-0 mt-0.5" />
                   <span>
-                    Once submitted, the admin team will verify your request. Your account will be closed after approval.
+                    Once submitted, the Company will verify your request. Your account will be closed after approval.
                   </span>
                 </div>
 
@@ -2330,6 +2361,22 @@ const MobileProfile = () => {
           )}
         </AnimatePresence>
 
+        <OTPVerificationModal
+          isOpen={Boolean(passwordOtp)}
+          email={user?.email}
+          onClose={() => setPasswordOtp(null)}
+          onVerify={async (otp) => {
+            await changePassword(passwordOtp.current, passwordOtp.next, { pendingUpdateId: passwordOtp.pendingUpdateId, otp });
+            toast.success("Password changed successfully!");
+            resetPassword();
+            setPasswordOtp(null);
+          }}
+          onResend={async () => {
+            const pendingUpdateId = await requestPasswordOtp(passwordOtp.current, passwordOtp.next);
+            setPasswordOtp((v) => ({ ...v, pendingUpdateId }));
+            toast.success("OTP resent successfully");
+          }}
+        />
         <OTPVerificationModal
           isOpen={showOtpModal}
           onClose={() => {
