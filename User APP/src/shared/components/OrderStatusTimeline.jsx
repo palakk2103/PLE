@@ -5,6 +5,7 @@ import { Check, Package, Truck, Navigation, CheckCircle, XCircle, RotateCcw, Clo
 import { useNavigate } from '../../router';
 import { Text } from '../../kit/Text';
 import { formatPrice } from '../utils/helpers';
+import { isAwaitingPayment, wasNeverPaid } from '../utils/orderPayment';
 
 /** Port of shared/components/OrderStatusTimeline.jsx (the web's mobile vertical stepper). */
 const DELIVERY_STEPS = [
@@ -52,7 +53,10 @@ export default function OrderStatusTimeline({ order, returnRequest = null, showT
   const deliverySteps = poReview === 'rejected' && !isCancelled
     ? [{ ...DELIVERY_STEPS[0], label: 'PO Rejected', description: 'PLE rejected the company PO', icon: Clock }, ...DELIVERY_STEPS.slice(1)]
     : DELIVERY_STEPS;
-  const steps = isShowingReturn ? RETURN_STEPS : deliverySteps;
+  const unpaid = isAwaitingPayment(order);
+  const steps = isShowingReturn ? RETURN_STEPS : deliverySteps.map((step) => (
+    unpaid && step.key === 'pending' ? { ...step, label: 'Awaiting Payment', description: 'Payment not received yet' } : step
+  ));
   const activeIndex = isShowingReturn ? returnIndex : deliveryIndex;
 
   const deliveryTs = (step) => {
@@ -106,6 +110,7 @@ export default function OrderStatusTimeline({ order, returnRequest = null, showT
         </View>
       ) : null}
 
+      {!wasNeverPaid(order) ? (
       <View className="bg-white dark:bg-zinc-900 rounded-2xl p-4 border border-gray-100 dark:border-zinc-800">
         <View className="flex-row items-start justify-between gap-2 mb-4">
           <View className="flex-1">
@@ -164,6 +169,7 @@ export default function OrderStatusTimeline({ order, returnRequest = null, showT
           </View>
         ) : null}
       </View>
+      ) : null}
     </View>
   );
 }

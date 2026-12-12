@@ -16,6 +16,7 @@ import LazyImage from '../../../shared/components/LazyImage';
 import socketService from '../../../shared/utils/socket';
 import api from '../../../shared/utils/api';
 import OrderStatusTimeline from '../../../shared/components/OrderStatusTimeline';
+import { wasNeverPaid } from '../../../shared/utils/orderPayment';
 import { handleImageError, NO_IMAGE_PLACEHOLDER } from "../../../shared/utils/helpers";
 
 const loadRazorpayScript = () => {
@@ -483,7 +484,7 @@ const MobileOrderDetail = () => {
                       </span>
                     </div>
                   )}
-                  {order.trackingNumber && (
+                  {order.trackingNumber && !wasNeverPaid(order) && (
                     <div className="flex justify-between">
                       <span>Tracking Number:</span>
                       <span className="font-semibold text-gray-800">{order.trackingNumber}</span>
@@ -493,6 +494,7 @@ const MobileOrderDetail = () => {
                     <span>Order Date:</span>
                     <span className="font-semibold text-gray-800">{formatDate(order.date)}</span>
                   </div>
+                  {!wasNeverPaid(order) && (
                   <div className="pt-2 border-t border-gray-100 flex flex-wrap justify-between items-center gap-2">
                     <span className="text-xs text-gray-500 font-medium">Tax Invoice:</span>
                     <div className="flex items-center gap-2">
@@ -514,6 +516,7 @@ const MobileOrderDetail = () => {
                       </button>
                     </div>
                   </div>
+                  )}
                   {(order.invoiceEmailSent || (order.emailNotifications && order.emailNotifications.some((n) => n.status === 'invoice' && n.success))) && (
                     <div className="flex items-center gap-1.5 text-[11px] font-medium text-emerald-700 bg-emerald-50 px-2.5 py-1 rounded-lg border border-emerald-200/60 mt-1">
                       <FiMail className="w-3 h-3 text-emerald-600 shrink-0" />
@@ -670,6 +673,7 @@ const MobileOrderDetail = () => {
                     </button>
                   )
                 )}
+                {!wasNeverPaid(order) && (
                 <button
                   onClick={() => navigate(`/track-order/${order.id}`)}
                   className="w-full py-3 bg-gray-100 text-gray-700 rounded-xl font-semibold flex items-center justify-center gap-2 hover:bg-gray-200 transition-colors"
@@ -677,6 +681,7 @@ const MobileOrderDetail = () => {
                   <FiTruck className="text-lg" />
                   Track Order
                 </button>
+                )}
               </div>
             </div>
           </div>

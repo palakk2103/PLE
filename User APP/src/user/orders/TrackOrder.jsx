@@ -10,6 +10,7 @@ import Badge from '../../shared/components/Badge';
 import { useOrderStore } from '../../shared/store/orderStore';
 import { useAuthStore } from '../../shared/store/authStore';
 import { formatPrice } from '../../shared/utils/helpers';
+import { isAwaitingPayment } from '../../shared/utils/orderPayment';
 import { formatVariantLabel } from '../../shared/utils/variant';
 
 const Card = ({ children }) => (
@@ -69,7 +70,7 @@ export function TrackOrder() {
   const atLeast = (list) => !isCancelled && list.includes(status);
   const isDelivered = status === 'delivered';
   const steps = [
-    { label: 'Order Confirmed', completed: true, date: order.date || order.createdAt, icon: CheckCircle },
+    { label: isAwaitingPayment(order) ? 'Awaiting Payment' : 'Order Confirmed', completed: true, date: order.date || order.createdAt, icon: CheckCircle },
     { label: 'Packed', completed: atLeast(['processing', 'shipped', 'out_for_delivery', 'delivered', 'returned']), date: order.processingAt, icon: Package },
     { label: 'Shipped', completed: atLeast(['shipped', 'out_for_delivery', 'delivered', 'returned']), date: order.shippedAt, icon: Truck },
     { label: 'Out for Delivery', completed: atLeast(['out_for_delivery', 'delivered', 'returned']), date: order.outForDeliveryAt, icon: Truck },

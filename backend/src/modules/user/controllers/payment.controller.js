@@ -4,6 +4,7 @@ import ApiError from '../../../utils/ApiError.js';
 import asyncHandler from '../../../utils/asyncHandler.js';
 import { sendAdminFinanceAlert } from '../../../services/adminNotification.service.js';
 import { createRazorpayOrder, isValidRazorpaySignature, fetchRazorpayPayment } from '../../../services/razorpay.service.js';
+import { cancelUnpaidCheckout } from '../../../services/abandonedPayment.service.js';
 import { afterOrderPaid, claimOrderPaid, refundPaymentOnCancelledOrder, recordGatewayCharges } from '../../../services/orderPaymentEffects.service.js';
 
 const ownsOrder = (order, user) => String(order?.userId || '') === String(user?.id || user?._id || '');
@@ -113,6 +114,18 @@ export const verifyPayment = asyncHandler(async (req, res) => {
     await recordGatewayCharges(paid._id, paymentInfo);
 
     res.status(200).json(new ApiResponse(200, paid, 'Payment verified and order updated successfully.'));
+});
+
+// POST /api/user/payments/cancel — the buyer closed the payment window at checkout
+export const cancelPayment = asyncHandler(async (req, res) => {
+    const order = await Order.findOne({ orderId: String(req.body?.orderId || '') });
+    if (!order || !ownsOrder(order, req.user)) {
+        throw new ApiError(404, 'Order not found.');
+    }
+    assertNotTransactionBoxOrder(order);
+
+    const cancelled = await cancelUnpaidCheckout(order._id);
+    res.status(200).json(new ApiResponse(200, { cancelled }, cancelled ? 'Order cancelled. Your cart is unchanged.' : 'This order was not cancelled.'));
 });
 
 // Recreate Razorpay order for retry payment flow

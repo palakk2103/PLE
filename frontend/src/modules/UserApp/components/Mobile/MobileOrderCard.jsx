@@ -3,6 +3,7 @@ import { FiPackage, FiChevronRight, FiCalendar, FiDollarSign, FiShoppingBag } fr
 import { formatPrice } from '../../../../shared/utils/helpers';
 import { motion } from 'framer-motion';
 import { formatVariantLabel } from '../../../../shared/utils/variant';
+import { isAwaitingPayment } from '../../../../shared/utils/orderPayment';
 
 const MobileOrderCard = ({ order }) => {
   const variantLabels = Array.isArray(order?.items)
@@ -40,7 +41,7 @@ const MobileOrderCard = ({ order }) => {
     if (poRejected) return 'PO Rejected';
     switch (status?.toLowerCase()) {
       case 'pending':
-        return 'Order Confirmed';
+        return isAwaitingPayment(order) ? 'Awaiting Payment' : 'Order Confirmed';
       case 'processing':
         return 'Packed';
       case 'shipped':

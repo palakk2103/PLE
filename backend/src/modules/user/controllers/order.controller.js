@@ -500,7 +500,8 @@ export const placeOrder = asyncHandler(async (req, res) => {
         totalShipping: shipping,
         shippingByVendor,
         isCodAvailable,
-        isServiceable
+        isServiceable,
+        isExpressAvailable
     } = await calculateVendorShippingForGroups({
         vendorGroups: vendorShippingInput,
         shippingAddress,
@@ -522,6 +523,10 @@ export const placeOrder = asyncHandler(async (req, res) => {
             400,
             `Sorry, we cannot deliver to pincode ${shippingAddress?.zipCode || ''} right now. Please use a different delivery address.`
         );
+    }
+
+    if (shippingOption === 'express' && !isExpressAvailable && !proposalCtx) {
+        throw new ApiError(400, 'Same-city express is not available for this address. Please choose Standard delivery.');
     }
 
     const isCodOrder = ['cod', 'cash'].includes(String(normalizedPaymentMethod).toLowerCase());

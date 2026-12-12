@@ -1,3 +1,4 @@
+import { isAwaitingPayment } from '../../shared/utils/orderPayment';
 import { useEffect, useMemo, useState } from 'react';
 import { FlatList, Pressable, RefreshControl, ScrollView, View } from 'react-native';
 import LinearGradient from 'react-native-linear-gradient';
@@ -32,6 +33,7 @@ export function orderStatusLabel(order) {
   const po = order?.companyPo?.reviewStatus;
   const s = order?.status?.toLowerCase();
   if (po === 'rejected' && s !== 'cancelled') return 'PO Rejected';
+  if (isAwaitingPayment(order)) return 'Awaiting Payment';
   return { pending: 'Order Confirmed', processing: 'Packed', shipped: 'Shipped', out_for_delivery: 'Out for Delivery', delivered: 'Delivered', cancelled: 'Cancelled', returned: 'Returned' }[s] || order?.status || 'Confirmed';
 }
 

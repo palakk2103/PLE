@@ -4,7 +4,8 @@
 import mongoose from 'mongoose';
 import Order from '../models/Order.model.js';
 import User from '../models/User.model.js';
-import { fetchRazorpayOrder } from './razorpay.service.js';
+import ChatTransactionProposal from '../models/ChatTransactionProposal.model.js';
+import { fetchRazorpayOrder, fetchRazorpayOrderPayments } from './razorpay.service.js';
 import { processOrderCancellationRefund } from './refund.service.js';
 import { handleOrderStatusTransition } from './orderStatus.service.js';
 import { cancelOrderInSession } from '../modules/user/controllers/order.controller.js';
@@ -32,7 +33,7 @@ const unpaidFilter = {
     awaitingPayment: { $ne: true },
 };
 
-const releaseOne = async (candidate) => {
+const releaseOne = async (candidate, { reason = REASON, notifyCustomer = true } = {}) => {
     // Never release on guesswork: ask the gateway. If it cannot be reached, try again next run.
     const gatewayOrder = await fetchRazorpayOrder(candidate.paymentDetails.razorpayOrderId);
     if (gatewayOrder?.status === 'paid' || Number(gatewayOrder?.amount_paid || 0) > 0) {
@@ -48,8 +49,13 @@ const releaseOne = async (candidate) => {
             const order = await Order.findOne({ _id: candidate._id, ...unpaidFilter }).session(session);
             if (!order) return; // paid or cancelled in the meantime
             const buyer = order.userId ? await User.findById(order.userId).select('role').session(session) : null;
-            await cancelOrderInSession(order, { reason: REASON, userId: order.userId, role: buyer?.role, session });
-            // cancelOrderInSession gives the coupon use back.
+            await cancelOrderInSession(order, { reason, userId: order.userId, role: buyer?.role, session });
+            // cancelOrderInSession gives the coupon use back. A negotiated chat offer becomes buyable again.
+            await ChatTransactionProposal.updateOne(
+                { orderRef: order._id },
+                { $set: { status: 'accepted' }, $unset: { orderRef: 1 } },
+                { session }
+            );
             released = true;
         });
     } finally {
@@ -59,13 +65,26 @@ const releaseOne = async (candidate) => {
 
     const order = await Order.findById(candidate._id);
     try {
-        await handleOrderStatusTransition(order, 'cancelled', { updatedByRole: 'system', note: REASON, notifyCustomer: true });
+        await handleOrderStatusTransition(order, 'cancelled', { updatedByRole: 'system', note: reason, notifyCustomer });
     } catch (err) {
         console.error(`[AbandonedPayment] Status update failed for ${order.orderId}:`, err.message);
     }
     // Any wallet money used towards the order goes back.
-    await processOrderCancellationRefund(order, { reason: REASON, triggeredByRole: 'system' });
+    await processOrderCancellationRefund(order, { reason, triggeredByRole: 'system' });
     return true;
+};
+
+/**
+ * The buyer closed the payment window: cancel that unpaid order straight away, giving back stock,
+ * coupon, points and wallet money. Left alone when the gateway shows money paid or still on its way.
+ */
+export const cancelUnpaidCheckout = async (orderMongoId) => {
+    const candidate = await Order.findOne({ _id: orderMongoId, ...unpaidFilter, 'paymentDetails.razorpayOrderId': { $exists: true, $ne: null } })
+        .select('_id orderId paymentDetails');
+    if (!candidate) return false;
+    const payments = await fetchRazorpayOrderPayments(candidate.paymentDetails.razorpayOrderId);
+    if (payments.some((p) => ['created', 'authorized', 'captured'].includes(p.status))) return false;
+    return releaseOne(candidate, { reason: 'Payment was cancelled by the buyer', notifyCustomer: false });
 };
 
 export const releaseAbandonedPayments = async ({ now = new Date(), timeoutMinutes = getAbandonedTimeoutMinutes() } = {}) => {

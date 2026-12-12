@@ -112,6 +112,7 @@ export function Checkout() {
   const [estimating, setEstimating] = useState(false);
   const [codAvailable, setCodAvailable] = useState(true);
   const [serviceable, setServiceable] = useState(true);
+  const [expressAvailable, setExpressAvailable] = useState(false);
   const [courierBreakdown, setCourierBreakdown] = useState(null);
   const [gstSupply, setGstSupply] = useState(null);
   const [placing, setPlacing] = useState(false);
@@ -270,6 +271,9 @@ export function Checkout() {
         }
         if (payload?.isCodAvailable !== undefined) setCodAvailable(Boolean(payload.isCodAvailable));
         if (payload?.isServiceable !== undefined) setServiceable(Boolean(payload.isServiceable));
+        const expressOk = Boolean(payload?.isExpressAvailable);
+        setExpressAvailable(expressOk);
+        if (!expressOk && shippingOption === 'express') setShippingOption('standard');
         if (payload?.courierInfo) setCourierBreakdown(payload.courierInfo);
         setGstSupply(payload?.gst || null);
       } catch {
@@ -387,8 +391,15 @@ export function Checkout() {
             theme: { color: '#7B0A0A' },
           });
         } catch (err) {
-          toast.error(err?.cancelled ? 'Payment checkout cancelled.' : (err?.message || 'Payment failed'));
-          navigate(`/orders/${oid}`, { replace: true });
+          // Nothing was paid: drop the order and send the buyer back to an untouched cart.
+          const res = await api.post('/user/payments/cancel', { orderId: oid }, { skipErrorToast: true }).catch(() => null);
+          if ((res?.data ?? res)?.cancelled) {
+            toast.error('Payment cancelled. Your items are still in your cart.');
+            if (proposalItems) navigate(-1); else navigate('/cart', { replace: true });
+          } else {
+            toast.error(err?.cancelled ? 'Payment not completed.' : (err?.message || 'Payment failed'));
+            navigate(`/orders/${oid}`, { replace: true });
+          }
           return;
         }
         try {
@@ -561,13 +572,14 @@ export function Checkout() {
                 </OptionCard>
               ) : (
                 <>
-                  {[['express', '⚡ Local Same-City Express', 'Delivered inside 8–16 Hours', 'Guaranteed same-day local dispatch loop inside municipal metro limits.', () => {
+                  {!expressAvailable ? <Text className="text-xs text-gray-500">Same-city express is not available for this address and the sellers in your cart.</Text> : null}
+                  {[['express', '⚡ Local Same-City Express', 'Faster local delivery within your city', 'Your sellers dispatch from the same area as your delivery PIN.', () => {
                     const r = shippingOption === 'express' ? shipping : optionRates.express;
                     return r === undefined ? formatPrice(150) : r === 0 ? 'FREE' : formatPrice(r);
                   }], ['standard', 'Standard National Courier', 'Delivered in 2–4 Business Days', 'Nationwide delivery via regional express cargo lines.', () => {
                     const r = shippingOption === 'standard' ? shipping : optionRates.standard;
                     return r === undefined ? (total >= 100 ? 'FREE' : formatPrice(50)) : r === 0 ? 'FREE' : formatPrice(r);
-                  }]].map(([id, title, eta, desc, price]) => (
+                  }]].filter(([id]) => id !== 'express' || expressAvailable).map(([id, title, eta, desc, price]) => (
                     <OptionCard key={id} selected={shippingOption === id} onPress={() => setShippingOption(id)}>
                       <View className="flex-row items-start justify-between gap-2">
                         <View className="flex-1">

@@ -14,6 +14,7 @@ import {
 } from 'react-icons/fi';
 import { Link } from 'react-router-dom';
 import { formatPrice } from '../utils/helpers';
+import { isAwaitingPayment, wasNeverPaid } from '../utils/orderPayment';
 
 const DELIVERY_STEPS = [
   {
@@ -143,7 +144,10 @@ const OrderStatusTimeline = ({ order, returnRequest = null, showTrackingLink = t
         ...DELIVERY_STEPS.slice(1),
       ]
     : DELIVERY_STEPS;
-  const activeSteps = isShowingReturn ? RETURN_STEPS : deliverySteps;
+  const unpaid = isAwaitingPayment(order);
+  const activeSteps = isShowingReturn ? RETURN_STEPS : deliverySteps.map((step) => (
+    unpaid && step.key === 'pending' ? { ...step, label: 'Awaiting Payment', description: 'Payment not received yet' } : step
+  ));
   const activeIndex = isShowingReturn ? returnIndex : deliveryIndex;
 
   // Helper to extract timestamp from order field or statusHistory
@@ -250,6 +254,7 @@ const OrderStatusTimeline = ({ order, returnRequest = null, showTrackingLink = t
       )}
 
       {/* Main Stepper Timeline */}
+      {!wasNeverPaid(order) && (
       <div className="glass-card rounded-2xl p-4 sm:p-6 border border-gray-200/80 shadow-sm bg-white">
         <div className="flex flex-wrap items-center justify-between gap-3 mb-4 sm:mb-6">
           <div>
@@ -436,6 +441,7 @@ const OrderStatusTimeline = ({ order, returnRequest = null, showTrackingLink = t
           </div>
         )}
       </div>
+      )}
     </div>
   );
 };

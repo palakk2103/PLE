@@ -8,6 +8,7 @@ import { Screen, Img } from '../../kit/web';
 import { Spinner } from '../../kit/Spinner';
 import Badge from '../../shared/components/Badge';
 import OrderStatusTimeline from '../../shared/components/OrderStatusTimeline';
+import { wasNeverPaid } from '../../shared/utils/orderPayment';
 import { useOrderStore } from '../../shared/store/orderStore';
 import { useCartStore } from '../../shared/store/useStore';
 import { formatPrice } from '../../shared/utils/helpers';
@@ -235,14 +236,16 @@ export function OrderDetail() {
             {order.paymentDetails?.razorpayPaymentId || order.walletTransactionId ? (
               <Row label="Transaction ID:"><Text className="text-xs font-mono text-gray-800 dark:text-white flex-shrink" selectable>{order.paymentDetails?.razorpayPaymentId || order.walletTransactionId}</Text></Row>
             ) : null}
-            {order.trackingNumber ? <Row label="Tracking Number:"><Text className="text-sm font-semibold text-gray-800 dark:text-white" selectable>{order.trackingNumber}</Text></Row> : null}
+            {order.trackingNumber && !wasNeverPaid(order) ? <Row label="Tracking Number:"><Text className="text-sm font-semibold text-gray-800 dark:text-white" selectable>{order.trackingNumber}</Text></Row> : null}
             <Row label="Order Date:">{formatDate(order.date || order.createdAt)}</Row>
+            {!wasNeverPaid(order) ? (
             <Row label="Tax Invoice:">
               <Pressable onPress={handleDownloadInvoice} disabled={busy === 'invoice'} className="flex-row items-center gap-1 px-3 py-1.5 rounded-lg bg-[#7B0A0A]">
                 {busy === 'invoice' ? <Spinner size={14} /> : <Download size={13} color="#FFFFFF" />}
                 <Text className="text-xs font-semibold text-white">Download</Text>
               </Pressable>
             </Row>
+            ) : null}
             {invoiceEmailed ? (
               <View className="flex-row items-center gap-2 bg-blue-50 rounded-lg px-3 py-2 mt-1"><Mail size={13} color="#1D4ED8" /><Text className="text-xs text-blue-700">Invoice sent to your registered email</Text></View>
             ) : null}
@@ -311,7 +314,9 @@ export function OrderDetail() {
               <Pressable onPress={() => navigate(`/returns/request/${order.id}`)} className="py-3 rounded-xl bg-orange-500 flex-row items-center justify-center gap-2"><Package size={18} color="#FFFFFF" /><Text className="font-semibold text-white">Return Item</Text></Pressable>
             )
           ) : null}
+          {!wasNeverPaid(order) ? (
           <Pressable onPress={() => navigate(`/track-order/${order.id}`)} className="py-3 rounded-xl border-2 border-[#7B0A0A] flex-row items-center justify-center gap-2"><Truck size={18} color="#7B0A0A" /><Text className="font-semibold text-[#7B0A0A]">Track Order</Text></Pressable>
+          ) : null}
         </View>
       </ScrollView>
     </Screen>

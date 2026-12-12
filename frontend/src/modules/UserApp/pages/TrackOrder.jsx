@@ -10,6 +10,7 @@ import Badge from '../../../shared/components/Badge';
 import LazyImage from '../../../shared/components/LazyImage';
 import { useAuthStore } from '../../../shared/store/authStore';
 import { handleImageError, NO_IMAGE_PLACEHOLDER } from "../../../shared/utils/helpers";
+import { isAwaitingPayment } from '../../../shared/utils/orderPayment';
 
 const MobileTrackOrder = () => {
   const { orderId } = useParams();
@@ -108,7 +109,7 @@ const MobileTrackOrder = () => {
 
     const steps = [
       {
-        label: 'Order Confirmed',
+        label: isAwaitingPayment(order) ? 'Awaiting Payment' : 'Order Confirmed',
         completed: true,
         date: order?.date || order?.createdAt,
         icon: FiCheckCircle,

@@ -73,6 +73,17 @@ export const fetchRazorpayOrder = async (orderId) => {
     }
 };
 
+/** Payment attempts made against one gateway order. */
+export const fetchRazorpayOrderPayments = async (orderId) => {
+    try {
+        const result = await getClient().orders.fetchPayments(orderId);
+        return result?.items || [];
+    } catch (err) {
+        console.error('Failed to fetch payments from Razorpay:', err?.error?.description || err?.message || err);
+        throw new ApiError(502, 'Could not confirm the payment with the gateway. Please try again.');
+    }
+};
+
 /**
  * Constant-time check of a webhook's X-Razorpay-Signature: HMAC-SHA256 of the exact raw body with
  * RAZORPAY_WEBHOOK_SECRET (the secret set on the webhook in the Razorpay dashboard).

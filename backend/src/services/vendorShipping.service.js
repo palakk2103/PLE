@@ -48,6 +48,7 @@ export const calculateVendorShippingForGroups = async ({
             shippingByVendor: {},
             isCodAvailable: true,
             isServiceable: true,
+            isExpressAvailable: false,
             courierInfo: {}
         };
     }
@@ -59,21 +60,6 @@ export const calculateVendorShippingForGroups = async ({
         shippingAddress?.postalCode ||
         ''
     ).trim();
-
-    // 1. Check coupon-level free shipping
-    if (normalizeText(couponType) === 'freeship') {
-        const freeMap = groups.reduce((acc, group) => {
-            acc[String(group.vendorId)] = 0;
-            return acc;
-        }, {});
-        return {
-            totalShipping: 0,
-            shippingByVendor: freeMap,
-            isCodAvailable: true,
-            isServiceable: true,
-            courierInfo: {}
-        };
-    }
 
     const vendorIds = [...new Set(groups.map((group) => String(group.vendorId || '')).filter(Boolean))];
     const validVendorObjectIds = vendorIds.filter((id) => /^[a-fA-F0-9]{24}$/.test(id));
@@ -97,6 +83,38 @@ export const calculateVendorShippingForGroups = async ({
             pickupByVendor.set(vid, String(pl.zipCode || '').trim());
         }
     });
+
+    // Where the seller really dispatches from, or null when we have no PIN for them.
+    const sellerPincode = (vendorId) => {
+        const vendor = vendorMap.get(vendorId);
+        const shop = shopMap.get(vendorId);
+        const shopPin = String(shop?.warehouse || '').match(/\b\d{6}\b/) || String(shop?.address || '').match(/\b\d{6}\b/);
+        return [pickupByVendor.get(vendorId), vendor?.pincode, vendor?.address?.zipCode, shopPin?.[0]]
+            .map((value) => String(value || '').trim())
+            .find(isValidPincode) || null;
+    };
+
+    // Same-city express needs every seller to dispatch from the buyer's postal district (first 3 digits).
+    const sameCity = isValidPincode(deliveryPincode) && groups.every((group) => {
+        if (group.shippingEnabled === false) return false;
+        return sellerPincode(String(group.vendorId || ''))?.slice(0, 3) === deliveryPincode.slice(0, 3);
+    });
+
+    // Coupon-level free shipping
+    if (normalizeText(couponType) === 'freeship') {
+        const freeMap = groups.reduce((acc, group) => {
+            acc[String(group.vendorId)] = 0;
+            return acc;
+        }, {});
+        return {
+            totalShipping: 0,
+            shippingByVendor: freeMap,
+            isCodAvailable: true,
+            isServiceable: true,
+            isExpressAvailable: sameCity,
+            courierInfo: {}
+        };
+    }
 
     const zonesByVendor = new Map();
     zones.forEach((zone) => {
@@ -149,25 +167,7 @@ export const calculateVendorShippingForGroups = async ({
         // vendor has a ₹100 threshold by default, so most orders were never checked).
         const freeByThreshold = defaultThreshold > 0 && subtotal >= defaultThreshold;
 
-        // Resolve vendor pickup pincode
-        let pickupPincode = pickupByVendor.get(vendorId);
-        if (!isValidPincode(pickupPincode)) {
-            const vDoc = vendorMap.get(vendorId);
-            if (vDoc) {
-                pickupPincode = vDoc.pincode || vDoc.address?.zipCode;
-            }
-        }
-        if (!isValidPincode(pickupPincode)) {
-            const sDoc = shopMap.get(vendorId);
-            if (sDoc) {
-                const whMatch = String(sDoc.warehouse || '').match(/\b\d{6}\b/);
-                const addrMatch = String(sDoc.address || '').match(/\b\d{6}\b/);
-                pickupPincode = whMatch ? whMatch[0] : (addrMatch ? addrMatch[0] : null);
-            }
-        }
-        if (!isValidPincode(pickupPincode)) {
-            pickupPincode = defaultPlatformPincode;
-        }
+        const pickupPincode = sellerPincode(vendorId) || defaultPlatformPincode;
 
         // Calculate approximate package weight for this vendor group (default 0.5 kg per item)
         const groupItems = Array.isArray(group.items) ? group.items : [];
@@ -293,6 +293,7 @@ export const calculateVendorShippingForGroups = async ({
         shippingByVendor,
         isCodAvailable: overallCodAvailable,
         isServiceable: overallServiceable,
+        isExpressAvailable: sameCity && overallServiceable,
         courierInfo: courierInfoByVendor
     };
 };

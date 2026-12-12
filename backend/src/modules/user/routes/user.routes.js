@@ -119,6 +119,7 @@ router.get('/spending-limits', ...customerAuth, async (req, res, next) => {
     } catch (err) { next(err); }
 });
 router.post('/payments/verify', ...customerAuth, paymentController.verifyPayment);
+router.post('/payments/cancel', ...customerAuth, paymentController.cancelPayment);
 router.post('/payments/retry', ...customerAuth, requireEmployeePermission('purchasing'), paymentController.retryPayment);
 
 // Loyalty routes

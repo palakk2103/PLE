@@ -153,6 +153,7 @@ const MobileCheckout = () => {
   const [isEstimatingShipping, setIsEstimatingShipping] = useState(false);
   const [isCodAvailable, setIsCodAvailable] = useState(true);
   const [isServiceable, setIsServiceable] = useState(true);
+  const [isExpressAvailable, setIsExpressAvailable] = useState(false);
   const [courierBreakdown, setCourierBreakdown] = useState(null);
   // Server-decided place of supply per product: INTRA_STATE (CGST+SGST) / INTER_STATE (IGST) / UNKNOWN
   const [gstSupply, setGstSupply] = useState(null);
@@ -528,6 +529,9 @@ const MobileCheckout = () => {
           if (payload?.isServiceable !== undefined) {
             setIsServiceable(Boolean(payload.isServiceable));
           }
+          const expressOk = Boolean(payload?.isExpressAvailable);
+          setIsExpressAvailable(expressOk);
+          if (!expressOk && shippingOption === "express") setShippingOption("standard");
           if (payload?.courierInfo) {
             setCourierBreakdown(payload.courierInfo);
           }
@@ -776,10 +780,30 @@ const MobileCheckout = () => {
         });
 
         if (order.razorpayOrder) {
+          // Nothing was paid: drop the order and send the buyer back to an untouched cart.
+          const abandonPayment = async () => {
+            const oid = order.orderId || order.id;
+            try {
+              const res = await api.post("/user/payments/cancel", { orderId: oid });
+              if ((res?.data ?? res)?.cancelled) {
+                toast.error("Payment cancelled. Your items are still in your cart.");
+                if (proposalItems) navigate(-1);
+                else navigate("/cart", { replace: true, state: { from: "/home" } });
+                return;
+              }
+            } catch {
+              // the server releases unpaid orders on its own if this call fails
+            } finally {
+              setIsPlacingOrder(false);
+            }
+            toast.error("Payment not completed.");
+            navigate(`/orders/${oid}`);
+          };
+
           const rzpLoaded = await loadRazorpayScript();
           if (!rzpLoaded) {
             toast.error("Failed to load Razorpay SDK. Please check your internet connection.");
-            setIsPlacingOrder(false);
+            await abandonPayment();
             return;
           }
 
@@ -824,11 +848,7 @@ const MobileCheckout = () => {
               color: "#7B0A0A",
             },
             modal: {
-              ondismiss: function () {
-                toast.error("Payment checkout cancelled.");
-                setIsPlacingOrder(false);
-                navigate(`/orders/${order.orderId || order.id}`);
-              },
+              ondismiss: abandonPayment,
             },
           };
 
@@ -1408,7 +1428,10 @@ const MobileCheckout = () => {
                       ) : (
                         <div className="space-y-3">
                           {/* Express Local same-city shipping option */}
-                          <label
+                          {!isExpressAvailable && (
+                            <p className="text-xs text-gray-500">Same-city express is not available for this address and the sellers in your cart.</p>
+                          )}
+                          {isExpressAvailable && <label
                             className={`flex items-start justify-between p-4 rounded-xl border-2 cursor-pointer transition-all ${shippingOption === "express"
                               ? "border-brand-500 bg-brand-50"
                               : "border-gray-200"
@@ -1427,10 +1450,10 @@ const MobileCheckout = () => {
                                   <span>⚡ Local Same-City Express</span>
                                 </span>
                                 <p className="text-xs text-gray-700 font-semibold mt-0.5">
-                                  Delivered inside 8–16 Hours
+                                  Faster local delivery within your city
                                 </p>
                                 <p className="text-[10px] text-gray-400 leading-normal mt-0.5 max-w-[280px]">
-                                  Guaranteed same-day local dispatch loop inside municipal metro limits.
+                                  Your sellers dispatch from the same area as your delivery PIN.
                                 </p>
                               </div>
                             </div>
@@ -1441,7 +1464,7 @@ const MobileCheckout = () => {
                                 return rate === 0 ? "FREE" : formatPrice(rate);
                               })()}
                             </span>
-                          </label>
+                          </label>}
 
                           {/* Standard shipping option */}
                           <label

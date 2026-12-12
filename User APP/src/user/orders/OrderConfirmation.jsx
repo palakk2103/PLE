@@ -1,3 +1,4 @@
+import { isAwaitingPayment } from '../../shared/utils/orderPayment';
 import { useEffect, useState } from 'react';
 import { Image, Pressable, ScrollView, View } from 'react-native';
 import { CheckCircle, FileText, Download, Eye, Truck } from 'lucide-react-native';
@@ -23,6 +24,18 @@ export function OrderConfirmation() {
   const items = Array.isArray(order?.items) ? order.items : [];
   const displayId = order?.id || order?.orderId || orderId;
   const earned = parseInt(localStorage.getItem(`earned_points_${order?.id}`) || '0', 10);
+
+  // Only a paid or cash order is "confirmed"; anything else goes to the order itself.
+  useEffect(() => {
+    if (!orderId) return undefined;
+    let mounted = true;
+    Promise.resolve(fetchOrderById(orderId)).then((fresh) => {
+      if (mounted && fresh && (isAwaitingPayment(fresh) || String(fresh.status).toLowerCase() === 'cancelled')) {
+        navigate(`/orders/${orderId}`, { replace: true });
+      }
+    }).catch(() => null);
+    return () => { mounted = false; };
+  }, [orderId, fetchOrderById, navigate]);
 
   useEffect(() => {
     let mounted = true;

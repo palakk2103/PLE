@@ -884,7 +884,7 @@ router.post('/shipping/estimate', optionalAuth, asyncHandler(async (req, res) =>
         });
     });
 
-    const { totalShipping, shippingByVendor, isCodAvailable, isServiceable, courierInfo } = await calculateVendorShippingForGroups({
+    const { totalShipping, shippingByVendor, isCodAvailable, isServiceable, isExpressAvailable, courierInfo } = await calculateVendorShippingForGroups({
         vendorGroups: Object.values(vendorMap),
         shippingAddress,
         shippingOption,
@@ -909,6 +909,7 @@ router.post('/shipping/estimate', optionalAuth, asyncHandler(async (req, res) =>
             byVendor: shippingByVendor,
             isCodAvailable,
             isServiceable,
+            isExpressAvailable,
             courierInfo,
             gst: {
                 placeOfSupply: buyerState ? { state: buyerState.name, code: buyerState.code } : null,

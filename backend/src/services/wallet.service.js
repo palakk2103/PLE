@@ -10,8 +10,13 @@ import mongoose from 'mongoose';
 export const getOrCreateWallet = async (userId, session = null) => {
     let wallet = await Wallet.findOne({ userId }).session(session);
     if (!wallet) {
-        wallet = await Wallet.create([{ userId, balance: 0, totalCredit: 0, totalDebit: 0, isFrozen: false }], { session });
-        wallet = wallet[0];
+        try {
+            [wallet] = await Wallet.create([{ userId, balance: 0, totalCredit: 0, totalDebit: 0, isFrozen: false }], { session });
+        } catch (error) {
+            // Another request created it a moment ago. Inside a transaction the caller has to retry instead.
+            if (error?.code !== 11000 || session) throw error;
+            wallet = await Wallet.findOne({ userId });
+        }
     }
     return wallet;
 };
