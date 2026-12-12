@@ -17,6 +17,21 @@ export const clearPostLoginRedirect = () => {
   sessionStorage.removeItem(POST_LOGIN_REDIRECT_KEY);
 };
 
+const AUTH_PAGES = /^\/(?:$|[?#]|(?:b2b\/)?(?:login|register|verification|forgot-password|reset-password)(?:[/?#]|$))/;
+
+/** The page to open after sign-in: a path inside the app, never a sign-in page. */
+export const resolveReturnPath = (from) => {
+  const path = typeof from === 'string' ? from : `${from?.pathname || ''}${from?.search || ''}`;
+  const inApp = path.startsWith('/') && !path.startsWith('//') && !AUTH_PAGES.test(path);
+  return inApp ? path : '/home';
+};
+
+/** Call before sending a guest to the sign-in page, so they come back here. */
+export const rememberCurrentPage = () => {
+  if (typeof window === 'undefined') return;
+  setPostLoginRedirect(`${window.location.pathname || ''}${window.location.search || ''}`);
+};
+
 export const setPostLoginAction = (action) => {
   if (typeof window === 'undefined') return;
   if (!action || typeof action !== 'object' || !action.type) return;

@@ -16,6 +16,7 @@ import { useAuthStore } from "../../../shared/store/authStore";
 import { useB2bStore } from "../../../shared/store/b2bStore";
 import { useSafeBack } from "../../../shared/hooks/useSafeBack";
 import StorefrontPreview from "../../Vendor/components/settings/StorefrontPreview";
+import { rememberCurrentPage } from '../../../shared/utils/postLoginAction';
 
 const normalizeVendor = (raw) => ({
     ...raw,
@@ -123,6 +124,7 @@ const Seller = () => {
         try {
             if (!isAuthenticated) {
                 toast.error("Please login to chat with the store.");
+                rememberCurrentPage();
                 navigate("/login");
                 return;
             }

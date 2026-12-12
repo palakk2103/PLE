@@ -6,6 +6,7 @@ import { useProductEnquiryStore } from '../../../../shared/store/productEnquiryS
 import toast from 'react-hot-toast';
 import { useNavigate } from 'react-router-dom';
 import api from '../../../../shared/utils/api';
+import { rememberCurrentPage } from '../../../../shared/utils/postLoginAction';
 
 export const ProductEnquiryModal = ({ isOpen, onClose, product }) => {
   const { user, isAuthenticated } = useAuthStore();
@@ -51,6 +52,7 @@ export const ProductEnquiryModal = ({ isOpen, onClose, product }) => {
 
     if (!isAuthenticated) {
       toast.error('Please login to submit an enquiry.');
+      rememberCurrentPage();
       navigate('/login');
       return;
     }

@@ -21,6 +21,7 @@ import { getCatalogBrands } from "../../data/catalogData";
 import { useCampaignStore } from "../../../../shared/store/campaignStore";
 
 import { performUserLogout } from "../../../../shared/utils/userLogout";
+import { rememberCurrentPage } from '../../../../shared/utils/postLoginAction';
 
 const DesktopHeader = () => {
     const { theme, toggleTheme } = useThemeStore();
@@ -547,7 +548,7 @@ const DesktopHeader = () => {
                         <Link to="/" className="text-sm font-medium text-gray-600 dark:text-gray-300 hover:text-[#7B0A0A] whitespace-nowrap">
                             Switch portal
                         </Link>
-                        <Link to="/login" className="px-5 py-2.5 bg-[#7B0A0A] text-white rounded-lg font-medium hover:bg-[#AE020B] transition-colors shadow-sm shadow-red-200">
+                        <Link to="/login" onClick={rememberCurrentPage} className="px-5 py-2.5 bg-[#7B0A0A] text-white rounded-lg font-medium hover:bg-[#AE020B] transition-colors shadow-sm shadow-red-200">
                             Login
                         </Link>
                         </>

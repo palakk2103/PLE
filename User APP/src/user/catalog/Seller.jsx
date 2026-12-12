@@ -13,6 +13,7 @@ import { useAuthStore } from '../../shared/store/authStore';
 import { useB2bStore } from '../../shared/store/b2bStore';
 import { normalizeProduct, normalizeVendor } from '../home/catalog';
 import { ProductFeed, ViewToggle, PriceRatingFilters, applyPriceRating } from './ProductFeed';
+import { rememberCurrentPage } from '../../shared/utils/postLoginAction';
 
 const NO_FILTERS = { minPrice: '', maxPrice: '', minRating: '' };
 
@@ -119,7 +120,7 @@ export function Seller() {
 
   const chat = async () => {
     if (!isB2BUser || chatting) return;
-    if (!isAuthenticated) { toast.error('Please login to chat with the store.'); navigate('/login'); return; }
+    if (!isAuthenticated) { toast.error('Please login to chat with the store.'); rememberCurrentPage(); navigate('/login'); return; }
     try {
       setChatting(true);
       const res = await api.post('/user/chat/vendor/initiate', { vendorId });

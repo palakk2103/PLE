@@ -11,6 +11,7 @@ import {
   clearPostLoginRedirect,
   consumePostLoginAction,
   getPostLoginRedirect,
+  resolveReturnPath,
 } from '../../../shared/utils/postLoginAction';
 import { isValidEmail } from '../../../shared/utils/helpers';
 import toast from 'react-hot-toast';
@@ -40,6 +41,12 @@ const MobileLogin = ({ isB2BRoute }) => {
     }
   }, [isBusinessMode, setUserRole]);
 
+  // Read once on arrival, then forget it, so a later sign-in does not reuse an old page.
+  const [returnTo] = useState(() => resolveReturnPath(location.state?.from || getPostLoginRedirect()));
+  useEffect(() => {
+    clearPostLoginRedirect();
+  }, []);
+
   useEffect(() => {
     const { adminProfile } = useB2BAdminStore.getState();
     const b2bStore = useB2bStore.getState();
@@ -58,15 +65,15 @@ const MobileLogin = ({ isB2BRoute }) => {
     if (isBusinessMode) {
       if (isB2BAuthenticated) {
         b2bStore.setUserRole('business_buyer');
-        navigate('/home', { replace: true });
+        navigate(returnTo, { replace: true });
       }
     } else {
       if (isAuthenticated) {
         b2bStore.setUserRole('customer');
-        navigate('/home', { replace: true });
+        navigate(returnTo, { replace: true });
       }
     }
-  }, [isAuthenticated, isB2BAuthenticated, isBusinessMode, navigate]);
+  }, [isAuthenticated, isB2BAuthenticated, isBusinessMode, navigate, returnTo]);
   const [showPassword, setShowPassword] = useState(false);
   const [rememberMe, setRememberMe] = useState(false);
 
@@ -75,9 +82,6 @@ const MobileLogin = ({ isB2BRoute }) => {
     handleSubmit,
     formState: { errors },
   } = useForm();
-
-  const storedFrom = getPostLoginRedirect();
-  const from = location.state?.from?.pathname || storedFrom || '/home';
 
   const replayPendingAction = () => {
     const action = consumePostLoginAction();
@@ -91,6 +95,12 @@ const MobileLogin = ({ isB2BRoute }) => {
     if (action.type === 'wishlist:add' && action.payload) {
       useWishlistStore.getState().addItem(action.payload);
     }
+  };
+
+  // Finish what the guest was doing, then return to where they were.
+  const finishLogin = () => {
+    replayPendingAction();
+    navigate(returnTo, { replace: true });
   };
 
   const openApplicationStatus = (application) => {
@@ -126,7 +136,7 @@ const MobileLogin = ({ isB2BRoute }) => {
             useAuthStore.setState({ isAuthenticated: true, token, user: adminProfile });
           }
 
-          navigate('/home', { replace: true });
+          finishLogin();
           return;
         }
         // The B2B store returns failures instead of throwing, and the API client deliberately
@@ -179,7 +189,6 @@ const MobileLogin = ({ isB2BRoute }) => {
         
         replayPendingAction();
         toast.success('Login successful!');
-        clearPostLoginRedirect();
         
         // Instead of blind navigation, let the useEffect handle it now that we've synced the stores
       } catch (err) {
@@ -212,12 +221,12 @@ const MobileLogin = ({ isB2BRoute }) => {
                 useB2bStore.getState().setUserRole('business_buyer');
                 
                 toast.success('Login successful as B2B Employee!');
-                navigate('/home', { replace: true });
+                finishLogin();
                 return;
               } else {
                 useB2bStore.getState().setUserRole('business_buyer');
                 toast.success('Login successful as B2B Admin!');
-                navigate('/home', { replace: true });
+                finishLogin();
                 return;
               }
             }
@@ -290,7 +299,7 @@ const MobileLogin = ({ isB2BRoute }) => {
       }
 
       toast.success('Login successful!');
-      navigate('/home', { replace: true });
+      finishLogin();
     };
 
     return (

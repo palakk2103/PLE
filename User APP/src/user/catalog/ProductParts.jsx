@@ -18,6 +18,7 @@ import { getVariantSignature } from '../../shared/utils/variant';
 import { SPEC_GROUP_META, normalizeSpecifications, formatSpecValue } from '../../shared/utils/productSpecs';
 import { useBusinessBuyer } from '../../modules/UserApp/hooks/useBusinessBuyer';
 import { useAuthStore } from '../../shared/store/authStore';
+import { rememberCurrentPage } from '../../shared/utils/postLoginAction';
 
 /* ── ImageGallery (shared/components/Product/ImageGallery) ─────────────── */
 
@@ -580,7 +581,7 @@ export function ProductEnquiryModal({ isOpen, onClose, product }) {
   const [submitting, setSubmitting] = useState(false);
   if (!isOpen) return null;
   const submit = async () => {
-    if (!isAuthenticated) { toast.error('Please login to submit an enquiry.'); navigate('/login'); return; }
+    if (!isAuthenticated) { toast.error('Please login to submit an enquiry.'); rememberCurrentPage(); navigate('/login'); return; }
     if (!subject.trim()) { toast.error('Subject is required'); return; }
     if (!question.trim()) { toast.error('Question is required'); return; }
     setSubmitting(true);

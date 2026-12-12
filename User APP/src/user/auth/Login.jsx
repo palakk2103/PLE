@@ -1,9 +1,9 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { Pressable, View } from 'react-native';
 import { useForm } from 'react-hook-form';
 import { Mail, Lock } from 'lucide-react-native';
 import toast from 'react-hot-toast';
-import { useLocation, useNavigate } from '../../router';
+import { openUrl, useLocation, useNavigate } from '../../router';
 import { Text } from '../../kit/Text';
 import { Checkbox } from '../../kit/web';
 import { FormInput } from '../../kit/form';
@@ -13,7 +13,7 @@ import { useWishlistStore } from '../../shared/store/wishlistStore';
 import { useCartStore } from '../../shared/store/useStore';
 import { useB2BAdminStore } from '../../modules/B2BAdmin/store/b2bAdminStore';
 import { useB2bStore } from '../../shared/store/b2bStore';
-import { clearPostLoginRedirect, consumePostLoginAction } from '../../shared/utils/postLoginAction';
+import { clearPostLoginRedirect, consumePostLoginAction, getPostLoginRedirect, resolveReturnPath } from '../../shared/utils/postLoginAction';
 import { isValidEmail } from '../../shared/utils/helpers';
 import { saveApplicationToken } from '../../shared/utils/b2bApplication';
 import TwoFactorVerify from '../../shared/components/TwoFactorVerify';
@@ -46,6 +46,18 @@ export function Login() {
     setUserRole(isBusinessMode ? 'business_buyer' : 'customer');
   }, [isBusinessMode, setUserRole]);
 
+  // Read once on arrival, then forget it, so a later sign-in does not reuse an old page.
+  const [returnTo] = useState(() => resolveReturnPath(location.state?.from || getPostLoginRedirect()));
+  useEffect(() => {
+    clearPostLoginRedirect();
+  }, []);
+
+  // Home first, then the page the guest was on, so Back still leads into the store.
+  const goOn = useCallback(() => {
+    openUrl('/home', { reset: true });
+    if (returnTo !== '/home') openUrl(returnTo);
+  }, [returnTo]);
+
   // Signed in (here or already): into the store.
   useEffect(() => {
     const { adminProfile } = useB2BAdminStore.getState();
@@ -60,9 +72,9 @@ export function Login() {
     }
     if (isBusinessMode ? isB2BAuthenticated : isAuthenticated) {
       b2bStore.setUserRole(isBusinessMode ? 'business_buyer' : 'customer');
-      navigate('/home', { reset: true });
+      goOn();
     }
-  }, [isAuthenticated, isB2BAuthenticated, isBusinessMode, navigate]);
+  }, [isAuthenticated, isB2BAuthenticated, isBusinessMode, goOn]);
 
   const { control, handleSubmit, formState: { errors } } = useForm({ defaultValues: { email: '', password: '' } });
 
@@ -71,6 +83,11 @@ export function Login() {
     if (!action?.type) return;
     if (action.type === 'cart:add' && action.payload) useCartStore.getState().addItem(action.payload);
     else if (action.type === 'wishlist:add' && action.payload) useWishlistStore.getState().addItem(action.payload);
+  };
+
+  const finishLogin = () => {
+    replayPendingAction();
+    goOn();
   };
 
   const openApplicationStatus = (application) => {
@@ -90,7 +107,7 @@ export function Login() {
         if (result?.success || result === true) {
           useB2bStore.getState().setUserRole('business_buyer');
           syncB2BTokenIntoAuth();
-          navigate('/home', { reset: true });
+          finishLogin();
           return;
         }
         if (result?.application) {
@@ -122,7 +139,6 @@ export function Login() {
         }
         replayPendingAction();
         toast.success('Login successful!');
-        clearPostLoginRedirect();
         // The effect above moves on once the stores say signed in.
       } catch (err) {
         const errorMsg = String(err?.response?.data?.message || err?.message || '').toLowerCase();
@@ -138,7 +154,7 @@ export function Login() {
               const adminProfile = syncB2BTokenIntoAuth();
               useB2bStore.getState().setUserRole('business_buyer');
               toast.success(adminProfile?.isEmployee ? 'Login successful as B2B Employee!' : 'Login successful as B2B Admin!');
-              navigate('/home', { reset: true });
+              finishLogin();
               return;
             }
             if (b2bResult?.application) {
@@ -184,7 +200,7 @@ export function Login() {
         useB2bStore.getState().setUserRole(isB2BUser ? 'business_buyer' : 'customer');
       }
       toast.success('Login successful!');
-      navigate('/home', { reset: true });
+      finishLogin();
     };
     return (
       <AuthLayout back={false} cardClassName="p-0 border-0 bg-transparent">
