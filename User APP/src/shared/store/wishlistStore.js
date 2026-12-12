@@ -43,6 +43,7 @@ const normalizeWishlistItem = (item) => {
           ? Number(item.originalPrice)
           : undefined,
     productId: normalizeId(product?._id || item?.productId || item?.id),
+    variant: item?.variant && Object.keys(item.variant).length ? item.variant : undefined,
   };
 };
 
@@ -135,7 +136,9 @@ export const useWishlistStore = create(
             (i) => normalizeId(i.id) === normalizeId(normalizedItem.id)
           );
           if (existingItem) {
-            return state; // Item already in wishlist
+            if (!normalizedItem.variant) return state; // Item already in wishlist
+            added = true; // saved again with a chosen variant: remember that choice
+            return { items: safeItems.map((i) => (i === existingItem ? { ...i, variant: normalizedItem.variant } : i)) };
           }
           added = true;
           return {
@@ -145,7 +148,7 @@ export const useWishlistStore = create(
         });
 
         if (authState?.isAuthenticated && isMongoId(normalizedItem.id)) {
-          api.post('/user/wishlist', { productId: String(normalizedItem.id) }).catch(() => null);
+          api.post('/user/wishlist', { productId: String(normalizedItem.id), variant: normalizedItem.variant }).catch(() => null);
         }
 
         return added;

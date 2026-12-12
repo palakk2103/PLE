@@ -35,6 +35,10 @@ const deliveryDocsRoot = path.resolve(uploadsRoot, 'delivery-docs');
 // 'loopback' ignores the header on direct outside connections, so it cannot be faked.
 app.set('trust proxy', 'loopback');
 
+// Mongoose Map fields (variant prices, stock, images) would otherwise be sent as {} wherever a
+// controller uses toObject(), so the customer saw the base price but was charged the variant's.
+app.set('json replacer', (key, value) => (value instanceof Map ? Object.fromEntries(value) : value));
+
 const isValidDeliveryDocToken = (relativePath, rawToken) => {
     if (!rawToken) return false;
     const [expRaw, providedSignature] = String(rawToken).split('.');

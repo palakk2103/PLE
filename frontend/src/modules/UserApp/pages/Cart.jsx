@@ -47,6 +47,7 @@ const Cart = () => {
   const [estimatedShipping, setEstimatedShipping] = useState(null);
   const [isEstimatingShipping, setIsEstimatingShipping] = useState(false);
   const [courierBreakdown, setCourierBreakdown] = useState(null);
+  const [notDeliverable, setNotDeliverable] = useState(false);
   const [shippingByVendor, setShippingByVendor] = useState({});
   const [liveGstRates, setLiveGstRates] = useState({});
 
@@ -206,6 +207,7 @@ const Cart = () => {
         const nextShipping = Number(payload?.shipping);
         if (active) {
           setEstimatedShipping(Number.isFinite(nextShipping) ? nextShipping : null);
+          setNotDeliverable(payload?.isServiceable === false);
           if (payload?.courierInfo) {
             setCourierBreakdown(payload.courierInfo);
           }
@@ -332,6 +334,7 @@ const Cart = () => {
       name: item.name,
       price: item.price,
       image: item.image,
+      variant: item.variant,
     });
     if (!added) return;
     removeItem(item.id, item.variant);
@@ -687,6 +690,12 @@ const Cart = () => {
                           </button>
                         </div>
 
+                        {notDeliverable && destinationPincode && (
+                          <p role="alert" className="mt-1.5 text-[11px] font-semibold text-red-600 dark:text-red-400">
+                            Delivery is not available to PIN {destinationPincode}. Please enter a different PIN.
+                          </p>
+                        )}
+
                         {/* Pincode input box when changing */}
                         {isChangingPincode && (
                           <form onSubmit={handleApplyPincode} className="mt-2 flex gap-1.5">
@@ -708,7 +717,7 @@ const Cart = () => {
                         )}
 
                         {/* Shiprocket Courier Breakdown Card */}
-                        {courierBreakdown && Object.keys(courierBreakdown).length > 0 && (() => {
+                        {!notDeliverable && courierBreakdown && Object.keys(courierBreakdown).length > 0 && (() => {
                           const couriers = Object.values(courierBreakdown).filter(Boolean);
                           if (!couriers.length) return null;
                           const primary = couriers[0];

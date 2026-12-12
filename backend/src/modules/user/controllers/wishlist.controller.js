@@ -9,6 +9,15 @@ import mongoose from 'mongoose';
 const wishlistPopulate = 'items.productId';
 const wishlistSelect = 'name price image stock unit rating originalPrice isActive';
 
+// Keep only simple "option: value" pairs from the client.
+const cleanVariant = (value) => {
+    if (!value || typeof value !== 'object' || Array.isArray(value)) return undefined;
+    const entries = Object.entries(value)
+        .filter(([key, val]) => /^[\w \-]{1,40}$/.test(key) && typeof val === 'string' && val.trim() && val.length <= 80)
+        .slice(0, 10);
+    return entries.length ? Object.fromEntries(entries) : undefined;
+};
+
 // GET /api/user/wishlist
 export const getWishlist = asyncHandler(async (req, res) => {
     const wishlist = await Wishlist.findOne({ userId: req.user.id }).populate(wishlistPopulate, wishlistSelect);
@@ -19,6 +28,7 @@ export const getWishlist = asyncHandler(async (req, res) => {
 // POST /api/user/wishlist
 export const addToWishlist = asyncHandler(async (req, res) => {
     const { productId } = req.body;
+    const variant = cleanVariant(req.body.variant);
     const normalizedProductId = String(productId || '').trim();
     if (!mongoose.Types.ObjectId.isValid(normalizedProductId)) {
         throw new ApiError(400, 'Invalid product id.');
@@ -32,11 +42,12 @@ export const addToWishlist = asyncHandler(async (req, res) => {
     let wishlist = await Wishlist.findOne({ userId: req.user.id });
 
     if (!wishlist) {
-        wishlist = await Wishlist.create({ userId: req.user.id, items: [{ productId: normalizedProductId }] });
+        wishlist = await Wishlist.create({ userId: req.user.id, items: [{ productId: normalizedProductId, variant }] });
     } else {
-        const exists = wishlist.items.some((i) => i.productId.toString() === normalizedProductId);
-        if (exists) throw new ApiError(409, 'Product already in wishlist.');
-        wishlist.items.push({ productId: normalizedProductId });
+        const existing = wishlist.items.find((i) => i.productId.toString() === normalizedProductId);
+        if (existing && !variant) throw new ApiError(409, 'Product already in wishlist.');
+        if (existing) existing.variant = variant;
+        else wishlist.items.push({ productId: normalizedProductId, variant });
         await wishlist.save();
     }
 

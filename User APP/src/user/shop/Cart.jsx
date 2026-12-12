@@ -79,6 +79,7 @@ export function Cart() {
   const [estimated, setEstimated] = useState(null);
   const [estimating, setEstimating] = useState(false);
   const [couriers, setCouriers] = useState(null);
+  const [notDeliverable, setNotDeliverable] = useState(false);
   const [gstRates, setGstRates] = useState({});
   const total = getTotal();
   const groups = useMemo(() => getItemsByVendor(), [items, getItemsByVendor]);
@@ -120,7 +121,7 @@ export function Cart() {
         }, { skipErrorToast: true });
         const payload = res?.data ?? res;
         const n = Number(payload?.shipping);
-        if (active) { setEstimated(Number.isFinite(n) ? n : null); if (payload?.courierInfo) setCouriers(payload.courierInfo); }
+        if (active) { setEstimated(Number.isFinite(n) ? n : null); setNotDeliverable(payload?.isServiceable === false); if (payload?.courierInfo) setCouriers(payload.courierInfo); }
       } catch {
         if (active) { setEstimated(null); setCouriers(null); }
       } finally {
@@ -170,7 +171,7 @@ export function Cart() {
     ]);
   };
   const saveForLater = (item) => {
-    if (!addToWishlist({ id: item.id, name: item.name, price: item.price, image: item.image })) return;
+    if (!addToWishlist({ id: item.id, name: item.name, price: item.price, image: item.image, variant: item.variant })) return;
     removeItem(item.id, item.variant);
     toast.success('Item saved to wishlist!');
   };
@@ -294,6 +295,9 @@ export function Cart() {
                     <View className="flex-row items-center gap-1"><MapPin size={11} color="#AE020B" /><Text className="text-xs text-gray-500">{pincode ? <>Delivery to: <Text className="font-bold text-xs text-gray-800">{pincode}</Text></> : 'Standard delivery nationwide'}</Text></View>
                     <Text onPress={() => setChangingPin(!changingPin)} className="text-xs font-bold text-primary-600">{changingPin ? 'Cancel' : pincode ? 'Change PIN' : 'Check PIN'}</Text>
                   </View>
+                  {notDeliverable && pincode ? (
+                    <Text className="mt-1 text-xs font-semibold text-red-600">Delivery is not available to PIN {pincode}. Please enter a different PIN.</Text>
+                  ) : null}
                   {changingPin ? (
                     <View className="mt-2 flex-row gap-1.5">
                       <TextField className="flex-1" value={pinInput} onChangeText={(t) => setPinInput(t.replace(/\D/g, '').slice(0, 6))} placeholder="Enter 6-digit PIN" keyboardType="number-pad" maxLength={6} inputClassName="py-1.5 text-xs border" onSubmitEditing={applyPin} />

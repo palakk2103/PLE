@@ -307,6 +307,20 @@ export class ShiprocketDeliveryProvider {
 
             return quoteResult;
         } catch (err) {
+            // The courier answering "that PIN is wrong / not covered" is a result, not an outage.
+            if ([400, 404, 422].includes(err.httpStatus) && /pin ?code|postcode|serviceab/i.test(err.message)
+                && !/pickup/i.test(err.message)) {
+                return {
+                    providerName: this.name,
+                    isServiceable: false,
+                    isCodAvailable: false,
+                    applicableRate: 0,
+                    selectedCourier: null,
+                    recommendedCourier: null,
+                    availableCouriers: [],
+                    reason: err.message
+                };
+            }
             throw new ProviderError('QUOTE_FAILED', err.message, err);
         }
     }

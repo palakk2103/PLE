@@ -121,8 +121,9 @@ export const login = asyncHandler(async (req, res) => {
 
     const user = await User.findOne({ email: normalizedEmail, role: 'customer' }).select('+password');
     if (!user) {
-        const isB2BUser = await User.findOne({ email: normalizedEmail, role: { $in: ['b2bAdmin', 'b2bEmployee'] } });
-        if (isB2BUser) {
+        // Only someone who knows the password may learn that this is a business account.
+        const b2bUser = await User.findOne({ email: normalizedEmail, role: { $in: ['b2bAdmin', 'b2bEmployee'] } }).select('+password');
+        if (b2bUser?.password && await b2bUser.comparePassword(password)) {
             throw new ApiError(403, 'This account is registered for B2B. Please use the B2B portal to login.');
         }
         throw new ApiError(401, 'Invalid email or password.');

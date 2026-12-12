@@ -48,7 +48,8 @@ const errorHandler = (err, req, res, next) => {
         message: error.message,
         ...(error.errors?.length > 0 && { errors: error.errors }),
         ...(error.data && { data: error.data }),
-        ...(process.env.NODE_ENV === 'development' && { stack: error.stack }),
+        // Code details only when a developer asks for them: a server left on "development" must not leak them.
+        ...(process.env.NODE_ENV === 'development' && process.env.EXPOSE_ERROR_STACK === 'true' && { stack: error.stack }),
     };
 
     res.status(error.statusCode || 500).json(response);

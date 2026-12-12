@@ -7,6 +7,8 @@ const wishlistSchema = new mongoose.Schema(
             {
                 productId: { type: mongoose.Schema.Types.ObjectId, ref: 'Product', index: true },
                 addedAt: { type: Date, default: Date.now },
+                // Options chosen when the item was saved from the cart, e.g. { size: 'M' }
+                variant: { type: mongoose.Schema.Types.Mixed },
             },
         ],
     },

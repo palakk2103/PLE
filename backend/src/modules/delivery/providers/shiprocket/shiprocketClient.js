@@ -4,9 +4,13 @@ import { ProviderError } from '../../IDeliveryProvider.js';
 
 const SHIPROCKET_BASE_URL = process.env.SHIPROCKET_BASE_URL || 'https://apiv2.shiprocket.in/v1/external';
 
+// Shiprocket blocks the whole account after repeated bad logins, so after one failure we wait.
+const LOGIN_RETRY_AFTER_MS = 30 * 60 * 1000;
+
 export class ShiprocketClient {
     constructor() {
         this.baseUrl = SHIPROCKET_BASE_URL;
+        this.loginFailure = null;
     }
 
     async getToken() {
@@ -26,6 +30,10 @@ export class ShiprocketClient {
                 'MISSING_CREDENTIALS',
                 'SHIPROCKET_EMAIL and SHIPROCKET_PASSWORD environment variables are required'
             );
+        }
+
+        if (this.loginFailure && Date.now() - this.loginFailure.at < LOGIN_RETRY_AFTER_MS) {
+            throw new ProviderError('AUTH_ERROR', `${this.loginFailure.message} (not retrying yet)`);
         }
 
         try {
@@ -48,8 +56,15 @@ export class ShiprocketClient {
                 { upsert: true, new: true }
             );
 
+            this.loginFailure = null;
             return token;
         } catch (err) {
+            // Only a refused login counts; a network blip or a 5xx can be retried straight away.
+            const status = err.response?.status;
+            if (status >= 400 && status < 500) {
+                this.loginFailure = { at: Date.now(), message: err.response?.data?.message || err.message };
+                console.error(`[Shiprocket] Login refused (${status}): ${this.loginFailure.message}`);
+            }
             if (err instanceof ProviderError) throw err;
             throw new ProviderError('AUTH_ERROR', err.response?.data?.message || err.message, err.response?.data);
         }
@@ -90,11 +105,13 @@ export class ShiprocketClient {
                 }
             }
 
-            throw new ProviderError(
+            const apiError = new ProviderError(
                 'API_ERROR',
                 err.response?.data?.message || err.message,
                 err.response?.data
             );
+            apiError.httpStatus = err.response?.status;
+            throw apiError;
         }
     }
 }

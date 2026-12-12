@@ -1,3 +1,5 @@
+import { buildSearchRegexes } from '../utils/productSearch.js';
+import { isIndianPincode } from '../utils/pincode.js';
 import { isB2BRole, resolveB2BUnitPrice } from '../utils/b2bPricing.js';
 import { Router } from 'express';
 import mongoose from 'mongoose';
@@ -242,8 +244,7 @@ const listProducts = asyncHandler(async (req, res) => {
 
     const searchQuery = String(search || q || '').trim();
     if (searchQuery) {
-        const escaped = searchQuery.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-        const searchRegex = new RegExp(escaped, 'i');
+        const { label: searchRegex, text: textRegex } = buildSearchRegexes(searchQuery);
         // Also match products whose real category or brand name matches the query.
         const [matchedCategories, matchedBrands] = await Promise.all([
             Category.find({ name: searchRegex }).select('_id').limit(50),
@@ -251,7 +252,7 @@ const listProducts = asyncHandler(async (req, res) => {
         ]);
         filter.$or = [
             { name: searchRegex },
-            { description: searchRegex },
+            { description: textRegex },
             { customCategoryName: searchRegex },
             { customBrandName: searchRegex },
             ...(matchedCategories.length ? [{ categoryId: { $in: matchedCategories.map((c) => c._id) } }] : []),
@@ -347,8 +348,7 @@ const getNewArrivals = asyncHandler(async (req, res) => {
 
     const searchQuery = String(search || q || '').trim();
     if (searchQuery) {
-        const escaped = searchQuery.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-        const searchRegex = new RegExp(escaped, 'i');
+        const { label: searchRegex, text: textRegex } = buildSearchRegexes(searchQuery);
         const arrivalCondition = {
             $or: [
                 { isNewArrival: true },
@@ -358,7 +358,7 @@ const getNewArrivals = asyncHandler(async (req, res) => {
         const textCondition = {
             $or: [
                 { name: searchRegex },
-                { description: searchRegex },
+                { description: textRegex },
                 { customCategoryName: searchRegex },
                 { customBrandName: searchRegex }
             ]
@@ -503,7 +503,7 @@ router.get('/products/:id', getProductDetail);
 const deliveryCheckLimiter = rateLimit({ windowMs: 60 * 1000, max: 30, standardHeaders: true, legacyHeaders: false });
 router.get('/products/:id/delivery-check', deliveryCheckLimiter, asyncHandler(async (req, res) => {
     const pincode = String(req.query.pincode || '').trim();
-    if (!/^\d{6}$/.test(pincode)) throw new ApiError(400, 'Enter a valid 6-digit pincode.');
+    if (!isIndianPincode(pincode)) throw new ApiError(400, 'Enter a valid 6-digit pincode.');
     if (!mongoose.isValidObjectId(req.params.id)) throw new ApiError(404, 'Product not found.');
 
     const product = await Product.findOne({ _id: req.params.id, isActive: { $ne: false } })

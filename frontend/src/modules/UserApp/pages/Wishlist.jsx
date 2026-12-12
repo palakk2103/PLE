@@ -9,6 +9,7 @@ import { useWishlistStore } from "../../../shared/store/wishlistStore";
 import { useCartStore } from "../../../shared/store/useStore";
 import { useAuthStore } from "../../../shared/store/authStore";
 import toast from "react-hot-toast";
+import { buildCartItemFromWishlist } from "../../../shared/utils/wishlistCart";
 import PageTransition from '../../../shared/components/PageTransition';
 
 const MobileWishlist = () => {
@@ -24,14 +25,20 @@ const MobileWishlist = () => {
     }
   }, [isAuthenticated, fetchWishlist]);
 
-  const handleMoveToCart = (item) => {
-    const wishlistItem = moveToCart(item.id);
-    if (wishlistItem) {
-      addItem({
-        ...wishlistItem,
-        quantity: 1,
-      });
+  const handleMoveToCart = async (item) => {
+    try {
+      const { needsVariant, item: cartItem } = await buildCartItemFromWishlist(item);
+      if (needsVariant) {
+        toast.error("Please choose a variant (size, color, etc.) first");
+        navigate(`/product/${item.id}`);
+        return;
+      }
+      // Leave the wishlist only after the cart has accepted the item.
+      if (!addItem(cartItem)) return;
+      moveToCart(item.id);
       toast.success("Moved to cart!");
+    } catch (error) {
+      toast.error(error?.response?.data?.message || "This product is not available right now");
     }
   };
 

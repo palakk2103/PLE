@@ -1,3 +1,4 @@
+import { validateZip } from '../../shared/utils/pincode';
 import { useEffect, useState } from 'react';
 import { Alert, FlatList, Pressable, View } from 'react-native';
 import { useForm } from 'react-hook-form';
@@ -85,7 +86,7 @@ export function Addresses() {
       <View className="px-4 py-4 bg-white dark:bg-zinc-950 border-b border-gray-200 dark:border-zinc-800 flex-row items-center gap-3">
         <Pressable onPress={() => navigate(-1)} className="p-2 rounded-full"><ArrowLeft size={20} color="#374151" /></Pressable>
         <Text className="text-xl font-bold text-gray-800 dark:text-white flex-1">Saved Addresses</Text>
-        <Pressable onPress={openNew} className="p-2 bg-[#7B0A0A] rounded-xl" accessibilityLabel="Add address"><Plus size={20} color="#FFFFFF" /></Pressable>
+        <Pressable onPress={openNew} className="flex-row items-center gap-1.5 px-3 py-2 bg-[#7B0A0A] rounded-xl" accessibilityLabel="Add new address"><Plus size={18} color="#FFFFFF" /><Text className="text-white text-sm font-semibold">Add New Address</Text></Pressable>
       </View>
       <FlatList
         data={addresses}
@@ -125,7 +126,7 @@ export function Addresses() {
             <FormInput className="flex-1" control={control} name="state" rules={req('State is required')} label="State" error={errors.state} />
           </View>
           <View className="flex-row gap-3">
-            <FormInput className="flex-1" control={control} name="zipCode" rules={req('Zip code is required')} label="Zip Code" keyboardType="number-pad" error={errors.zipCode} />
+            <FormInput className="flex-1" control={control} name="zipCode" rules={{ ...req('Zip code is required'), validate: validateZip }} label="Zip Code" keyboardType="number-pad" error={errors.zipCode} />
             <FormInput className="flex-1" control={control} name="country" rules={req('Country is required')} label="Country" error={errors.country} />
           </View>
         </View>

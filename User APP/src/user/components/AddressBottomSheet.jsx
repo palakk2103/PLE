@@ -1,3 +1,4 @@
+import { validateZip } from '../../shared/utils/pincode';
 import { useEffect, useState } from 'react';
 import { Alert, Pressable, View } from 'react-native';
 import { useForm } from 'react-hook-form';
@@ -135,7 +136,7 @@ export function AddressBottomSheet({ isOpen, onClose }) {
               {field('state', 'State', 'State', { required: 'State is required' }, { className: 'flex-1' })}
             </View>
             <View className="flex-row gap-3">
-              {field('zipCode', 'Zip Code', 'Zip code', { required: 'Zip code is required' }, { className: 'flex-1', keyboardType: 'number-pad' })}
+              {field('zipCode', 'Zip Code', 'Zip code', { required: 'Zip code is required', validate: validateZip }, { className: 'flex-1', keyboardType: 'number-pad' })}
               {field('country', 'Country', 'Country', { required: 'Country is required' }, { className: 'flex-1' })}
             </View>
             <View className="flex-row gap-3 pt-4">

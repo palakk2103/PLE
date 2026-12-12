@@ -1,3 +1,4 @@
+import { isIndianPincode } from '../utils/pincode.js';
 import VendorShippingZone from '../models/VendorShippingZone.model.js';
 import VendorShippingRate from '../models/VendorShippingRate.model.js';
 import Vendor from '../models/Vendor.model.js';
@@ -122,6 +123,12 @@ export const calculateVendorShippingForGroups = async ({
         process.env.DEFAULT_PICKUP_PINCODE ||
         '110001'
     ).trim();
+
+    // A malformed or impossible Indian PIN is never deliverable, whatever the courier or flat rates say.
+    const isIndia = !shippingCountry || ['india', 'in'].includes(shippingCountry);
+    if (isIndia && deliveryPincode && !isIndianPincode(deliveryPincode)) {
+        overallServiceable = false;
+    }
 
     // Iterate each vendor group and calculate rate
     for (const group of groups) {

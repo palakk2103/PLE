@@ -9,6 +9,7 @@ import { useWishlistStore } from '../../shared/store/wishlistStore';
 import { useCartStore } from '../../shared/store/useStore';
 import { useAuthStore } from '../../shared/store/authStore';
 import { formatPrice } from '../../shared/utils/helpers';
+import { buildCartItemFromWishlist } from '../../shared/utils/wishlistCart';
 
 /** One saved item, as a row (SwipeableWishlistItem) or a tile (WishlistGridItem). */
 function WishlistItem({ item, grid, onMoveToCart, onRemove }) {
@@ -58,11 +59,20 @@ export function Wishlist() {
 
   useEffect(() => { if (isAuthenticated) fetchWishlist().catch(() => null); }, [isAuthenticated, fetchWishlist]);
 
-  const handleMoveToCart = (item) => {
-    const w = moveToCart(item.id);
-    if (w) {
-      addItem({ ...w, quantity: 1 });
+  const handleMoveToCart = async (item) => {
+    try {
+      const { needsVariant, item: cartItem } = await buildCartItemFromWishlist(item);
+      if (needsVariant) {
+        toast.error('Please choose a variant (size, color, etc.) first');
+        navigate(`/product/${item.id}`);
+        return;
+      }
+      // Leave the wishlist only after the cart has accepted the item.
+      if (!addItem(cartItem)) return;
+      moveToCart(item.id);
       toast.success('Moved to cart!');
+    } catch (error) {
+      toast.error(error?.response?.data?.message || 'This product is not available right now');
     }
   };
   const handleRemove = (id) => { removeItem(id); toast.success('Removed from wishlist'); };
