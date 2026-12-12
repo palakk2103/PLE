@@ -40,7 +40,7 @@ export const buildCartItemFromWishlist = async (entry) => {
     item: {
       id: entry.id,
       name: product.name || entry.name,
-      image: entry.image || product.image,
+      image: variants.imageMap?.[key] || entry.image || product.image,
       unit: product.unit,
       price,
       b2bBasePrice: price,

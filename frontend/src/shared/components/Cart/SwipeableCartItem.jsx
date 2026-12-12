@@ -6,6 +6,7 @@ import { useCartStore } from "../../store/useStore";
 import { useWishlistStore } from "../../store/wishlistStore";
 import { formatPrice } from "../../utils/helpers";
 import { formatVariantLabel } from "../../utils/variant";
+import ChangeVariantModal from "./ChangeVariantModal";
 import useSwipeGesture from "../../../modules/UserApp/hooks/useSwipeGesture";
 import { handleImageError, NO_IMAGE_PLACEHOLDER } from "../../utils/helpers";
 
@@ -13,6 +14,7 @@ const SwipeableCartItem = ({ item, index }) => {
     const [swipeOffset, setSwipeOffset] = useState(0);
     const [isDeleted, setIsDeleted] = useState(false);
     const [hasAnimated, setHasAnimated] = useState(false);
+    const [isChangingVariant, setIsChangingVariant] = useState(false);
     const deletedItemRef = useRef(null);
 
     const { removeItem, updateQuantity } = useCartStore();
@@ -143,8 +145,16 @@ const SwipeableCartItem = ({ item, index }) => {
                     {formatVariantLabel(item?.variant) && (
                         <p className="text-xs text-gray-500 mb-2">
                             {formatVariantLabel(item?.variant)}
+                            <button
+                                type="button"
+                                onClick={() => setIsChangingVariant(true)}
+                                className="ml-2 font-bold text-[#7B0A0A] underline"
+                            >
+                                Change
+                            </button>
                         </p>
                     )}
+                    {isChangingVariant && <ChangeVariantModal item={item} onClose={() => setIsChangingVariant(false)} />}
 
                     {/* Stock Warning */}
                     {isLowStock() && (

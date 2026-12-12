@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { FlatList, Pressable, ScrollView, View } from 'react-native';
 import { Search as SearchIcon, Filter, X, Mic, Grid, List, Clock, Trash2 } from 'lucide-react-native';
 import toast from 'react-hot-toast';
@@ -98,11 +98,13 @@ export function Search() {
   const [recent, setRecent] = useState(() => { try { return JSON.parse(localStorage.getItem('recentSearches') || '[]'); } catch { return []; } });
   const [vendors, setVendors] = useState([]);
   const [products, setProducts] = useState([]);
+  const latestRequest = useRef(0);
   const [loading, setLoading] = useState(false);
   const [loadingMore, setLoadingMore] = useState(false);
   const [pagination, setPagination] = useState({ page: 1, pages: 1, total: 0 });
 
-  const sortBy = searchParams.get('sort') || 'rating';
+  // A search is ranked by relevance unless the shopper picks another order.
+  const sortBy = searchParams.get('sort') || (searchParams.get('q') ? 'relevance' : 'rating');
   const filters = useMemo(() => Object.fromEntries(FILTER_KEYS.map((k) => [k, searchParams.get(k) || ''])), [searchParams]);
 
   useEffect(() => { setSearchQuery(searchParams.get('q') || ''); }, [searchParams]);
@@ -133,7 +135,7 @@ export function Search() {
     setSearchQuery(t);
     setFocused(false);
     if (t) saveRecent(t);
-    setParams((p) => { p.set('sort', sortBy || 'newest'); if (t) p.set('q', t); else p.delete('q'); });
+    setParams((p) => { if (t) p.set('q', t); else p.delete('q'); });
   };
 
   const voice = useVoiceSearch({ onResult: (text) => runSearch(text), onError: (msg) => toast.error(msg) });
@@ -143,15 +145,18 @@ export function Search() {
     const q = String(searchParams.get('q') || '').trim();
     if (q) query.q = q;
     FILTER_KEYS.forEach((k) => { if (filters[k]) query[k] = k === 'category' || k === 'vendor' ? normalizeId(filters[k]) : filters[k]; });
+    // Older, slower responses must not overwrite the results of a newer search or filter.
+    const requestId = ++latestRequest.current;
     if (append) setLoadingMore(true); else setLoading(true);
     try {
       const res = await api.get('/products', { params: query });
+      if (requestId !== latestRequest.current) return;
       const payload = res?.data ?? res;
       const list = (payload?.products || []).map(normalizeProduct).filter((p) => p.id);
       setProducts((prev) => (append ? [...prev, ...list] : list));
       setPagination({ page: Number(payload?.page || page), pages: Number(payload?.pages || 1), total: Number(payload?.total || list.length) });
     } catch {
-      if (!append) { setProducts([]); setPagination({ page: 1, pages: 1, total: 0 }); }
+      if (!append && requestId === latestRequest.current) { setProducts([]); setPagination({ page: 1, pages: 1, total: 0 }); }
     } finally {
       if (append) setLoadingMore(false); else setLoading(false);
     }
@@ -161,7 +166,7 @@ export function Search() {
 
   const hasMore = pagination.page < pagination.pages;
   const loadMore = () => { if (!loadingMore && !loading && hasMore) fetchResults(pagination.page + 1, true); };
-  const setFilter = (name, value) => setParams((p) => { p.set('sort', sortBy || 'newest'); if (value) p.set(name, String(value).trim()); else p.delete(name); });
+  const setFilter = (name, value) => setParams((p) => { if (value) p.set(name, String(value).trim()); else p.delete(name); });
   const clearFilters = () => setParams((p) => FILTER_KEYS.forEach((k) => p.delete(k)));
   const activeFilters = filters.minPrice || filters.maxPrice || filters.minRating || filters.category || filters.vendor;
 
@@ -192,7 +197,7 @@ export function Search() {
         </View>
         {!focused ? (
           <View className="flex-row items-center gap-2">
-            <View className="flex-1"><Select value={sortBy} onChange={(v) => setParams((p) => p.set('sort', v))} options={SORTS} title="Sort by" /></View>
+            <View className="flex-1"><Select value={sortBy} onChange={(v) => setParams((p) => p.set('sort', v))} options={searchParams.get('q') ? [{ value: 'relevance', label: 'Relevance' }, ...SORTS] : SORTS} title="Sort by" /></View>
             <Pressable onPress={() => setViewMode('list')} className={`p-2.5 rounded-xl border ${viewMode === 'list' ? 'bg-[#7B0A0A] border-[#7B0A0A]' : 'border-gray-200'}`}><List size={16} color={viewMode === 'list' ? '#FFFFFF' : '#374151'} /></Pressable>
             <Pressable onPress={() => setViewMode('grid')} className={`p-2.5 rounded-xl border ${viewMode === 'grid' ? 'bg-[#7B0A0A] border-[#7B0A0A]' : 'border-gray-200'}`}><Grid size={16} color={viewMode === 'grid' ? '#FFFFFF' : '#374151'} /></Pressable>
             <Pressable onPress={() => setShowFilters(true)} className={`flex-row items-center gap-1 px-3 py-2.5 rounded-xl border ${activeFilters ? 'border-[#7B0A0A] bg-red-50' : 'border-gray-200'}`}>

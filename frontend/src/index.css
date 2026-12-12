@@ -865,3 +865,8 @@ html.dark .product-img-bg {
 html.dark .wishlist-btn {
   border: 1px solid #7B0A0A !important;
 }
+html.theme-switching *,
+html.theme-switching *::before,
+html.theme-switching *::after {
+  transition: none !important;
+}

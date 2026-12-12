@@ -1,4 +1,4 @@
-import { useState, useMemo, useEffect, useRef, useCallback } from 'react';
+import { Fragment, useState, useMemo, useEffect, useRef, useCallback } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { FiSearch, FiFilter, FiX, FiMic, FiGrid, FiList, FiShoppingBag } from 'react-icons/fi';
 import { motion, AnimatePresence } from 'framer-motion';
@@ -67,7 +67,8 @@ const MobileSearch = () => {
   const [viewMode, setViewMode] = useState('grid'); // 'grid' or 'list'
   const [showCategoryDropdown, setShowCategoryDropdown] = useState(false);
   const [showVendorDropdown, setShowVendorDropdown] = useState(false);
-  const [sortBy, setSortBy] = useState(searchParams.get('sort') || 'newest');
+  const defaultSort = searchParams.get('q') ? 'relevance' : 'newest';
+  const [sortBy, setSortBy] = useState(searchParams.get('sort') || defaultSort);
   const [recentSearches, setRecentSearches] = useState(() => {
     const stored = localStorage.getItem('recentSearches');
     return stored ? JSON.parse(stored) : [];
@@ -77,6 +78,8 @@ const MobileSearch = () => {
   const [isLoadingResults, setIsLoadingResults] = useState(false);
   const [isLoadingMore, setIsLoadingMore] = useState(false);
   const [pagination, setPagination] = useState({ page: 1, pages: 1, total: 0 });
+  const [nameMatches, setNameMatches] = useState(null);
+  const latestRequest = useRef(0);
   const [filters, setFilters] = useState({
     category: searchParams.get('category') || '',
     vendor: searchParams.get('vendor') || '',
@@ -90,7 +93,7 @@ const MobileSearch = () => {
   useEffect(() => {
     const q = searchParams.get('q');
     setSearchQuery(q || '');
-    setSortBy(searchParams.get('sort') || 'rating');
+    setSortBy(searchParams.get('sort') || (q ? 'relevance' : 'newest'));
 
     setFilters({
       category: searchParams.get('category') || '',
@@ -204,7 +207,8 @@ const MobileSearch = () => {
       const query = {
         page: pageNumber,
         limit: PAGE_SIZE,
-        sort: sortBy || 'rating',
+        // "newest" is only the default without a search word, so a search is ranked by relevance
+        sort: sortBy || 'newest',
       };
 
       const q = String(searchParams.get('q') || '').trim();
@@ -233,6 +237,8 @@ const MobileSearch = () => {
   const fetchResults = useCallback(
     async ({ pageNumber = 1, append = false } = {}) => {
       const query = buildQueryParams(pageNumber);
+      // Older, slower responses must not overwrite the results of a newer search or filter.
+      const requestId = ++latestRequest.current;
       if (append) {
         setIsLoadingMore(true);
       } else {
@@ -241,6 +247,7 @@ const MobileSearch = () => {
 
       try {
         const response = await api.get('/products', { params: query });
+        if (requestId !== latestRequest.current) return;
         const payload = response?.data ?? response;
         const list = Array.isArray(payload?.products)
           ? payload.products.map(normalizeProduct).filter((item) => item.id)
@@ -251,8 +258,9 @@ const MobileSearch = () => {
 
         setProducts((prev) => (append ? [...prev, ...list] : list));
         setPagination({ page, pages, total });
+        setNameMatches(Number.isFinite(payload?.nameMatches) ? payload.nameMatches : null);
       } catch {
-        if (!append) {
+        if (!append && requestId === latestRequest.current) {
           setProducts([]);
           setPagination({ page: 1, pages: 1, total: 0 });
         }
@@ -274,6 +282,8 @@ const MobileSearch = () => {
   const filteredProducts = useMemo(() => products, [products]);
 
   const hasMore = pagination.page < pagination.pages;
+  // Where the products that only mention the search word begin (relevance order only).
+  const relatedFrom = sortBy === 'relevance' && nameMatches > 0 ? nameMatches : -1;
   const loadMoreRef = useRef(null);
 
   const loadMore = useCallback(() => {
@@ -304,7 +314,8 @@ const MobileSearch = () => {
     const normalizedValue = typeof value === 'string' ? value.trim() : value;
     setFilters({ ...filters, [name]: normalizedValue });
     const newParams = new URLSearchParams(searchParams);
-    newParams.set('sort', sortBy || 'newest');
+    if (sortBy !== 'newest' && sortBy !== 'relevance') newParams.set('sort', sortBy);
+    else newParams.delete('sort');
     if (normalizedValue) {
       newParams.set(name, normalizedValue);
     } else {
@@ -343,7 +354,8 @@ const MobileSearch = () => {
   const handleSearch = (e) => {
     e.preventDefault();
     const newParams = new URLSearchParams(searchParams);
-    newParams.set('sort', sortBy || 'newest');
+    if (sortBy !== 'newest' && sortBy !== 'relevance') newParams.set('sort', sortBy);
+    else newParams.delete('sort');
     const trimmedQuery = searchQuery.trim();
     if (trimmedQuery) {
       newParams.set('q', trimmedQuery);
@@ -361,7 +373,8 @@ const MobileSearch = () => {
     setShowSuggestions(false);
     saveRecentSearch(normalizedQuery);
     const newParams = new URLSearchParams(searchParams);
-    newParams.set('sort', sortBy || 'newest');
+    if (sortBy !== 'newest' && sortBy !== 'relevance') newParams.set('sort', sortBy);
+    else newParams.delete('sort');
     if (normalizedQuery) {
       newParams.set('q', normalizedQuery);
     } else {
@@ -437,7 +450,7 @@ const MobileSearch = () => {
                       type="button"
                       onClick={() => {
                         setSearchQuery('');
-                        setSearchParams({ sort: sortBy || 'newest' });
+                        setSearchParams({});
                         setShowSuggestions(false);
                       }}
                       className="p-2 hover:bg-gray-100 rounded-lg transition-colors text-gray-400"
@@ -469,6 +482,7 @@ const MobileSearch = () => {
                   onChange={(e) => handleSortChange(e.target.value)}
                   className="px-2.5 py-1.5 text-xs rounded-lg border border-gray-200 bg-white text-gray-700 focus:outline-none focus:ring-1 focus:ring-red-500"
                 >
+                  {searchParams.get('q') && <option value="relevance">Relevance</option>}
                   <option value="newest">Newest</option>
                   <option value="oldest">Oldest</option>
                   <option value="price-asc">Price: Low to High</option>
@@ -828,14 +842,16 @@ const MobileSearch = () => {
               <>
                 <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-3 md:gap-4 lg:gap-6">
                   {filteredProducts.map((product, index) => (
-                    <motion.div
-                      key={product.id}
-                      initial={{ opacity: 0, y: 20 }}
-                      animate={{ opacity: 1, y: 0 }}
-                      transition={{ delay: index * 0.05 }}
-                    >
-                      <ProductCard product={product} />
-                    </motion.div>
+                    <Fragment key={product.id}>
+                      {index === relatedFrom && <h2 className="col-span-full pt-2 text-sm font-bold text-gray-600">Related results</h2>}
+                      <motion.div
+                        initial={{ opacity: 0, y: 20 }}
+                        animate={{ opacity: 1, y: 0 }}
+                        transition={{ delay: index * 0.05 }}
+                      >
+                        <ProductCard product={product} />
+                      </motion.div>
+                    </Fragment>
                   ))}
                 </div>
 
@@ -874,11 +890,10 @@ const MobileSearch = () => {
               <>
                 <div className="space-y-3">
                   {filteredProducts.map((product, index) => (
-                    <ProductListItem
-                      key={product.id}
-                      product={product}
-                      index={index}
-                    />
+                    <Fragment key={product.id}>
+                      {index === relatedFrom && <h2 className="pt-2 text-sm font-bold text-gray-600">Related results</h2>}
+                      <ProductListItem product={product} index={index} />
+                    </Fragment>
                   ))}
                 </div>
 

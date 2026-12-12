@@ -186,6 +186,33 @@ export const useCartStore = create(
           ownerUserId: state.ownerUserId,
         }));
       },
+      // Swaps the options of one cart line in place; joins it with an existing line for the new options.
+      changeVariant: (current, next) => {
+        const keyOf = (line) => String(line.cartLineKey || getCartLineKey(line.id, line.variant));
+        const oldKey = keyOf(current);
+        const newKey = getCartLineKey(current.id, next.variant);
+        if (oldKey === newKey) return true;
+
+        const twin = get().items.find((line) => keyOf(line) === newKey);
+        const quantity = (current.quantity || 1) + (twin?.quantity || 0);
+        const stock = Number(next.stockQuantity);
+        if (Number.isFinite(stock) && quantity > stock) {
+          toast.error(stock > 0 ? `Only ${stock} items available in stock` : "Selected option is out of stock");
+          return false;
+        }
+
+        const fresh = Object.fromEntries(Object.entries(next).filter(([, value]) => value !== undefined));
+        set((state) => ({
+          items: state.items
+            .filter((line) => keyOf(line) !== newKey)
+            .map((line) => {
+              if (keyOf(line) !== oldKey) return line;
+              const merged = { ...line, ...fresh, quantity, cartLineKey: newKey };
+              return { ...merged, price: repriceForQuantity(merged, quantity) };
+            }),
+        }));
+        return true;
+      },
       clearCart: () => set((state) => ({ items: [], ownerUserId: state.ownerUserId })),
       getTotal: () => {
         const authState = useAuthStore.getState();

@@ -625,6 +625,11 @@ export function ProductDetail() {
             </Pressable>
           )}
         </View>
+        {isInCart ? (
+          <Pressable onPress={() => navigate(-1)} className="items-center pt-2" accessibilityRole="button">
+            <Text className="text-xs font-bold text-[#7B0A0A]">← Continue Shopping</Text>
+          </Pressable>
+        ) : null}
       </View>
 
       <B2BRequestQuoteModal isOpen={quoteOpen} onClose={() => setQuoteOpen(false)} product={product} />

@@ -5,6 +5,8 @@ import { useNavigate } from '../../router';
 import { Text } from '../../kit/Text';
 import { Screen } from '../../kit/web';
 import { useUserNotificationStore } from '../../modules/UserApp/store/userNotificationStore';
+import { useAuthStore } from '../../shared/store/authStore';
+import { getNotificationPath } from '../../shared/utils/notificationPath';
 
 const formatDateTime = (v) => {
   if (!v) return '-';
@@ -15,21 +17,16 @@ const formatDateTime = (v) => {
 /** Port of UserApp/pages/Notifications.jsx */
 export function Notifications() {
   const navigate = useNavigate();
+  const user = useAuthStore((state) => state.user);
   const { notifications, unreadCount, isLoading, page, hasMore, fetchNotifications, markAsRead, markAllAsRead, removeNotification } = useUserNotificationStore();
 
   useEffect(() => { fetchNotifications(1); }, [fetchNotifications]);
 
   const open = (n) => {
     if (!n?.isRead) markAsRead(n?._id);
-    if (n?.type === 'chat') {
-      if (n?.data?.threadId) navigate(`/chat/vendor/${n.data.threadId}`);
-    } else if (n?.type === 'order') {
-      const id = n?.data?.orderId || n?.data?.id;
-      if (id) navigate(`/orders/${id}`);
-    } else if (n?.type === 'promotion') {
-      const url = n?.data?.actionUrl || n?.data?.link;
-      if (url) { if (/^https?:\/\//.test(url)) Linking.openURL(url); else navigate(url); }
-    }
+    const path = getNotificationPath(n, user);
+    if (!path) return;
+    if (/^https?:\/\//.test(path)) Linking.openURL(path); else navigate(path);
   };
 
   const renderItem = ({ item: n }) => (
@@ -41,7 +38,7 @@ export function Notifications() {
             <Text className={`font-semibold flex-1 ${n?.isRead ? 'text-gray-800 dark:text-white' : 'text-gray-800'}`} numberOfLines={1}>{n?.title || 'Notification'}</Text>
           </View>
           <Text className="text-sm text-gray-700 mt-1">{n?.message || '-'}</Text>
-          <Text className="text-xs text-gray-500 mt-2">{formatDateTime(n?.createdAt)}</Text>
+          <Text className="text-xs text-gray-500 mt-2">{formatDateTime(n?.createdAt)}{getNotificationPath(n, user) ? <Text className="text-xs font-semibold text-[#7B0A0A]">{'   View details'}</Text> : null}</Text>
         </View>
         <View className="flex-row items-center gap-2">
           {!n?.isRead ? <Pressable onPress={() => markAsRead(n?._id)} hitSlop={4} className="p-2 rounded-lg border border-gray-200 bg-white" accessibilityLabel="Mark as read"><Check size={15} color="#374151" /></Pressable> : null}

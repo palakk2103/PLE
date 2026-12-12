@@ -28,6 +28,7 @@ import PageTransition from "../../../shared/components/PageTransition";
 import SEO from "../../../shared/components/SEO/SEO";
 import { formatPrice, handleImageError, NO_IMAGE_PLACEHOLDER, unitLabel } from "../../../shared/utils/helpers";
 import { formatVariantLabel } from "../../../shared/utils/variant";
+import ChangeVariantModal from "../../../shared/components/Cart/ChangeVariantModal";
 import api from "../../../shared/utils/api";
 import toast from "react-hot-toast";
 
@@ -48,6 +49,7 @@ const Cart = () => {
   const [isEstimatingShipping, setIsEstimatingShipping] = useState(false);
   const [courierBreakdown, setCourierBreakdown] = useState(null);
   const [notDeliverable, setNotDeliverable] = useState(false);
+  const [variantItem, setVariantItem] = useState(null);
   const [shippingByVendor, setShippingByVendor] = useState({});
   const [liveGstRates, setLiveGstRates] = useState({});
 
@@ -507,8 +509,17 @@ const Cart = () => {
                                   </Link>
 
                                   {variantLabel && (
-                                    <div className="inline-block bg-gray-100 dark:bg-zinc-800 text-gray-600 dark:text-zinc-300 text-xs font-semibold px-2.5 py-0.5 rounded-md">
-                                      {variantLabel}
+                                    <div className="flex flex-wrap items-center gap-2">
+                                      <span className="inline-block bg-gray-100 dark:bg-zinc-800 text-gray-600 dark:text-zinc-300 text-xs font-semibold px-2.5 py-0.5 rounded-md">
+                                        {variantLabel}
+                                      </span>
+                                      <button
+                                        type="button"
+                                        onClick={() => setVariantItem(item)}
+                                        className="text-xs font-bold text-[#7B0A0A] dark:text-red-400 underline"
+                                      >
+                                        Change
+                                      </button>
                                     </div>
                                   )}
 
@@ -833,6 +844,7 @@ const Cart = () => {
             )}
           </div>
         </div>
+        {variantItem && <ChangeVariantModal item={variantItem} onClose={() => setVariantItem(null)} />}
       </MobileLayout>
     </PageTransition>
   );

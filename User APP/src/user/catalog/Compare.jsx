@@ -110,7 +110,9 @@ export function Compare() {
   const products = data?.products || [];
   const sections = useMemo(() => {
     if (products.length < 1) return [];
-    const specs = (data.specRows || []).map((r) => ({ key: `spec-${r.label}`, label: r.label, cells: r.values.map((v) => ({ text: v })), diff: r.differs }));
+    // Across categories, a detail only one product has cannot be compared, so it is left out.
+    const comparable = (r) => data.sameCategory || r.values.filter((v) => v !== null && v !== undefined && v !== '').length > 1;
+    const specs = (data.specRows || []).filter(comparable).map((r) => ({ key: `spec-${r.label}`, label: r.label, cells: r.values.map((v) => ({ text: v })), diff: r.differs }));
     return [['Overview', baseRows(products)], ['Seller', sellerRows(products)], ['Specifications', specs]];
   }, [data]); // eslint-disable-line react-hooks/exhaustive-deps
   const specCount = data?.specRows?.length || 0;
@@ -152,7 +154,7 @@ export function Compare() {
         </View>
       ) : (
         <ScrollView contentContainerStyle={{ paddingHorizontal: 12, paddingBottom: 48 }}>
-          {data && !data.sameCategory ? <Text className="mb-3 text-xs text-amber-800 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2">These products are in different categories, so some details won&apos;t match up.</Text> : null}
+          {data && !data.sameCategory ? <Text className="mb-3 text-xs text-amber-800 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2">These products are in different categories, so only the details they have in common are compared.</Text> : null}
           {specCount === 0 ? <Text className="mb-3 text-xs text-gray-600 bg-gray-50 border border-gray-200 rounded-lg px-3 py-2">No detailed specifications have been added for these products yet, so only the general details are compared.</Text> : null}
           <View className="rounded-2xl border border-gray-200 bg-white dark:bg-zinc-900 overflow-hidden">
             <ScrollView horizontal showsHorizontalScrollIndicator>

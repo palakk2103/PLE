@@ -315,6 +315,10 @@ const MobileProductDetail = () => {
       useUIStore.setState({ isCartOpen: true });
     }
   };
+  const handleContinueShopping = () => {
+    if (window.history.state?.idx > 0) navigate(-1);
+    else navigate("/home");
+  };
   const {
     addItem: addToWishlist,
     removeItem: removeFromWishlist,
@@ -1382,6 +1386,15 @@ const MobileProductDetail = () => {
                       ))}
                     </div>
                   </div>
+                )}
+                {isInCart && (
+                  <button
+                    type="button"
+                    onClick={handleContinueShopping}
+                    className="hidden lg:block text-sm font-bold text-[#7B0A0A] dark:text-red-400 hover:underline"
+                  >
+                    ← Continue Shopping
+                  </button>
                 )}
                 {/* DESKTOP ACTIONS */}
                 <div className="hidden lg:grid grid-cols-6 gap-4 py-4">

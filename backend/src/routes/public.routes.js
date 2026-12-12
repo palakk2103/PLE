@@ -243,8 +243,10 @@ const listProducts = asyncHandler(async (req, res) => {
     }
 
     const searchQuery = String(search || q || '').trim();
+    let nameRegex = null;
     if (searchQuery) {
         const { label: searchRegex, text: textRegex } = buildSearchRegexes(searchQuery);
+        nameRegex = searchRegex;
         // Also match products whose real category or brand name matches the query.
         const [matchedCategories, matchedBrands] = await Promise.all([
             Category.find({ name: searchRegex }).select('_id').limit(50),
@@ -262,15 +264,33 @@ const listProducts = asyncHandler(async (req, res) => {
 
     const sortMap = { newest: { createdAt: -1 }, oldest: { createdAt: 1 }, 'price-asc': { price: 1 }, 'price-desc': { price: -1 }, popular: { reviewCount: -1 }, rating: { rating: -1, createdAt: -1 } };
 
-    const products = await Product.find(filter)
+    const order = sortMap[sort] || { rating: -1, createdAt: -1 };
+    const findPage = (where, from, count) => Product.find(where)
         .select('-negotiatedSupplyPrice -requestedSupplyPrice -agreementId -sourceProductId -auditLog')
         .populate('categoryId', 'name gstRate parentId')
         .populate('brandId', 'name')
         .populate('vendorId', 'storeName categoryGstRates defaultGstRate')
-        .sort(sortMap[sort] || { rating: -1, createdAt: -1 })
-        .skip(skip)
-        .limit(Number(limit));
+        .sort(order)
+        .skip(from)
+        .limit(count);
     const total = await Product.countDocuments(filter);
+
+    // Relevance: products named after the search word first, then those that only mention it.
+    let products;
+    let nameMatches;
+    if (nameRegex && sort === 'relevance') {
+        const named = { $and: [filter, { name: nameRegex }] };
+        const others = { $and: [filter, { name: { $not: nameRegex } }] };
+        nameMatches = await Product.countDocuments(named);
+        const size = Number(limit);
+        const first = skip < nameMatches ? await findPage(named, skip, size) : [];
+        const rest = first.length < size
+            ? await findPage(others, Math.max(0, skip - nameMatches), size - first.length)
+            : [];
+        products = [...first, ...rest];
+    } else {
+        products = await findPage(filter, skip, Number(limit));
+    }
 
     const resolvedProducts = products.map((prod) => {
         const prodObj = prod.toObject ? prod.toObject() : prod;
@@ -282,7 +302,7 @@ const listProducts = asyncHandler(async (req, res) => {
         };
     });
 
-    res.status(200).json(new ApiResponse(200, { products: resolvedProducts, total, page: Number(page), pages: Math.ceil(total / limit) }, 'Products fetched.'));
+    res.status(200).json(new ApiResponse(200, { products: resolvedProducts, total, page: Number(page), pages: Math.ceil(total / limit), nameMatches }, 'Products fetched.'));
 });
 
 router.get('/', listProducts);

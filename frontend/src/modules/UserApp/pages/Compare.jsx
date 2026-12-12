@@ -111,7 +111,9 @@ const Compare = () => {
   const products = data?.products || [];
   const rows = useMemo(() => {
     if (products.length < 1) return { basics: [], specs: [], seller: [] };
-    const specs = (data.specRows || []).map((r) => ({ key: `spec-${r.label}`, label: r.label, cells: r.values.map((v) => ({ text: v })), diff: r.differs }));
+    // Across categories, a detail only one product has cannot be compared, so it is left out.
+    const comparable = (r) => data.sameCategory || r.values.filter((v) => v !== null && v !== undefined && v !== '').length > 1;
+    const specs = (data.specRows || []).filter(comparable).map((r) => ({ key: `spec-${r.label}`, label: r.label, cells: r.values.map((v) => ({ text: v })), diff: r.differs }));
     return { basics: baseRows(products), specs, seller: sellerRows(products) };
   }, [data]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -172,8 +174,8 @@ const Compare = () => {
                 </div>
               ) : (
                 <>
-                  {data && !data.sameCategory && <p className="mb-3 text-xs text-amber-800 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2" data-testid="mixed-category">These products are in different categories, so some details won't match up.</p>}
-                  {rows.specs.length === 0 && <p className="mb-3 text-xs text-gray-600 bg-gray-50 border border-gray-200 rounded-lg px-3 py-2" data-testid="no-specs">No detailed specifications have been added for these products yet, so only the general details are compared.</p>}
+                  {data && !data.sameCategory && <p className="mb-3 text-xs text-amber-800 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2" data-testid="mixed-category">These products are in different categories, so only the details they have in common are compared.</p>}
+                  {rows.specs.length === 0 && data?.sameCategory && <p className="mb-3 text-xs text-gray-600 bg-gray-50 border border-gray-200 rounded-lg px-3 py-2" data-testid="no-specs">No detailed specifications have been added for these products yet, so only the general details are compared.</p>}
                   <div className="overflow-x-auto rounded-2xl border border-gray-200 bg-white">
                     <table className="w-full border-collapse" data-testid="compare-table">
                       <thead>

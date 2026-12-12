@@ -358,6 +358,11 @@ const CartDrawer = () => {
                     Proceed to Checkout
                   </Link>
                   <button
+                    onClick={toggleCart}
+                    className="w-full py-2 rounded-xl border-2 border-[#7B0A0A] text-[#7B0A0A] text-sm sm:text-base font-semibold hover:bg-red-50">
+                    Continue Shopping
+                  </button>
+                  <button
                     onClick={clearCart}
                     className="w-full py-1.5 sm:py-2 text-sm sm:text-base text-gray-600 hover:text-red-600 font-medium transition-colors">
                     Clear Cart

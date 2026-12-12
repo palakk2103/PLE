@@ -1,6 +1,16 @@
 import { create } from "zustand";
 import { persist, createJSONStorage } from "zustand/middleware";
 
+// Everything changes colour in one frame; per-element transitions made the switch flicker.
+const applyTheme = (theme) => {
+  if (typeof document === "undefined") return;
+  const root = document.documentElement;
+  root.classList.add("theme-switching");
+  root.classList.toggle("dark", theme === "dark");
+  window.getComputedStyle(root).opacity; // apply the new colours while transitions are off
+  window.setTimeout(() => root.classList.remove("theme-switching"), 50);
+};
+
 const getInitialTheme = () => {
   if (typeof window === "undefined") return "light";
   try {
@@ -32,23 +42,11 @@ export const useThemeStore = create(
       toggleTheme: () =>
         set((state) => {
           const newTheme = state.theme === "light" ? "dark" : "light";
-          if (typeof document !== 'undefined') {
-            if (newTheme === "dark") {
-              document.documentElement.classList.add("dark");
-            } else {
-              document.documentElement.classList.remove("dark");
-            }
-          }
+          applyTheme(newTheme);
           return { theme: newTheme };
         }),
       setTheme: (theme) => {
-        if (typeof document !== 'undefined') {
-          if (theme === "dark") {
-            document.documentElement.classList.add("dark");
-          } else {
-            document.documentElement.classList.remove("dark");
-          }
-        }
+        applyTheme(theme);
         set({ theme });
       },
     }),

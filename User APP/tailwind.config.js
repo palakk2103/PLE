@@ -16,6 +16,8 @@ module.exports = {
       /* The UI kit's token names (src/kit), mapped to PLE's colours. */
       fontFamily: { outfit: ['sans-serif'] },
       colors: {
+        // In-between shades used by the dark theme; Tailwind has none of these by default.
+        zinc: { 650: '#494950', 750: '#333338', 850: '#1f1f23', 955: '#0c0c0e' },
         'bg-primary': '#F8FAFC',
         'bg-secondary': '#F1F5F9',
         'bg-card': '#FFFFFF',

@@ -19,6 +19,7 @@ import { useBusinessBuyer } from '../../modules/UserApp/hooks/useBusinessBuyer';
 import { getProductById } from '../../modules/UserApp/data/catalogData';
 import { formatPrice, unitLabel } from '../../shared/utils/helpers';
 import { formatVariantLabel } from '../../shared/utils/variant';
+import { ChangeVariantSheet } from './ChangeVariantSheet';
 
 /** B2B/B2BCartSummary: MOQ warnings, claimable GST, savings and payment terms for business buyers. */
 function B2BCartSummary({ cartItems, subtotal }) {
@@ -80,6 +81,7 @@ export function Cart() {
   const [estimating, setEstimating] = useState(false);
   const [couriers, setCouriers] = useState(null);
   const [notDeliverable, setNotDeliverable] = useState(false);
+  const [variantItem, setVariantItem] = useState(null);
   const [gstRates, setGstRates] = useState({});
   const total = getTotal();
   const groups = useMemo(() => getItemsByVendor(), [items, getItemsByVendor]);
@@ -244,7 +246,12 @@ export function Cart() {
                         </Pressable>
                         <View className="flex-1 gap-1.5">
                           <Text numberOfLines={2} onPress={() => navigate(`/product/${item.id}`)} className="font-bold text-sm text-gray-800 dark:text-white">{item.name}</Text>
-                          {variant ? <View className="self-start bg-gray-100 px-2 py-0.5 rounded"><Text className="text-[11px] text-gray-600">{variant}</Text></View> : null}
+                          {variant ? (
+                            <View className="flex-row items-center gap-2">
+                              <View className="bg-gray-100 px-2 py-0.5 rounded"><Text className="text-[11px] text-gray-600">{variant}</Text></View>
+                              <Pressable onPress={() => setVariantItem(item)} hitSlop={8} accessibilityLabel="Change options"><Text className="text-xs font-bold text-[#7B0A0A] underline">Change</Text></Pressable>
+                            </View>
+                          ) : null}
                           <View className="flex-row flex-wrap items-center gap-2">
                             <Text className="text-sm font-bold text-gray-700 dark:text-zinc-300">{formatPrice(item.price)}<Text className="text-[11px] font-normal text-gray-500"> / {unitLabel(item.unit)}</Text></Text>
                             <View className="bg-emerald-50 px-1.5 py-0.5 rounded"><Text className="text-[10px] font-bold text-emerald-700">{rate}% GST ({item.taxIncluded ? 'incl.' : '+'}{formatPrice(lineTax)})</Text></View>
@@ -345,10 +352,14 @@ export function Cart() {
             <Pressable onPress={checkout} className={`py-3.5 rounded-xl bg-[#7B0A0A] flex-row items-center justify-center gap-2 ${belowMoq.length ? 'opacity-60' : ''}`}>
               <Lock size={16} color="#FFFFFF" /><Text className="text-white font-bold">Proceed to Checkout · {formatPrice(finalTotal)}</Text>
             </Pressable>
+            <Pressable onPress={() => navigate('/home')} className="py-2.5 rounded-xl border-2 border-[#7B0A0A] items-center">
+              <Text className="text-[#7B0A0A] font-bold text-sm">Continue Shopping</Text>
+            </Pressable>
             <View className="flex-row items-center justify-center gap-1"><Shield size={11} color="#22C55E" /><Text className="text-[11px] text-gray-500">Safe and Secure 256-Bit SSL Checkout</Text></View>
           </View>
         </>
       )}
+      {variantItem ? <ChangeVariantSheet item={variantItem} onClose={() => setVariantItem(null)} /> : null}
     </Screen>
   );
 }

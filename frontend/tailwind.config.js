@@ -15,6 +15,8 @@ export default {
         'xs': '375px',
       },
       colors: {
+        // In-between shades used by the dark theme; Tailwind has none of these by default.
+        zinc: { 650: '#494950', 750: '#333338', 850: '#1f1f23', 955: '#0c0c0e' },
         // Customer-storefront brand (maroon) — matches the header/buttons across the shopper app.
         brand: {
           DEFAULT: '#7B0A0A',

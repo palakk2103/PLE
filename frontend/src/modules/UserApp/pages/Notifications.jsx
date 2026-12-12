@@ -5,6 +5,8 @@ import { FiBell, FiCheck, FiTrash2, FiInbox, FiRefreshCw, FiArrowLeft } from "re
 import MobileLayout from "../components/Layout/MobileLayout";
 import PageTransition from "../../../shared/components/PageTransition";
 import { useUserNotificationStore } from "../store/userNotificationStore";
+import { useAuthStore } from "../../../shared/store/authStore";
+import { getNotificationPath } from "../../../shared/utils/notificationPath";
 
 const formatDateTime = (value) => {
   if (!value) return "-";
@@ -15,6 +17,7 @@ const formatDateTime = (value) => {
 
 const UserNotifications = () => {
   const navigate = useNavigate();
+  const user = useAuthStore((state) => state.user);
   const {
     notifications,
     unreadCount,
@@ -36,25 +39,12 @@ const UserNotifications = () => {
       markAsRead(notification?._id);
     }
 
-    if (notification?.type === 'chat') {
-      const threadId = notification?.data?.threadId;
-      if (threadId) {
-        navigate(`/chat/vendor/${threadId}`);
-      }
-    } else if (notification?.type === 'order') {
-      const orderId = notification?.data?.orderId || notification?.data?.id;
-      if (orderId) {
-        navigate(`/orders/${orderId}`);
-      }
-    } else if (notification?.type === 'promotion') {
-      const actionUrl = notification?.data?.actionUrl || notification?.data?.link;
-      if (actionUrl) {
-        if (actionUrl.startsWith('http://') || actionUrl.startsWith('https://')) {
-          window.open(actionUrl, '_blank');
-        } else {
-          navigate(actionUrl);
-        }
-      }
+    const path = getNotificationPath(notification, user);
+    if (!path) return;
+    if (/^https?:\/\//.test(path)) {
+      window.open(path, "_blank", "noopener");
+    } else {
+      navigate(path);
     }
   };
 
@@ -149,6 +139,9 @@ const UserNotifications = () => {
                       </p>
                       <p className="text-xs text-gray-500 mt-2">
                         {formatDateTime(notification?.createdAt)}
+                        {getNotificationPath(notification, user) && (
+                          <span className="ml-3 font-semibold text-[#7B0A0A]">View details</span>
+                        )}
                       </p>
                     </div>
 

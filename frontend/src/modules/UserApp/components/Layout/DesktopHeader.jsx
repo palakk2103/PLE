@@ -429,6 +429,21 @@ const DesktopHeader = () => {
 
                 {/* Actions */}
                 <div className="flex items-center gap-1.5 lg:gap-2.5 xl:gap-3 flex-shrink-0">
+                    {/* Wishlist */}
+                    <button
+                        onClick={() => navigate('/wishlist')}
+                        className="relative p-2.5 text-gray-700 dark:text-gray-300 hover:text-[#7B0A0A] dark:hover:text-[#FF4D4D] hover:bg-gray-100 dark:hover:bg-neutral-800 rounded-full transition-colors"
+                        title="Wishlist"
+                        aria-label="Wishlist"
+                    >
+                        <FiHeart className="text-xl lg:text-2xl" />
+                        {wishlistCount > 0 && (
+                            <span className="absolute -top-0.5 -right-0.5 min-w-[20px] h-5 px-1 rounded-full bg-[#7B0A0A] text-white text-[11px] font-bold flex items-center justify-center shadow-sm">
+                                {wishlistCount > 9 ? "9+" : wishlistCount}
+                            </span>
+                        )}
+                    </button>
+
                     {/* Cart */}
                     <button
                         onClick={() => navigate('/cart')}
