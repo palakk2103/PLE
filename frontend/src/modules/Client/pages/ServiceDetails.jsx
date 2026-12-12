@@ -16,7 +16,8 @@ import {
   DollarSign,
   Zap,
   TrendingUp,
-  Headphones
+  Headphones,
+  Globe
 } from 'lucide-react';
 import { SERVICES } from '../constants';
 import { SERVICE_DETAILS_DATA } from '../constants/serviceDetailsData';
@@ -623,7 +624,7 @@ export default function ServiceDetails() {
                           : 'text-app-text-muted hover:text-app-text'
                       }`}
                     >
-                      {pricing.toggleLabels.client-primary}
+                      {pricing.toggleLabels['client-primary']}
                     </button>
                     <button
                       onClick={() => setBillingCycle('secondary')}

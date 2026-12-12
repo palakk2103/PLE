@@ -875,46 +875,6 @@ const MobileCheckout = () => {
     }
   };
 
-  const handleCompleteUpiOrder = async () => {
-    if (isPlacingOrder) return;
-    setIsPlacingOrder(true);
-    try {
-      const remainder = finalTotal;
-      const finalPaymentMethod = 'upi';
-
-      const order = await createOrder({
-        userId: isAuthenticated ? user?.id : null,
-        items: items,
-        shippingAddress: shippingDetails,
-        paymentMethod: finalPaymentMethod,
-        subtotal: total,
-        shipping: shipping,
-        tax: tax,
-        discount: discount,
-        total: finalTotal,
-        couponCode: appliedCoupon ? (appliedCoupon.code || couponCode.trim().toUpperCase()) : null,
-        shippingOption,
-        companyPoId: companyPoId || undefined,
-      });
-
-      if (appliedPoints > 0) {
-        redeemPoints(appliedPoints, order.id);
-      }
-      const ptsEarned = earnPoints(finalTotal, order.id);
-      localStorage.setItem(`earned_points_${order.id}`, ptsEarned.toString());
-      localStorage.setItem(`applied_points_${order.id}`, appliedPoints.toString());
-
-      clearCart();
-      toast.success("Order placed successfully!");
-      setShowUpiRedirect(false);
-      navigate(`/order-confirmation/${order.id}`);
-    } catch (error) {
-      toast.error(error?.message || "Failed to place order");
-    } finally {
-      setIsPlacingOrder(false);
-    }
-  };
-
   return (
     <PageTransition>
       <MobileLayout showBottomNav={false} showCartBar={false}>

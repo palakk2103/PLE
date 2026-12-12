@@ -5,7 +5,7 @@ import api from '../../../shared/utils/api';
 
 export const useAdminAuthStore = create(
   persist(
-    (set) => ({
+    (set, get) => ({
       admin: null,
       token: null,
       refreshToken: null,

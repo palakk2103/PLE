@@ -1,4 +1,5 @@
 import React from "react";
+import toast from 'react-hot-toast';
 import { FiX, FiCalendar, FiUser, FiInfo, FiTag } from "react-icons/fi";
 import { motion, AnimatePresence } from "framer-motion";
 

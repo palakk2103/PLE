@@ -19,10 +19,7 @@ const redirectToLogin = () => {
   const fromPath = `${window.location.pathname || ''}${window.location.search || ''}${window.location.hash || ''}`;
   setPostLoginRedirect(fromPath || '/home');
 
-  // SPA-friendly redirect without full page reload.
-  const nextState = { from: { pathname: fromPath || '/home' } };
-  window.history.pushState(nextState, '', '/login');
-  window.dispatchEvent(new PopStateEvent('popstate', { state: nextState }));
+  window.location.assign('/login');
 };
 
 const normalizeWishlistItem = (item) => {

@@ -60,7 +60,7 @@ import { useB2bStore } from "../../../shared/store/b2bStore";
 import { B2BBusinessBadge } from "../components/B2B/B2BBusinessBadge";
 import { B2BBusinessDashboard } from "../components/B2B/B2BBusinessDashboard";
 import LoyaltyPointsTab from "../components/Loyalty/LoyaltyPointsTab";
-import { B2BBusinessDashboard as B2BMyEnquiriesDashboard } from "../components/B2B/B2BBusinessDashboard";
+import { B2BMyEnquiries } from "../components/B2B/B2BMyEnquiries";
 import { MyProductEnquiries } from "../components/Enquiry/MyProductEnquiries";
 import { useB2BAdminStore } from "../../B2BAdmin/store/b2bAdminStore";
 

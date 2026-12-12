@@ -14,6 +14,7 @@ import {
 } from '../../../shared/utils/postLoginAction';
 import { isValidEmail } from '../../../shared/utils/helpers';
 import toast from 'react-hot-toast';
+import { useCartStore } from '../../../shared/store/useStore';
 import { saveApplicationToken } from '../../../shared/utils/b2bApplication';
 import MobileLayout from '../components/Layout/MobileLayout';
 import PageTransition from '../../../shared/components/PageTransition';
