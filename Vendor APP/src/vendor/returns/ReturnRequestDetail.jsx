@@ -133,6 +133,7 @@ export function VendorReturnRequestDetail() {
         <Text className="text-[11px] text-gray-500">Reason</Text>
         <Text className="text-sm font-semibold text-gray-800 dark:text-gray-100 mb-2">{req.reason}</Text>
         {req.description ? (<><Text className="text-[11px] text-gray-500">Description</Text><Text className="text-sm text-gray-700 dark:text-gray-300 mb-2">{req.description}</Text></>) : null}
+        {req.notes ? (<><Text className="text-[11px] text-gray-500">Buyer's Notes</Text><Text className="text-sm text-gray-700 dark:text-gray-300 mb-2">{req.notes}</Text></>) : null}
         {req.rejectionReason ? (<><Text className="text-[11px] text-red-500">Rejection Reason</Text><Text className="text-sm text-red-700">{req.rejectionReason}</Text></>) : null}
       </Card>
 

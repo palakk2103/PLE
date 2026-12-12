@@ -532,7 +532,8 @@ const MobileCheckout = () => {
           const expressOk = Boolean(payload?.isExpressAvailable);
           setIsExpressAvailable(expressOk);
           if (!expressOk && shippingOption === "express") setShippingOption("standard");
-          if (payload?.courierInfo) {
+          // A negotiated offer has its own agreed delivery charge, so no courier price is shown beside it.
+          if (payload?.courierInfo && !proposalItems) {
             setCourierBreakdown(payload.courierInfo);
           }
           setGstSupply(payload?.gst || null);
@@ -786,7 +787,7 @@ const MobileCheckout = () => {
             try {
               const res = await api.post("/user/payments/cancel", { orderId: oid });
               if ((res?.data ?? res)?.cancelled) {
-                toast.error("Payment cancelled. Your items are still in your cart.");
+                toast.error(proposalItems ? "Payment cancelled. Your agreed offer is still in the chat." : "Payment cancelled. Your items are still in your cart.");
                 if (proposalItems) navigate(-1);
                 else navigate("/cart", { replace: true, state: { from: "/home" } });
                 return;

@@ -45,4 +45,7 @@ export const createReturnRequestSchema = Joi.object({
         .min(1)
         .optional(),
     images: Joi.array().items(Joi.string().uri()).max(6).optional(),
+    description: Joi.string().trim().max(2000).allow('').optional(),
+    notes: Joi.string().trim().max(1000).allow('').optional(),
+    refundDestination: Joi.string().valid('Wallet', 'Original Payment Method').optional(),
 });

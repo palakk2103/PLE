@@ -162,8 +162,8 @@ const MobileOrderConfirmation = () => {
                   🎉
                 </div>
                 <div>
-                  <h3 className="font-extrabold text-base">You earned {earnedPoints} Loyalty Points!</h3>
-                  <p className="text-xs text-amber-100 mt-0.5">Use these points on your next checkout to save money.</p>
+                  <h3 className="font-extrabold text-base">You will earn {earnedPoints} Loyalty Points!</h3>
+                  <p className="text-xs text-amber-100 mt-0.5">They are added when your order is delivered.</p>
                 </div>
               </motion.div>
             )}

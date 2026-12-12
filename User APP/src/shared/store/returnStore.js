@@ -189,6 +189,7 @@ export const useReturnStore = create((set, get) => ({
                 items: transformedItems,
                 reason: requestData.reason,
                 description: requestData.description,
+                notes: requestData.notes || '',
                 refundDestination: requestData.refundDestination || 'Original Payment Method',
                 images: requestData.images || []
             });

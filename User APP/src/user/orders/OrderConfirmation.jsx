@@ -83,7 +83,7 @@ export function OrderConfirmation() {
         {earned > 0 ? (
           <View className="flex-row items-center gap-3 bg-emerald-50 border border-emerald-200 rounded-2xl p-4">
             <Text className="text-2xl">🎉</Text>
-            <View className="flex-1"><Text className="font-bold text-emerald-800">You earned {earned} Loyalty Points!</Text><Text className="text-xs text-emerald-700">Use these points on your next checkout to save money.</Text></View>
+            <View className="flex-1"><Text className="font-bold text-emerald-800">You will earn {earned} Loyalty Points!</Text><Text className="text-xs text-emerald-700">They are added when your order is delivered.</Text></View>
           </View>
         ) : null}
         <CompanyPoOrderStatus orderId={displayId} />

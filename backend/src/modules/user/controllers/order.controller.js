@@ -1428,6 +1428,8 @@ export const createReturnRequest = asyncHandler(async (req, res) => {
                         refundStatus: 'pending',
                         refundDestination,
                         images: Array.isArray(req.body.images) ? req.body.images : [],
+                        description: req.body.description || '',
+                        notes: req.body.notes || '',
                     },
                 ],
                 { session }

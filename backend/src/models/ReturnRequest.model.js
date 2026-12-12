@@ -54,6 +54,9 @@ const returnRequestSchema = new mongoose.Schema(
         adminNote: String,
         rejectionReason: String,
         images: [String],
+        // What the buyer wrote on the return form
+        description: { type: String, default: '' },
+        notes: { type: String, default: '' },
     },
     { timestamps: true }
 );

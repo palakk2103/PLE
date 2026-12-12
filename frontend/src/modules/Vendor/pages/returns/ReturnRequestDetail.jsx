@@ -396,6 +396,12 @@ const ReturnRequestDetail = () => {
                   </p>
                 </div>
               )}
+              {returnRequest.notes && (
+                <div>
+                  <p className="text-xs text-gray-500 mb-1">Buyer's Notes</p>
+                  <p className="text-sm text-gray-700 bg-gray-50 p-3 rounded-lg">{returnRequest.notes}</p>
+                </div>
+              )}
               {returnRequest.rejectionReason && (
                 <div>
                   <p className="text-xs text-red-500 mb-1">Rejection Reason</p>

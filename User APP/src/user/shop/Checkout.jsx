@@ -274,7 +274,7 @@ export function Checkout() {
         const expressOk = Boolean(payload?.isExpressAvailable);
         setExpressAvailable(expressOk);
         if (!expressOk && shippingOption === 'express') setShippingOption('standard');
-        if (payload?.courierInfo) setCourierBreakdown(payload.courierInfo);
+        if (payload?.courierInfo && !proposalItems) setCourierBreakdown(payload.courierInfo);
         setGstSupply(payload?.gst || null);
       } catch {
         if (active) setEstimatedShipping(null);
@@ -394,7 +394,7 @@ export function Checkout() {
           // Nothing was paid: drop the order and send the buyer back to an untouched cart.
           const res = await api.post('/user/payments/cancel', { orderId: oid }, { skipErrorToast: true }).catch(() => null);
           if ((res?.data ?? res)?.cancelled) {
-            toast.error('Payment cancelled. Your items are still in your cart.');
+            toast.error(proposalItems ? 'Payment cancelled. Your agreed offer is still in the chat.' : 'Payment cancelled. Your items are still in your cart.');
             if (proposalItems) navigate(-1); else navigate('/cart', { replace: true });
           } else {
             toast.error(err?.cancelled ? 'Payment not completed.' : (err?.message || 'Payment failed'));

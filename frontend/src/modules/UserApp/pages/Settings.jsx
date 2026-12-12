@@ -166,6 +166,7 @@ const MobileSettings = () => {
                 {activeSection === "general" && "Settings"}
                 {activeSection === "profile" && "Edit Profile"}
                 {activeSection === "password" && "Change Password"}
+                {activeSection === "2fa" && "Two-Factor Authentication"}
               </h1>
             </div>
           </div>

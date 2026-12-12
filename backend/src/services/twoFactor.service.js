@@ -2,6 +2,7 @@ import { isDevOtpAllowed } from '../utils/devOtp.js';
 import crypto from 'crypto';
 import jwt from 'jsonwebtoken';
 import { sendEmail } from './email.service.js';
+import { getOtpEmailTemplate } from '../utils/emailTemplates.js';
 import ApiError from '../utils/ApiError.js';
 
 // Models
@@ -92,6 +93,7 @@ export const send2FAOtp = async (user, role = 'customer') => {
     await user.save({ validateBeforeSave: false });
 
     // Send email
+    let delivered = false;
     try {
         const html = getOtpEmailTemplate({
             otp,
@@ -102,13 +104,14 @@ export const send2FAOtp = async (user, role = 'customer') => {
             expiryMinutes: 5
         });
 
-        await sendEmail({
+        const result = await sendEmail({
             to: email,
             subject: 'Your 2FA Login Security Code',
             text: `Your 2FA verification code is ${otp}. It will expire in 5 minutes.`,
             html,
             retryable: false,
         });
+        delivered = !!result?.success;
     } catch (err) {
         console.warn(`[2FA OTP] Email delivery failed for ${email}: ${err.message}`);
     }
@@ -118,6 +121,12 @@ export const send2FAOtp = async (user, role = 'customer') => {
         console.log(`\n==========================================`);
         console.log(`[2FA OTP] for ${email} (${role}): ${otp}`);
         console.log(`==========================================\n`);
+    } else if (!delivered) {
+        // Never tell someone a code is on its way when it is not, and let them retry at once.
+        user.twoFactorOtp = undefined;
+        user.twoFactorOtpExpiry = undefined;
+        await user.save({ validateBeforeSave: false });
+        throw new ApiError(503, 'We could not send the verification code. Please try again in a moment.');
     }
 
     return otp;
