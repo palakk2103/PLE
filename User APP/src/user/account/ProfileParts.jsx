@@ -1,8 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Modal, Pressable, View } from 'react-native';
-import Clipboard from '@react-native-clipboard/clipboard';
 import {
-  X, CheckCircle, Shield, AlertTriangle, RefreshCw, Briefcase, Info, Copy, Check, CreditCard, Download,
+  X, CheckCircle, Shield, AlertTriangle, RefreshCw, Briefcase, CreditCard, Download,
   TrendingUp, Inbox, ChevronRight, MessageSquare, ArrowLeft, Eye, XCircle,
 } from 'lucide-react-native';
 import toast from 'react-hot-toast';
@@ -113,43 +112,6 @@ export function PasswordStrengthMeter({ password }) {
     <View className="mt-2 flex-row items-center gap-2">
       <View className="flex-1 h-2 bg-gray-200 rounded-full overflow-hidden"><View className={`h-full rounded-full ${bar}`} style={{ width: `${(score / 4) * 100}%` }} /></View>
       <Text className={`text-xs font-semibold ${text}`}>{label}</Text>
-    </View>
-  );
-}
-
-/** offers/components/OfferCard */
-export function OfferCard({ offer, onViewDetails }) {
-  const [copied, setCopied] = useState(false);
-  const icon = offer.offerType.includes('Bank') ? '🏦' : offer.offerType.includes('Cashback') ? '🎁' : offer.offerType.includes('Free Shipping') ? '🚚' : '🏷️';
-  const copy = () => {
-    if (!offer.couponCode) return;
-    Clipboard.setString(offer.couponCode);
-    setCopied(true);
-    toast.success('Coupon code copied!');
-    setTimeout(() => setCopied(false), 2000);
-  };
-  return (
-    <View className="bg-white dark:bg-[#1A1310] border border-gray-100 dark:border-white/5 rounded-2xl p-4">
-      <View className="flex-row items-start justify-between gap-3 mb-2">
-        <View className="flex-row items-center gap-2">
-          <Text className="text-xl">{icon}</Text>
-          <View className="bg-[#C07A3D]/10 px-2 py-0.5 rounded-full"><Text className="text-[10px] font-black uppercase tracking-wider text-[#C07A3D]">{offer.offerType}</Text></View>
-        </View>
-        {onViewDetails ? <Pressable onPress={() => onViewDetails(offer)} className="p-1"><Info size={15} color="#8E7768" /></Pressable> : null}
-      </View>
-      <Text className="text-sm font-extrabold text-gray-800 dark:text-white">{offer.title}</Text>
-      <Text className="text-xs text-gray-500 mt-1">{offer.subtitle}</Text>
-      <View className="mt-4 pt-3 border-t border-dashed border-gray-100">
-        {offer.couponCode ? (
-          <View className="flex-row items-center justify-between bg-gray-50 p-2 rounded-xl border border-gray-100">
-            <Text className="text-xs font-bold text-gray-700">{offer.couponCode}</Text>
-            <Pressable onPress={copy} className="flex-row items-center gap-1 px-2 py-1 rounded-lg">
-              {copied ? <Check size={12} color="#22C55E" /> : <Copy size={12} color="#C07A3D" />}
-              <Text className={`text-[10px] font-bold ${copied ? 'text-green-500' : 'text-[#C07A3D]'}`}>{copied ? 'Copied' : 'Copy'}</Text>
-            </Pressable>
-          </View>
-        ) : <Text className="text-[10px] text-gray-400 font-semibold italic">* Discount applied automatically</Text>}
-      </View>
     </View>
   );
 }

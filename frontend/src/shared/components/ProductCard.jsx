@@ -1,4 +1,4 @@
-import React, { useState, useRef, useMemo, memo } from "react";
+import React, { useState, useRef, memo } from "react";
 import { FiHeart, FiShoppingBag, FiStar, FiTrash2, FiArrowRight } from "react-icons/fi";
 import { motion } from "framer-motion";
 import { Link, useNavigate } from "react-router-dom";
@@ -16,9 +16,6 @@ import { getVariantSignature } from "../utils/variant";
 import { useBusinessBuyer } from "../../modules/UserApp/hooks/useBusinessBuyer";
 import { B2BProductCardOverlay } from "../../modules/UserApp/components/B2B/B2BProductCardOverlay";
 
-// Offers System Imports
-import { offerMockService } from "../../modules/offers/services/offerMockService";
-import OfferBadge from "../../modules/offers/components/OfferBadge";
 
 const ProductCard = memo(({ product, hideRating = false, isFlashSale = false, showCondition = false }) => {
   const navigate = useNavigate();
@@ -52,13 +49,6 @@ const ProductCard = memo(({ product, hideRating = false, isFlashSale = false, sh
   });
   const buttonRef = useRef(null);
 
-
-  // Check for any active matching offer with memoization
-  const activeOffer = useMemo(() => {
-    if (!product?.id) return null;
-    const productOffers = offerMockService.getOffersForProduct(product.id, product.categoryId);
-    return productOffers[0] || null;
-  }, [product?.id, product?.categoryId]);
 
   // Instant card navigation when clicking anywhere on the card surface
   const handleCardClick = (e) => {
@@ -230,9 +220,7 @@ const ProductCard = memo(({ product, hideRating = false, isFlashSale = false, sh
           {/* Product Image */}
           <Link to={productLink} state={{ product }} className="block">
             <div className="product-img-bg w-full aspect-square bg-gradient-to-br from-gray-50 to-gray-100 flex items-center justify-center overflow-hidden relative group-hover:bg-gray-200/50 transition-colors">
-              {activeOffer ? (
-                <OfferBadge offer={activeOffer} />
-              ) : Number(product?.originalPrice) > Number(product?.price) ? (
+              {Number(product?.originalPrice) > Number(product?.price) ? (
                 <div
                   className={`absolute top-0 left-0 text-white text-[10px] md:text-xs font-bold px-2 py-1 rounded-br-lg z-10 shadow-sm dark:!bg-none dark:!bg-[#7B0A0A] ${
                     isFlashSale ? "bg-gradient-to-r from-red-600 to-[#AE020B]" : "bg-red-500"

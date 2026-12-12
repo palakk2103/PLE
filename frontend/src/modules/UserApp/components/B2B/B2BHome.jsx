@@ -33,7 +33,6 @@ import RecommendedSection from "../Mobile/RecommendedSection";
 import FeaturedVendorsSection from "../Mobile/FeaturedVendorsSection";
 import BrandLogosScroll from "../Mobile/BrandLogosScroll";
 import MobileCategoryGrid from "../Mobile/MobileCategoryGrid";
-import OfferCarousel from "../../../offers/components/OfferCarousel";
 import { useCategoryStore } from "../../../../shared/store/categoryStore";
 import { categories as fallbackCategories } from "../../../../data/categories";
 import SearchBar from "../../../../shared/components/SearchBar";
@@ -52,9 +51,7 @@ const B2BHome = ({
   computedRefurbished,
   computedFlashSale,
   computedTrending,
-  offers,
-  promoBanners,
-  setSelectedHomeOffer
+  promoBanners
 }) => {
   const navigate = useNavigate();
   const [activeCategoryTab, setActiveCategoryTab] = useState("All");
@@ -925,13 +922,6 @@ const B2BHome = ({
         
         {/* Brand Logos Scroll */}
         {computedBrands && <BrandLogosScroll brands={computedBrands} />}
-
-        {/* Offer Carousel Section */}
-        {offers && (
-          <div className="px-4 py-2">
-            <OfferCarousel offers={offers} onOfferClick={setSelectedHomeOffer} />
-          </div>
-        )}
 
         {/* Featured Vendors Section */}
         {computedVendors && (

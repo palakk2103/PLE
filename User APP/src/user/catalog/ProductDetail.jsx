@@ -24,11 +24,9 @@ import { formatPrice, unitLabel } from '../../shared/utils/helpers';
 import { getVariantSignature } from '../../shared/utils/variant';
 import { hasSpecContent } from '../../shared/utils/productSpecs';
 import { useBusinessBuyer } from '../../modules/UserApp/hooks/useBusinessBuyer';
-import { useOffers } from '../../modules/offers/hooks/useOffers';
 import Badge from '../../shared/components/Badge';
 import { CompareToggle } from '../../shared/components/ProductCard';
-import { OfferModal, ProductGrid } from '../home/HomeSections';
-import { OfferCard } from '../account/ProfileParts';
+import { ProductGrid } from '../home/HomeSections';
 import { B2BRequestQuoteModal } from '../b2b/B2BRequestQuoteModal';
 import {
   ImageGallery, VariantSelector, ProductInformationSection, ReviewForm, ReviewPhotos, B2BBulkQuantitySelector,
@@ -107,8 +105,6 @@ export function ProductDetail() {
   const [loading, setLoading] = useState(!passed);
   const [quantity, setQuantity] = useState(1);
   const [selectedVariant, setSelectedVariant] = useState(null);
-  const [selectedOffer, setSelectedOffer] = useState(null);
-  const { offers: productOffers } = useOffers({ productId: product?.id, categoryId: product?.categoryId });
   const { isBusiness: rawIsBusiness, getWholesaleSpecs, getWholesalePriceForQty } = useBusinessBuyer();
   const isBusiness = useMemo(() => {
     if (!product) return rawIsBusiness;
@@ -503,15 +499,6 @@ export function ProductDetail() {
             )}
           </View>
 
-          {productOffers?.length ? (
-            <View className="bg-white dark:bg-zinc-900 rounded-2xl border border-gray-200 p-5 gap-3">
-              <View className="flex-row items-center justify-between">
-                <Text className="text-sm font-extrabold text-gray-800 dark:text-white uppercase tracking-wide">🏷️ Available Offers</Text>
-                <Text onPress={() => setSelectedOffer(productOffers[0])} className="text-xs text-primary-600 font-bold">View All Offers</Text>
-              </View>
-              {productOffers.slice(0, 2).map((o) => <OfferCard key={o.id} offer={o} onViewDetails={setSelectedOffer} />)}
-            </View>
-          ) : null}
 
           <View>
             {hasSpecContent(product.specifications) ? (
@@ -635,7 +622,6 @@ export function ProductDetail() {
       <B2BRequestQuoteModal isOpen={quoteOpen} onClose={() => setQuoteOpen(false)} product={product} />
       {!rawIsBusiness ? <ConsumerRFQModal isOpen={consumerRfqOpen} onClose={() => setConsumerRfqOpen(false)} product={product} /> : null}
       <ProductEnquiryModal isOpen={enquiryOpen} onClose={() => setEnquiryOpen(false)} product={product} />
-      <OfferModal isOpen={!!selectedOffer} onClose={() => setSelectedOffer(null)} offer={selectedOffer} />
     </Screen>
   );
 }

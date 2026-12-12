@@ -64,11 +64,6 @@ const VendorProductRequests = lazy(() => import("../modules/Vendor/pages/Product
 const VendorProductEnquiries = lazy(() => import("../modules/Vendor/pages/ProductEnquiries"));
 const ManagedVendorAdminChat = lazy(() => import("../modules/Vendor/pages/ManagedVendorAdminChat"));
 
-const OfferDashboard = lazy(() => import("../modules/offers/pages/OfferDashboard"));
-const OfferList = lazy(() => import("../modules/offers/pages/OfferList"));
-const CreateOffer = lazy(() => import("../modules/offers/pages/CreateOffer"));
-const EditOffer = lazy(() => import("../modules/offers/pages/EditOffer"));
-const OfferDetails = lazy(() => import("../modules/offers/pages/OfferDetails"));
 const VendorPrivacyPolicy = lazy(() => import("../modules/Vendor/pages/PrivacyPolicy"));
 const VendorSupport = lazy(() => import("../modules/Vendor/pages/Support"));
 

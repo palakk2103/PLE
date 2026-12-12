@@ -35,10 +35,6 @@ import heroSlide3 from "../../../../data/hero/slide3.png";
 import heroSlide4 from "../../../../data/hero/slide4.png";
 import stylishWatchImg from "../../../../data/products/stylish watch.png";
 
-// Offers System Imports
-import { useOffers } from "../../offers/hooks/useOffers";
-import OfferCarousel from "../../offers/components/OfferCarousel";
-import OfferModal from "../../offers/components/OfferModal";
 import { useBusinessBuyer } from "../hooks/useBusinessBuyer";
 import B2BHome from "../components/B2B/B2BHome";
 import { useAuthStore } from "../../../shared/store/authStore";
@@ -258,9 +254,7 @@ const MobileHome = () => {
   const [catalogProducts, setCatalogProducts] = useState([]);
   const [homeVendors, setHomeVendors] = useState([]);
   const [homeBrands, setHomeBrands] = useState([]);
-  const [selectedHomeOffer, setSelectedHomeOffer] = useState(null);
 
-  const { offers } = useOffers();
   const { isBusiness } = useBusinessBuyer();
   const isAuthenticated = useAuthStore((state) => state.isAuthenticated);
 
@@ -687,9 +681,7 @@ const MobileHome = () => {
             computedRefurbished={computedRefurbished}
             computedFlashSale={computedFlashSale}
             computedTrending={computedTrending}
-            offers={offers}
             promoBanners={promoBanners}
-            setSelectedHomeOffer={setSelectedHomeOffer}
           />
         </MobileLayout>
       </PageTransition>
@@ -917,11 +909,6 @@ const MobileHome = () => {
               {/* Brand Logos Scroll */}
               <BrandLogosScroll brands={computedBrands} />
 
-              {/* Offer Carousel Section */}
-              <div className="px-0 md:px-4 py-2">
-                <OfferCarousel offers={offers} onOfferClick={setSelectedHomeOffer} />
-              </div>
-
               {/* Categories */}
               <MobileCategoryGrid />
 
@@ -1106,13 +1093,6 @@ const MobileHome = () => {
               */}
             </>
           )}
-
-          {/* Offer Modal Details Preview */}
-          <OfferModal
-            isOpen={!!selectedHomeOffer}
-            onClose={() => setSelectedHomeOffer(null)}
-            offer={selectedHomeOffer}
-          />
 
           {/* Bottom Spacing */}
           <div className="h-4" />

@@ -1,4 +1,4 @@
-import { memo, useMemo, useState } from 'react';
+import { memo, useState } from 'react';
 import { Pressable, Share, View } from 'react-native';
 import LinearGradient from 'react-native-linear-gradient';
 import { Heart, ShoppingBag, Star, Trash2, ArrowRight, BarChart2, Share2, AlertCircle } from 'lucide-react-native';
@@ -13,8 +13,6 @@ import { useCompareStore, MAX_COMPARE } from '../store/compareStore';
 import { formatPrice, unitLabel } from '../utils/helpers';
 import { getVariantSignature } from '../utils/variant';
 import { useBusinessBuyer } from '../../modules/UserApp/hooks/useBusinessBuyer';
-import { offerMockService } from '../../modules/offers/services/offerMockService';
-import OfferBadge from '../../modules/offers/components/OfferBadge';
 import Badge from './Badge';
 import { WEB_ORIGIN } from '../../config';
 
@@ -84,11 +82,6 @@ const ProductCard = memo(({ product, hideRating = false, isFlashSale = false, sh
   const removeFromWishlist = useWishlistStore((s) => s.removeItem);
   const isFavorite = useWishlistStore((s) => s.items.some((item) => String(item.id) === String(product?.id)));
   const [menuOpen, setMenuOpen] = useState(false);
-
-  const activeOffer = useMemo(() => {
-    if (!product?.id) return null;
-    return offerMockService.getOffersForProduct(product.id, product.categoryId)[0] || null;
-  }, [product?.id, product?.categoryId]);
 
   const open = () => navigate(productLink, { state: { product } });
 
@@ -162,7 +155,7 @@ const ProductCard = memo(({ product, hideRating = false, isFlashSale = false, sh
           </View>
 
           <LinearGradient colors={['#F9FAFB', '#F3F4F6']} className="w-full h-28 items-center justify-center overflow-hidden">
-            {activeOffer ? <OfferBadge offer={activeOffer} /> : discounted ? (
+            {discounted ? (
               <LinearGradient
                 colors={isFlashSale ? ['#DC2626', '#AE020B'] : ['#EF4444', '#EF4444']}
                 start={{ x: 0, y: 0.5 }}

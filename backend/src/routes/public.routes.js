@@ -794,7 +794,9 @@ router.get('/coupons/available', optionalAuth, asyncHandler(async (req, res) => 
         isActive: true,
         $and: [
             { $or: [{ startsAt: null }, { startsAt: { $exists: false } }, { startsAt: { $lte: now } }] },
-            { $or: [{ expiresAt: null }, { expiresAt: { $exists: false } }, { expiresAt: { $gte: now } }] }
+            { $or: [{ expiresAt: null }, { expiresAt: { $exists: false } }, { expiresAt: { $gte: now } }] },
+            // Leave out codes that have reached their total usage limit.
+            { $or: [{ usageLimit: null }, { usageLimit: 0 }, { $expr: { $lt: ['$usedCount', '$usageLimit'] } }] }
         ]
     })
         .select('code name type value minOrderValue maxDiscount expiresAt usageLimit usedCount perUserLimit')
@@ -802,7 +804,18 @@ router.get('/coupons/available', optionalAuth, asyncHandler(async (req, res) => 
         .limit(30)
         .lean();
 
-    res.status(200).json(new ApiResponse(200, coupons, 'Available coupons fetched.'));
+    // Leave out codes this signed-in customer has already used up.
+    const usable = await Promise.all(coupons.map(async (coupon) => {
+        try {
+            await assertPerUserCouponLimit(coupon, req.user?.id);
+            return coupon;
+        } catch (error) {
+            if (error instanceof ApiError) return null;
+            throw error;
+        }
+    }));
+
+    res.status(200).json(new ApiResponse(200, usable.filter(Boolean), 'Available coupons fetched.'));
 }));
 
 // POST /api/shipping/estimate

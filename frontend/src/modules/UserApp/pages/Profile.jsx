@@ -38,10 +38,6 @@ import {
 } from "react-icons/fi";
 import api from "../../../shared/utils/api";
 
-// Offers System Imports
-import { useOffers } from "../../offers/hooks/useOffers";
-import OfferCard from "../../offers/components/OfferCard";
-import OfferModal from "../../offers/components/OfferModal";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { motion, AnimatePresence } from "framer-motion";
 import MobileLayout from "../components/Layout/MobileLayout";
@@ -61,6 +57,7 @@ import { B2BBusinessBadge } from "../components/B2B/B2BBusinessBadge";
 import { B2BBusinessDashboard } from "../components/B2B/B2BBusinessDashboard";
 import LoyaltyPointsTab from "../components/Loyalty/LoyaltyPointsTab";
 import { B2BMyEnquiries } from "../components/B2B/B2BMyEnquiries";
+import MyCoupons from "../components/MyCoupons";
 import { MyProductEnquiries } from "../components/Enquiry/MyProductEnquiries";
 import { useB2BAdminStore } from "../../B2BAdmin/store/b2bAdminStore";
 
@@ -233,12 +230,6 @@ const MobileProfile = () => {
     (state) => state.ensureHydrated,
   );
 
-  // Offers Tab State
-  const [selectedOfferSubTab, setSelectedOfferSubTab] = useState("active");
-  const [selectedProfileOffer, setSelectedProfileOffer] = useState(null);
-  const { offers } = useOffers();
-  const profileOffers = Array.isArray(offers) ? offers : [];
-
   // Feedback State
   const [feedbackRating, setFeedbackRating] = useState(5);
   const [feedbackText, setFeedbackText] = useState("");
@@ -253,20 +244,6 @@ const MobileProfile = () => {
   const [isSubmittingDeleteRequest, setIsSubmittingDeleteRequest] = useState(false);
   const [isCancellingDeleteRequest, setIsCancellingDeleteRequest] = useState(false);
   const [dismissRejectionAlert, setDismissRejectionAlert] = useState(false);
-
-  const filteredProfileOffers = useMemo(() => {
-    return profileOffers.filter((offer) => {
-      if (!offer) return false;
-      if (selectedOfferSubTab === "active") {
-        return offer.isActive && offer.status === "Active";
-      } else if (selectedOfferSubTab === "expired") {
-        return offer.status === "Expired";
-      } else if (selectedOfferSubTab === "upcoming") {
-        return offer.status === "Scheduled";
-      }
-      return true;
-    });
-  }, [profileOffers, selectedOfferSubTab]);
 
   const {
     register: registerPersonal,
@@ -2150,43 +2127,7 @@ const MobileProfile = () => {
                     My Offers & Coupons
                   </h2>
 
-                  <div className="flex bg-gray-100 rounded-xl p-1">
-                    {["active", "expired", "upcoming"].map((subTab) => (
-                      <button
-                        key={subTab}
-                        type="button"
-                        onClick={() => setSelectedOfferSubTab(subTab)}
-                        className={`flex-1 py-2 text-xs font-bold capitalize rounded-lg transition-all ${selectedOfferSubTab === subTab
-                            ? "bg-white text-gray-900 shadow-sm"
-                            : "text-gray-500"
-                          }`}
-                      >
-                        {subTab} Offers
-                      </button>
-                    ))}
-                  </div>
-
-                  {filteredProfileOffers.length > 0 ? (
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                      {filteredProfileOffers.map((offer) => (
-                        <OfferCard
-                          key={offer.id}
-                          offer={offer}
-                          onViewDetails={setSelectedProfileOffer}
-                        />
-                      ))}
-                    </div>
-                  ) : (
-                    <div className="text-center py-12 bg-white rounded-2xl border border-gray-200 p-6 shadow-xs">
-                      <p className="text-sm text-gray-500">No {selectedOfferSubTab} offers available.</p>
-                    </div>
-                  )}
-
-                  <OfferModal
-                    isOpen={!!selectedProfileOffer}
-                    onClose={() => setSelectedProfileOffer(null)}
-                    offer={selectedProfileOffer}
-                  />
+                  <MyCoupons />
                 </motion.div>
               )}
 

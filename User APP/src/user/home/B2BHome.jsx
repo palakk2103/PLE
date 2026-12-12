@@ -14,7 +14,7 @@ import { performUserLogout } from '../../shared/utils/userLogout';
 import { categories as fallbackCategories } from '../../data/categories';
 import { Sidebar } from '../components/Sidebar';
 import {
-  BrandLogosScroll, OfferCarousel, FeaturedVendorsSection, AnimatedBanner, NewArrivalsSection, DailyDealsSection, ProductGrid, SectionHeader,
+  BrandLogosScroll, FeaturedVendorsSection, AnimatedBanner, NewArrivalsSection, DailyDealsSection, ProductGrid, SectionHeader,
 } from './HomeSections';
 
 const HERO = { uri: 'https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe?auto=format&fit=crop&w=800&q=80' };
@@ -26,7 +26,7 @@ const HERO = { uri: 'https://images.unsplash.com/photo-1618005182384-a83a8bd57fb
  */
 export function B2BHome({
   computedBrands, computedVendors, computedNewArrivals, computedMostPopular, computedDailyDeals,
-  computedRefurbished, computedFlashSale, computedTrending, offers, promoBanners, setSelectedHomeOffer,
+  computedRefurbished, computedFlashSale, computedTrending, promoBanners,
   refreshing, onRefresh,
 }) {
   const navigate = useNavigate();
@@ -191,7 +191,6 @@ export function B2BHome({
         </View>
 
         <BrandLogosScroll brands={computedBrands || []} />
-        <View className="px-4 py-2"><OfferCarousel offers={offers || []} onOfferClick={setSelectedHomeOffer} /></View>
         <FeaturedVendorsSection vendors={computedVendors || []} />
         <AnimatedBanner banners={promoBanners || []} />
         <NewArrivalsSection products={computedNewArrivals || []} />

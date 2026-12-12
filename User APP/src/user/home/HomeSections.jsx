@@ -1,9 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Image, Linking, Modal, Pressable, ScrollView, useWindowDimensions, View } from 'react-native';
+import { Image, Linking, Pressable, ScrollView, useWindowDimensions, View } from 'react-native';
 import LinearGradient from 'react-native-linear-gradient';
-import Clipboard from '@react-native-clipboard/clipboard';
 import {
-  ArrowRight, CheckCircle, Star, ShoppingBag, Tag, Zap, Clock, X, Calendar, User, Info,
+  ArrowRight, CheckCircle, Star, ShoppingBag, Tag, Zap, Clock, 
 } from 'lucide-react-native';
 import toast from 'react-hot-toast';
 import { useNavigate } from '../../router';
@@ -13,7 +12,6 @@ import ProductCard from '../../shared/components/ProductCard';
 import { useCategoryStore } from '../../shared/store/categoryStore';
 import api from '../../shared/utils/api';
 import { categories as fallbackCategories } from '../../data/categories';
-import { OFFER_TYPES } from '../../modules/offers/constants/offerTypes';
 
 /**
  * The Home page's sections (UserApp/components/Mobile/* and offers/*), natively.
@@ -135,127 +133,6 @@ export function BrandLogosScroll({ brands = [] }) {
         </Pressable>
       ))}
     </ScrollView>
-  );
-}
-
-const OFFER_BADGE = {
-  [OFFER_TYPES.BANK_OFFER]: '#2563EB',
-  [OFFER_TYPES.SELLER_OFFER]: '#C07A3D',
-  [OFFER_TYPES.FESTIVAL_OFFER]: '#EF4444',
-};
-
-/** offers/components/OfferCarousel: the dark offer banner that rotates every 4.5 s. */
-export function OfferCarousel({ offers = [], onOfferClick }) {
-  const active = offers.filter((o) => o.isActive && o.status === 'Active');
-  const [i, setI] = useState(0);
-  useEffect(() => {
-    if (active.length <= 1) return undefined;
-    const t = setTimeout(() => setI((p) => (p + 1) % active.length), 4500);
-    return () => clearTimeout(t);
-  }, [i, active.length]);
-  if (!active.length) return null;
-  const o = active[i % active.length];
-  return (
-    <Pressable onPress={() => onOfferClick?.(o)} className="w-full h-40 overflow-hidden bg-[#120D0B]">
-      {o.bannerImage ? <Img src={o.bannerImage} style={{ position: 'absolute', width: '100%', height: '100%', opacity: 0.6 }} /> : (
-        <LinearGradient colors={['#1A1310', '#2A1F1A']} start={{ x: 0, y: 0.5 }} end={{ x: 1, y: 0.5 }} style={{ position: 'absolute', top: 0, bottom: 0, left: 0, right: 0 }} />
-      )}
-      <LinearGradient colors={['rgba(0,0,0,0.85)', 'rgba(0,0,0,0.35)', 'transparent']} start={{ x: 0, y: 0.5 }} end={{ x: 1, y: 0.5 }} style={{ position: 'absolute', top: 0, bottom: 0, left: 0, right: 0 }} />
-      <View className="flex-1 justify-center px-6">
-        <View className="flex-row items-center gap-2">
-          <View style={{ backgroundColor: OFFER_BADGE[o.offerType] || '#3F3F46' }} className="px-2 py-0.5 rounded-full">
-            <Text className="text-[9px] font-black uppercase tracking-wider text-white">{o.offerType}</Text>
-          </View>
-          {o.discountValue > 0 ? (
-            <View className="bg-yellow-400/10 px-2 py-0.5 rounded-full">
-              <Text className="text-[9px] font-black uppercase tracking-wider text-yellow-400">
-                {o.discountType === 'Percentage' ? `${o.discountValue}% OFF` : `₹${o.discountValue} OFF`}
-              </Text>
-            </View>
-          ) : null}
-        </View>
-        <Text className="text-base font-black text-white leading-tight mt-2.5">{o.title}</Text>
-        <Text className="text-xs text-gray-300 font-medium mt-1">{o.subtitle}</Text>
-        {o.couponCode ? (
-          <View className="mt-3 self-start bg-white/20 border border-white/20 px-2.5 py-1 rounded-lg">
-            <Text className="text-[10px] font-bold text-white">CODE: {o.couponCode}</Text>
-          </View>
-        ) : null}
-      </View>
-      {active.length > 1 ? (
-        <View className="absolute bottom-3 left-0 right-0 flex-row justify-center gap-1.5">
-          {active.map((x, idx) => (
-            <Pressable key={x.id || idx} onPress={() => setI(idx)} hitSlop={6} className={`h-1.5 rounded-full ${idx === i ? 'bg-white w-5' : 'bg-white/40 w-1.5'}`} />
-          ))}
-        </View>
-      ) : null}
-    </Pressable>
-  );
-}
-
-/** offers/components/OfferModal: an offer's details and its coupon code. */
-export function OfferModal({ isOpen, onClose, offer }) {
-  if (!isOpen || !offer) return null;
-  return (
-    <Modal visible transparent animationType="fade" statusBarTranslucent onRequestClose={onClose}>
-      <Pressable onPress={onClose} className="flex-1 bg-black/60 items-center justify-center p-4">
-        <Pressable onPress={(e) => e.stopPropagation()} className="bg-white dark:bg-[#1A1310] w-full rounded-3xl overflow-hidden">
-          <View className="h-40 bg-[#120D0B]">
-            {offer.bannerImage ? <Img src={offer.bannerImage} style={{ width: '100%', height: '100%', opacity: 0.75 }} /> : (
-              <View className="flex-1 items-center justify-center"><Text className="text-4xl">🏷️</Text></View>
-            )}
-            <Pressable onPress={onClose} className="absolute top-4 right-4 p-2 bg-black/40 rounded-full"><X size={18} color="#FFFFFF" /></Pressable>
-            <View className="absolute bottom-4 left-6 right-6">
-              <View className="self-start bg-[#C07A3D] px-2.5 py-1 rounded-full"><Text className="text-[10px] font-black uppercase tracking-wider text-white">{offer.offerType}</Text></View>
-              <Text className="text-lg font-black text-white mt-2 leading-tight">{offer.title}</Text>
-            </View>
-          </View>
-          <ScrollView style={{ maxHeight: 420 }} contentContainerStyle={{ padding: 24, gap: 16 }}>
-            <View>
-              <Text className="text-xs font-bold text-gray-400 uppercase tracking-wider mb-1">Description</Text>
-              <Text className="text-sm text-gray-600 dark:text-gray-300 leading-relaxed">{offer.description}</Text>
-            </View>
-            <View className="flex-row gap-4">
-              <View className="flex-1 flex-row items-center gap-2.5">
-                <View className="p-2 bg-gray-50 rounded-xl"><Calendar size={14} color="#C07A3D" /></View>
-                <View className="flex-1">
-                  <Text className="text-[10px] text-gray-400 font-bold uppercase">Validity</Text>
-                  <Text className="text-xs text-gray-700 dark:text-gray-200 font-medium">{offer.startDate} to {offer.endDate}</Text>
-                </View>
-              </View>
-              <View className="flex-1 flex-row items-center gap-2.5">
-                <View className="p-2 bg-gray-50 rounded-xl"><User size={14} color="#C07A3D" /></View>
-                <View className="flex-1">
-                  <Text className="text-[10px] text-gray-400 font-bold uppercase">Created By</Text>
-                  <Text numberOfLines={1} className="text-xs text-gray-700 dark:text-gray-200 font-medium">{offer.createdBy} ({offer.creatorType})</Text>
-                </View>
-              </View>
-            </View>
-            {offer.couponCode ? (
-              <View className="bg-[#C07A3D]/5 border border-[#C07A3D]/20 p-4 rounded-2xl flex-row items-center justify-between">
-                <View className="flex-row items-center gap-2">
-                  <Tag size={14} color="#C07A3D" />
-                  <View>
-                    <Text className="text-[10px] text-[#C07A3D] font-black uppercase tracking-wider">Use Coupon Code</Text>
-                    <Text className="text-sm font-bold text-gray-800 dark:text-white">{offer.couponCode}</Text>
-                  </View>
-                </View>
-                <Pressable onPress={() => { Clipboard.setString(offer.couponCode); toast.success('Coupon code copied!'); }} className="bg-[#C07A3D] py-2 px-4 rounded-xl">
-                  <Text className="text-white font-bold text-xs">Copy</Text>
-                </Pressable>
-              </View>
-            ) : null}
-            <View className="pt-2 border-t border-gray-100">
-              <View className="flex-row items-center gap-1.5 mb-1">
-                <Info size={13} color="#9CA3AF" />
-                <Text className="text-xs font-bold text-gray-400 uppercase tracking-wider">Terms & Conditions</Text>
-              </View>
-              <Text className="text-xs text-gray-500 leading-relaxed">{offer.termsAndConditions || 'Standard eCommerce promo terms apply. This offer is non-transferable.'}</Text>
-            </View>
-          </ScrollView>
-        </Pressable>
-      </Pressable>
-    </Modal>
   );
 }
 

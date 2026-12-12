@@ -10,11 +10,10 @@ import api from '../../shared/utils/api';
 import { useCategoryStore } from '../../shared/store/categoryStore';
 import { useAuthStore } from '../../shared/store/authStore';
 import { getChannelParam } from '../../shared/utils/salesChannel';
-import { useOffers } from '../../modules/offers/hooks/useOffers';
 import { useBusinessBuyer } from '../../modules/UserApp/hooks/useBusinessBuyer';
 import { MobileHeader } from '../components/MobileHeader';
 import {
-  HeroCarousel, BrandLogosScroll, OfferCarousel, OfferModal, MobileCategoryGrid, FeaturedVendorsSection,
+  HeroCarousel, BrandLogosScroll, MobileCategoryGrid, FeaturedVendorsSection,
   AnimatedBanner, NewArrivalsSection, DailyDealsSection, ProductGrid, SectionHeader, useOpenLink,
 } from './HomeSections';
 import { normalizeProduct, normalizeVendor, normalizeBrand, toNumber, normalizeId } from './catalog';
@@ -60,13 +59,11 @@ export function Home() {
   const { search } = useLocation();
   const openLink = useOpenLink();
   const { isBusiness } = useBusinessBuyer();
-  const { offers } = useOffers();
   const [slides, setSlides] = useState([]);
   const [promoBanners, setPromoBanners] = useState([]);
   const [products, setProducts] = useState([]);
   const [vendors, setVendors] = useState([]);
   const [brands, setBrands] = useState([]);
-  const [selectedOffer, setSelectedOffer] = useState(null);
   const [refreshing, setRefreshing] = useState(false);
   const { categories: allCategories, getCategoryById, getCategoriesByParent, initialize: initCategories } = useCategoryStore();
 
@@ -162,9 +159,7 @@ export function Home() {
         computedRefurbished={refurbished}
         computedFlashSale={flashSale}
         computedTrending={trending}
-        offers={offers}
         promoBanners={promoBanners}
-        setSelectedHomeOffer={setSelectedOffer}
         refreshing={refreshing}
         onRefresh={onRefresh}
       />
@@ -221,7 +216,6 @@ export function Home() {
               <HeroCarousel slides={heroSlides} onPress={(s) => openLink(s.link)} />
             </View>
             <BrandLogosScroll brands={topBrands} />
-            <View className="py-2"><OfferCarousel offers={offers} onOfferClick={setSelectedOffer} /></View>
             <MobileCategoryGrid />
             <View className="px-2.5 py-2">
               <Pressable onPress={() => navigate('/product-request/new')} className="rounded-xl overflow-hidden active:opacity-90">
@@ -277,7 +271,6 @@ export function Home() {
           </>
         )}
       </ScrollView>
-      <OfferModal isOpen={!!selectedOffer} onClose={() => setSelectedOffer(null)} offer={selectedOffer} />
     </View>
   );
 }

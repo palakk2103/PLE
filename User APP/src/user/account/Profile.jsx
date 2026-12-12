@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Alert, Image, Pressable, ScrollView, View } from 'react-native';
 import LinearGradient from 'react-native-linear-gradient';
 import { KeyboardAwareScrollView } from 'react-native-keyboard-controller';
@@ -21,13 +21,12 @@ import { useWishlistStore } from '../../shared/store/wishlistStore';
 import { useB2BAdminStore } from '../../modules/B2BAdmin/store/b2bAdminStore';
 import { useUserNotificationStore } from '../../modules/UserApp/store/userNotificationStore';
 import { useBusinessBuyer } from '../../modules/UserApp/hooks/useBusinessBuyer';
-import { useOffers } from '../../modules/offers/hooks/useOffers';
 import { isValidEmail, isValidPhone } from '../../shared/utils/helpers';
 import { performUserLogout } from '../../shared/utils/userLogout';
-import { OfferModal } from '../home/HomeSections';
 import {
-  OTPVerificationModal, PasswordStrengthMeter, OfferCard, B2BBusinessBadge, B2BBusinessDashboard, MyProductEnquiries,
+  OTPVerificationModal, PasswordStrengthMeter, B2BBusinessBadge, B2BBusinessDashboard, MyProductEnquiries,
 } from './ProfileParts';
+import { MyCoupons } from './MyCoupons';
 
 const RED = '#7B0A0A';
 const DELETE_REASONS = [
@@ -100,9 +99,6 @@ export function Profile() {
   const isB2BUser = isB2BAdmin || user?.role === 'b2bEmployee';
   const company = isB2BUser ? companyProfile : null;
   const loyalty = useLoyaltyStore();
-  const { offers } = useOffers();
-  const [offerTab, setOfferTab] = useState('active');
-  const [selectedOffer, setSelectedOffer] = useState(null);
   const [feedbackRating, setFeedbackRating] = useState(5);
   const [feedbackText, setFeedbackText] = useState('');
   const [deletion, setDeletion] = useState({ deletionStatus: 'NONE', request: null });
@@ -124,14 +120,6 @@ export function Profile() {
   useEffect(() => { if (isB2BUser) fetchCompanyProfile(); }, [isB2BUser, fetchCompanyProfile]);
   useEffect(() => { if (activeTab === 'loyalty') loyalty.fetchHistory(1, 20); /* eslint-disable-next-line */ }, [activeTab]);
   useEffect(() => { ensureNotifications(); }, [ensureNotifications]);
-
-  const filteredOffers = useMemo(() => (Array.isArray(offers) ? offers : []).filter((o) => {
-    if (!o) return false;
-    if (offerTab === 'active') return o.isActive && o.status === 'Active';
-    if (offerTab === 'expired') return o.status === 'Expired';
-    if (offerTab === 'upcoming') return o.status === 'Scheduled';
-    return true;
-  }), [offers, offerTab]);
 
   const personalDefaults = { name: user?.name || '', email: user?.email || '', phone: user?.phone || '', gender: user?.gender || '', dob: user?.dob || '' };
   const personal = useForm({ defaultValues: personalDefaults });
@@ -474,16 +462,7 @@ export function Profile() {
         {activeTab === 'offers' ? (
           <View className="p-4 gap-4">
             <Text className="text-lg font-bold text-gray-800 dark:text-white">My Offers & Coupons</Text>
-            <View className="flex-row bg-gray-100 rounded-xl p-1">
-              {['active', 'expired', 'upcoming'].map((t) => (
-                <Pressable key={t} onPress={() => setOfferTab(t)} className={`flex-1 py-2 rounded-lg items-center ${offerTab === t ? 'bg-white' : ''}`}>
-                  <Text className={`text-xs font-bold capitalize ${offerTab === t ? 'text-gray-900' : 'text-gray-500'}`}>{t} Offers</Text>
-                </Pressable>
-              ))}
-            </View>
-            {filteredOffers.length ? filteredOffers.map((o) => <OfferCard key={o.id} offer={o} onViewDetails={setSelectedOffer} />) : (
-              <View className="items-center py-10"><Text className="text-sm text-gray-500">No {offerTab} offers available.</Text></View>
-            )}
+            <MyCoupons />
           </View>
         ) : null}
 
@@ -593,7 +572,6 @@ export function Profile() {
         </View>
       ) : null}
 
-      <OfferModal isOpen={!!selectedOffer} onClose={() => setSelectedOffer(null)} offer={selectedOffer} />
       <OTPVerificationModal
         isOpen={Boolean(passwordOtp)}
         email={user?.email}

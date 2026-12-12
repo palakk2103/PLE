@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Pressable, ScrollView, TextInput, View } from 'react-native';
+import { Pressable, TextInput, View } from 'react-native';
 import { ArrowLeft, Filter, Search, X } from 'lucide-react-native';
 import { useNavigate, useParams } from '../../router';
 import { useSafeBack } from '../../shared/hooks/useSafeBack';
@@ -10,9 +10,6 @@ import api from '../../shared/utils/api';
 import { useAuthStore } from '../../shared/store/authStore';
 import { useCategoryStore } from '../../shared/store/categoryStore';
 import { getChannelParam } from '../../shared/utils/salesChannel';
-import { useOffers } from '../../modules/offers/hooks/useOffers';
-import { OfferBanner } from '../../modules/offers/components/OfferBanner';
-import { OfferModal } from '../../modules/offers/components/OfferModal';
 import { normalizeId, normalizeProduct } from '../home/catalog';
 import { ProductFeed, ViewToggle, PriceRatingFilters, applyPriceRating, Select } from './ProductFeed';
 
@@ -30,8 +27,6 @@ export function Category() {
   const back = useSafeBack('/home');
   const categoryId = normalizeId(id);
   const { categories, isLoading: catLoading, initialize, getCategoryById } = useCategoryStore();
-  const { offers: categoryOffers } = useOffers({ categoryId });
-  const [selectedOffer, setSelectedOffer] = useState(null);
   const [showFilters, setShowFilters] = useState(false);
   const [query, setQuery] = useState('');
   const [viewMode, setViewMode] = useState('grid');
@@ -71,15 +66,6 @@ export function Category() {
     );
   }
 
-  const header = categoryOffers?.length ? (
-    <View className="pb-2 gap-2">
-      <Text className="text-xs font-black text-gray-500 uppercase tracking-wider px-1">Available Category Offers</Text>
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 16 }}>
-        {categoryOffers.map((offer) => <View key={offer.id} style={{ width: 300 }}><OfferBanner offer={offer} onClick={() => setSelectedOffer(offer)} /></View>)}
-      </ScrollView>
-    </View>
-  ) : null;
-
   return (
     <Screen className="bg-gray-50 dark:bg-black">
       <View className="px-4 py-4 bg-white dark:bg-zinc-950 border-b border-gray-200 dark:border-zinc-800 flex-row items-center gap-3">
@@ -104,7 +90,6 @@ export function Category() {
         products={products}
         viewMode={viewMode}
         loading={fetching}
-        header={header}
         empty={(
           <View className="items-center py-12">
             <Text className="text-6xl mb-4">📦</Text>
@@ -127,7 +112,6 @@ export function Category() {
           </View>
         )}
       />
-      <OfferModal isOpen={!!selectedOffer} onClose={() => setSelectedOffer(null)} offer={selectedOffer} />
     </Screen>
   );
 }
