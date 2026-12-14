@@ -13,6 +13,7 @@ import { resolveOwnership } from './consumerRfq.service.js';
 import { createNotification } from './notification.service.js';
 import { companyShippingAddress } from './rfqOrder.service.js';
 import { companyPoForPurchase } from './companyPoOrder.service.js';
+import { moderateMessage, MODERATION_ACTION } from './chatModeration.service.js';
 import { generateOrderId } from '../utils/generateOrderId.js';
 import { generateTrackingNumber } from '../utils/generateTrackingNumber.js';
 import { resolveSellerState, resolveBuyerState, determineSupplyType, applyGSTSplit, summarizeGST } from '../utils/gstUtils.js';
@@ -393,7 +394,13 @@ export const submitQuotation = async (rfq, actor, body) => {
     const taxAmount = round2(lines.reduce((a, l) => a + l.taxAmount, 0));
 
     const sameSeller = (q) => (isAdmin ? q.sellerType === 'admin' : idOf(q.vendorId) === me);
-    for (const q of rfq.quotations) if (sameSeller(q) && q.status === 'active') q.status = 'superseded';
+    // A new version replaces the seller's open one. One already part-awarded is replaced too when the
+    // buyer had asked for a re-quote, so the old price cannot be awarded for the remaining quantity.
+    for (const q of rfq.quotations) {
+        if (!sameSeller(q) || !(q.status === 'active' || (q.status === 'partially_awarded' && q.requote))) continue;
+        q.status = 'superseded';
+        if (q.requote?.status === 'pending') Object.assign(q.requote, { status: 'answered', respondedAt: new Date() });
+    }
     const version = rfq.quotations.filter(sameSeller).length + 1;
     const quotationId = `${rfq.masterRfqId}-Q${rfq.quotations.length + 1}`;
     rfq.quotations.push({
@@ -434,6 +441,59 @@ export const withdrawQuotation = async (rfq, actor, quotationId) => {
     refreshLineStatuses(rfq);
     rfq.auditLog.push({ action: 'QUOTATION_WITHDRAWN', byRole: actor.sellerType === 'admin' ? 'admin' : 'vendor', by: actor.userId, byName: actor.sellerName, note: quotationId });
     await save(rfq);
+    return rfq;
+};
+
+// ─── re-quote (negotiation) ──────────────────────────────────────────────────
+
+/** Free text that crosses from one party to the other follows the chat rules (no contacts, no off-platform deals). */
+const cleanNote = (value, max) => {
+    const text = str(value, max);
+    if (!text) return text;
+    const check = moderateMessage(text);
+    if (check.action === MODERATION_ACTION.BLOCK) throw new ApiError(422, check.userMessage);
+    return text;
+};
+
+/** The company admin asks a seller to quote again, optionally naming a target unit price per line. */
+export const requestRequote = async ({ id, companyId, actor, quotationId, body }) => {
+    const rfq = await MultiItemRFQ.findOne({ ...byId(id), companyId });
+    if (!rfq) throw new ApiError(404, 'RFQ not found.');
+    if (!['Quotations Received', 'Partially Awarded'].includes(rfq.status)) throw new ApiError(409, `This RFQ is ${rfq.status.toLowerCase()}, so a re-quote cannot be requested.`);
+    const q = rfq.quotations.find((x) => x.quotationId === quotationId);
+    if (!q) throw new ApiError(404, 'Quotation not found.');
+    if (!['active', 'partially_awarded'].includes(q.status)) throw new ApiError(409, 'That quotation is no longer open. Refresh and try again.');
+    if (q.requote?.status === 'pending') throw new ApiError(409, `${q.sellerName} has not answered your last re-quote request yet.`);
+    const openIds = new Set(q.lines.map((l) => l.lineId).filter((lineId) => !CLOSED_LINE.includes(rfq.lines.find((l) => l.lineId === lineId)?.status)));
+    if (!openIds.size) throw new ApiError(409, 'Every line of this quotation is already decided.');
+    const message = cleanNote(body?.message, 1000);
+    if (!message) throw new ApiError(400, 'Write what you want the seller to change.');
+    const seen = new Set();
+    const targets = (Array.isArray(body?.targets) ? body.targets : []).map((t) => {
+        const targetPrice = Number(t?.targetPrice);
+        if (!openIds.has(t?.lineId) || seen.has(t.lineId)) throw new ApiError(400, 'A target price can only be given once for each open line of this quotation.');
+        if (!(targetPrice > 0)) throw new ApiError(400, 'A target price must be more than zero.');
+        seen.add(t.lineId);
+        return { lineId: t.lineId, targetPrice: round2(targetPrice) };
+    });
+    q.requote = { message, targets, status: 'pending', requestedBy: actor.id, requestedByName: actor.name, requestedAt: new Date() };
+    rfq.auditLog.push({ action: 'REQUOTE_REQUESTED', byRole: 'b2bAdmin', by: actor.id, byName: actor.name, note: `${q.sellerName} (${quotationId}): ${message}` });
+    await save(rfq);
+    await notify(q.vendorId ? 'vendor' : 'admin', q.vendorId || null, 'Re-quote requested', `${rfq.companyName || 'The buyer'} asked you to revise your quotation on ${rfq.masterRfqId}: ${message}`, rfq);
+    return rfq;
+};
+
+/** The seller keeps its price instead of sending a new version. */
+export const declineRequote = async (rfq, actor, quotationId, body) => {
+    const q = rfq.quotations.find((x) => x.quotationId === quotationId);
+    const mine = q && (actor.sellerType === 'admin' ? q.sellerType === 'admin' : idOf(q.vendorId) === String(actor.vendorId));
+    if (!mine) throw new ApiError(404, 'Quotation not found.');
+    if (q.requote?.status !== 'pending' || !['active', 'partially_awarded'].includes(q.status)) throw new ApiError(409, 'There is no re-quote request waiting on this quotation.');
+    const reply = cleanNote(body?.reply, 500);
+    Object.assign(q.requote, { status: 'declined', reply, respondedAt: new Date() });
+    rfq.auditLog.push({ action: 'REQUOTE_DECLINED', byRole: actor.sellerType === 'admin' ? 'admin' : 'vendor', by: actor.userId, byName: actor.sellerName, note: `${quotationId}: price kept.${reply ? ` ${reply}` : ''}` });
+    await save(rfq);
+    await notify('user', q.requote.requestedBy, 'Re-quote answered', `${actor.sellerName} kept its price on ${rfq.masterRfqId}.${reply ? ` ${reply}` : ''}`, rfq);
     return rfq;
 };
 

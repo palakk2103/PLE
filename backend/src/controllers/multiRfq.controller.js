@@ -95,6 +95,13 @@ export const close = asyncHandler(async (req, res) => {
     res.json(new ApiResponse(200, svc.customerView(rfq), `RFQ ${rfq.status.toLowerCase()}`));
 });
 
+export const requestRequote = asyncHandler(async (req, res) => {
+    const companyId = await companyOf(req);
+    const user = await User.findById(uid(req)).select('name').lean();
+    const rfq = await svc.requestRequote({ id: req.params.id, companyId, actor: { id: uid(req), name: user?.name }, quotationId: req.params.quotationId, body: req.body });
+    res.json(new ApiResponse(200, svc.customerView(rfq), 'Re-quote requested'));
+});
+
 // ─── Vendor ─────────────────────────────────────────────────────────────────
 
 const vendorActor = async (req) => {
@@ -131,6 +138,11 @@ export const vendorWithdraw = asyncHandler(async (req, res) => {
     res.json(new ApiResponse(200, svc.vendorView(rfq, uid(req)), 'Quotation withdrawn'));
 });
 
+export const vendorDeclineRequote = asyncHandler(async (req, res) => {
+    const rfq = await svc.declineRequote(await loadForVendor(req), await vendorActor(req), req.params.quotationId, req.body);
+    res.json(new ApiResponse(200, svc.vendorView(rfq, uid(req)), 'Buyer told that your price stands'));
+});
+
 // ─── PLE Admin ──────────────────────────────────────────────────────────────
 
 const adminActor = async (req) => {
@@ -158,6 +170,11 @@ export const adminDetail = asyncHandler(async (req, res) => {
 export const adminQuote = asyncHandler(async (req, res) => {
     const rfq = await svc.submitQuotation(await loadForAdmin(req), await adminActor(req), req.body);
     res.status(201).json(new ApiResponse(201, svc.adminView(rfq), 'PLE quotation submitted'));
+});
+
+export const adminDeclineRequote = asyncHandler(async (req, res) => {
+    const rfq = await svc.declineRequote(await loadForAdmin(req), await adminActor(req), req.params.quotationId, req.body);
+    res.json(new ApiResponse(200, svc.adminView(rfq), 'Buyer told that the price stands'));
 });
 
 export const adminWithdraw = asyncHandler(async (req, res) => {

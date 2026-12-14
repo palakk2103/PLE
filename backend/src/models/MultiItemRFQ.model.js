@@ -45,6 +45,19 @@ const quotedLineSchema = new mongoose.Schema({
     remarks: { type: String, trim: true, maxlength: 500 },
 }, { _id: false });
 
+// The buyer asking the seller for a better quotation. The quotation stays open meanwhile; the seller
+// answers with a new version ('answered') or keeps its price ('declined').
+const requoteSchema = new mongoose.Schema({
+    message: { type: String, required: true, trim: true, maxlength: 1000 },
+    targets: [{ _id: false, lineId: String, targetPrice: Number }],
+    status: { type: String, enum: ['pending', 'answered', 'declined'], default: 'pending' },
+    requestedBy: { type: ObjectId, ref: 'User' },
+    requestedByName: { type: String },
+    requestedAt: { type: Date, default: Date.now },
+    reply: { type: String, trim: true, maxlength: 500 },
+    respondedAt: { type: Date },
+}, { _id: false });
+
 const quotationSchema = new mongoose.Schema({
     quotationId: { type: String, required: true },      // e.g. MRFQ-…-Q4
     sellerType: { type: String, enum: ['vendor', 'admin'], required: true },
@@ -69,6 +82,7 @@ const quotationSchema = new mongoose.Schema({
         enum: ['active', 'superseded', 'withdrawn', 'partially_awarded', 'awarded', 'not_awarded'],
         default: 'active',
     },
+    requote: { type: requoteSchema, default: undefined },
     createdBy: { type: ObjectId },
     createdAt: { type: Date, default: Date.now },
 }, { _id: false });

@@ -275,7 +275,7 @@ const RFQDetail = () => {
         setModalConfig(null); // Close modal
         const res = await api.post(`/b2b-user/admin/rfq/${id}/request-renegotiation`, { message: reason });
         if (res.success || res.data) {
-          toast.success(`Re-negotiation request sent to ${counterpartName(rfq, 'b2b')}.`);
+          toast.success(`Re-negotiation request sent to ${isDirectRFQ ? rfq?.vendorId?.storeName || rfq?.vendorId?.name || 'the vendor' : counterpartName(rfq, 'b2b')}.`);
           fetchRfqDetail();
         }
       } catch (error) {
@@ -290,7 +290,7 @@ const RFQDetail = () => {
     try {
       const res = await api.post(`/b2b-user/admin/rfq/${id}/reject`, { notes: reason });
       if (res.success || res.data) {
-        toast.success(rfq?.targetType ? `Quote rejected. ${counterpartName(rfq, 'b2b')} has been told.` : 'Recommendation rejected and sent back to the Super Admin.');
+        toast.success(isDirectRFQ ? `Quote rejected. ${rfq?.vendorId?.storeName || rfq?.vendorId?.name || 'the vendor'} has been told.` : rfq?.targetType ? `Quote rejected. ${counterpartName(rfq, 'b2b')} has been told.` : 'Recommendation rejected and sent back to the Super Admin.');
         fetchRfqDetail();
       }
     } catch (error) {
@@ -423,7 +423,7 @@ const RFQDetail = () => {
                 onClick={handleReject}
                 className="py-2.5 px-4 bg-red-600 hover:bg-red-700 text-white text-xs font-bold rounded-xl flex items-center justify-center gap-1.5 transition-all shadow-sm"
               >
-                <FiXCircle className="w-4 h-4" /> {rfq.targetType ? 'Reject Quote' : 'Reject Recommendation'}
+                <FiXCircle className="w-4 h-4" /> {rfq.targetType || isDirectRFQ ? 'Reject Quote' : 'Reject Recommendation'}
               </button>
             </div>
           )}

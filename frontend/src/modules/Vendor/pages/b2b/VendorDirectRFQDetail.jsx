@@ -21,6 +21,7 @@ import toast from "react-hot-toast";
 import Badge from "../../../../shared/components/Badge";
 import socketService from "../../../../shared/utils/socket";
 import { getChatBlockMessage, preflightCheckMessage } from "../../../../shared/utils/chatModerationMessages";
+import { senderLabel } from '../../../../shared/utils/rfqConversation';
 
 const VendorDirectRFQDetail = () => {
   const { id } = useParams();
@@ -399,7 +400,7 @@ const VendorDirectRFQDetail = () => {
                         >
                           <div className="flex items-center justify-between gap-4 mb-1 border-b border-black/5 pb-1">
                             <span className="text-[10px] font-black uppercase">
-                              {msg.senderName} ({msg.senderType})
+                              {senderLabel(msg)}
                             </span>
                           </div>
                           <p className="leading-relaxed font-medium">

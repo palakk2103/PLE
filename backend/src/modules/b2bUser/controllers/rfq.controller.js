@@ -697,6 +697,50 @@ const approveQuotation = async ({ req, companyId, companyPoId, session }) => {
     return { rfq, po, order, vendor, isPlatformQuote };
 };
 
+// A Direct RFQ (older employee-to-vendor requests) lives in its own collection, and its detail page shows
+// the company admin the same Re-Negotiation and Reject buttons once a price is locked.
+const answerDirectRfqPrice = async ({ req, companyId, action, note }) => {
+    const drfq = await DirectRFQ.findOne({ _id: req.params.id, companyId });
+    if (!drfq) throw new ApiError(404, 'RFQ not found.');
+    if (!['Vendor Accepted', 'Pending Admin Approval'].includes(drfq.status)) {
+        throw new ApiError(400, 'This RFQ has no locked price awaiting your approval.');
+    }
+    const [user, company] = await Promise.all([
+        User.findById(req.user.id).select('name').lean(),
+        B2BCompany.findById(companyId).select('companyName').lean(),
+    ]);
+    const price = drfq.finalAgreedPrice;
+    const rejected = action === 'reject';
+    drfq.status = rejected ? 'Rejected' : 'Negotiating';
+    if (!rejected) drfq.finalAgreedPrice = undefined;
+    drfq.messages.push({
+        senderId: req.user.id,
+        senderType: 'Employee',
+        senderName: user?.name || 'Company Admin',
+        senderRole: 'Company Admin',
+        senderOrg: company?.companyName,
+        message: rejected
+            ? `Rejected the price of ₹${price} per unit. Reason: ${note || 'Not given.'}`
+            : `Requested re-negotiation of ₹${price} per unit. Reason/Notes: ${note}`,
+    });
+    await drfq.save();
+
+    const io = getIO();
+    io.to(`rfq_${drfq._id}`).emit('new_message', { rfqId: String(drfq._id), message: drfq.messages[drfq.messages.length - 1] });
+    io.to(`rfq_${drfq._id}`).emit('status_update', { rfqId: drfq._id, status: drfq.status });
+
+    const title = rejected ? 'Direct RFQ price rejected' : 'Re-negotiation Requested';
+    const message = rejected
+        ? `The buyer rejected the price on ${drfq.directRfqId}. The RFQ is closed.`
+        : `The buyer asked you to revise your price on ${drfq.directRfqId}: ${note}`;
+    const data = { rfqId: drfq.directRfqId, id: String(drfq._id) };
+    await Promise.all([
+        createNotification({ recipientId: drfq.vendorId, recipientType: 'vendor', title, message, type: 'system', data }),
+        createNotification({ recipientId: drfq.employeeId, recipientType: 'user', title, message: `The company admin ${rejected ? 'rejected the locked price on' : 'reopened the price on'} ${drfq.directRfqId}.`, type: 'system', data }),
+    ]).catch((e) => console.warn('Direct RFQ notification failed:', e.message));
+    return drfq;
+};
+
 // POST /api/b2b-user/admin/rfq/:id/reject
 export const rejectRFQRecommendation = asyncHandler(async (req, res) => {
     const companyId = await getCompanyId(req);
@@ -707,7 +751,8 @@ export const rejectRFQRecommendation = asyncHandler(async (req, res) => {
     const rfq = await RFQ.findOne(filterRfq);
 
     if (!rfq) {
-        throw new ApiError(404, 'RFQ not found.');
+        const drfq = await answerDirectRfqPrice({ req, companyId, action: 'reject', note: req.body.notes });
+        return res.status(200).json(new ApiResponse(200, drfq, 'Quote rejected.'));
     }
 
     if (!['Awaiting B2B Approval', 'Vendor Selected', 'Approved'].includes(rfq.status)) {
@@ -766,7 +811,11 @@ export const requestRenegotiation = asyncHandler(async (req, res) => {
     const rfq = await RFQ.findOne(filterRfq);
 
     if (!rfq) {
-        throw new ApiError(404, 'RFQ not found.');
+        const note = String(req.body?.message || '').trim();
+        if (!note) throw new ApiError(400, 'Re-negotiation note / message is required.');
+        assertTextLength(note);
+        const drfq = await answerDirectRfqPrice({ req, companyId, action: 'renegotiate', note });
+        return res.status(200).json(new ApiResponse(200, drfq, 'Re-negotiation request submitted successfully.'));
     }
 
     if (!['Awaiting B2B Approval', 'Vendor Selected', 'Approved'].includes(rfq.status)) {

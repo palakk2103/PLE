@@ -13,6 +13,7 @@ import api from '../../shared/utils/api';
 import socketService from '../../shared/utils/socket';
 import { getDownloadUrl } from '../../shared/utils/documentUrl';
 import { getChatBlockMessage, preflightCheckMessage } from '../../shared/utils/chatModerationMessages';
+import { senderLabel } from '../../shared/utils/rfqConversation';
 
 const STATUS_STYLE = {
   'Pending Vendor': ['bg-amber-100', 'text-amber-800'],
@@ -287,7 +288,7 @@ export function VendorDirectRFQDetail() {
               return (
                 <View key={i} className={mine ? 'items-end' : 'items-start'}>
                   <View className={`max-w-[80%] rounded-2xl p-3.5 ${mine ? 'bg-[#C07A3D] rounded-tr-none' : 'bg-white dark:bg-[#1A1A1A] border border-gray-200 dark:border-white/5 rounded-tl-none'}`}>
-                    <Text className={`text-[10px] font-bold mb-1 ${mine ? 'text-white/80' : 'text-gray-500'}`}>{msg.senderName} ({msg.senderType})</Text>
+                    <Text className={`text-[10px] font-bold mb-1 ${mine ? 'text-white/80' : 'text-gray-500'}`}>{senderLabel(msg)}</Text>
                     <Text className={`text-xs ${mine ? 'text-white' : 'text-gray-800 dark:text-white'}`}>{msg.message}</Text>
                     {msg.priceOffer ? <View className={`mt-2 px-2 py-1 rounded-lg ${mine ? 'bg-white/20' : 'bg-emerald-100'}`}><Text className={`text-[10px] font-extrabold ${mine ? 'text-white' : 'text-emerald-800'}`}>💰 Price Offer: {inr(msg.priceOffer)}</Text></View> : null}
                   </View>

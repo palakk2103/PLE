@@ -28,6 +28,7 @@ const { default: app } = await imp('app.js');
 const { signAccessToken } = await imp('config/jwt.js');
 await mongoose.connect(process.env.MONGO_URI);
 const server = http.createServer(app);
+(await imp('config/socket.js')).initSocket(server);
 await new Promise((r) => server.listen(0, '127.0.0.1', r));
 const BASE = `http://127.0.0.1:${server.address().port}/api`;
 
@@ -357,6 +358,67 @@ console.log('\n— Company Purchase Order on awards');
     const po = await M.CompanyPO.findById(CPO).lean();
     check('Award with a PO: order carries the company PO and its total is reserved', withPo.status === 200 && order?.companyPo?.poNumber === 'ACME/PO/88' && po.reservedAmount === 11800, [withPo.status, po.reservedAmount]);
     await M.B2BCompany.updateOne({ _id: COMPANY }, { $set: { poRequired: false } });
+}
+
+// ── 9. re-quote (negotiation)
+console.log('\n— Re-quote');
+{
+    await api(T.emp, 'POST', `${B}/rfq-cart/items`, { productId: String(P_V3), quantity: 10 });
+    const r = (await api(T.emp, 'POST', `${B}/multi-rfq`, { title: 'Re-quote cable', delivery })).data;
+    const line = r.lines[0].lineId;
+    const quote = (unitPrice, extra = {}) => api(T.v3, 'POST', `/vendor/multi-rfq/${r._id}/quotations`, { lines: [{ lineId: line, unitPrice, gstRate: 18 }], ...extra });
+    const q1 = (await quote(100, { deliveryCharge: 50 })).data.quotations.at(-1);
+    const ask = (token, qid, body) => api(token, 'POST', `${B}/multi-rfq/${r._id}/quotations/${qid}/requote`, body);
+    const body = { message: 'Please reduce the price', targets: [{ lineId: line, targetPrice: 90 }] };
+    const byEmp = await ask(T.emp, q1.quotationId, body);
+    const byOther = await ask(T.otherCo, q1.quotationId, body);
+    check('Only the own company admin can ask for a re-quote', byEmp.status === 403 && byOther.status === 404, [byEmp.status, byOther.status]);
+    const empty = await ask(T.b2bAdmin, q1.quotationId, { message: ' ' });
+    const badTarget = await ask(T.b2bAdmin, q1.quotationId, { message: 'x', targets: [{ lineId: line, targetPrice: -1 }] });
+    check('A re-quote needs a message and a positive target', empty.status === 400 && badTarget.status === 400, [empty.status, badTarget.status]);
+    const contact = await ask(T.b2bAdmin, q1.quotationId, { message: 'Call me on 9876543210' });
+    check('Contact details in a re-quote message are blocked', contact.status === 422, contact.status);
+    const asked = await ask(T.b2bAdmin, q1.quotationId, body);
+    const seen = (await api(T.v3, 'GET', `/vendor/multi-rfq/${r._id}`)).data.quotations.at(-1);
+    check('Vendor sees the pending request and target price', asked.status === 200 && seen.requote?.status === 'pending' && seen.requote.targets[0].targetPrice === 90, [asked.status, seen.requote?.status]);
+    const twice = await ask(T.b2bAdmin, q1.quotationId, body);
+    check('A second request while one is pending is refused', twice.status === 409, twice.status);
+    const foreign = await api(T.v2, 'POST', `/vendor/multi-rfq/${r._id}/quotations/${q1.quotationId}/requote/decline`, {});
+    check('Another vendor cannot answer it', foreign.status === 404, foreign.status);
+    const declined = await api(T.v3, 'POST', `/vendor/multi-rfq/${r._id}/quotations/${q1.quotationId}/requote/decline`, { reply: 'This is our best price' });
+    check('Vendor keeps its price', declined.status === 200 && declined.data.quotations.at(-1).requote.status === 'declined' && declined.data.quotations.at(-1).status === 'active', declined.status);
+    await ask(T.b2bAdmin, q1.quotationId, body);
+    const q2 = (await quote(90)).data.quotations;
+    check('A new version answers the request and replaces the old one', q2[0].status === 'superseded' && q2[0].requote.status === 'answered' && q2[1].status === 'active' && q2[1].version === 2, q2.map((q) => q.status));
+
+    // part award, then re-quote the rest: the old price must close
+    const part = await api(T.b2bAdmin, 'POST', `${B}/multi-rfq/${r._id}/award`, { awards: [{ lineId: line, quotationId: q2[1].quotationId, quantity: 6 }] });
+    const again = await ask(T.b2bAdmin, q2[1].quotationId, { message: 'Better price for the remaining 4?' });
+    const q3 = (await quote(80)).data.quotations.at(-1);
+    const old = await api(T.b2bAdmin, 'POST', `${B}/multi-rfq/${r._id}/award`, { awards: [{ lineId: line, quotationId: q2[1].quotationId, quantity: 4 }] });
+    const fresh = await api(T.b2bAdmin, 'POST', `${B}/multi-rfq/${r._id}/award`, { awards: [{ lineId: line, quotationId: q3.quotationId, quantity: 4 }] });
+    check('After a re-quote of a part-awarded quotation only the new price can be awarded', part.status === 200 && again.status === 200 && old.status === 409 && fresh.status === 200 && fresh.data.rfq.status === 'Awarded', [part.status, again.status, old.status, fresh.status]);
+    const done = await ask(T.b2bAdmin, q3.quotationId, body);
+    check('An awarded RFQ cannot be re-quoted', done.status === 409, done.status);
+}
+
+// ── 10. Direct RFQ: company admin reopens or rejects a locked price
+console.log('\n— Direct RFQ re-negotiation / reject');
+{
+    const DirectRFQ = (await imp('models/DirectRFQ.model.js')).default;
+    const mk = async (n) => String((await DirectRFQ.create({ directRfqId: `DRFQ-90000${n}`, employeeId: EMP, companyId: COMPANY, vendorId: V1, productId: V1_PRODUCTS[0], quantity: 10, targetPrice: 9, status: 'Pending Admin Approval', finalAgreedPrice: 10 }))._id);
+    const a = await mk(1), b = await mk(2);
+    const emp = await api(T.emp, 'POST', `${B}/rfq/${a}/request-renegotiation`, { message: 'lower' });
+    const other = await api(T.otherCo, 'POST', `${B}/rfq/${a}/request-renegotiation`, { message: 'lower' });
+    check('Direct RFQ: only the own company admin', emp.status === 403 && other.status === 404, [emp.status, other.status]);
+    const re = await api(T.b2bAdmin, 'POST', `${B}/rfq/${a}/request-renegotiation`, { message: 'Please do 9' });
+    const da = await DirectRFQ.findById(a).lean();
+    check('Direct RFQ: re-negotiation reopens the price', re.status === 200 && da.status === 'Negotiating' && da.finalAgreedPrice == null && /Please do 9/.test(da.messages.at(-1).message), [re.status, da.status]);
+    const no = await api(T.b2bAdmin, 'POST', `${B}/rfq/${b}/reject`, { notes: 'Too high' });
+    const db = await DirectRFQ.findById(b).lean();
+    check('Direct RFQ: reject closes it', no.status === 200 && db.status === 'Rejected', [no.status, db.status]);
+    const again = await api(T.b2bAdmin, 'POST', `${B}/rfq/${b}/reject`, {});
+    check('Direct RFQ: cannot reject twice', again.status === 400, again.status);
 }
 
 console.log(`\n${pass} passed, ${fail} failed`);

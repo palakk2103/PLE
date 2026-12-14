@@ -37,6 +37,7 @@ import { authenticate } from '../../../middlewares/authenticate.js';
 import { authorize } from '../../../middlewares/authorize.js';
 import * as rfqPayment from '../controllers/rfqPayment.controller.js';
 import { uploadDocumentSingle, uploadSingle } from '../../../middlewares/upload.js';
+import { blockPendingDeletion } from '../../../middlewares/blockPendingDeletion.js';
 
 const router = express.Router();
 
@@ -106,15 +107,15 @@ router.put('/rfq/:id', rfqController.updateRFQ);
 router.post('/rfq/:id/submit', rfqController.submitRFQ);
 router.post('/rfq/:id/withdraw', rfqController.withdrawRFQ);
 router.post('/rfq/:id/message', rfqController.sendDiscussionMessage);
-router.post('/rfq/:id/confirm-quote', requireAdmin, rfqController.confirmQuote);
-router.post('/rfq/:id/approve', requireAdmin, rfqController.confirmQuote);
+router.post('/rfq/:id/confirm-quote', requireAdmin, blockPendingDeletion, rfqController.confirmQuote);
+router.post('/rfq/:id/approve', requireAdmin, blockPendingDeletion, rfqController.confirmQuote);
 router.post('/rfq/:id/reject', requireAdmin, rfqController.rejectRFQRecommendation);
 router.post('/rfq/:id/request-renegotiation', requireAdmin, rfqController.requestRenegotiation);
 
 // Multi-item RFQ (Procurement Requirements §3): RFQ cart → one master RFQ, per-line routing, per-line awards.
 // Online payment of RFQ orders (company admin, who also confirms and awards them).
 router.get('/rfq-payments', requireAdmin, rfqPayment.list);
-router.post('/rfq-payments', requireAdmin, rfqPayment.start);
+router.post('/rfq-payments', requireAdmin, blockPendingDeletion, rfqPayment.start);
 router.post('/rfq-payments/verify', requireAdmin, rfqPayment.verify);
 
 router.use('/rfq-cart', requireEmployeePermission('rfq'));
@@ -127,8 +128,9 @@ router.use('/multi-rfq', requireEmployeePermission('rfq'));
 router.get('/multi-rfq', multiRfq.companyList);
 router.post('/multi-rfq', multiRfq.submit);
 router.get('/multi-rfq/:id', multiRfq.companyDetail);
-router.post('/multi-rfq/:id/award', requireAdmin, multiRfq.award);
+router.post('/multi-rfq/:id/award', requireAdmin, blockPendingDeletion, multiRfq.award);
 router.post('/multi-rfq/:id/close', requireAdmin, multiRfq.close);
+router.post('/multi-rfq/:id/quotations/:quotationId/requote', requireAdmin, multiRfq.requestRequote);
 
 // Company PO registry (Admin only). Not the vendor-facing /purchase-orders below.
 router.get('/po-signatories', requireAdmin, poSignatory.listSignatories);

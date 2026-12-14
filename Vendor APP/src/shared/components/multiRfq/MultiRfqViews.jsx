@@ -107,8 +107,49 @@ export function MultiRfqListView({ role, onOpen }) {
 
 /* ───────────────────────────── DETAIL ───────────────────────────── */
 
-function QuotationCard({ q, rfq, onWithdraw, busy }) {
+/** Company: ask one seller for a better quotation. Target prices are optional. */
+function RequoteForm({ q, rfq, onSend, onCancel, busy }) {
+  const [message, setMessage] = useState('');
+  const [targets, setTargets] = useState({});
+  const openLines = q.lines.filter((ql) => !CLOSED_LINE.includes(rfq.lines.find((l) => l.lineId === ql.lineId)?.status));
+  return (
+    <View className="gap-2 p-3 rounded-lg border border-gray-200 dark:border-zinc-800">
+      <View><Label>What should {q.sellerName} change?</Label><TextField value={message} onChangeText={setMessage} multiline placeholder="e.g. Please reduce the unit price" /></View>
+      {openLines.map((ql) => (
+        <View key={ql.lineId}>
+          <Label>Target ₹ for {rfq.lines.find((l) => l.lineId === ql.lineId)?.productName || ql.lineId} (quoted {money(ql.unitPrice)})</Label>
+          <TextField value={targets[ql.lineId] || ''} keyboardType="decimal-pad" onChangeText={(t) => setTargets({ ...targets, [ql.lineId]: num(t) })} placeholder="Optional" />
+        </View>
+      ))}
+      <Btn icon={Send} disabled={busy || !message.trim()} onPress={() => onSend({ message: message.trim(), targets: openLines.filter((ql) => Number(targets[ql.lineId]) > 0).map((ql) => ({ lineId: ql.lineId, targetPrice: Number(targets[ql.lineId]) })) })}>Send request</Btn>
+      <Btn ghost onPress={onCancel}>Cancel</Btn>
+    </View>
+  );
+}
+
+/** The re-quote request on a quotation and how the seller answered it. */
+function RequoteNote({ q, rfq, seller }) {
+  const r = q.requote;
+  if (!r) return null;
+  const open = OPEN_QUOTE.includes(q.status);
+  return (
+    <View className="p-2 rounded-lg bg-amber-50 border border-amber-200 gap-0.5">
+      <Text className="text-xs text-amber-900"><Text className="text-xs font-bold text-amber-900">Re-quote asked</Text>{r.requestedByName ? ` by ${r.requestedByName}` : ''} on {day(r.requestedAt)}: {r.message}</Text>
+      {r.targets?.length > 0 && <Text className="text-xs text-amber-900">Target: {r.targets.map((t) => `${rfq.lines.find((l) => l.lineId === t.lineId)?.productName || t.lineId} ${money(t.targetPrice)}`).join(' · ')}</Text>}
+      {r.status === 'pending' && open && <Text className="text-xs font-bold text-amber-900">{seller ? 'Revise your quotation, or keep your price.' : 'Waiting for the seller. The current price can still be awarded.'}</Text>}
+      {r.status === 'answered' && <Text className="text-xs font-bold text-amber-900">A new quotation was sent.</Text>}
+      {r.status === 'declined' && <Text className="text-xs font-bold text-amber-900">{seller ? 'You kept your price.' : 'The seller kept the price.'}{r.reply ? ` “${r.reply}”` : ''}</Text>}
+    </View>
+  );
+}
+
+function QuotationCard({ q, rfq, onWithdraw, onRequote, onDecline, seller, busy }) {
   const [confirm, setConfirm] = useState(false);
+  const [asking, setAsking] = useState(false);
+  const [keeping, setKeeping] = useState(false);
+  const [reply, setReply] = useState('');
+  const open = OPEN_QUOTE.includes(q.status);
+  const pending = q.requote?.status === 'pending';
   return (
     <View className="border border-gray-200 dark:border-zinc-800 rounded-xl p-3 gap-1.5">
       <View className="flex-row justify-between items-center gap-2">
@@ -125,6 +166,18 @@ function QuotationCard({ q, rfq, onWithdraw, busy }) {
         {[q.deliveryCharge > 0 && `Delivery ${money(q.deliveryCharge)}`, q.deliveryTime && `Lead time ${q.deliveryTime}`, q.validUntil && `Valid until ${day(q.validUntil)}`].filter(Boolean).join(' · ')}
       </Text>
       <Text className="font-bold text-gray-900 dark:text-white">Total {money(q.total)}</Text>
+      <RequoteNote q={q} rfq={rfq} seller={seller} />
+      {onRequote && open && !pending && (asking
+        ? <RequoteForm q={q} rfq={rfq} busy={busy} onCancel={() => setAsking(false)} onSend={(body) => onRequote(q, body).then((ok) => ok && setAsking(false))} />
+        : <Btn ghost icon={RefreshCw} disabled={busy} onPress={() => setAsking(true)}>Request re-quote</Btn>)}
+      {onDecline && open && pending && (keeping
+        ? (
+          <View className="gap-2">
+            <View><Label>Message to the buyer (optional)</Label><TextField value={reply} onChangeText={setReply} /></View>
+            <Btn disabled={busy} onPress={() => onDecline(q, reply).then((ok) => ok && setKeeping(false))}>Confirm: keep my price</Btn>
+          </View>
+        )
+        : <Btn ghost disabled={busy} onPress={() => setKeeping(true)}>Keep my price</Btn>)}
       {onWithdraw && q.status === 'active' && (
         <Pressable disabled={busy} onPress={() => (confirm ? onWithdraw(q) : setConfirm(true))}>
           <Text className="text-xs font-bold text-red-700">{confirm ? 'Tap again to withdraw' : 'Withdraw quotation'}</Text>
@@ -151,7 +204,8 @@ function QuoteForm({ quotable, previous, busy, onSubmit }) {
         : { on: !l.otherSeller, qty: String(remaining), price: '', gst: 18 };
     }
     setRows(init);
-    if (previous) setCommon({ deliveryCharge: previous.deliveryCharge ? String(previous.deliveryCharge) : '', deliveryTime: previous.deliveryTime || '', warranty: previous.warranty || '', paymentTerms: previous.paymentTerms || '', validUntil: previous.validUntil ? previous.validUntil.slice(0, 10) : '', remarks: previous.remarks || '' });
+    // Delivery of a part-awarded quotation is already on that order.
+    if (previous) setCommon({ deliveryCharge: previous.deliveryCharge && previous.status !== 'partially_awarded' ? String(previous.deliveryCharge) : '', deliveryTime: previous.deliveryTime || '', warranty: previous.warranty || '', paymentTerms: previous.paymentTerms || '', validUntil: previous.validUntil ? previous.validUntil.slice(0, 10) : '', remarks: previous.remarks || '' });
   }, [formKey]); // eslint-disable-line react-hooks/exhaustive-deps
   const set = (id, patch) => setRows((r) => ({ ...r, [id]: { ...r[id], ...patch } }));
   const chosen = quotable.filter((l) => rows[l.lineId]?.on);
@@ -181,6 +235,9 @@ function QuoteForm({ quotable, previous, busy, onSubmit }) {
               <View className="flex-1">
                 <Text className="font-bold text-gray-900 dark:text-white">{l.productName}</Text>
                 <Text className="text-xs text-gray-500">{remaining} {l.unit} requested{l.otherSeller ? ' · package line (another seller)' : ''}</Text>
+                {previous?.requote?.status === 'pending' && previous.requote.targets?.filter((t) => t.lineId === l.lineId).map((t) => (
+                  <Text key={t.lineId} className="text-xs font-bold text-amber-700">Buyer's target: {money(t.targetPrice)}</Text>
+                ))}
               </View>
             </Pressable>
             {r.on && (
@@ -242,6 +299,7 @@ function AwardPicker({ rfq, canAward, busy, onAward, renderCompanyPo }) {
                       <Text className={`text-sm font-bold ${ql.unitPrice === best && offers.length > 1 ? 'text-green-700' : 'text-gray-900 dark:text-white'}`}>{money(ql.unitPrice)}/unit</Text>
                     </View>
                     <Text className="text-[11px] text-gray-500">{ql.quotedQty} qty · GST {ql.gstRate}% · {money(ql.lineTotal)}{left < ql.quotedQty ? ` · ${Math.max(left, 0)} left` : ''}</Text>
+                    {q.requote?.status === 'pending' && <Text className="text-[11px] font-bold text-amber-700">Re-quote requested</Text>}
                   </Pressable>
                   {sel && (
                     <View><Label>Award qty (max {pick[line.lineId].max})</Label>
@@ -291,7 +349,12 @@ export function MultiRfqDetailView({ role, id, canAward = false, renderCompanyPo
   if (error) return <Card><Text className="text-red-700">{error}</Text><Btn ghost icon={RefreshCw} onPress={load}>Retry</Btn></Card>;
   if (!rfq) return <View className="py-16 items-center"><Spinner size={24} color="#AE020B" /></View>;
   const acceptsQuotes = ['Submitted', 'Quotations Received', 'Partially Awarded'].includes(rfq.status);
-  const current = role === 'seller' ? rfq.quotations.find((q) => q.status === 'active') : null;
+  // The quotation a revision starts from: the open one, or a part-awarded one the buyer asked to revise.
+  const current = role === 'seller' ? rfq.quotations.find((q) => q.status === 'active') || rfq.quotations.find((q) => q.status === 'partially_awarded' && q.requote) : null;
+  const canRequote = role === 'company' && canAward && ['Quotations Received', 'Partially Awarded'].includes(rfq.status);
+  const onRequote = canRequote ? (q, body) => act(() => api.post(`${base}/quotations/${q.quotationId}/requote`, body), 'Re-quote requested') : undefined;
+  const onDecline = (q, reply) => act(() => api.post(`${base}/quotations/${q.quotationId}/requote/decline`, { reply }), 'Buyer told that your price stands');
+  const asked = role === 'seller' && rfq.quotations.some((q) => q.requote?.status === 'pending' && OPEN_QUOTE.includes(q.status));
 
   return (
     <View className="gap-4">
@@ -340,18 +403,19 @@ export function MultiRfqDetailView({ role, id, canAward = false, renderCompanyPo
       {role === 'seller' && (
         <Card>
           <Text className="font-bold text-gray-900 dark:text-white">Your quotation</Text>
+          {asked && acceptsQuotes && <Text className="text-xs p-2 rounded-lg bg-amber-50 text-amber-900">The buyer asked for a re-quote. Revise your quotation, or choose “Keep my price”.</Text>}
           {!acceptsQuotes ? <Text className="text-sm text-gray-500">This RFQ is {rfq.status.toLowerCase()} and no longer accepts quotations.</Text>
             : !quotable.length ? <Text className="text-sm text-gray-500">All your lines are already decided.</Text>
               : quoting ? <QuoteForm quotable={quotable} previous={current} busy={busy} onSubmit={(body) => act(() => api.post(`${base}/quotations`, body), 'Quotation submitted').then((ok) => ok && setQuoting(false))} />
                 : <Btn icon={Send} onPress={() => setQuoting(true)}>{current ? 'Revise quotation' : 'Submit quotation'}</Btn>}
-          {[...rfq.quotations].reverse().map((q) => <QuotationCard key={q.quotationId} q={q} rfq={rfq} busy={busy} onWithdraw={(qq) => act(() => api.post(`${base}/quotations/${qq.quotationId}/withdraw`), 'Quotation withdrawn')} />)}
+          {[...rfq.quotations].reverse().map((q) => <QuotationCard key={q.quotationId} q={q} rfq={rfq} busy={busy} seller onDecline={onDecline} onWithdraw={(qq) => act(() => api.post(`${base}/quotations/${qq.quotationId}/withdraw`), 'Quotation withdrawn')} />)}
         </Card>
       )}
 
       {role === 'company' && rfq.quotations.length > 0 && (
         <Card>
           <Text className="font-bold text-gray-900 dark:text-white">All quotations</Text>
-          {rfq.quotations.filter((q) => OPEN_QUOTE.includes(q.status) || q.status === 'awarded').map((q) => <QuotationCard key={q.quotationId} q={q} rfq={rfq} />)}
+          {rfq.quotations.filter((q) => OPEN_QUOTE.includes(q.status) || q.status === 'awarded').map((q) => <QuotationCard key={q.quotationId} q={q} rfq={rfq} busy={busy} onRequote={onRequote} />)}
           {rfq.quotations.some((q) => !OPEN_QUOTE.includes(q.status) && q.status !== 'awarded') && <Text className="text-xs text-gray-400">Earlier versions and withdrawn quotations are kept in the history.</Text>}
         </Card>
       )}

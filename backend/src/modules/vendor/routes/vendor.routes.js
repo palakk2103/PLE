@@ -89,6 +89,7 @@ router.get('/multi-rfq', ...strictVendorAuth, multiRfqController.vendorList);
 router.get('/multi-rfq/:id', ...strictVendorAuth, multiRfqController.vendorDetail);
 router.post('/multi-rfq/:id/quotations', ...strictVendorAuth, multiRfqController.vendorQuote);
 router.post('/multi-rfq/:id/quotations/:quotationId/withdraw', ...strictVendorAuth, multiRfqController.vendorWithdraw);
+router.post('/multi-rfq/:id/quotations/:quotationId/requote/decline', ...strictVendorAuth, multiRfqController.vendorDeclineRequote);
 
 router.put('/auth/bank-details', ...strictVendorAuth, authController.updateBankDetails);
 

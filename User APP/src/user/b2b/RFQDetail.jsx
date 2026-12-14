@@ -124,7 +124,7 @@ export function RFQDetail() {
       try {
         setModal(null);
         const res = await api.post(`/b2b-user/admin/rfq/${id}/request-renegotiation`, { message: modal.reason });
-        if (res.success || res.data) { toast.success(`Re-negotiation request sent to ${counterpartName(rfq, 'b2b')}.`); load(true); }
+        if (res.success || res.data) { toast.success(`Re-negotiation request sent to ${isDirect ? rfq?.vendorId?.storeName || rfq?.vendorId?.name || 'the vendor' : counterpartName(rfq, 'b2b')}.`); load(true); }
       } catch (e) { toast.error(e.response?.data?.message || 'Failed to request re-negotiation'); }
     }
   };
@@ -132,7 +132,7 @@ export function RFQDetail() {
     setRejectOpen(false);
     try {
       const res = await api.post(`/b2b-user/admin/rfq/${id}/reject`, { notes: reason || '' });
-      if (res.success || res.data) { toast.success(rfq?.targetType ? `Quote rejected. ${counterpartName(rfq, 'b2b')} has been told.` : 'Recommendation rejected and sent back to the Super Admin.'); load(true); }
+      if (res.success || res.data) { toast.success(isDirect ? `Quote rejected. ${rfq?.vendorId?.storeName || rfq?.vendorId?.name || 'the vendor'} has been told.` : rfq?.targetType ? `Quote rejected. ${counterpartName(rfq, 'b2b')} has been told.` : 'Recommendation rejected and sent back to the Super Admin.'); load(true); }
     } catch (e) { toast.error(e.response?.data?.message || 'Failed to reject'); }
   };
 
@@ -157,7 +157,7 @@ export function RFQDetail() {
     <View className="flex-row flex-wrap gap-2">
       <Pressable onPress={() => setModal({ type: 'approve', reason: '' })} disabled={approving} className="py-2.5 px-4 bg-emerald-600 rounded-xl flex-row items-center gap-2">{approving ? <Spinner size={14} /> : <CheckCircle size={15} color="#FFFFFF" />}<Text className="text-white text-xs font-bold">{approving ? 'Generating PO...' : `${emoji ? '✅ ' : ''}Approve & Place Order`}</Text></Pressable>
       <Pressable onPress={() => setModal({ type: 'renegotiate', reason: '' })} className="py-2.5 px-4 bg-[#D71920] rounded-xl flex-row items-center gap-2"><Clock size={15} color="#FFFFFF" /><Text className="text-white text-xs font-bold">{emoji ? '🔄 ' : ''}Request Re-Negotiation</Text></Pressable>
-      <Pressable onPress={() => setRejectOpen(true)} className="py-2.5 px-4 bg-red-600 rounded-xl flex-row items-center gap-2"><XCircle size={15} color="#FFFFFF" /><Text className="text-white text-xs font-bold">{emoji ? '❌ ' : ''}{rfq.targetType ? 'Reject Quote' : emoji ? 'Decline Proposal' : 'Reject Recommendation'}</Text></Pressable>
+      <Pressable onPress={() => setRejectOpen(true)} className="py-2.5 px-4 bg-red-600 rounded-xl flex-row items-center gap-2"><XCircle size={15} color="#FFFFFF" /><Text className="text-white text-xs font-bold">{emoji ? '❌ ' : ''}{rfq.targetType || isDirect ? 'Reject Quote' : emoji ? 'Decline Proposal' : 'Reject Recommendation'}</Text></Pressable>
     </View>
   );
   const TABS = [

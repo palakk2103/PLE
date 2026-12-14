@@ -109,6 +109,7 @@ router.get('/multi-rfq', ...adminAuth, multiRfqController.adminList);
 router.get('/multi-rfq/:id', ...adminAuth, multiRfqController.adminDetail);
 router.post('/multi-rfq/:id/quotations', ...adminAuth, multiRfqController.adminQuote);
 router.post('/multi-rfq/:id/quotations/:quotationId/withdraw', ...adminAuth, multiRfqController.adminWithdraw);
+router.post('/multi-rfq/:id/quotations/:quotationId/requote/decline', ...adminAuth, multiRfqController.adminDeclineRequote);
 
 router.put('/products/tax-pricing-rules', ...adminAuth, validate(taxPricingRulesSchema), catalogController.updateTaxPricingRules);
 
