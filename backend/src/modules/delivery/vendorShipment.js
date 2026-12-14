@@ -63,3 +63,23 @@ export const advanceVendorGroup = (order, vendorId, status) => {
     else if (live.includes('processing')) next = 'processing';
     return RANK[next] > (RANK[order.status] ?? Infinity) ? next : null;
 };
+
+const ORDER_RANK = { pending: 0, processing: 1, shipped: 2, out_for_delivery: 3, delivered: 4 };
+
+/**
+ * The same for an order with one seller: keeps the seller's status in step with the courier and
+ * returns the status the order should move to (null if it stays). A late or repeated courier
+ * message never moves it backwards, and a delivered order is never cancelled by the courier.
+ */
+export const applyCourierStatus = (order, status) => {
+    if (['cancelled', 'returned'].includes(order.status)) return null;
+    const group = order.vendorItems?.[0];
+    if (status === 'returned') return status;
+    if (status === 'cancelled') {
+        if (order.status === 'delivered') return null;
+        if (group) group.status = status;
+        return status;
+    }
+    if (group && group.status !== 'cancelled' && RANK[status] > RANK[group.status]) group.status = status;
+    return ORDER_RANK[status] > ORDER_RANK[order.status] ? status : null;
+};

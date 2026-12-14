@@ -43,26 +43,25 @@ export async function createShipment(context) {
     );
 
     // Link tracking information back to Order document if order exists
-    if (context.splitOrder) {
-        // One seller's parcel: its AWB stays on the shipment, so sellers never overwrite each other
-        // and the order keeps its own tracking number. Only this seller's part moves on.
-        await Order.updateOne(
-            { _id: context.orderMongoId, vendorItems: { $elemMatch: { vendorId: context.vendorId, status: 'pending' } } },
-            { $set: { 'vendorItems.$.status': 'processing' } }
-        );
-        await Order.updateOne({ _id: context.orderMongoId, status: 'pending' }, { $set: { status: 'processing' } });
-    } else if (context.orderMongoId || context.orderId) {
+    if (context.orderMongoId || context.orderId) {
         const orderQuery = context.orderMongoId
             ? { _id: context.orderMongoId }
             : { orderId: String(context.orderId) };
 
-        await Order.updateOne(orderQuery, {
-            $set: {
-                trackingNumber: result.awbCode || result.externalShipmentId,
-                shippedAt: new Date(),
-                status: result.canonicalStatus || 'shipped'
-            }
-        });
+        // Booking moves this seller's part and the order from pending to processing, never backwards.
+        await Order.updateOne(
+            { ...orderQuery, vendorItems: { $elemMatch: { ...(context.vendorId && { vendorId: context.vendorId }), status: 'pending' } } },
+            { $set: { 'vendorItems.$.status': 'processing' } }
+        );
+        await Order.updateOne({ ...orderQuery, status: 'pending' }, { $set: { status: 'processing' } });
+
+        // On a split order each AWB stays on its own shipment, so sellers never overwrite each other
+        // and the order keeps its own tracking number.
+        if (!context.splitOrder) {
+            await Order.updateOne(orderQuery, {
+                $set: { trackingNumber: result.awbCode || result.externalShipmentId, shippedAt: new Date() }
+            });
+        }
     }
 
     return { shipment: shipmentDoc, result };

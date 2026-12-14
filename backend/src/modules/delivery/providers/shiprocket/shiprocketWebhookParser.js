@@ -76,7 +76,9 @@ export function parseShiprocketWebhookPayload(rawBody, headers) {
     const awbCode = payload.awb || payload.awb_code || payload.courier_awb;
     const currentStatus = payload.current_status || payload.status;
     const courierName = payload.courier_name;
-    const etd = payload.etd;
+    const etd = payload.etd ? new Date(payload.etd) : null;
+    // `scans` is the parcel's history, oldest first; the last entry says what just happened.
+    const lastScan = Array.isArray(payload.scans) ? payload.scans.at(-1) : null;
 
     return {
         orderId: orderId ? String(orderId) : null,
@@ -84,9 +86,9 @@ export function parseShiprocketWebhookPayload(rawBody, headers) {
         awbCode: awbCode ? String(awbCode) : null,
         providerStatus: currentStatus ? String(currentStatus) : null,
         courierName: courierName || null,
-        etd: etd ? new Date(etd) : null,
-        location: payload.current_timestamp_location || payload.location || '',
-        activity: payload.scans || payload.activity || '',
+        etd: etd && !Number.isNaN(etd.getTime()) ? etd : null,
+        location: String(payload.current_timestamp_location || lastScan?.location || payload.location || ''),
+        activity: String(lastScan?.activity || payload.activity || ''),
         rawPayload: payload
     };
 }

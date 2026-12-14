@@ -2,7 +2,7 @@ import deliveryProviderRegistry from '../deliveryProviderRegistry.js';
 import { DeliveryShipment } from '../../../models/DeliveryShipment.model.js';
 import { Order } from '../../../models/Order.model.js';
 import { handleOrderStatusTransition } from '../../../services/orderStatus.service.js';
-import { advanceVendorGroup, isSplitOrder } from '../vendorShipment.js';
+import { advanceVendorGroup, applyCourierStatus, isSplitOrder } from '../vendorShipment.js';
 
 export async function processDeliveryWebhook(providerName, rawBody, headers) {
     const provider = deliveryProviderRegistry.getProvider(providerName);
@@ -74,17 +74,16 @@ export async function processDeliveryWebhook(providerName, rawBody, headers) {
                     note: `Carrier update (${providerName}): ${providerStatus || canonicalStatus}`,
                     notifyCustomer: true,
                 };
-                if (isSplitOrder(orderDoc) && shipmentDoc.vendorId) {
-                    const next = advanceVendorGroup(orderDoc, shipmentDoc.vendorId, canonicalStatus);
-                    if (next) await handleOrderStatusTransition(orderDoc, next, transition);
-                    // Saves the seller's status when the whole order did not move.
-                    if (orderDoc.isModified()) await orderDoc.save();
-                } else {
-                    if (awbCode && !orderDoc.trackingNumber) {
-                        orderDoc.trackingNumber = awbCode;
-                    }
-                    await handleOrderStatusTransition(orderDoc, canonicalStatus, transition);
+                const split = isSplitOrder(orderDoc) && shipmentDoc.vendorId;
+                if (!split && awbCode && !orderDoc.trackingNumber) {
+                    orderDoc.trackingNumber = awbCode;
                 }
+                const next = split
+                    ? advanceVendorGroup(orderDoc, shipmentDoc.vendorId, canonicalStatus)
+                    : applyCourierStatus(orderDoc, canonicalStatus);
+                if (next) await handleOrderStatusTransition(orderDoc, next, transition);
+                // Saves the seller's status when the whole order did not move.
+                if (orderDoc.isModified()) await orderDoc.save();
             }
         }
     } else {

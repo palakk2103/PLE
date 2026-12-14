@@ -28,7 +28,7 @@ const deliveryShipmentSchema = new mongoose.Schema({
     courierName: { type: String },
     status: {
         type: String,
-        enum: ['pending', 'created', 'manifested', 'pickup_scheduled', 'pickup_queued', 'shipped', 'in_transit', 'out_for_delivery', 'delivered', 'cancelled', 'rto_initiated', 'rto_delivered', 'failed'],
+        enum: ['pending', 'created', 'processing', 'returned', 'manifested', 'pickup_scheduled', 'pickup_queued', 'shipped', 'in_transit', 'out_for_delivery', 'delivered', 'cancelled', 'rto_initiated', 'rto_delivered', 'failed'],
         default: 'pending'
     },
     rawProviderStatus: { type: String },
