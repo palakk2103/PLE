@@ -61,6 +61,9 @@ export default function LandingRoutes() {
         <Route path="/services/:slug" element={<ClientServiceDetails />} />
         <Route path="/client/privacy-policy" element={<ClientPrivacyPolicy />} />
         <Route path="/client/terms-and-conditions" element={<ClientTermsConditions />} />
+        {/* The footer and older shared links use the short addresses */}
+        <Route path="/privacy-policy" element={<ClientPrivacyPolicy />} />
+        <Route path="/terms-and-conditions" element={<ClientTermsConditions />} />
         <Route path="/refund-and-billing-policy" element={<ClientRefundPolicy />} />
         <Route path="/cookie-policy" element={<ClientCookiePolicy />} />
         <Route path="/data-processing-agreement" element={<ClientDPA />} />

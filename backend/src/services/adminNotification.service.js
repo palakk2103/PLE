@@ -68,7 +68,7 @@ export const resolveAdminRecipients = async () => {
 
     // Default fallback if no admin email found in DB/env
     if (recipients.size === 0) {
-        recipients.add('admin@peoplesleague.com');
+        recipients.add('support@peoplesleagueofelectronics.com');
     }
 
     return Array.from(recipients);

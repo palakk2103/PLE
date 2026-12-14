@@ -1,16 +1,17 @@
 import { motion } from 'framer-motion';
-import { useNavigate } from 'react-router-dom';
-import { getCatalogBrands } from '../../data/catalogData';
+import { Link, useNavigate } from 'react-router-dom';
 
 const BrandLogosScroll = ({ brands = null }) => {
     const navigate = useNavigate();
-    const fallbackBrands = getCatalogBrands().slice(0, 10);
-    const displayBrands = Array.isArray(brands) && brands.length > 0
-        ? brands.slice(0, 10)
-        : fallbackBrands;
+    // Real brands only: sample brands would open a "Brand Not Found" page.
+    const displayBrands = Array.isArray(brands) ? brands.slice(0, 10) : [];
+    if (!displayBrands.length) return null;
 
     return (
         <section className="bg-transparent w-full overflow-hidden">
+            <div className="flex justify-end px-2.5 md:px-0 mb-1">
+                <Link to="/brands" className="text-xs font-bold text-[#7B0A0A] dark:text-red-400 hover:underline">See all brands</Link>
+            </div>
             {/* Desktop Layout - White card container */}
             <div className="hidden md:block bg-white rounded-lg mb-4 p-4">
                 <div className="w-full overflow-x-auto scrollbar-hide" style={{ WebkitOverflowScrolling: 'touch' }}>

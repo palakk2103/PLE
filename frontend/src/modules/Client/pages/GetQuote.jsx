@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { useForm } from 'react-hook-form';
+import axios from 'axios';
 import { motion, AnimatePresence } from 'framer-motion';
 import { 
   Phone, 
@@ -18,6 +19,7 @@ import {
   Check
 } from 'lucide-react';
 import { CONTACT_INFO } from '../constants';
+import { API_BASE_URL } from '../../../shared/utils/constants';
 
 // Inline premium custom SVG brand icons
 const FacebookIcon = (props) => (
@@ -150,10 +152,45 @@ const serviceFormConfig = {
   }
 };
 
+// The quote request is sent as a support enquiry, so it reaches the admin Support desk
+const buildQuoteEnquiry = (data) => {
+  const service = servicesOptions.find(s => s.id === data.service)?.label || data.service;
+  const config = serviceFormConfig[data.service] || {};
+  const name = `${data.firstName} ${data.lastName || ''}`.trim();
+  const fields = [
+    ['Name', name],
+    ['Email', data.email],
+    ['Phone', data.phone],
+    ['Company', data.company],
+    ['City', data.city],
+    ['Heard about us from', data.source],
+    ['Service', service],
+    ['Timeline', data.timeline],
+    ...[...(config.dropdowns || []), ...(config.radios || []), ...(config.inputs || [])]
+      .map(f => [f.label, data[f.name]]),
+    config.checkboxes && [config.checkboxes.label, (data[config.checkboxes.name] || []).join(', ')],
+    config.textarea && [config.textarea.label, data[config.textarea.name]],
+  ];
+  return {
+    name: name.slice(0, 100),
+    email: data.email,
+    phone: data.phone,
+    category: 'Quote Request',
+    subject: `Quote request: ${service}`.slice(0, 200),
+    message: fields
+      .filter(field => field && field[1])
+      .map(([label, value]) => `${label.replace(/\s*\*$/, '')}: ${value}`)
+      .join('\n')
+      .slice(0, 5000),
+  };
+};
+
 export default function GetQuote() {
   const [step, setStep] = useState(1);
   const [isSubmitSuccess, setIsSubmitSuccess] = useState(false);
   const [submittedData, setSubmittedData] = useState(null);
+  const [isSending, setIsSending] = useState(false);
+  const [submitError, setSubmitError] = useState('');
   
   // Custom states for checkbox groups to work easily without complex react-hook-form setups
   const [checkboxState, setCheckboxState] = useState({});
@@ -185,14 +222,26 @@ export default function GetQuote() {
 
   const selectedService = watch('service');
 
-  const onSubmitForm = (data) => {
+  const onSubmitForm = async (data) => {
+    // Pressing Enter on an earlier step moves forward instead of sending a half-filled request
+    if (step < 4) return nextStep();
+
     // Combine react-hook-form data with our custom checkbox states
     const finalData = { ...data, ...checkboxState };
-    setSubmittedData(finalData);
-    setIsSubmitSuccess(true);
-    reset();
-    setCheckboxState({});
-    setStep(1);
+    setSubmitError('');
+    setIsSending(true);
+    try {
+      await axios.post(`${API_BASE_URL}/support/contact`, buildQuoteEnquiry(finalData));
+      setSubmittedData(finalData);
+      setIsSubmitSuccess(true);
+      reset();
+      setCheckboxState({});
+      setStep(1);
+    } catch (err) {
+      setSubmitError(err.response?.data?.message || 'Could not send your request. Please try again.');
+    } finally {
+      setIsSending(false);
+    }
   };
 
   const nextStep = async () => {
@@ -664,6 +713,10 @@ export default function GetQuote() {
                     )}
 
                     {/* Navigation Buttons */}
+                    {submitError && (
+                      <p role="alert" className="text-sm font-bold text-red-500 text-center">{submitError}</p>
+                    )}
+
                     <div className="pt-6 flex items-center justify-between border-t border-app-border/30 mt-6">
                       {step > 1 ? (
                         <button
@@ -680,6 +733,7 @@ export default function GetQuote() {
 
                       {step < 4 ? (
                         <button
+                          key="next"
                           type="button"
                           onClick={nextStep}
                           className="relative inline-flex items-center justify-between pl-6 pr-1.5 py-1.5 bg-client-primary hover:bg-client-primary-hover text-black font-extrabold text-xs uppercase tracking-widest rounded-full transition-all duration-300 group shadow-[0_10px_25px_rgba(215,25,32,0.22)] hover:shadow-[0_12px_35px_rgba(215,25,32,0.45)] hover:-translate-y-0.5 w-32"
@@ -691,10 +745,12 @@ export default function GetQuote() {
                         </button>
                       ) : (
                         <button
+                          key="submit"
                           type="submit"
-                          className="relative inline-flex items-center justify-between pl-6 pr-1.5 py-1.5 bg-client-primary hover:bg-client-primary-hover text-black font-extrabold text-xs uppercase tracking-widest rounded-full transition-all duration-300 group shadow-[0_10px_25px_rgba(215,25,32,0.22)] hover:shadow-[0_12px_35px_rgba(215,25,32,0.45)] hover:-translate-y-0.5 w-36"
+                          disabled={isSending}
+                          className="relative inline-flex items-center justify-between pl-6 pr-1.5 py-1.5 bg-client-primary hover:bg-client-primary-hover text-black font-extrabold text-xs uppercase tracking-widest rounded-full transition-all duration-300 group shadow-[0_10px_25px_rgba(215,25,32,0.22)] hover:shadow-[0_12px_35px_rgba(215,25,32,0.45)] hover:-translate-y-0.5 w-36 disabled:opacity-60 disabled:cursor-not-allowed"
                         >
-                          <span>Submit</span>
+                          <span>{isSending ? 'Sending' : 'Submit'}</span>
                           <div className="w-7 h-7 rounded-full bg-black/10 flex items-center justify-center text-black group-hover:bg-black/20 transition-all duration-300">
                             <ArrowRight className="w-3.5 h-3.5 transition-transform duration-300 group-hover:translate-x-0.5" />
                           </div>

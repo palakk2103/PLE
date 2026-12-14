@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef } from 'react';
 import { Animated, Image, Modal, Pressable, ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
-  X, User, ShoppingBag, Heart, MapPin, MessageSquare, RefreshCw, FileText, Bell, Tag, HelpCircle, Wrench, Gift, Settings, LogOut,
+  X, Award, User, ShoppingBag, Heart, MapPin, MessageSquare, RefreshCw, FileText, Bell, Tag, HelpCircle, Wrench, Gift, Settings, LogOut,
 } from 'lucide-react-native';
 import { useColorScheme } from 'nativewind';
 import { useNavigate } from '../../router';
@@ -21,6 +21,7 @@ const LINKS = [
   ['/product-requests', FileText, 'Source Now'],
   ['/notifications', Bell, 'Notifications'],
   ['/offers', Tag, 'My Offers'],
+  ['/brands', Award, 'Brands'],
   ['/help-support', HelpCircle, 'Help & Support'],
   ['/refurbished-categories', Wrench, 'Refurbished'],
 ];

@@ -225,12 +225,12 @@ const autoSeedB2B = async () => {
       console.log('✅ DATABASE AUTO-SEED SUCCESS: B2B Company created (Apex General Enterprises)');
     }
 
-    let b2bAdmin = await User.findOne({ email: 'sarkarraj0766@gmail.com' });
+    let b2bAdmin = await User.findOne({ email: 'admin@apexenterprises.in' });
     if (!b2bAdmin) {
       b2bAdmin = await User.create({
         companyId: company._id,
         name: 'Apex General Enterprises',
-        email: 'sarkarraj0766@gmail.com',
+        email: 'admin@apexenterprises.in',
         phone: '9876543210',
         password: 'password123',
         role: 'b2bAdmin',
@@ -238,7 +238,7 @@ const autoSeedB2B = async () => {
         isVerified: true,
         isActive: true
       });
-      console.log('✅ DATABASE AUTO-SEED SUCCESS: B2B Admin account created (sarkarraj0766@gmail.com / password123)');
+      console.log('✅ DATABASE AUTO-SEED SUCCESS: B2B Admin account created (admin@apexenterprises.in / password123)');
     }
 
     // Seed additional sample B2B companies if none exist
@@ -328,7 +328,7 @@ const autoSeedChatThreads = async () => {
     }
 
     // 2. B2B Users
-    const b2bAdmin = await User.findOne({ email: 'sarkarraj0766@gmail.com' });
+    const b2bAdmin = await User.findOne({ email: 'admin@apexenterprises.in' });
     const novaUser = await User.findOne({ email: 'admin@novahealth.in' });
 
     // Seed B2B Thread 1 (Apex General Enterprises)

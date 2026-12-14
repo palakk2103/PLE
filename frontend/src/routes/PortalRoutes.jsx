@@ -22,6 +22,8 @@ const AllSellers = lazy(() => import("../modules/UserApp/pages/AllSellers"));
 const CompareProducts = lazy(() => import("../modules/UserApp/pages/Compare"));
 const MobileCategory = lazy(() => import("../modules/UserApp/pages/Category"));
 const MobileBrand = lazy(() => import("../modules/UserApp/pages/Brand"));
+const VerifyPhone = lazy(() => import("../modules/UserApp/pages/VerifyPhone"));
+const AllBrands = lazy(() => import("../modules/UserApp/pages/Brands"));
 const MobileCheckout = lazy(() => import("../modules/UserApp/pages/Checkout"));
 const MobileLogin = lazy(() => import("../modules/UserApp/pages/Login"));
 const MobileHelpSupport = lazy(() => import("../modules/UserApp/pages/HelpSupport"));
@@ -220,6 +222,14 @@ export default function PortalRoutes() {
         }
       />
       <Route
+        path="/brands"
+        element={
+          <RouteWrapper>
+            <AllBrands />
+          </RouteWrapper>
+        }
+      />
+      <Route
         path="/categories"
         element={
           <RouteWrapper>
@@ -300,6 +310,16 @@ export default function PortalRoutes() {
         element={
           <RouteWrapper>
             <MobileVerification />
+          </RouteWrapper>
+        }
+      />
+      <Route
+        path="/verify-phone"
+        element={
+          <RouteWrapper>
+            <ProtectedRoute>
+              <VerifyPhone />
+            </ProtectedRoute>
           </RouteWrapper>
         }
       />

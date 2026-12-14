@@ -57,7 +57,7 @@ export default function LandingPageLayout() {
           </p>
           <div className="flex gap-4 text-xs text-app-text-muted underline">
             <a href="/privacy-policy">Privacy Policy</a>
-            <a href="/terms-of-service">Terms of Service</a>
+            <a href="/terms-and-conditions">Terms of Service</a>
           </div>
         </div>
       </footer>

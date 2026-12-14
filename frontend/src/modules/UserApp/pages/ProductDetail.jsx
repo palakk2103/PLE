@@ -24,7 +24,6 @@ import {
   getProductById,
   getSimilarProducts,
   getVendorById,
-  getBrandById,
 } from "../data/catalogData";
 import api from "../../../shared/utils/api";
 import { formatPrice, unitLabel } from "../../../shared/utils/helpers";
@@ -325,8 +324,7 @@ const MobileProductDetail = () => {
   }, [product]);
   const brand = useMemo(() => {
     if (!product) return null;
-    if (product.brand?.id) return product.brand;
-    return getBrandById(product.brandId);
+    return product.brand?.id ? product.brand : null;
   }, [product]);
 
   const isFavorite = product ? isInWishlist(product.id) : false;

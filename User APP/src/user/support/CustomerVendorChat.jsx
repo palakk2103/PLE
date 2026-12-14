@@ -214,7 +214,7 @@ export function CustomerVendorChat() {
         </View>
         <View className="flex-row items-center gap-2">
           <Pressable onPress={() => setShowDeal(true)} className="flex-row items-center gap-1.5 px-2.5 py-1.5 bg-[#14161F] rounded-xl border border-zinc-700">
-            <Shield size={12} color="#FBBF24" /><Text className="text-zinc-100 text-xs font-bold">Deal</Text>
+            <Shield size={12} color="#FBBF24" /><Text className="text-zinc-100 text-xs font-bold">Proposal</Text>
             {proposal?.status === 'pending_customer_confirmation' ? <View className="w-2 h-2 rounded-full bg-amber-400 absolute -top-0.5 -right-0.5" /> : null}
           </Pressable>
           <Pressable onPress={() => setShowMenu(true)} className="p-2 rounded-full" accessibilityLabel="Chat options"><MoreVertical size={18} color="#4B5563" /></Pressable>
@@ -243,6 +243,17 @@ export function CustomerVendorChat() {
                 <Text className="text-sm font-semibold text-gray-800 dark:text-white" numberOfLines={1}>{thread.productName}</Text>
                 {thread.productVariant ? <Text className="text-xs text-gray-500" numberOfLines={1}>{thread.productVariant}</Text> : null}
               </View>
+            </View>
+          ) : null}
+          {messages.length === 0 && !isClosed && !isBlocked ? (
+            <View className="items-center pt-4 gap-3">
+              <Text className="text-sm font-bold text-gray-800">Start the conversation</Text>
+              <Text className="text-xs text-gray-500 text-center">Ask the store a question, or pick one below and edit it before you send.</Text>
+              {['Is this item in stock?', 'Can you give a better price for a larger quantity?', 'How soon can you deliver?'].map((question) => (
+                <Pressable key={question} onPress={() => setNewMessage(question)} className="px-3 py-2 bg-white border border-gray-200 rounded-xl">
+                  <Text className="text-xs font-medium text-gray-700">{question}</Text>
+                </Pressable>
+              ))}
             </View>
           ) : null}
           {messages.map((msg, idx) => {

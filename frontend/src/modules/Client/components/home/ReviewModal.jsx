@@ -3,17 +3,15 @@ import { X, Loader } from 'lucide-react';
 import axios from 'axios';
 import { API_BASE_URL } from '../../../../shared/utils/constants';
 
+const PLACEHOLDER_AVATAR = 'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?q=80&w=150&h=150&fit=crop';
+const EMPTY_REVIEW = { author: '', role: '', country: '', countryFlag: '', quote: '' };
+const MAX_PHOTO_BYTES = 5 * 1024 * 1024;
+
 export default function ReviewModal({ isOpen, onClose }) {
-  const [formData, setFormData] = useState({
-    author: '',
-    role: '',
-    country: '',
-    countryFlag: '',
-    quote: '',
-    avatar: 'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?q=80&w=150&h=150&fit=crop'
-  });
+  const [formData, setFormData] = useState(EMPTY_REVIEW);
+  const [photo, setPhoto] = useState(null);
+  const [photoPreview, setPhotoPreview] = useState(PLACEHOLDER_AVATAR);
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const [isUploading, setIsUploading] = useState(false);
   const [isSuccess, setIsSuccess] = useState(false);
   const [error, setError] = useState('');
   const WORD_LIMIT = 100;
@@ -26,28 +24,18 @@ export default function ReviewModal({ isOpen, onClose }) {
 
   if (!isOpen) return null;
 
-  const handleImageUpload = async (e) => {
+  // The photo is only previewed here; it is sent together with the review.
+  const handlePhotoChange = (e) => {
     const file = e.target.files[0];
     if (!file) return;
-
-    const data = new FormData();
-    data.append('image', file);
-
-    setIsUploading(true);
-    setError('');
-    
-    try {
-      const res = await axios.post(`${API_BASE_URL}/upload/public`, data, {
-        headers: { 'Content-Type': 'multipart/form-data' }
-      });
-      if (res.data.url) {
-        setFormData({ ...formData, avatar: res.data.url });
-      }
-    } catch (err) {
-      setError(err.response?.data?.message || 'Failed to upload image. Please try again.');
-    } finally {
-      setIsUploading(false);
+    if (file.size > MAX_PHOTO_BYTES) {
+      setError('The photo must be 5 MB or smaller.');
+      e.target.value = '';
+      return;
     }
+    setError('');
+    setPhoto(file);
+    setPhotoPreview(URL.createObjectURL(file));
   };
 
   const handleSubmit = async (e) => {
@@ -61,7 +49,10 @@ export default function ReviewModal({ isOpen, onClose }) {
     setError('');
     
     try {
-      await axios.post(`${API_BASE_URL}/testimonials`, formData);
+      const data = new FormData();
+      Object.entries(formData).forEach(([key, value]) => data.append(key, value));
+      if (photo) data.append('avatar', photo);
+      await axios.post(`${API_BASE_URL}/testimonials`, data);
       setIsSuccess(true);
     } catch (err) {
       setError(err.response?.data?.message || 'Something went wrong. Please try again.');
@@ -72,14 +63,10 @@ export default function ReviewModal({ isOpen, onClose }) {
 
   const handleClose = () => {
     setIsSuccess(false);
-    setFormData({ 
-      author: '', 
-      role: '', 
-      country: '', 
-      countryFlag: '', 
-      quote: '',
-      avatar: 'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?q=80&w=150&h=150&fit=crop'
-    });
+    setFormData(EMPTY_REVIEW);
+    setPhoto(null);
+    setPhotoPreview(PLACEHOLDER_AVATAR);
+    setError('');
     onClose();
   };
 
@@ -174,20 +161,15 @@ export default function ReviewModal({ isOpen, onClose }) {
 
               <div className="flex items-center gap-4 mb-4">
                 <div className="relative w-16 h-16 rounded-full overflow-hidden border border-slate-200 dark:border-white/10 shrink-0 bg-slate-100 dark:bg-black/50">
-                  <img src={formData.avatar} alt="Avatar preview" className="w-full h-full object-cover" />
-                  {isUploading && (
-                    <div className="absolute inset-0 bg-black/50 flex items-center justify-center">
-                      <Loader className="w-4 h-4 text-white animate-spin" />
-                    </div>
-                  )}
+                  <img src={photoPreview} alt="Avatar preview" className="w-full h-full object-cover" />
                 </div>
                 <div className="flex-1">
                   <label className="block text-sm font-medium text-slate-700 dark:text-gray-300 mb-1">Upload Photo (Optional)</label>
                   <input
                     type="file"
                     accept="image/*"
-                    onChange={handleImageUpload}
-                    disabled={isUploading || isSubmitting}
+                    onChange={handlePhotoChange}
+                    disabled={isSubmitting}
                     className="block w-full text-sm text-slate-500 dark:text-gray-400
                       file:mr-4 file:py-2 file:px-4
                       file:rounded-full file:border-0
@@ -224,7 +206,7 @@ export default function ReviewModal({ isOpen, onClose }) {
               <div className="pt-2">
                 <button
                   type="submit"
-                  disabled={isSubmitting || isUploading || wordCount > WORD_LIMIT || wordCount === 0}
+                  disabled={isSubmitting || wordCount > WORD_LIMIT || wordCount === 0}
                   className="w-full flex justify-center items-center gap-2 px-4 py-3 bg-client-primary text-black font-semibold rounded-lg hover:bg-client-primary/90 transition-colors disabled:opacity-70"
                 >
                   {isSubmitting ? <Loader className="w-5 h-5 animate-spin" /> : 'Submit Review'}

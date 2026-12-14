@@ -12,6 +12,8 @@ import Settlement from '../../../models/Settlement.model.js';
 import mongoose from 'mongoose';
 import { createNotification } from '../../../services/notification.service.js';
 import { createShipment } from '../../delivery/deliveryManager.js';
+import { isCashOnDelivery, isSplitOrder, shipmentReference, vendorShipmentAmount } from '../../delivery/vendorShipment.js';
+import DeliveryShipment from '../../../models/DeliveryShipment.model.js';
 import { handleOrderStatusTransition } from '../../../services/orderStatus.service.js';
 import { sendVendorOrderProgressEmail } from '../../../services/vendorNotification.service.js';
 
@@ -81,7 +83,14 @@ export const getVendorOrderById = asyncHandler(async (req, res) => {
     }).populate('userId', 'name email phone');
     if (!order) throw new ApiError(404, 'Order not found.');
 
-    res.status(200).json(new ApiResponse(200, forSeller(order), 'Order fetched.'));
+    // Only a real courier booking: every order also has PLE's own tracking number, which is not one.
+    const ownGroup = order.vendorItems.find((vi) => vendorIdsToMatch.map(String).includes(String(vi.vendorId?._id || vi.vendorId)));
+    const shipment = await DeliveryShipment.findOne({
+        orderId: shipmentReference(order, ownGroup),
+        status: { $nin: ['failed', 'cancelled'] },
+    }).select('providerName awbCode courierName status trackingUrl').lean();
+
+    res.status(200).json(new ApiResponse(200, { ...forSeller(order), shipment }, 'Order fetched.'));
 });
 
 // PATCH /api/vendor/orders/:id/status
@@ -568,8 +577,10 @@ export const createShiprocketShipment = asyncHandler(async (req, res) => {
 
     const shipmentContext = {
         preferredProvider: 'shiprocket',
-        orderId: order.orderId || String(order._id),
+        orderId: shipmentReference(order, vendorItem),
         orderMongoId: order._id,
+        vendorId: vendorItem?.vendorId,
+        splitOrder: isSplitOrder(order),
         orderDate: order.createdAt,
         billingAddress: {
             name: shippingAddr.name || shippingAddr.fullName || order.guestInfo?.name || 'Customer',
@@ -601,8 +612,9 @@ export const createShiprocketShipment = asyncHandler(async (req, res) => {
             hsn: item.hsn || '',
             productId: item.productId,
         })),
-        paymentMethod: order.paymentMethod === 'cod' ? 'COD' : 'Prepaid',
-        subtotal: vendorItem?.subtotal ?? order.subtotal ?? order.total ?? 0,
+        paymentMethod: isCashOnDelivery(order) ? 'COD' : 'Prepaid',
+        // Shiprocket's sub_total is what the courier collects on COD, so it must be the full amount.
+        subtotal: vendorShipmentAmount(order, vendorItem),
     };
 
     const { shipment, result } = await createShipment(shipmentContext);

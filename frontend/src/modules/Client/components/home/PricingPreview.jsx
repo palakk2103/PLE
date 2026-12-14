@@ -1,6 +1,5 @@
 import React from 'react';
 import { motion } from 'framer-motion';
-import { Link } from 'react-router-dom';
 import { Check, ArrowRight } from 'lucide-react';
 import { useCMS } from '../../hooks/useCMS';
 
@@ -87,8 +86,8 @@ export default function PricingPreview() {
                   ))}
                 </ul>
 
-                <Link 
-                  to="/products"
+                <a 
+                  href="/categories"
                   className={`w-full py-3 rounded-xl flex items-center justify-center gap-2 text-sm font-bold transition-all duration-300 ${
                     plan.highlight 
                       ? 'bg-client-primary text-black hover:bg-app-text hover:text-app-bg shadow-[0_0_15px_rgba(215,25,32,0.3)]' 
@@ -97,7 +96,7 @@ export default function PricingPreview() {
                 >
                   {plan.ctaText || 'Get Started'}
                   <ArrowRight size={16} className="group-hover:translate-x-1 transition-transform" />
-                </Link>
+                </a>
               </div>
             </motion.div>
           ))}

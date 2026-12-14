@@ -94,7 +94,7 @@ const MobileRegister = ({ isB2BRoute }) => {
                             minLength: { value: 2, message: 'Must be at least 2 characters' },
                           })}
                           className={`w-full pl-8 md:pl-12 pr-2.5 md:pr-4 py-2.5 rounded-xl border-2 bg-white dark:bg-zinc-950 text-gray-900 dark:text-white ${b2cErrors.firstName ? 'border-red-300 focus:border-red-500' : 'border-gray-200 dark:border-zinc-800 focus:border-[#AE020B]'} focus:outline-none transition-colors text-xs md:text-base`}
-                          placeholder="Raj"
+                          placeholder="First name"
                         />
                       </div>
                       {b2cErrors.firstName && <p className="mt-1 text-[11px] md:text-sm text-red-650">{b2cErrors.firstName.message}</p>}
@@ -111,7 +111,7 @@ const MobileRegister = ({ isB2BRoute }) => {
                             minLength: { value: 2, message: 'Must be at least 2 characters' },
                           })}
                           className={`w-full pl-8 md:pl-12 pr-2.5 md:pr-4 py-2.5 rounded-xl border-2 bg-white dark:bg-zinc-950 text-gray-900 dark:text-white ${b2cErrors.lastName ? 'border-red-300 focus:border-red-500' : 'border-gray-200 dark:border-zinc-800 focus:border-[#AE020B]'} focus:outline-none transition-colors text-xs md:text-base`}
-                          placeholder="Sarkar"
+                          placeholder="Last name"
                         />
                       </div>
                       {b2cErrors.lastName && <p className="mt-1 text-[11px] md:text-sm text-red-650">{b2cErrors.lastName.message}</p>}
@@ -129,7 +129,7 @@ const MobileRegister = ({ isB2BRoute }) => {
                           validate: (value) => isValidEmail(value) || 'Please enter a valid email',
                         })}
                         className={`w-full pl-9 md:pl-12 pr-3 md:pr-4 py-2.5 rounded-xl border-2 bg-white dark:bg-zinc-950 text-gray-900 dark:text-white ${b2cErrors.email ? 'border-red-300 focus:border-red-500' : 'border-gray-200 dark:border-zinc-800 focus:border-[#AE020B]'} focus:outline-none transition-colors text-xs md:text-base`}
-                        placeholder="sarkarraj0766@gmail.com"
+                        placeholder="you@example.com"
                       />
                     </div>
                     {b2cErrors.email && <p className="mt-1 text-[11px] md:text-sm text-red-655">{b2cErrors.email.message}</p>}

@@ -2,6 +2,7 @@ import { Router } from 'express';
 import { getSpendingSummary } from '../../../services/b2bSpendingLimit.service.js';
 import ApiResponse from '../../../utils/ApiResponse.js';
 import * as authController from '../controllers/auth.controller.js';
+import * as phoneController from '../controllers/phoneVerification.controller.js';
 import * as addressController from '../controllers/address.controller.js';
 import * as wishlistController from '../controllers/wishlist.controller.js';
 import * as reviewController from '../controllers/review.controller.js';
@@ -12,6 +13,7 @@ import * as paymentController from '../controllers/payment.controller.js';
 import * as accountDeletionController from '../controllers/accountDeletion.controller.js';
 import { authenticate } from '../../../middlewares/authenticate.js';
 import { authorize, enforceAccountStatus } from '../../../middlewares/authorize.js';
+import { blockPendingDeletion } from '../../../middlewares/blockPendingDeletion.js';
 import { authLimiter, otpLimiter, chatLimiter } from '../../../middlewares/rateLimiter.js';
 import { requireEmployeePermission } from '../../../services/b2bPermissions.service.js';
 import { validate } from '../../../middlewares/validate.js';
@@ -61,6 +63,9 @@ router.post('/auth/login', authLimiter, validate(loginSchema), authController.lo
 router.post('/auth/refresh', validate(refreshTokenSchema), authController.refresh);
 router.post('/auth/logout', validate(logoutSchema), authController.logout);
 router.get('/auth/profile', ...customerAuth, authController.getProfile);
+router.get('/auth/phone/status', ...customerAuth, phoneController.getPhoneStatus);
+router.post('/auth/phone/send-otp', ...customerAuth, otpLimiter, phoneController.sendPhoneOtp);
+router.post('/auth/phone/verify', ...customerAuth, authLimiter, phoneController.verifyPhoneOtp);
 router.put('/auth/profile', ...customerAuth, validate(updateProfileSchema), authController.updateProfile);
 router.post('/auth/profile/verify-otp', ...customerAuth, authController.verifyProfileOTP);
 router.post('/auth/profile/resend-otp', ...customerAuth, authController.resendProfileOTP);
@@ -95,7 +100,7 @@ router.post('/reviews', ...customerAuth, reviewController.addReview);
 router.post('/reviews/:id/helpful', reviewController.voteHelpful);
 
 // Order routes
-router.post('/orders', ...customerAuth, requireEmployeePermission('purchasing'), validate(placeOrderSchema), orderController.placeOrder);
+router.post('/orders', ...customerAuth, blockPendingDeletion, requireEmployeePermission('purchasing'), validate(placeOrderSchema), orderController.placeOrder);
 router.get('/orders', ...customerAuth, orderController.getUserOrders);
 router.get('/orders/:id', ...customerAuth, orderController.getOrderDetail);
 router.patch('/orders/:id/cancel', ...customerAuth, orderController.cancelOrder);
@@ -120,7 +125,7 @@ router.get('/spending-limits', ...customerAuth, async (req, res, next) => {
 });
 router.post('/payments/verify', ...customerAuth, paymentController.verifyPayment);
 router.post('/payments/cancel', ...customerAuth, paymentController.cancelPayment);
-router.post('/payments/retry', ...customerAuth, requireEmployeePermission('purchasing'), paymentController.retryPayment);
+router.post('/payments/retry', ...customerAuth, blockPendingDeletion, requireEmployeePermission('purchasing'), paymentController.retryPayment);
 
 // Loyalty routes
 import * as loyaltyController from '../controllers/loyalty.controller.js';
@@ -142,7 +147,7 @@ router.post('/rfq/upload', ...customerAuth, uploadDocumentOrPhotoSingle('file'),
 router.get('/rfq', ...customerAuth, rfqController.getBuyerRFQs);
 router.get('/rfq/:id', ...customerAuth, rfqController.getRFQDetail);
 router.post('/rfq/:id/counter', ...customerAuth, rfqController.buyerCounterOffer);
-router.post('/rfq/:id/accept', ...customerAuth, rfqController.buyerAcceptQuote);
+router.post('/rfq/:id/accept', ...customerAuth, blockPendingDeletion, rfqController.buyerAcceptQuote);
 router.post('/rfq/:id/reject', ...customerAuth, rfqController.buyerRejectQuote);
 
 // Consumer RFQ (customer -> Admin/Vendor product owner). Customers only.
@@ -155,8 +160,8 @@ router.get('/consumer-rfq', ...consumerRfqAuth, validate(crv.listQuerySchema, 'q
 router.get('/consumer-rfq/:id', ...consumerRfqAuth, rfqId, consumerRfqController.detail);
 router.post('/consumer-rfq/:id/counter', ...consumerRfqAuth, rfqId, validate(crv.counterSchema), consumerRfqController.counter);
 router.post('/consumer-rfq/:id/message', ...consumerRfqAuth, rfqId, validate(crv.messageSchema), consumerRfqController.message);
-router.post('/consumer-rfq/:id/accept', ...consumerRfqAuth, rfqId, validate(crv.acceptSchema), consumerRfqController.accept);
-router.post('/consumer-rfq/:id/convert', ...consumerRfqAuth, rfqId, validate(crv.acceptSchema), consumerRfqController.convert);
+router.post('/consumer-rfq/:id/accept', ...consumerRfqAuth, blockPendingDeletion, rfqId, validate(crv.acceptSchema), consumerRfqController.accept);
+router.post('/consumer-rfq/:id/convert', ...consumerRfqAuth, blockPendingDeletion, rfqId, validate(crv.acceptSchema), consumerRfqController.convert);
 router.post('/consumer-rfq/:id/reject', ...consumerRfqAuth, rfqId, validate(crv.noteSchema), consumerRfqController.reject);
 
 // Product Enquiry routes
@@ -170,9 +175,9 @@ import * as productRequestController from '../../b2bUser/controllers/productRequ
 router.post('/product-requests', ...customerAuth, requireEmployeePermission('sourceNow'), productRequestController.createProductRequest);
 router.get('/product-requests', ...customerAuth, requireEmployeePermission('sourceNow'), productRequestController.getUserProductRequests);
 router.get('/product-requests/:id', ...customerAuth, requireEmployeePermission('sourceNow'), productRequestController.getProductRequestById);
-router.post('/product-requests/:id/confirm', ...customerAuth, requireEmployeePermission('sourceNow'), productRequestController.confirmProductRequestProposal);
+router.post('/product-requests/:id/confirm', ...customerAuth, blockPendingDeletion, requireEmployeePermission('sourceNow'), productRequestController.confirmProductRequestProposal);
 // --- Vendor Window quotation response routes (new) ---
-router.post('/product-requests/:id/approve-quotation', ...customerAuth, requireEmployeePermission('sourceNow'), productRequestController.approveQuotation);
+router.post('/product-requests/:id/approve-quotation', ...customerAuth, blockPendingDeletion, requireEmployeePermission('sourceNow'), productRequestController.approveQuotation);
 router.post('/product-requests/:id/reject-quotation', ...customerAuth, requireEmployeePermission('sourceNow'), productRequestController.rejectQuotation);
 router.post('/product-requests/:id/request-changes', ...customerAuth, requireEmployeePermission('sourceNow'), productRequestController.requestChanges);
 router.post('/product-requests/:id/extension/approve', ...customerAuth, requireEmployeePermission('sourceNow'), productRequestController.approveExtension);
@@ -180,8 +185,8 @@ router.post('/product-requests/:id/extension/reject', ...customerAuth, requireEm
 // --- SourceNow Transaction Box (mutual confirmation, cancellation, disputes) ---
 import * as sourceNowTx from '../../../controllers/sourceNowTransaction.controller.js';
 router.get('/product-requests/:id/transaction', ...customerAuth, requireEmployeePermission('sourceNow'), sourceNowTx.customerGetTransaction);
-router.post('/product-requests/:id/transaction/confirm', ...customerAuth, requireEmployeePermission('sourceNow'), sourceNowTx.customerConfirmTransaction);
-router.post('/product-requests/:id/transaction/pay', ...customerAuth, requireEmployeePermission('sourceNow'), sourceNowTx.customerStartPayment);
+router.post('/product-requests/:id/transaction/confirm', ...customerAuth, blockPendingDeletion, requireEmployeePermission('sourceNow'), sourceNowTx.customerConfirmTransaction);
+router.post('/product-requests/:id/transaction/pay', ...customerAuth, blockPendingDeletion, requireEmployeePermission('sourceNow'), sourceNowTx.customerStartPayment);
 router.post('/product-requests/:id/transaction/pay/verify', ...customerAuth, requireEmployeePermission('sourceNow'), sourceNowTx.customerVerifyPayment);
 router.post('/product-requests/:id/transaction/cancel', ...customerAuth, requireEmployeePermission('sourceNow'), sourceNowTx.customerCancel);
 router.post('/product-requests/:id/transaction/cancellation-response', ...customerAuth, requireEmployeePermission('sourceNow'), sourceNowTx.customerCancellationResponse);
@@ -201,7 +206,7 @@ router.post('/chat/vendor/threads/:id/mute', ...customerAuth, requireEmployeePer
 router.patch('/chat/vendor/threads/:id/status', ...customerAuth, requireEmployeePermission('shopChats'), customerChatController.updateCustomerChatStatus);
 router.get('/chat/vendor/threads/:id/proposal', ...customerAuth, requireEmployeePermission('shopChats'), customerChatController.getCustomerProposal);
 router.post('/chat/vendor/threads/:id/proposal/:proposalId/respond', ...customerAuth, requireEmployeePermission('shopChats'), customerChatController.respondCustomerProposal);
-router.post('/chat/vendor/threads/:id/proposal/:proposalId/checkout', ...customerAuth, requireEmployeePermission('purchasing'), requireEmployeePermission('shopChats'), customerChatController.checkoutCustomerProposal);
+router.post('/chat/vendor/threads/:id/proposal/:proposalId/checkout', ...customerAuth, blockPendingDeletion, requireEmployeePermission('purchasing'), requireEmployeePermission('shopChats'), customerChatController.checkoutCustomerProposal);
 // Support Ticket routes (protected)
 import * as userSupportController from '../controllers/userSupport.controller.js';
 router.get('/support/tickets', ...customerAuth, requireEmployeePermission('supportDesk'), userSupportController.getMyTickets);

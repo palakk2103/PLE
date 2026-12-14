@@ -100,6 +100,27 @@ const Chat = () => {
     fetchThreads();
   }, [fetchThreads]);
 
+  // Refresh the list quietly when a customer writes, so the preview and unread count stay current
+  const openChatIdRef = useRef(null);
+  openChatIdRef.current = selectedChat?._id || null;
+  useEffect(() => {
+    const socket = socketService.getSocket();
+    if (!socket) return;
+    const refreshList = async () => {
+      try {
+        const res = await getVendorChatThreads();
+        const data = res?.data ?? res;
+        if (Array.isArray(data)) {
+          setChats(data.map((c) => (c._id === openChatIdRef.current ? { ...c, unreadCount: 0 } : c)));
+        }
+      } catch {
+        // keep the list already on screen
+      }
+    };
+    socket.on("vendor_chat_notification", refreshList);
+    return () => socket.off("vendor_chat_notification", refreshList);
+  }, [vendorId]);
+
   // Auto-select chat when navigating with threadId or requestId
   useEffect(() => {
     if (chats.length > 0 && !selectedChat) {

@@ -2,7 +2,7 @@ import { useLocation, useNavigate } from 'react-router-dom';
 import { FiX } from 'react-icons/fi';
 import { useCompareStore, MIN_COMPARE, MAX_COMPARE } from '../store/compareStore';
 
-/** Floating tray listing the picked products with a Compare button. Hidden on the compare page. */
+/** Floating tray listing the picked products with a Compare button. Hidden on the compare page, and on cart and checkout where it covered the pay button. */
 const CompareTray = () => {
   const items = useCompareStore((s) => s.items);
   const remove = useCompareStore((s) => s.remove);
@@ -10,7 +10,7 @@ const CompareTray = () => {
   const navigate = useNavigate();
   const { pathname } = useLocation();
 
-  if (items.length === 0 || pathname.startsWith('/compare')) return null;
+  if (items.length === 0 || ['/compare', '/cart', '/checkout'].some((page) => pathname.startsWith(page))) return null;
   const ready = items.length >= MIN_COMPARE;
 
   return (

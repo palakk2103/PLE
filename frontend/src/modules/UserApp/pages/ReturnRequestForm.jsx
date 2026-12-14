@@ -28,6 +28,7 @@ const ReturnRequestForm = () => {
   const [notes, setNotes] = useState('');
   const [images, setImages] = useState([]); // Array of base64 strings
   const [refundDestination, setRefundDestination] = useState('Original Payment Method');
+  const isCashOrder = ['cod', 'cash'].includes(String(order?.paymentMethod || '').toLowerCase());
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [previewIndex, setPreviewIndex] = useState(null);
 
@@ -419,13 +420,15 @@ const ReturnRequestForm = () => {
                   />
                   <div className="flex-1">
                     <div className="flex items-center gap-1.5">
-                      <span className="text-sm font-bold text-gray-900">Original Payment Method</span>
+                      <span className="text-sm font-bold text-gray-900">{isCashOrder ? 'Bank / UPI Transfer' : 'Original Payment Method'}</span>
                       <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-gray-100 text-gray-700">
-                        3-5 Business Days
+                        {isCashOrder ? 'After approval' : '3-5 Business Days'}
                       </span>
                     </div>
                     <p className="text-xs text-gray-500 mt-0.5">
-                      Refunded directly back to your original Bank Account, Card, or UPI ID.
+                      {isCashOrder
+                        ? 'This was a cash order, so we pay you by bank or UPI transfer. Our team will contact you for the details.'
+                        : 'Refunded directly back to your original Bank Account, Card, or UPI ID.'}
                     </p>
                   </div>
                 </label>

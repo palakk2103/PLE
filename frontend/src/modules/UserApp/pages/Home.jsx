@@ -22,7 +22,6 @@ import {
   getAllNewArrivals,
   getRecommendedProducts,
   getApprovedVendors,
-  getCatalogBrands,
 } from "../data/catalogData";
 import { categories as fallbackCategories } from "../../../data/categories";
 import PageTransition from "../../../shared/components/PageTransition";
@@ -341,7 +340,6 @@ const MobileHome = () => {
   const fallbackDailyDeals = getDailyDeals().slice(0, 5);
   const fallbackRecommended = getRecommendedProducts(6);
   const fallbackVendors = getApprovedVendors();
-  const fallbackBrands = getCatalogBrands().slice(0, 10);
 
   const computedNewArrivals = useMemo(() => {
     if (catalogProducts.length === 0) return fallbackNewArrivals;
@@ -405,9 +403,8 @@ const MobileHome = () => {
   }, [homeVendors, fallbackVendors]);
 
   const computedBrands = useMemo(() => {
-    if (homeBrands.length === 0) return fallbackBrands;
     return homeBrands.slice(0, 10);
-  }, [homeBrands, fallbackBrands]);
+  }, [homeBrands]);
 
   const fetchHomeData = useCallback(async () => {
     try {

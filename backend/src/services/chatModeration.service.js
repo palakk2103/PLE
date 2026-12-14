@@ -569,11 +569,8 @@ export function detectExternalPayment(text) {
 const ALLOWED_DOMAINS = [
     'localhost',
     '127.0.0.1',
-    'ple.com',
-    'b2b.ple.com',
-    'admin.ple.com',
-    'shop.ple.com',
-    'api.ple.com',
+    // Subdomains are allowed too.
+    'peoplesleagueofelectronics.com',
 ];
 
 const GENERIC_URL_PATTERN = /\b(?:https?:\/\/|www\.)[^\s/$.?#].[^\s]*/gi;

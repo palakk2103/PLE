@@ -1392,10 +1392,18 @@ export const createReturnRequest = asyncHandler(async (req, res) => {
             }
 
             // Refund what the buyer actually paid for these units: price + the GST charged on them.
-            const refundAmount = normalizedItems.reduce(
-                (sum, item) => sum + Number(item.price || 0) * Number(item.quantity || 0) - Number(item.discountShare || 0) + Number(item.gstAmount || 0),
+            // The part paid with loyalty points is not money the buyer paid: the points are restored
+            // separately, so it is taken off the cash refund in proportion to the value returned.
+            const orderValue = Number(txOrder.subtotal || 0) - Number(txOrder.couponDiscount || 0);
+            const returnedValue = normalizedItems.reduce(
+                (sum, item) => sum + Number(item.price || 0) * Number(item.quantity || 0) - Number(item.discountShare || 0),
                 0
             );
+            const loyaltyShare = orderValue > 0
+                ? Number(txOrder.loyaltyDiscount || 0) * Math.min(1, returnedValue / orderValue)
+                : 0;
+            const gstReturned = normalizedItems.reduce((sum, item) => sum + Number(item.gstAmount || 0), 0);
+            const refundAmount = Math.max(0, returnedValue - loyaltyShare + gstReturned);
 
             // Unique Return ID, independent from the Order ID.
             let returnId = generateReturnId();
@@ -1527,9 +1535,10 @@ export const getUserReturnRequests = asyncHandler(async (req, res) => {
 // GET /api/user/returns/:id
 export const getUserReturnRequestById = asyncHandler(async (req, res) => {
     const request = await ReturnRequest.findOne({ _id: req.params.id, userId: req.user.id })
-        .populate('orderId', 'orderId total items createdAt')
+        .populate('orderId', 'orderId total items createdAt paymentMethod')
         .populate('vendorId', 'storeName');
     if (!request) throw new ApiError(404, 'Return request not found.');
     const invoiceMap = await getInvoiceNumberMap([request.orderId?._id || request.orderId]);
-    res.status(200).json(new ApiResponse(200, normalizeReturnRequest(request, invoiceMap), 'Return request fetched.'));
+    const data = { ...normalizeReturnRequest(request, invoiceMap), paymentMethod: request.orderId?.paymentMethod };
+    res.status(200).json(new ApiResponse(200, data, 'Return request fetched.'));
 });

@@ -1,12 +1,13 @@
 import Joi from 'joi';
-import { INDIAN_PINCODE } from '../../../utils/pincode.js';
+import { isIndianPincode } from '../../../utils/pincode.js';
 
 const phoneSchema = Joi.string().pattern(/^[0-9]{10}$/).required();
 const zipBase = Joi.string().trim().min(3).max(12);
 // Indian addresses need a real-looking 6-digit PIN; other countries keep their own formats.
 const zipRule = zipBase.when('country', {
     is: Joi.string().trim().pattern(/^(india|in)$/i).required(),
-    then: Joi.string().pattern(INDIAN_PINCODE).messages({ 'string.pattern.base': 'Enter a valid 6-digit PIN code' }),
+    then: Joi.string().custom((value, helpers) => (isIndianPincode(value) ? value : helpers.error('any.invalid')))
+        .messages({ 'any.invalid': 'Enter a valid 6-digit PIN code' }),
 });
 const zipSchema = zipRule.required();
 

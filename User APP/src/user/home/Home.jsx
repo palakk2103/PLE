@@ -37,7 +37,7 @@ const REFURB_SLIDE = { id: 'refurbished-promo-slide', image: require('../../asse
 const asList = (v) => (Array.isArray(v) ? v : []);
 const data = (res) => (res && typeof res === 'object' && Object.prototype.hasOwnProperty.call(res, 'data') ? res.data : res);
 
-const KNOWN = ['/', '/home', '/search', '/offers', '/daily-deals', '/flash-sale', '/new-arrivals', '/categories', '/category/', '/brand/', '/seller/', '/product/', '/sale/', '/track-order/'];
+const KNOWN = ['/', '/home', '/search', '/offers', '/daily-deals', '/flash-sale', '/new-arrivals', '/categories', '/category/', '/brands', '/brand/', '/seller/', '/product/', '/sale/', '/track-order/'];
 const resolveBannerLink = (b) => {
   const c = String(b?.linkUrl || b?.link || b?.url || '').trim();
   if (!c) return '';

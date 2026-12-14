@@ -122,9 +122,11 @@ const ReturnRequests = () => {
       statusData.rejectionReason = options.rejectionReason;
     }
 
+    let refundStillPending = false;
     try {
       const res = await updateVendorReturnRequestStatus(requestId, statusData);
       const updatedRequest = res?.data ?? res;
+      refundStillPending = updatedRequest?.refundStatus !== "processed";
       setReturnRequests((prev) =>
         prev.map((request) =>
           request.id === requestId ? updatedRequest : request
@@ -139,6 +141,12 @@ const ReturnRequests = () => {
       reject: "Return request rejected",
       "process-refund": "Refund processed successfully",
     };
+
+    // A cash refund stays pending until the company has made the transfer
+    if (action === "process-refund" && refundStillPending) {
+      toast.success("Return completed. The company will pay the customer by bank or UPI transfer.");
+      return;
+    }
 
     toast.success(statusMessages[action] || "Status updated successfully");
   };

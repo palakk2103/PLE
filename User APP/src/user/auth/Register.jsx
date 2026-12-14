@@ -57,7 +57,7 @@ export function Register() {
             name="firstName"
             label="First Name"
             icon={User}
-            placeholder="Raj"
+            placeholder="First name"
             autoComplete="given-name"
             error={errors.firstName}
             rules={{ required: 'First name is required', minLength: { value: 2, message: 'Must be at least 2 characters' } }}
@@ -68,7 +68,7 @@ export function Register() {
             name="lastName"
             label="Last Name"
             icon={User}
-            placeholder="Sarkar"
+            placeholder="Last name"
             autoComplete="family-name"
             error={errors.lastName}
             rules={{ required: 'Last name is required', minLength: { value: 2, message: 'Must be at least 2 characters' } }}

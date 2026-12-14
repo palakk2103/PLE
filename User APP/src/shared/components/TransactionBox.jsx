@@ -109,6 +109,14 @@ export default function TransactionBox({ proposal, onAccept, onDecline, onChecko
             <View className="w-12 h-12 rounded-2xl bg-zinc-800/70 border border-zinc-700/50 items-center justify-center"><ShoppingBag size={20} color="#A1A1AA" /></View>
             <Text className="text-xs font-bold uppercase tracking-wider text-zinc-200">No Active Proposal</Text>
             <Text className="text-[11px] text-zinc-400 text-center leading-relaxed">Discuss product requirements with the store. The seller will register an agreed proposal here.</Text>
+            <View className="gap-2 pt-2 self-stretch">
+              {['Agree the product, quantity and price in the chat', 'The seller sends a proposal here', 'You accept or decline it', 'Pay through the official checkout'].map((step, index) => (
+                <View key={step} className="flex-row items-start gap-2">
+                  <Text className="text-[11px] font-bold text-zinc-400">{index + 1}.</Text>
+                  <Text className="text-[11px] text-zinc-300 flex-1">{step}</Text>
+                </View>
+              ))}
+            </View>
           </View>
         )}
       </ScrollView>

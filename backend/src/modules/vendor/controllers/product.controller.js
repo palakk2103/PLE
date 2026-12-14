@@ -7,6 +7,7 @@ import Brand from '../../../models/Brand.model.js';
 import Vendor from '../../../models/Vendor.model.js';
 import ProductNegotiation from '../../../models/ProductNegotiation.model.js';
 import { slugify } from '../../../utils/slugify.js';
+import { findSameNamedCategory } from '../../../utils/categoryName.js';
 import { sanitizeSpecifications } from '../../../services/productSpecs.service.js';
 import { notifyBackInStockWishlistUsers } from '../../../services/customerNotification.service.js';
 import { sendVendorStockAlertEmail } from '../../../services/vendorNotification.service.js';
@@ -249,13 +250,10 @@ const resolveCategoryForVendorProduct = async (vendorUser, categoryId, subcatego
             throw new ApiError(400, 'Custom category name is required when requesting a new category.');
         }
 
-        const escaped = trimmedCustomName.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-        const query = { name: { $regex: new RegExp(`^${escaped}$`, 'i') } };
-        if (customParentCategoryId) {
-            query.parentId = customParentCategoryId;
-        }
-
-        const existingCategory = await Category.findOne(query);
+        const existingCategory = await findSameNamedCategory(Category, {
+            name: trimmedCustomName,
+            parentId: customParentCategoryId || undefined,
+        });
 
         if (existingCategory) {
             const isApproved = existingCategory.status === 'approved' || (existingCategory.isActive && !existingCategory.status);

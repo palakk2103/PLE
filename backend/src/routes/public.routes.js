@@ -1,6 +1,7 @@
 import { buildSearchRegexes } from '../utils/productSearch.js';
 import { isIndianPincode } from '../utils/pincode.js';
 import { isB2BRole, resolveB2BUnitPrice } from '../utils/b2bPricing.js';
+import { unlink } from 'fs/promises';
 import { Router } from 'express';
 import mongoose from 'mongoose';
 import asyncHandler from '../utils/asyncHandler.js';
@@ -33,6 +34,8 @@ import rateLimit from 'express-rate-limit';
 import SupportTicket from '../models/SupportTicket.model.js';
 import { generateTicketNumber, notifyAdmins } from '../services/supportTicket.service.js';
 import { assertTextLength } from '../utils/chatLimits.js';
+import { uploadSingle } from '../middlewares/upload.js';
+import { uploadLocalFileToCloudinaryAndCleanupWithType } from '../services/upload.service.js';
 import { resolveSellerState, resolveBuyerState, determineSupplyType } from '../utils/gstUtils.js';
 
 const router = Router();
@@ -523,7 +526,7 @@ router.get('/products/:id', getProductDetail);
 const deliveryCheckLimiter = rateLimit({ windowMs: 60 * 1000, max: 30, standardHeaders: true, legacyHeaders: false });
 router.get('/products/:id/delivery-check', deliveryCheckLimiter, asyncHandler(async (req, res) => {
     const pincode = String(req.query.pincode || '').trim();
-    if (!isIndianPincode(pincode)) throw new ApiError(400, 'Enter a valid 6-digit pincode.');
+    if (!isIndianPincode(pincode)) throw new ApiError(400, 'That PIN code does not exist. Please check the 6 digits and try again.');
     if (!mongoose.isValidObjectId(req.params.id)) throw new ApiError(404, 'Product not found.');
 
     const product = await Product.findOne({ _id: req.params.id, isActive: { $ne: false } })
@@ -884,8 +887,8 @@ router.post('/shipping/estimate', optionalAuth, asyncHandler(async (req, res) =>
                 vendorId,
                 subtotal: 0,
                 shippingEnabled: isManagedShop ? true : (product.vendorId?.shippingEnabled !== false),
-                defaultShippingRate: isManagedShop ? 0 : (product.vendorId?.defaultShippingRate || 0),
-                freeShippingThreshold: isManagedShop ? 0 : (product.vendorId?.freeShippingThreshold || 0),
+                defaultShippingRate: isManagedShop ? 0 : (product.vendorId?.defaultShippingRate ?? 5),
+                freeShippingThreshold: isManagedShop ? 0 : (product.vendorId?.freeShippingThreshold ?? 100),
                 items: [],
             };
         }
@@ -1137,6 +1140,72 @@ router.post('/support/contact', contactLimiter, optionalAuth, asyncHandler(async
 
     await notifyAdmins(ticket, 'New contact request', `${name} (${requesterType}) wrote: ${subject}`);
     res.status(201).json(new ApiResponse(201, { ticketNumber }, 'Your message has been received. Our support team will contact you shortly.'));
+}));
+
+// ─── POST /api/testimonials ──────────────────────────────────────────────────
+// "Write a review" on the marketing site. Nothing is published from here: the review reaches the
+// admin as a support ticket, and the admin adds approved ones in Landing Page > Testimonials.
+const reviewLimiter = rateLimit({
+    windowMs: 60 * 60 * 1000,
+    max: process.env.NODE_ENV === 'production' ? 3 : 1000,
+    standardHeaders: true,
+    legacyHeaders: false,
+    message: { success: false, message: 'Too many reviews sent. Please try again in an hour.' },
+});
+
+const REVIEW_WORD_LIMIT = 100;
+
+router.post('/testimonials', reviewLimiter, uploadSingle('avatar'), asyncHandler(async (req, res) => {
+    const text = (key) => String(req.body?.[key] || '').trim();
+    const author = text('author');
+    const quote = text('quote');
+    const role = text('role');
+    const country = text('country');
+    const countryFlag = text('countryFlag');
+
+    let photoUrl = null;
+    try {
+        if (!author) throw new ApiError(400, 'Please enter your name.');
+        if (!quote) throw new ApiError(400, 'Please write your review.');
+        if (quote.split(/\s+/).length > REVIEW_WORD_LIMIT) throw new ApiError(400, `Please keep your review within ${REVIEW_WORD_LIMIT} words.`);
+        assertTextLength(author, 'Name', 100);
+        assertTextLength(quote, 'Review', 1000);
+        assertTextLength(role, 'Designation', 100);
+        assertTextLength(country, 'Country', 100);
+        assertTextLength(countryFlag, 'Country flag', 16);
+        if (req.file) {
+            photoUrl = (await uploadLocalFileToCloudinaryAndCleanupWithType(req.file.path, 'testimonials', 'image')).url;
+        }
+    } catch (error) {
+        if (req.file) await unlink(req.file.path).catch(() => { });
+        throw error;
+    }
+
+    const details = [
+        `Review: ${quote}`,
+        `Name: ${author}`,
+        role && `Designation: ${role}`,
+        country && `Country: ${country} ${countryFlag}`.trim(),
+        photoUrl && `Photo: ${photoUrl}`,
+    ].filter(Boolean).join('\n');
+
+    const ticketNumber = await generateTicketNumber();
+    const ticket = await SupportTicket.create({
+        ticketNumber,
+        requesterType: 'guest',
+        guestContact: { name: author },
+        category: 'Website Review',
+        subject: `Website review from ${author}`,
+        description: details,
+        screenshot: photoUrl,
+        priority: 'low',
+        status: 'open',
+        messages: [{ senderType: 'user', message: details, createdAt: new Date() }],
+        timeline: [{ status: 'open', changedAt: new Date(), note: 'Submitted through the website review form' }],
+    });
+
+    await notifyAdmins(ticket, 'New website review', `${author} sent a review for approval.`);
+    res.status(201).json(new ApiResponse(201, { ticketNumber }, 'Thank you. Your review is pending approval.'));
 }));
 
 

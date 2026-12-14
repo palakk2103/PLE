@@ -101,7 +101,7 @@ export const legalContent = {
                   ]
             }
       ],
-    footer: "If you have questions about these Terms, please reach out to our legal desk at legal@ple.com."
+    footer: "If you have questions about these Terms, please reach out to our legal desk at support@peoplesleagueofelectronics.com."
   },
   privacy: {
     title: "Privacy Policy",
@@ -1147,7 +1147,7 @@ export const legalContent = {
         ]
       }
     ],
-    footer: "If you have questions about Trademark Usage, contact our legal desk at legal@ple.com."
+    footer: "If you have questions about Trademark Usage, contact our legal desk at support@peoplesleagueofelectronics.com."
   },
   "business-terms": {
     title: "Business Terms",
@@ -1176,6 +1176,6 @@ export const legalContent = {
         ]
       }
     ],
-    footer: "If you have questions about B2B Business Terms, contact our corporate desk at b2b@ple.com."
+    footer: "If you have questions about B2B Business Terms, contact our corporate desk at support@peoplesleagueofelectronics.com."
   }
 };

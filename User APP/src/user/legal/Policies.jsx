@@ -58,7 +58,7 @@ export function TermsConditions() {
       download={b2b || isBusiness}
       footer={<FooterNote>{b2b
         ? 'If you have questions about these Business Terms & Conditions, please contact our B2B legal desk at b2blegal@peoplesleagueofelectronics.com.'
-        : 'If you have questions about these Terms, please reach out to our legal desk at legal@ple.com.'}</FooterNote>}
+        : 'If you have questions about these Terms, please reach out to our legal desk at support@peoplesleagueofelectronics.com.'}</FooterNote>}
     />
   );
 }
@@ -76,7 +76,7 @@ export function UserAgreement() {
       shareTitle="USER AGREEMENT - Peoples League Of Electronics Private Limited"
       footer={<FooterNote>{b2b
         ? 'If you have questions about this Business User Agreement, please contact our B2B legal desk at b2blegal@peoplesleagueofelectronics.com.'
-        : 'If you have questions about this Agreement, please contact our support desk at support@ple.com.'}</FooterNote>}
+        : 'If you have questions about this Agreement, please contact our support desk at support@peoplesleagueofelectronics.com.'}</FooterNote>}
     />
   );
 }
@@ -95,7 +95,7 @@ export function ReturnPolicy() {
       sections={pick(content.returns, b2b)}
       download
       downloadLabel={b2b ? 'Download B2B Return Policy' : 'Download Policy'}
-      footer={<FooterNote>If you have questions about our Return Policy, please reach out to our customer service desk at support@ple.com.</FooterNote>}
+      footer={<FooterNote>If you have questions about our Return Policy, please reach out to our customer service desk at support@peoplesleagueofelectronics.com.</FooterNote>}
     />
   );
 }

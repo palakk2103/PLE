@@ -323,6 +323,25 @@ export function VendorChat() {
     fetchThreads().finally(() => setLoading(false));
   }, [fetchThreads]);
 
+  // Refresh the list quietly when a customer writes, so the preview and unread count stay current
+  const openChatIdRef = useRef(null);
+  openChatIdRef.current = selectedId || null;
+  useEffect(() => {
+    const socket = socketService.getSocket();
+    if (!socket) return undefined;
+    const refreshList = async () => {
+      try {
+        const res = await getVendorChatThreads();
+        const data = res?.data ?? res;
+        if (Array.isArray(data)) setChats(data.map((c) => (c._id === openChatIdRef.current ? { ...c, unreadCount: 0 } : c)));
+      } catch {
+        // keep the list already on screen
+      }
+    };
+    socket.on('vendor_chat_notification', refreshList);
+    return () => socket.off('vendor_chat_notification', refreshList);
+  }, []);
+
   const open = useCallback((chat) => {
     setSelectedId(chat._id);
     setChats((prev) => prev.map((c) => (c._id === chat._id ? { ...c, unreadCount: 0 } : c)));

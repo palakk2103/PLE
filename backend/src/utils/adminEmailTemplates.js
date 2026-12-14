@@ -231,7 +231,7 @@ export const getSecurityAlertTemplate = ({
 
       <div style="background-color: rgba(239, 68, 68, 0.08); border-left: 3px solid #ef4444; padding: 12px 14px; border-radius: 4px; margin-bottom: 22px;">
         <p style="margin: 0; color: #fca5a5; font-size: 12px; line-height: 1.45;">
-          <strong>Security Advisory:</strong> If you did not initiate this action or suspect unauthorized access to your account, please immediately rotate your password and contact platform security at security@peoplesleague.com.
+          <strong>Security Advisory:</strong> If you did not initiate this action or suspect unauthorized access to your account, please immediately rotate your password and contact platform security at support@peoplesleagueofelectronics.com.
         </p>
       </div>
 

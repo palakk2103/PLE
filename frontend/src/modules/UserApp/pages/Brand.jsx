@@ -5,7 +5,6 @@ import { motion, AnimatePresence } from "framer-motion";
 import MobileLayout from "../components/Layout/MobileLayout";
 import ProductCard from "../../../shared/components/ProductCard";
 import ProductListItem from "../components/Mobile/ProductListItem";
-import { getProductsByBrand, getBrandById } from "../data/catalogData";
 import PageTransition from "../../../shared/components/PageTransition";
 import useInfiniteScroll from "../../../shared/hooks/useInfiniteScroll";
 import LazyImage from "../../../shared/components/LazyImage";
@@ -58,15 +57,14 @@ const Brand = () => {
     const { id } = useParams();
     const navigate = useNavigate();
     const brandId = String(id ?? "").trim();
-    const [catalogVersion, setCatalogVersion] = useState(0);
     const [remoteBrand, setRemoteBrand] = useState(null);
     const [remoteProducts, setRemoteProducts] = useState([]);
     const [isResolvingBrand, setIsResolvingBrand] = useState(true);
 
     // Get brand information
     const brand = useMemo(
-        () => getBrandById(brandId) || remoteBrand,
-        [brandId, catalogVersion, remoteBrand]
+        () => remoteBrand,
+        [remoteBrand]
     );
 
     const [showFilters, setShowFilters] = useState(false);
@@ -79,22 +77,8 @@ const Brand = () => {
         minRating: "",
     });
 
-    // Get products for this brand
-    const rawBrandProducts = useMemo(() => {
-        if (!brandId) return [];
-
-        const local = getProductsByBrand(brandId);
-        if (!remoteProducts.length) return local;
-
-        const merged = [...remoteProducts];
-        local.forEach((item) => {
-            const exists = merged.some(
-                (p) => String(p.id) === String(item.id)
-            );
-            if (!exists) merged.push(item);
-        });
-        return merged;
-    }, [brandId, remoteProducts, catalogVersion]);
+    // Products of this brand, from the server only
+    const rawBrandProducts = useMemo(() => (brandId ? remoteProducts : []), [brandId, remoteProducts]);
 
     const brandProducts = useMemo(() => {
         let result = rawBrandProducts;
@@ -170,14 +154,6 @@ const Brand = () => {
             document.removeEventListener("touchstart", handleClickOutside);
         };
     }, [showFilters]);
-
-    useEffect(() => {
-        const handleCatalogUpdate = () => setCatalogVersion((prev) => prev + 1);
-        window.addEventListener("catalog-cache-updated", handleCatalogUpdate);
-        return () => {
-            window.removeEventListener("catalog-cache-updated", handleCatalogUpdate);
-        };
-    }, []);
 
     useEffect(() => {
         let active = true;

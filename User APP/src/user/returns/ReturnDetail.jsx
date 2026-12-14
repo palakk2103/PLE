@@ -20,7 +20,7 @@ function RefundStatusBadge({ destination }) {
       {isWallet ? <Folder size={14} color="#7B0A0A" /> : <CreditCard size={14} color="#6B7280" />}
       <View>
         <Text className="text-[10px] text-gray-400 uppercase tracking-wider font-semibold">Refund Destination</Text>
-        <Text className="text-xs font-bold text-gray-800 dark:text-gray-200">{isWallet ? 'Wallet' : 'Original Payment Method'}</Text>
+        <Text className="text-xs font-bold text-gray-800 dark:text-gray-200">{isWallet ? 'Wallet' : (destination || 'Original Payment Method')}</Text>
       </View>
     </View>
   );
@@ -69,6 +69,9 @@ export function ReturnDetail() {
   };
   const refundDone = request.refundStatus === 'Completed' || request.refundStatus === 'processed';
   const wallet = request.refundDestination === 'Wallet';
+  // Cash orders are refunded by bank or UPI, even before the refund itself has been started
+  const manualRefund = request.refundDetails?.destination === 'Bank/UPI Transfer (Manual)'
+    || (request.refundDestination !== 'Wallet' && ['cod', 'cash'].includes(String(request.paymentMethod || '').toLowerCase()));
   const [headBox, headText] = isRejected ? ['bg-red-50 border border-red-200', 'text-red-700'] : request.status === 'Refund Completed' ? ['bg-green-50', 'text-green-700'] : ['bg-red-50 border border-red-200', 'text-[#7B0A0A]'];
 
   return (
@@ -119,18 +122,20 @@ export function ReturnDetail() {
                 <View className="self-start px-2.5 py-1 rounded-md mt-1 bg-green-100"><Text className="text-xs font-bold text-green-700">Credited to Wallet</Text></View>
               ) : (
                 <View className={`self-start px-2.5 py-1 rounded-md mt-1 ${refundDone ? 'bg-blue-100 border border-blue-200' : request.refundStatus === 'Processing' ? 'bg-yellow-100' : 'bg-gray-100'}`}>
-                  <Text className={`text-xs font-bold ${refundDone ? 'text-blue-800' : request.refundStatus === 'Processing' ? 'text-yellow-700' : 'text-gray-700'}`}>{refundDone ? 'Sent to Bank (In Clearing)' : (request.refundStatus || 'Pending')}</Text>
+                  <Text className={`text-xs font-bold ${refundDone ? 'text-blue-800' : request.refundStatus === 'Processing' ? 'text-yellow-700' : 'text-gray-700'}`}>{refundDone ? (manualRefund ? 'Paid' : 'Sent to Bank (In Clearing)') : (request.refundStatus || 'Pending')}</Text>
                 </View>
               )}
             </View>
           </View>
-          <View className="mb-4"><RefundStatusBadge destination={request.refundDestination || 'Original Payment Method'} /></View>
+          <View className="mb-4"><RefundStatusBadge destination={manualRefund ? 'Bank / UPI Transfer' : (request.refundDestination || 'Original Payment Method')} /></View>
           <View className="gap-2 pt-2">
             <Caps>Refund Log</Caps>
             <View className="flex-row gap-3 items-center">
               <View className={`w-2.5 h-2.5 rounded-full ${refundDone ? (wallet ? 'bg-green-500' : 'bg-blue-600') : 'bg-yellow-500'}`} />
               <Text className="text-xs text-gray-700 font-medium flex-1">
-                {refundDone
+                {manualRefund
+                  ? (refundDone ? 'Refund paid by bank or UPI transfer' : 'Waiting for our bank or UPI transfer. Our team will contact you for the details.')
+                  : refundDone
                   ? (wallet ? 'Refund Credited to PLE Wallet' : 'Refund Dispatched to Bank • Awaiting Bank Credit (2-4 hrs)')
                   : request.refundStatus === 'Processing'
                     ? (wallet ? 'Refund is being processed to Wallet' : 'Refund is being processed by bank partners')
@@ -150,14 +155,14 @@ export function ReturnDetail() {
             ) : null}
             {request.refundDetails?.destination ? (
               <View className="mt-1 bg-gray-50 p-2 rounded-lg border border-gray-100 flex-row justify-between items-center">
-                <Text className="text-[11px] text-gray-600">Settled To:</Text><Text className="text-[11px] font-bold text-gray-800">{request.refundDetails.destination}</Text>
+                <Text className="text-[11px] text-gray-600">{refundDone ? 'Settled To:' : 'Pay by:'}</Text><Text className="text-[11px] font-bold text-gray-800">{request.refundDetails.destination}</Text>
               </View>
             ) : null}
             {refundDone ? (
               <View className="mt-2.5 p-2.5 rounded-xl bg-amber-50/80 border border-amber-200/80">
                 <Text className="font-bold mb-1 text-amber-800 text-[11px]">ℹ️ Bank Account Credit Status:</Text>
                 <Text className="text-[11px] text-amber-900 leading-relaxed">
-                  {wallet ? 'Your refund has been credited to your PLE Wallet.' : 'Your refund has been sent to your original payment method. It can take a few banking days to appear in your account.'}
+                  {manualRefund ? `We paid this by bank or UPI transfer. Reference: ${request.refundDetails.reference || 'not recorded'}.` : wallet ? 'Your refund has been credited to your PLE Wallet.' : 'Your refund has been sent to your original payment method. It can take a few banking days to appear in your account.'}
                   {request.refundDetails?.gatewayRrn ? <> If it does not, share Bank RRN <Text className="text-[11px] font-bold text-amber-900">{request.refundDetails.gatewayRrn}</Text> with your bank.</> : null}
                 </Text>
               </View>

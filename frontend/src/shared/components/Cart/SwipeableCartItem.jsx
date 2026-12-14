@@ -1,8 +1,9 @@
 import { useState, useRef, useEffect } from "react";
 import { motion } from "framer-motion";
+import { useNavigate } from "react-router-dom";
 import { FiTrash2, FiMinus, FiPlus, FiHeart, FiAlertCircle } from "react-icons/fi";
 import { toast } from "react-hot-toast";
-import { useCartStore } from "../../store/useStore";
+import { useCartStore, useUIStore } from "../../store/useStore";
 import { useWishlistStore } from "../../store/wishlistStore";
 import { formatPrice } from "../../utils/helpers";
 import { formatVariantLabel } from "../../utils/variant";
@@ -19,6 +20,12 @@ const SwipeableCartItem = ({ item, index }) => {
 
     const { removeItem, updateQuantity } = useCartStore();
     const { addItem: addToWishlist } = useWishlistStore();
+    const navigate = useNavigate();
+    const closeCart = useUIStore((s) => s.closeCart);
+    const openProduct = () => {
+        closeCart();
+        navigate(`/product/${item.id}`);
+    };
 
     // Only animate on mount
     useEffect(() => {
@@ -123,7 +130,7 @@ const SwipeableCartItem = ({ item, index }) => {
                 )}
 
                 {/* Product Image */}
-                <div className="w-20 h-20 sm:w-24 sm:h-24 flex-shrink-0 rounded-lg overflow-hidden bg-gray-200 relative z-10">
+                <div onClick={openProduct} className="w-20 h-20 sm:w-24 sm:h-24 flex-shrink-0 rounded-lg overflow-hidden bg-gray-200 relative z-10 cursor-pointer">
                     <img
                         src={item.image || NO_IMAGE_PLACEHOLDER} onError={handleImageError}
                         alt={item.name}
@@ -134,7 +141,7 @@ const SwipeableCartItem = ({ item, index }) => {
                 {/* Product Info */}
                 <div className="flex-1 min-w-0 relative z-10">
                     <h3 className="font-semibold text-gray-800 text-sm mb-1 line-clamp-2">
-                        {item.name}
+                        <button type="button" onClick={openProduct} className="text-left underline-offset-2 hover:underline">{item.name}</button>
                     </h3>
                     <p className="text-sm font-bold text-primary-600 mb-2">
                         {formatPrice(item.price)}

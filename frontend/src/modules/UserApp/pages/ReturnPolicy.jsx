@@ -1229,7 +1229,7 @@ Where an Order has been paid using multiple payment methods, the Company may pro
       text += `${s.title}\n${s.content}\n\n`;
     });
     
-    text += "If you have questions about our Return Policy, please reach out to our customer service desk at support@ple.com.";
+    text += "If you have questions about our Return Policy, please reach out to our customer service desk at support@peoplesleagueofelectronics.com.";
     
     const blob = new Blob([text], { type: "text/plain;charset=utf-8" });
     const url = URL.createObjectURL(blob);
@@ -1303,7 +1303,7 @@ Where an Order has been paid using multiple payment methods, the Company may pro
 
             <div className="border-t border-gray-100 pt-6 text-center">
               <p className="text-xs text-gray-500">
-                If you have questions about our Return Policy, please reach out to our customer service desk at support@ple.com.
+                If you have questions about our Return Policy, please reach out to our customer service desk at support@peoplesleagueofelectronics.com.
               </p>
             </div>
           </motion.div>

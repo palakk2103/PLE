@@ -49,6 +49,7 @@ export function ReturnRequestForm() {
   const [notes, setNotes] = useState('');
   const [images, setImages] = useState([]);
   const [refundDestination, setRefundDestination] = useState('Original Payment Method');
+  const isCashOrder = ['cod', 'cash'].includes(String(order?.paymentMethod || '').toLowerCase());
   const [submitting, setSubmitting] = useState(false);
   const [preview, setPreview] = useState(null);
 
@@ -195,7 +196,7 @@ export function ReturnRequestForm() {
           <Text className="text-xs text-gray-500 mb-3">Select where you want your refund credited once approved.</Text>
           <View className="gap-2.5">
             {['b2bAdmin', 'b2bEmployee'].includes(user?.role) && <DestinationOption active={refundDestination === 'Wallet'} onPress={() => setRefundDestination('Wallet')} title="PLE Wallet" tag="⚡ INSTANT" tagClass={['bg-emerald-100', 'font-extrabold text-emerald-800']} body="Credited instantly upon approval. Can be used anytime for any future order." />}
-            <DestinationOption active={refundDestination === 'Original Payment Method'} onPress={() => setRefundDestination('Original Payment Method')} title="Original Payment Method" tag="3-5 Business Days" tagClass={['bg-gray-100', 'font-semibold text-gray-700']} body="Refunded directly back to your original Bank Account, Card, or UPI ID." />
+            <DestinationOption active={refundDestination === 'Original Payment Method'} onPress={() => setRefundDestination('Original Payment Method')} title={isCashOrder ? 'Bank / UPI Transfer' : 'Original Payment Method'} tag={isCashOrder ? 'After approval' : '3-5 Business Days'} tagClass={['bg-gray-100', 'font-semibold text-gray-700']} body={isCashOrder ? 'This was a cash order, so we pay you by bank or UPI transfer. Our team will contact you for the details.' : 'Refunded directly back to your original Bank Account, Card, or UPI ID.'} />
           </View>
         </Card>
 

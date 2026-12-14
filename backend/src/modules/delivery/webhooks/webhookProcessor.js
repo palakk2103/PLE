@@ -2,6 +2,7 @@ import deliveryProviderRegistry from '../deliveryProviderRegistry.js';
 import { DeliveryShipment } from '../../../models/DeliveryShipment.model.js';
 import { Order } from '../../../models/Order.model.js';
 import { handleOrderStatusTransition } from '../../../services/orderStatus.service.js';
+import { advanceVendorGroup, isSplitOrder } from '../vendorShipment.js';
 
 export async function processDeliveryWebhook(providerName, rawBody, headers) {
     const provider = deliveryProviderRegistry.getProvider(providerName);
@@ -63,16 +64,27 @@ export async function processDeliveryWebhook(providerName, rawBody, headers) {
 
         // Sync order status if matching order found
         if (canonicalStatus) {
-            const orderDoc = await Order.findOne({ orderId: shipmentDoc.orderId });
+            // By id first: a split order's shipment reference (ORD-1-V2) is not the order's own ID.
+            const orderDoc = shipmentDoc.orderMongoId
+                ? await Order.findById(shipmentDoc.orderMongoId)
+                : await Order.findOne({ orderId: shipmentDoc.orderId });
             if (orderDoc) {
-                if (awbCode && !orderDoc.trackingNumber) {
-                    orderDoc.trackingNumber = awbCode;
-                }
-                await handleOrderStatusTransition(orderDoc, canonicalStatus, {
+                const transition = {
                     updatedByRole: 'system',
                     note: `Carrier update (${providerName}): ${providerStatus || canonicalStatus}`,
                     notifyCustomer: true,
-                });
+                };
+                if (isSplitOrder(orderDoc) && shipmentDoc.vendorId) {
+                    const next = advanceVendorGroup(orderDoc, shipmentDoc.vendorId, canonicalStatus);
+                    if (next) await handleOrderStatusTransition(orderDoc, next, transition);
+                    // Saves the seller's status when the whole order did not move.
+                    if (orderDoc.isModified()) await orderDoc.save();
+                } else {
+                    if (awbCode && !orderDoc.trackingNumber) {
+                        orderDoc.trackingNumber = awbCode;
+                    }
+                    await handleOrderStatusTransition(orderDoc, canonicalStatus, transition);
+                }
             }
         }
     } else {

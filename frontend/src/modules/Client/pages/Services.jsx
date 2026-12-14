@@ -1,7 +1,6 @@
-import { useState, useEffect } from 'react';
 import { motion } from 'framer-motion';
 import { Link } from 'react-router-dom';
-import { contentService } from '../services/contentService';
+import { useCMS } from '../hooks/useCMS';
 import ServiceCard from '../components/services/ServiceCard';
 import { Cpu, Laptop, Monitor, Server, Wifi, ShieldCheck } from 'lucide-react';
 import SEO from '../../../shared/components/SEO/SEO';
@@ -23,6 +22,27 @@ const serviceImages = {
   'accounting-finance': accountingImg,
   'mis-reporting': automationImg,
 };
+
+const SOURCING_SERVICES = [
+  {
+    id_string: 'hardware-procurement',
+    _id: 'procure-hw-static-id',
+    title: 'B2B Electronics & IT Sourcing',
+    shortDescription: 'Enterprise procurement of corporate laptops, networking routers, custom servers, commercial displays, and graphics processing units.',
+    subServices: 'Laptops, GPUs, Motherboards, NAS Systems, Routers, Workstations',
+    cta: 'Inquire Hardware Sourcing',
+    slug: 'get-quote'
+  },
+  {
+    id_string: 'software-licensing',
+    _id: 'procure-sw-static-id',
+    title: 'Volume Software & OS Licensing',
+    shortDescription: 'Official enterprise operating systems, antivirus suites, endpoint security solutions, design tools, and customized software volume licensing.',
+    subServices: 'Windows Pro, Red Hat Linux, Endpoint Antivirus, Adobe Enterprise Suites',
+    cta: 'Inquire Software Licenses',
+    slug: 'get-quote'
+  }
+];
 
 const SkeletonCard = () => (
   <div className="bg-app-card rounded-2xl border border-app-border flex flex-col h-full overflow-hidden animate-pulse">
@@ -53,50 +73,11 @@ const SkeletonCard = () => (
 );
 
 export default function Services() {
-  const [services, setServices] = useState([]);
-  const [isLoading, setIsLoading] = useState(true);
+  const { services: cmsServices, loading: isLoading } = useCMS();
 
-  useEffect(() => {
-    const fetchServices = async () => {
-      try {
-        const response = await contentService.getServicesPublic('services');
-        let fetched = response.data || [];
-        
-        // Supplement with B2B Electronics Sourcing & Software Licensing if not present
-        const hasHardware = fetched.some(s => s.title.toLowerCase().includes('hardware') || s.title.toLowerCase().includes('electronics'));
-        if (!hasHardware) {
-          fetched = [
-            ...fetched,
-            {
-              id_string: 'hardware-procurement',
-              _id: 'procure-hw-static-id',
-              title: 'B2B Electronics & IT Sourcing',
-              shortDescription: 'Enterprise procurement of corporate laptops, networking routers, custom servers, commercial displays, and graphics processing units.',
-              subServices: 'Laptops, GPUs, Motherboards, NAS Systems, Routers, Workstations',
-              cta: 'Inquire Hardware Sourcing',
-              slug: 'get-quote'
-            },
-            {
-              id_string: 'software-licensing',
-              _id: 'procure-sw-static-id',
-              title: 'Volume Software & OS Licensing',
-              shortDescription: 'Official enterprise operating systems, antivirus suites, endpoint security solutions, design tools, and customized software volume licensing.',
-              subServices: 'Windows Pro, Red Hat Linux, Endpoint Antivirus, Adobe Enterprise Suites',
-              cta: 'Inquire Software Licenses',
-              slug: 'get-quote'
-            }
-          ];
-        }
-        
-        setServices(fetched);
-      } catch (error) {
-        console.error("Failed to fetch services:", error);
-      } finally {
-        setIsLoading(false);
-      }
-    };
-    fetchServices();
-  }, []);
+  // Sourcing and licensing are always listed, even when the CMS does not have them
+  const hasHardware = cmsServices.some(s => /hardware|electronics/i.test(s.title || ''));
+  const services = hasHardware ? cmsServices : [...cmsServices, ...SOURCING_SERVICES];
   const staggerContainer = {
     hidden: {},
     visible: {
@@ -199,7 +180,7 @@ export default function Services() {
           {!isLoading ? (
             services.map((srv, idx) => (
               <motion.div 
-                key={srv.id_string || srv._id} 
+                key={srv.id || srv.id_string || srv.slug} 
                 initial="hidden"
                 whileInView="visible"
                 viewport={{ once: true, amount: 0.1 }}
@@ -207,8 +188,8 @@ export default function Services() {
                 variants={scrollFadeUp}
               >
                 <ServiceCard 
-                  service={srv} 
-                  image={srv.imageUrl || serviceImages[srv.id_string] || webDevImg} 
+                  service={{ ...srv, iconName: srv.iconName || srv.icon }} 
+                  image={srv.imageUrl || serviceImages[srv.id] || webDevImg} 
                 />
               </motion.div>
             ))

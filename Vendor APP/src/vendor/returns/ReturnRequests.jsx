@@ -26,8 +26,11 @@ export async function changeReturnStatus(id, status, action, options = {}) {
   if (status === 'rejected' && options.rejectionReason) data.rejectionReason = options.rejectionReason;
   try {
     const res = await updateVendorReturnRequestStatus(id, data);
-    toast.success({ approve: 'Return request approved', reject: 'Return request rejected', 'process-refund': 'Refund processed successfully' }[action] || 'Status updated successfully');
-    return res?.data ?? res;
+    const updated = res?.data ?? res;
+    // A cash refund stays pending until the company has made the transfer
+    if (action === 'process-refund' && updated?.refundStatus !== 'processed') toast.success('Return completed. The company will pay the customer by bank or UPI transfer.');
+    else toast.success({ approve: 'Return request approved', reject: 'Return request rejected', 'process-refund': 'Refund processed successfully' }[action] || 'Status updated successfully');
+    return updated;
   } catch {
     return null;
   }

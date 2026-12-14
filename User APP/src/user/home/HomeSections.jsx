@@ -123,6 +123,8 @@ export function BrandLogosScroll({ brands = [] }) {
   const navigate = useNavigate();
   if (!brands.length) return null;
   return (
+    <View>
+    <Pressable onPress={() => navigate('/brands')} className="self-end px-3 py-1"><Text className="text-xs font-bold text-[#7B0A0A] dark:text-red-400">See all brands</Text></Pressable>
     <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: 10, paddingBottom: 8, gap: 10 }}>
       {brands.slice(0, 10).map((b) => (
         <Pressable key={b.id} onPress={() => navigate(`/brand/${b.id}`)} className="w-16 items-center">
@@ -133,6 +135,7 @@ export function BrandLogosScroll({ brands = [] }) {
         </Pressable>
       ))}
     </ScrollView>
+    </View>
   );
 }
 

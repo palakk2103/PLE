@@ -1,3 +1,4 @@
+import api from '../../../shared/utils/api';
 import { useState, useRef, useEffect } from 'react';
 import { useNavigate, useLocation, useSearchParams, Link } from 'react-router-dom';
 import { FiArrowLeft, FiCheck } from 'react-icons/fi';
@@ -85,7 +86,10 @@ const MobileVerification = () => {
     try {
       await verifyOTP(email, verificationCode);
       toast.success('Verification successful!');
-      navigate('/home');
+      // Offer SMS verification of the phone number, when the server can send SMS.
+      const phone = await api.get('/user/auth/phone/status').then((res) => res?.data ?? res).catch(() => null);
+      if (phone?.enabled && phone.phone && !phone.verified) navigate('/verify-phone', { state: { next: '/home' } });
+      else navigate('/home');
     } catch (error) {
       const errMsg = error?.response?.data?.message || error?.message || 'Invalid verification code. Please try again.';
       if (errMsg.toLowerCase().includes('already verified')) {

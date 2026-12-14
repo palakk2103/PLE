@@ -56,7 +56,9 @@ export function VendorReturnRequestDetail() {
       const updated = res?.data ?? res;
       if (!updated) return;
       setReq(updated);
-      toast.success({ approve: 'Return request approved', reject: 'Return request rejected', 'process-refund': 'Refund processed successfully' }[action] || 'Status updated successfully');
+      // A cash refund stays pending until the company has made the transfer
+      if (action === 'process-refund' && updated.refundStatus !== 'processed') toast.success('Return completed. The company will pay the customer by bank or UPI transfer.');
+      else toast.success({ approve: 'Return request approved', reject: 'Return request rejected', 'process-refund': 'Refund processed successfully' }[action] || 'Status updated successfully');
     } catch { /* api.js shows the error */ }
   };
 
@@ -104,7 +106,7 @@ export function VendorReturnRequestDetail() {
           <View style={{ width: '50%' }}><Text className="text-[11px] text-gray-500">Refund Amount</Text><Text className="text-base font-bold text-gray-900 dark:text-white">{money(req.refundAmount)}</Text></View>
           <View style={{ width: '50%' }}><Text className="text-[11px] text-gray-500">Items</Text><Text className="text-base font-bold text-gray-900 dark:text-white">{items.length}</Text></View>
           <View style={{ width: '50%' }}><Text className="text-[11px] text-gray-500 mb-1">Refund Status</Text><Pill label={req.refundStatus || 'pending'} tone={refundTone(req.refundStatus)} /></View>
-          <View style={{ width: '50%' }}><Text className="text-[11px] text-gray-500 mb-1">Refund Destination</Text><Text className="text-xs font-semibold text-gray-800 dark:text-gray-100">{req.refundDestination || 'Original Payment Method'}</Text></View>
+          <View style={{ width: '50%' }}><Text className="text-[11px] text-gray-500 mb-1">Refund Destination</Text><Text className="text-xs font-semibold text-gray-800 dark:text-gray-100">{req.refundDetails?.destination || req.refundDestination || 'Original Payment Method'}</Text></View>
         </View>
       </Card>
 

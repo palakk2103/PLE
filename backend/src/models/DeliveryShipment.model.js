@@ -18,6 +18,8 @@ const webhookLogSchema = new mongoose.Schema({
 const deliveryShipmentSchema = new mongoose.Schema({
     orderId: { type: String, required: true, index: true },
     orderMongoId: { type: mongoose.Schema.Types.ObjectId, ref: 'Order', index: true },
+    // Which seller's parcel this is (an order with several sellers has one shipment each)
+    vendorId: { type: mongoose.Schema.Types.ObjectId, ref: 'Vendor' },
     providerName: { type: String, required: true, default: 'shiprocket' },
     externalShipmentId: { type: String, index: true },
     shiprocketOrderId: { type: String },

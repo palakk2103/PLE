@@ -71,6 +71,9 @@ const ReturnDetail = () => {
     );
   }
 
+  // Cash orders are refunded by bank or UPI, even before the refund itself has been started
+  const manualRefund = request.refundDetails?.destination === 'Bank/UPI Transfer (Manual)'
+    || (request.refundDestination !== 'Wallet' && ['cod', 'cash'].includes(String(request.paymentMethod || '').toLowerCase()));
   // Define full return tracking stages
   const stages = [
     'Request Submitted',
@@ -187,7 +190,7 @@ const ReturnDetail = () => {
                         : 'bg-gray-100 text-gray-700'
                     }`}>
                       {request.refundStatus === 'Completed' || request.refundStatus === 'processed'
-                        ? 'Sent to Bank (In Clearing)'
+                        ? (manualRefund ? 'Paid' : 'Sent to Bank (In Clearing)')
                         : (request.refundStatus || 'Pending')}
                     </span>
                   )}
@@ -196,7 +199,7 @@ const ReturnDetail = () => {
 
               {/* Refund Destination Badge */}
               <div className="mb-4">
-                <RefundStatusBadge destination={request.refundDestination || "Original Payment Method"} />
+                <RefundStatusBadge destination={manualRefund ? 'Bank / UPI Transfer' : (request.refundDestination || "Original Payment Method")} />
               </div>
               
               {/* Refund Timeline */}
@@ -209,7 +212,11 @@ const ReturnDetail = () => {
                       : 'bg-yellow-500'
                   }`} />
                   <span className="text-gray-700 font-medium">
-                    {request.refundStatus === 'Completed' || request.refundStatus === 'processed' 
+                    {manualRefund
+                      ? (request.refundStatus === 'Completed' || request.refundStatus === 'processed'
+                          ? 'Refund paid by bank or UPI transfer'
+                          : 'Waiting for our bank or UPI transfer. Our team will contact you for the details.')
+                      : request.refundStatus === 'Completed' || request.refundStatus === 'processed' 
                       ? (request.refundDestination === 'Wallet' 
                           ? 'Refund Credited to PLE Wallet' 
                           : 'Refund Dispatched to Bank • Awaiting Bank Credit (2-4 hrs)') 
@@ -238,7 +245,7 @@ const ReturnDetail = () => {
                 )}
                 {request.refundDetails?.destination && (
                   <div className="mt-1 text-[11px] text-gray-600 bg-gray-50 p-2 rounded-lg border border-gray-100 flex justify-between items-center">
-                    <span>Settled To:</span>
+                    <span>{request.refundStatus === 'Completed' || request.refundStatus === 'processed' ? 'Settled To:' : 'Pay by:'}</span>
                     <span className="font-bold text-gray-800">{request.refundDetails.destination}</span>
                   </div>
                 )}
@@ -248,7 +255,9 @@ const ReturnDetail = () => {
                     <span className="font-bold block mb-1 text-amber-800">
                       ℹ️ Bank Account Credit Status:
                     </span>
-                    {request.refundDestination === 'Wallet'
+                    {manualRefund
+                      ? `We paid this by bank or UPI transfer. Reference: ${request.refundDetails.reference || 'not recorded'}.`
+                      : request.refundDestination === 'Wallet'
                       ? 'Your refund has been credited to your PLE Wallet.'
                       : 'Your refund has been sent to your original payment method. It can take a few banking days to appear in your account.'}
                     {request.refundDetails?.gatewayRrn && (

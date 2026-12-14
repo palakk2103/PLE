@@ -133,7 +133,8 @@ export const testEmailSettings = asyncHandler(async (req, res) => {
 
     try {
         const result = await testSmtpConnection(testConfig);
-        res.status(200).json(new ApiResponse(200, result, 'SMTP configuration verified and test email dispatched successfully.'));
+        const message = 'SMTP configuration verified and test email dispatched successfully.';
+        res.status(200).json(new ApiResponse(200, result, result.warning ? `${message} Warning: ${result.warning}` : message));
     } catch (testErr) {
         console.error('[SettingsController] SMTP Test Failed:', testErr.message);
         res.status(400).json(new ApiResponse(400, null, `SMTP Test Failed: ${testErr.message}`));

@@ -40,6 +40,14 @@ const userSchema = new mongoose.Schema(
         },
 
         isVerified: { type: Boolean, default: false },
+        // The mobile number proven by SMS. It counts as verified only while it still equals `phone`.
+        verifiedPhone: { type: String },
+        phoneOtp: {
+            type: new mongoose.Schema({
+                hash: String, phone: String, expiresAt: Date, sentAt: Date, attempts: Number, day: String, count: Number,
+            }, { _id: false }),
+            select: false,
+        },
         isActive: { type: Boolean, default: true },
         loyaltyPointsBalance: { type: Number, default: 0 },
         lifetimeEarned: { type: Number, default: 0 },

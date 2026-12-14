@@ -144,6 +144,13 @@ export const handleOrderStatusTransition = async (order, nextStatus, options = {
         }
     }
 
+    // Cash is collected at the door, so delivering a cash order settles its payment.
+    if (normalizedNextStatus === ORDER_STATUSES.DELIVERED
+        && ['cod', 'cash'].includes(order.paymentMethod)
+        && order.paymentStatus === 'pending') {
+        order.paymentStatus = 'paid';
+    }
+
     // Record chronological status history entry
     const config = ORDER_STATUS_CONFIG[normalizedNextStatus];
     const defaultNote = config ? `${config.label}: ${config.customerMessage}` : `Status changed to ${normalizedNextStatus}`;
@@ -182,6 +189,7 @@ export const handleOrderStatusTransition = async (order, nextStatus, options = {
             {
                 $set: {
                     status: normalizedNextStatus,
+                    ...(order.paymentStatus ? { paymentStatus: order.paymentStatus } : {}),
                     processingAt: order.processingAt,
                     shippedAt: order.shippedAt,
                     outForDeliveryAt: order.outForDeliveryAt,

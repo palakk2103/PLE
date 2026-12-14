@@ -32,6 +32,7 @@ import toast from "react-hot-toast";
 import MobileLayout from "../components/Layout/MobileLayout";
 import MobileCheckoutSteps from "../components/Mobile/MobileCheckoutSteps";
 import PageTransition from "../../../shared/components/PageTransition";
+import PendingDeletionNotice from "../../../shared/components/PendingDeletionNotice";
 import OrderSummary from "../components/Mobile/CheckoutOrderSummary";
 import { useBusinessBuyer } from "../hooks/useBusinessBuyer";
 
@@ -953,6 +954,7 @@ const MobileCheckout = () => {
           </div>
 
           <form onSubmit={handleSubmit} className="w-full max-w-7xl mx-auto px-2 sm:px-4 lg:px-8 py-4 sm:py-6">
+            <PendingDeletionNotice enabled={isAuthenticated} />
             <div className="lg:grid lg:grid-cols-12 lg:gap-8">
               {/* Left Column - Steps */}
               <div className="lg:col-span-8 space-y-6">
@@ -1057,7 +1059,7 @@ const MobileCheckout = () => {
                               </span>
                             ) : isServiceable ? (
                               <span className="text-emerald-700 font-semibold flex items-center gap-1">
-                                <FiCheck className="text-emerald-600" /> Serviceable by Shiprocket couriers
+                                <FiCheck className="text-emerald-600" /> We deliver to this pincode
                               </span>
                             ) : (
                               <span className="text-red-600 font-semibold">
@@ -1337,7 +1339,7 @@ const MobileCheckout = () => {
                                 </p>
                                 {option.disabled && (
                                   <p className="text-[11px] text-red-600 font-semibold mt-1">
-                                    ⚠️ Shiprocket couriers do not support Cash on Delivery for pincode {formData.zipCode}.
+                                    ⚠️ Cash on Delivery is not available for pincode {formData.zipCode}.
                                   </p>
                                 )}
                               </div>

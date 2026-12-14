@@ -22,6 +22,7 @@ import { useBusinessBuyer } from '../../modules/UserApp/hooks/useBusinessBuyer';
 import { formatPrice } from '../../shared/utils/helpers';
 import { openRazorpayCheckout } from '../../services/payments';
 import { CheckoutSteps, OrderSummary, CompanyPoSelector, AddressListModal, AddressFormModal } from './CheckoutParts';
+import PendingDeletionNotice from '../../shared/components/PendingDeletionNotice';
 
 const fmtInr = (n) => `₹${Number(n || 0).toLocaleString('en-IN', { maximumFractionDigits: 2 })}`;
 
@@ -458,6 +459,7 @@ export function Checkout() {
       </View>
 
       <KeyboardAwareScrollView bottomOffset={90} keyboardShouldPersistTaps="handled" contentContainerStyle={{ padding: 14, gap: 16, paddingBottom: 110 + insets.bottom }}>
+        <PendingDeletionNotice enabled={isAuthenticated} />
         {step === 1 ? (
           <View className="bg-white dark:bg-zinc-900 rounded-2xl border border-gray-100 dark:border-zinc-800 p-4 gap-4">
             <View className="flex-row items-center justify-between">
@@ -486,7 +488,7 @@ export function Checkout() {
                 <Text className="text-xs text-gray-600">{[form.city || activeAddress.city, form.state || activeAddress.state].filter(Boolean).join(', ')} - <Text className="font-bold text-xs">{form.zipCode || activeAddress.zipCode}</Text></Text>
                 <View className="flex-row items-center justify-between pt-2 border-t border-gray-100 flex-wrap gap-2">
                   <Text className={`text-[11px] font-semibold ${estimating ? 'text-gray-500' : serviceable ? 'text-emerald-700' : 'text-red-600'}`}>
-                    {estimating ? 'Checking delivery serviceability...' : serviceable ? '✓ Serviceable by Shiprocket couriers' : `⚠️ Pincode ${form.zipCode} not serviceable`}
+                    {estimating ? 'Checking delivery serviceability...' : serviceable ? '✓ We deliver to this pincode' : `⚠️ Pincode ${form.zipCode} not serviceable`}
                   </Text>
                   <Text onPress={() => setShowAddressList(true)} className="text-[11px] font-bold text-[#7B0A0A]">{addresses.length > 1 ? `Choose from ${addresses.length} saved addresses →` : '+ Add another address'}</Text>
                 </View>

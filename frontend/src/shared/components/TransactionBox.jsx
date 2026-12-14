@@ -344,6 +344,16 @@ export const TransactionBox = ({
                   : "Discuss product requirements with the store. The seller will register an agreed proposal here."}
               </p>
             </div>
+            {!isVendor && (
+              <ol className="max-w-xs mx-auto text-left space-y-2 pt-2">
+                {["Agree the product, quantity and price in the chat", "The seller sends a proposal here", "You accept or decline it", "Pay through the official checkout"].map((step, index) => (
+                  <li key={step} className="flex items-start gap-2 text-[11px] text-zinc-300">
+                    <span className="w-4 h-4 rounded-full bg-zinc-800 border border-zinc-700 flex items-center justify-center text-[9px] font-bold flex-shrink-0">{index + 1}</span>
+                    {step}
+                  </li>
+                ))}
+              </ol>
+            )}
             {isVendor && (
               <button
                 type="button"

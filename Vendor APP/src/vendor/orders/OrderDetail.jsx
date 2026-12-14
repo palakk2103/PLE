@@ -65,6 +65,7 @@ export function VendorOrderDetail() {
     try {
       const res = await getVendorOrderById(id);
       setOrder((res?.data ?? res) ?? null);
+      setShipment((res?.data ?? res)?.shipment ?? null);
     } catch {
       setOrder(null);
     } finally {
@@ -174,7 +175,7 @@ export function VendorOrderDetail() {
       {['pending', 'processing', 'shipped'].includes(currentStatus) && !poBlocked ? (
         <Pressable onPress={ship} disabled={shipping} className={`h-11 rounded-xl bg-violet-600 flex-row items-center justify-center gap-2 ${shipping ? 'opacity-60' : ''}`}>
           {shipping ? <Spinner size={15} /> : <Truck size={16} color="#FFFFFF" />}
-          <Text className="text-sm font-semibold text-white">{shipping ? 'Creating...' : order.trackingNumber || shipment ? 'Re-ship Shiprocket' : 'Ship via Shiprocket'}</Text>
+          <Text className="text-sm font-semibold text-white">{shipping ? 'Creating...' : shipment ? 'Re-ship Shiprocket' : 'Ship via Shiprocket'}</Text>
         </Pressable>
       ) : null}
 
@@ -229,11 +230,18 @@ export function VendorOrderDetail() {
         ) : <Text className="text-sm text-gray-400">No address available</Text>}
       </Card>
 
-      {order.trackingNumber || shipment ? (
+      {!shipment && order.trackingNumber ? (
+        <View className="rounded-xl p-4 bg-white dark:bg-zinc-900 border border-gray-200 dark:border-white/10 flex-row justify-between gap-2">
+          <Text className="text-xs text-gray-500">PLE Tracking Number</Text>
+          <Text className="text-sm font-bold text-gray-900 dark:text-gray-100" selectable>{order.trackingNumber}</Text>
+        </View>
+      ) : null}
+
+      {shipment ? (
         <View className="rounded-xl p-4 bg-violet-50 dark:bg-violet-950/40 border border-violet-200 dark:border-violet-800/40 gap-2">
           <View className="flex-row items-center gap-2"><Truck size={16} color="#7C3AED" /><Text className="font-semibold text-violet-900 dark:text-violet-200 text-sm">Shiprocket Shipment</Text></View>
-          {shipment?.awbCode || order.trackingNumber ? (
-            <View className="flex-row justify-between"><Text className="text-xs text-violet-600">AWB Code</Text><Text className="text-sm font-bold text-violet-900 dark:text-violet-100">{shipment?.awbCode || order.trackingNumber}</Text></View>
+          {shipment.awbCode ? (
+            <View className="flex-row justify-between"><Text className="text-xs text-violet-600">AWB Code</Text><Text className="text-sm font-bold text-violet-900 dark:text-violet-100">{shipment.awbCode}</Text></View>
           ) : null}
           {shipment?.courierName ? <View className="flex-row justify-between"><Text className="text-xs text-violet-600">Courier</Text><Text className="text-sm font-semibold text-violet-900 dark:text-violet-100">{shipment.courierName}</Text></View> : null}
           {shipment?.status ? <View className="flex-row justify-between"><Text className="text-xs text-violet-600">Status</Text><Pill label={shipment.status} tone="blue" /></View> : null}

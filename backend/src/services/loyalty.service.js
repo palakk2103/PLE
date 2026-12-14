@@ -206,7 +206,16 @@ export const redeemPoints = async (userId, orderId, pointsToRedeem, session = nu
     return discountAmount;
 };
 
-export const reverseEarnedPoints = async (userId, orderId, session = null) => {
+// How many points still have to move so that `share` (0 to 1) of `total` has moved for this order.
+// Counting what moved before makes part returns add up exactly and a repeated call do nothing.
+const pointsStillToMove = async (userId, orderId, type, total, share, session) => {
+    const done = await LoyaltyTransaction.find({ userId, orderId, type }).session(session);
+    const moved = done.reduce((sum, t) => sum + t.points, 0);
+    const target = share >= 0.999 ? total : Math.round(total * Math.max(0, share));
+    return Math.max(0, target - moved);
+};
+
+export const reverseEarnedPoints = async (userId, orderId, session = null, share = 1) => {
     const user = await User.findById(userId).session(session);
     if (!user) return;
 
@@ -221,7 +230,8 @@ export const reverseEarnedPoints = async (userId, orderId, session = null) => {
     if (!earnTransaction) return;
 
     // Create refund adjustment / debit transaction
-    const pointsToReverse = earnTransaction.points;
+    const pointsToReverse = await pointsStillToMove(userId, orderId, 'refund_adjustment', earnTransaction.points, share, session);
+    if (pointsToReverse <= 0) return;
     user.loyaltyPointsBalance = Math.max(0, user.loyaltyPointsBalance - pointsToReverse);
     user.lifetimeEarned = Math.max(0, user.lifetimeEarned - pointsToReverse);
     if (isB2B) {
@@ -242,7 +252,7 @@ export const reverseEarnedPoints = async (userId, orderId, session = null) => {
     }], { session });
 };
 
-export const restoreRedeemedPoints = async (userId, orderId, session = null) => {
+export const restoreRedeemedPoints = async (userId, orderId, session = null, share = 1) => {
     const user = await User.findById(userId).session(session);
     if (!user) return;
 
@@ -256,7 +266,8 @@ export const restoreRedeemedPoints = async (userId, orderId, session = null) => 
 
     if (!redeemTransaction) return;
 
-    const pointsToRestore = redeemTransaction.points;
+    const pointsToRestore = await pointsStillToMove(userId, orderId, 'reversal', redeemTransaction.points, share, session);
+    if (pointsToRestore <= 0) return;
     user.loyaltyPointsBalance += pointsToRestore;
     user.lifetimeRedeemed = Math.max(0, user.lifetimeRedeemed - pointsToRestore);
     await user.save({ session });

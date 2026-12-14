@@ -285,6 +285,29 @@ export const processOrderCancellationRefund = async (order, options = {}) => {
     return refundResults;
 };
 
+/** A refund finance has to pay by hand (cash orders): pending until the transfer is recorded. */
+export const MANUAL_REFUND = 'Bank/UPI Transfer (Manual)';
+
+// The share of the order's value that has been returned and refunded so far, this request included.
+const returnedShare = async (order, returnRequest) => {
+    const lines = order.items || [];
+    // What the buyer paid for one unit of a line, after its share of any coupon.
+    const unitValue = (line) => (Number(line.price || 0) * Number(line.quantity || 0) - Number(line.discount || 0)) / (Number(line.quantity) || 1);
+    const lineOf = (item) => lines.find((l) => item.orderItemId && String(l._id) === String(item.orderItemId))
+        || lines.find((l) => String(l.productId) === String(item.productId));
+    const orderValue = lines.reduce((sum, line) => sum + unitValue(line) * Number(line.quantity || 0), 0);
+    if (orderValue <= 0) return 1;
+    const earlier = await ReturnRequest.find({
+        orderId: order._id,
+        _id: { $ne: returnRequest._id },
+        $or: [{ refundStatus: 'processed' }, { 'refundDetails.destination': MANUAL_REFUND }],
+    }).select('items').lean();
+    const returned = [returnRequest, ...earlier]
+        .flatMap((r) => r.items || [])
+        .reduce((sum, item) => { const line = lineOf(item); return sum + (line ? unitValue(line) * Number(item.quantity || 0) : 0); }, 0);
+    return Math.min(1, returned / orderValue);
+};
+
 /**
  * Execute refund for an approved/completed Return Request.
  * 
@@ -299,6 +322,9 @@ export const processReturnRequestRefund = async (returnRequest, options = {}) =>
     if (amount <= 0) {
         return { processed: false, message: 'Refund amount is zero.' };
     }
+    const alreadyAwaiting = returnRequest.refundDetails?.destination === MANUAL_REFUND;
+    // The bank/UPI reference of a transfer finance has made.
+    const manualReference = String(options.manualReference || '').trim().slice(0, 100);
 
     const linkedOrderId = returnRequest.orderId?._id || returnRequest.orderId;
     const order = await Order.findById(linkedOrderId);
@@ -407,8 +433,9 @@ export const processReturnRequestRefund = async (returnRequest, options = {}) =>
         } else if (!walletFallbackAllowed) {
             // COD or offline payment by a B2C customer: there is no online payment to reverse and
             // they cannot use the wallet, so finance pays it by bank/UPI transfer.
-            result.destination = 'Bank/UPI Transfer (Manual)';
-            sendAdminFinanceAlert({
+            result.destination = MANUAL_REFUND;
+            result.manualPending = !manualReference;
+            if (result.manualPending && !alreadyAwaiting) sendAdminFinanceAlert({
                 alertType: 'manual_refund_required',
                 amount,
                 transactionId: order.orderId,
@@ -430,20 +457,44 @@ export const processReturnRequestRefund = async (returnRequest, options = {}) =>
         }
     }
 
-    // Revert loyalty points if applicable
+    // Revert loyalty points if applicable (already done when the transfer started waiting)
     const user = await User.findById(userId);
-    if (user && ['customer', 'b2bAdmin', 'b2bEmployee'].includes(user.role)) {
+    if (!alreadyAwaiting && user && ['customer', 'b2bAdmin', 'b2bEmployee'].includes(user.role)) {
         try {
             const loyaltyService = await import('./loyalty.service.js');
+            const share = await returnedShare(order, returnRequest);
             if (order.loyaltyPointsEarned > 0) {
-                await loyaltyService.reverseEarnedPoints(user._id, order._id);
+                await loyaltyService.reverseEarnedPoints(user._id, order._id, null, share);
             }
             if (order.loyaltyPointsRedeemed > 0) {
-                await loyaltyService.restoreRedeemedPoints(user._id, order._id);
+                await loyaltyService.restoreRedeemedPoints(user._id, order._id, null, share);
             }
         } catch (loyaltyErr) {
             console.error('[RefundService] Loyalty point adjustment error:', loyaltyErr.message);
         }
+    }
+
+    // No money has moved yet: keep the refund pending and tell the customer exactly that.
+    if (result.manualPending) {
+        returnRequest.refundStatus = 'pending';
+        returnRequest.refundDetails = { destination: MANUAL_REFUND, amount };
+        await returnRequest.save();
+        if (userId && !alreadyAwaiting) {
+            await createNotification({
+                recipientId: userId,
+                recipientType: 'user',
+                title: 'Return approved, refund pending',
+                message: `₹${amount.toFixed(2)} for your return on order ${order.orderId} will be paid to you by bank or UPI transfer. Our team will contact you for the details.`,
+                type: 'order',
+                data: { returnRequestId: String(returnRequest._id), orderId: String(order.orderId || order._id), amount },
+            }).catch((err) => console.error('[RefundService] Notification error:', err.message));
+        }
+        return result;
+    }
+
+    // The bank/UPI transfer for a fully returned order has been made, so the order is now refunded.
+    if (result.destination === MANUAL_REFUND && order.status === 'returned') {
+        await Order.updateOne({ _id: order._id }, { paymentStatus: 'refunded' });
     }
 
     // Update return request status and details
@@ -453,6 +504,7 @@ export const processReturnRequestRefund = async (returnRequest, options = {}) =>
         gatewayRrn: result.gatewayRrn,
         refundSpeed: result.refundSpeed || 'normal',
         walletTransactionId: result.walletTransactionId,
+        reference: manualReference || undefined,
         processedAt: new Date(),
         destination: result.destination,
         amount,

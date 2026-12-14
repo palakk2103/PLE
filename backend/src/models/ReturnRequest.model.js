@@ -49,6 +49,7 @@ const returnRequestSchema = new mongoose.Schema(
             processedAt: Date,
             destination: String,
             amount: Number,
+            reference: String,
             failureReason: String,
         },
         adminNote: String,

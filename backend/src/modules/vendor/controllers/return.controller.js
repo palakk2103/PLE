@@ -184,6 +184,11 @@ export const updateVendorReturnRequestStatus = asyncHandler(async (req, res) => 
         }
     }
 
+    // A cash refund the company still has to transfer: only the company can close it.
+    if (refundStatus === 'processed' && request.refundDetails?.destination === 'Bank/UPI Transfer (Manual)') {
+        throw new ApiError(409, 'This refund is waiting for the company to make the bank or UPI transfer.');
+    }
+
     const currentRefundStatus = request.refundStatus || 'pending';
     if (refundStatus && refundStatus !== request.refundStatus) {
         const allowedRefundNext = refundTransitions[currentRefundStatus] || [];
@@ -204,6 +209,7 @@ export const updateVendorReturnRequestStatus = asyncHandler(async (req, res) => 
         if (linkedOrderId) {
             const order = await Order.findById(linkedOrderId);
             if (order && order.isDeleted !== true) {
+                const paymentStatusBefore = order.paymentStatus;
                 const vendorGroups = Array.isArray(order.vendorItems) ? order.vendorItems : [];
                 const uniqueVendorIds = [
                     ...new Set(vendorGroups.map((group) => String(group?.vendorId || '')).filter(Boolean)),
@@ -273,10 +279,14 @@ export const updateVendorReturnRequestStatus = asyncHandler(async (req, res) => 
                 if (nextRefundStatus === 'processed' && currentRefundStatus !== 'processed') {
                     try {
                         const refundService = await import('../../../services/refund.service.js');
-                        await refundService.processReturnRequestRefund(request, {
+                        const refund = await refundService.processReturnRequestRefund(request, {
                             triggeredBy: req.user.id,
                             triggeredByRole: 'vendor',
                         });
+                        // A cash refund still waiting for the bank/UPI transfer has not been refunded yet.
+                        if (refund?.manualPending && order.paymentStatus === 'refunded') {
+                            await Order.updateOne({ _id: order._id }, { paymentStatus: paymentStatusBefore });
+                        }
 
                         const { handleReturnRefund } = await import('../../../services/vendorWallet.service.js');
                         await handleReturnRefund(order, request, request.refundAmount);

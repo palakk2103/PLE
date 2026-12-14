@@ -29,6 +29,7 @@ export const SCREENS = {
   Login: () => require('../user/auth/Login').Login,
   Register: () => require('../user/auth/Register').Register,
   Verification: () => require('../user/auth/Verification').Verification,
+  VerifyPhone: () => require('../user/auth/VerifyPhone').VerifyPhone,
   ForgotPassword: () => require('../user/auth/ForgotPassword').ForgotPassword,
   ResetPassword: () => require('../user/auth/ResetPassword').ResetPassword,
   B2BApplicationStatus: () => require('../user/auth/B2BApplicationStatus').B2BApplicationStatus,
@@ -66,6 +67,7 @@ export const SCREENS = {
   /* catalogue browsing */
   Category: () => require('../user/catalog/Category').Category,
   Brand: () => require('../user/catalog/Brand').Brand,
+  Brands: () => require('../user/catalog/Brands').Brands,
   Seller: () => require('../user/catalog/Seller').Seller,
   AllSellers: () => require('../user/catalog/AllSellers').AllSellers,
   Compare: () => require('../user/catalog/Compare').Compare,

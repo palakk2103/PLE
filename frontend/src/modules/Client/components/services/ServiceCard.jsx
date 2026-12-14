@@ -3,6 +3,7 @@ import { ArrowRight } from 'lucide-react';
 import { Link } from 'react-router-dom';
 
 import * as LucideIcons from 'lucide-react';
+import { SERVICES } from '../../constants';
 
 /**
  * ServiceCard - A compact reusable component for displaying service details.
@@ -17,6 +18,9 @@ export default function ServiceCard({ service, image }) {
   // Resolve the icon component from lucide-react dynamically
   const Icon = LucideIcons[iconName] || LucideIcons.HelpCircle;
   
+  // Only the built-in services have a detail page; anything else goes to the quote form
+  const link = SERVICES.some((s) => s.slug === slug) ? `/service/${slug}` : '/get-quote';
+
   return (
     <motion.div
       className="group relative bg-app-card rounded-2xl border border-app-border hover:border-client-primary transition-all duration-300 shadow-md hover:shadow-xl flex flex-col h-full overflow-hidden"
@@ -63,7 +67,7 @@ export default function ServiceCard({ service, image }) {
 
         {/* CTA - Small & Bold */}
         <Link
-          to={`/service/${slug}`}
+          to={link}
           className="inline-flex items-center gap-2 text-[11px] font-black text-client-primary uppercase tracking-wider group/link"
         >
           <span className="relative">

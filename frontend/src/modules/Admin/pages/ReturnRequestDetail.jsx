@@ -56,12 +56,12 @@ const ReturnRequestDetail = () => {
     loadDetail();
   }, [id, navigate, fetchReturnRequestById]);
 
-  const handleStatusUpdate = async (newStatus, action = '') => {
-    const statusData = { status: newStatus };
+  const handleStatusUpdate = async (newStatus, action = '', extra = {}) => {
+    const statusData = { status: newStatus, ...extra };
 
     if (newStatus === 'approved' && action === 'approve') {
       statusData.refundStatus = 'pending';
-    } else if (newStatus === 'completed' && action === 'process-refund') {
+    } else if (newStatus === 'completed' && (action === 'process-refund' || action === 'mark-paid')) {
       statusData.refundStatus = 'processed';
     } else if (newStatus === 'completed' && !action) {
       statusData.refundStatus = 'processed';
@@ -199,7 +199,21 @@ const ReturnRequestDetail = () => {
                   </button>
                 </>
               )}
-              {returnRequest.status === 'approved' && returnRequest.refundStatus === 'pending' && (
+              {returnRequest.refundStatus === 'pending' && returnRequest.refundDetails?.destination === 'Bank/UPI Transfer (Manual)' && (
+                <button
+                  onClick={() => {
+                    const reference = window.prompt('Paid the customer by bank or UPI? Enter the transaction reference (UTR).');
+                    if (reference && reference.trim()) {
+                      handleStatusUpdate('completed', 'mark-paid', { manualRefundReference: reference.trim() });
+                    }
+                  }}
+                  className="flex items-center gap-1.5 px-3 py-1.5 bg-purple-600 text-white rounded-lg hover:bg-purple-700 transition-colors text-sm font-semibold"
+                >
+                  <FiRefreshCw className="text-sm" />
+                  Record bank/UPI refund
+                </button>
+              )}
+              {returnRequest.status === 'approved' && returnRequest.refundStatus === 'pending' && returnRequest.refundDetails?.destination !== 'Bank/UPI Transfer (Manual)' && (
                 <button
                   onClick={() => {
                     if (window.confirm('Process refund for this return request?')) {
@@ -414,7 +428,7 @@ const ReturnRequestDetail = () => {
                     ? 'bg-red-50 text-[#7B0A0A] border border-red-200/50' 
                     : 'bg-blue-50 text-blue-700 border border-blue-200/50'
                 }`}>
-                  {returnRequest.refundDestination || 'Original Payment Method'}
+                  {returnRequest.refundDetails?.destination || returnRequest.refundDestination || 'Original Payment Method'}
                 </span>
               </div>
             </div>

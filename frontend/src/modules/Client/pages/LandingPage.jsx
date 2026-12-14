@@ -19,6 +19,7 @@ import {
 } from 'lucide-react';
 import { useCMS } from '../hooks/useCMS';
 import { LANDING_PAGES_CONFIG } from '../constants/landingPages';
+import { sendEnquiry, enquiryError } from '../services/enquiryService';
 
 export default function LandingPage() {
   const { slug } = useParams();
@@ -37,7 +38,8 @@ export default function LandingPage() {
     : fallbackData;
   
   const [isSubmitSuccess, setIsSubmitSuccess] = useState(false);
-  const { register, handleSubmit, formState: { errors }, reset } = useForm();
+  const { register, handleSubmit, formState: { errors, isSubmitting }, reset } = useForm();
+  const [submitError, setSubmitError] = useState('');
 
   // Inject noindex meta tag
   useEffect(() => {
@@ -61,14 +63,32 @@ export default function LandingPage() {
     return <Navigate to="/404" replace />;
   }
 
-  const onSubmitForm = (data) => {
-    console.log("Mock Form Submitted to Excel Backend: ", data);
-    // User requested front-end only right now, so we just mock the success state
-    setIsSubmitSuccess(true);
-    reset();
-    setTimeout(() => {
-      setIsSubmitSuccess(false);
-    }, 5000);
+  const onSubmitForm = async (data) => {
+    setSubmitError('');
+    try {
+      await sendEnquiry({
+        name: data.name,
+        email: data.email,
+        phone: data.phone,
+        category: 'Ad Lead',
+        subject: `Ad page lead: ${pageData.title}`.slice(0, 200),
+        message: [
+          `Ad page: /lp/${slug}`,
+          `Name: ${data.name}`,
+          `Email: ${data.email}`,
+          `Phone: ${data.phone}`,
+          data.service && `Service: ${data.service}`,
+          data.message && `Message: ${data.message}`,
+        ].filter(Boolean).join('\n'),
+      });
+      setIsSubmitSuccess(true);
+      reset();
+      setTimeout(() => {
+        setIsSubmitSuccess(false);
+      }, 5000);
+    } catch (err) {
+      setSubmitError(enquiryError(err));
+    }
   };
 
   return (
@@ -316,7 +336,7 @@ export default function LandingPage() {
                   <Briefcase className="absolute left-0 top-1/2 -translate-y-1/2 w-4 h-4 text-app-text-muted/50 group-focus-within:text-client-primary transition-colors" />
                   <input 
                     type="text" 
-                    defaultValue={pageData.title.split(' ')[0] + " Service"}
+                    defaultValue={(slug || '').split('-').map(w => w.charAt(0).toUpperCase() + w.slice(1)).join(' ')}
                     className="w-full bg-transparent border-b-2 py-2 pl-7 text-app-text focus:outline-none focus:border-client-primary transition-colors text-sm font-bold placeholder:text-app-text-muted/20 border-app-border/70"
                     {...register('service')}
                   />
@@ -338,9 +358,14 @@ export default function LandingPage() {
                 </div>
               </div>
 
+              {submitError && (
+                <p role="alert" className="text-sm font-bold text-red-500 text-center">{submitError}</p>
+              )}
+
               <button 
                 type="submit"
-                className="w-full py-3 bg-client-primary hover:bg-client-primary-hover text-black font-extrabold text-xs uppercase tracking-widest rounded-full transition-all duration-300 shadow-[0_10px_25px_rgba(215,25,32,0.22)] hover:shadow-[0_12px_35px_rgba(215,25,32,0.45)] hover:-translate-y-0.5 mt-8 flex items-center justify-center gap-2"
+                disabled={isSubmitting}
+                className="disabled:opacity-60 w-full py-3 bg-client-primary hover:bg-client-primary-hover text-black font-extrabold text-xs uppercase tracking-widest rounded-full transition-all duration-300 shadow-[0_10px_25px_rgba(215,25,32,0.22)] hover:shadow-[0_12px_35px_rgba(215,25,32,0.45)] hover:-translate-y-0.5 mt-8 flex items-center justify-center gap-2"
               >
                 <span>{pageData.primaryCta}</span>
                 <ArrowRight className="w-4 h-4" />

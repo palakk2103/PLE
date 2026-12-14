@@ -55,8 +55,8 @@ const DEFAULT_COMPANIES = [
     website: 'https://apexenterprises.in',
     status: 'Active',
     admin: {
-      name: 'Sarkar Raj',
-      email: 'sarkarraj0766@gmail.com',
+      name: 'Apex Admin',
+      email: 'admin@apexenterprises.in',
       phone: '9876543210'
     },
     employees: [

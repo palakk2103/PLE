@@ -1,3 +1,4 @@
+import api from '../../shared/utils/api';
 import { useEffect, useState } from 'react';
 import { Pressable, View } from 'react-native';
 import { ArrowLeft, Check } from 'lucide-react-native';
@@ -37,7 +38,10 @@ export function Verification() {
     try {
       await verifyOTP(email, code);
       toast.success('Verification successful!');
-      navigate('/home', { reset: true });
+      // Offer SMS verification of the phone number, when the server can send SMS.
+      const phone = await api.get('/user/auth/phone/status').then((res) => res?.data ?? res).catch(() => null);
+      if (phone?.enabled && phone.phone && !phone.verified) navigate('/verify-phone', { reset: true, state: { next: '/home' } });
+      else navigate('/home', { reset: true });
     } catch (error) {
       const errMsg = error?.response?.data?.message || error?.message || 'Invalid verification code. Please try again.';
       if (errMsg.toLowerCase().includes('already verified')) {

@@ -869,7 +869,7 @@ A Purchase Order may only be modified before acceptance by the Company unless ot
     const content = activeSections.map((s) => `${s.title}\n${s.content}`).join("\n\n");
     const footer = isB2BUser
       ? "If you have questions about these Business Terms & Conditions, please contact our B2B legal desk at b2blegal@peoplesleagueofelectronics.com."
-      : "If you have questions about these Terms, please reach out to our legal desk at legal@ple.com.";
+      : "If you have questions about these Terms, please reach out to our legal desk at support@peoplesleagueofelectronics.com.";
     const fullText = `${title}\n${date}\n\n${intro}\n\n${content}\n\n${footer}`;
 
     const blob = new Blob([fullText], { type: "text/plain;charset=utf-8" });
@@ -955,7 +955,7 @@ A Purchase Order may only be modified before acceptance by the Company unless ot
               <p className="text-xs text-gray-500">
                 {isB2BUser
                   ? "If you have questions about these Business Terms & Conditions, please contact our B2B legal desk at b2blegal@peoplesleagueofelectronics.com."
-                  : "If you have questions about these Terms, please reach out to our legal desk at legal@ple.com."}
+                  : "If you have questions about these Terms, please reach out to our legal desk at support@peoplesleagueofelectronics.com."}
               </p>
             </div>
           </motion.div>

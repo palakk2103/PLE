@@ -37,7 +37,7 @@ export const getAllDeletionRequests = asyncHandler(async (req, res) => {
         ];
     }
 
-    const [requests, total, pendingCount, approvedCount, rejectedCount] = await Promise.all([
+    const [requests, total, pendingCount, approvedCount, rejectedCount, allCount] = await Promise.all([
         AccountDeletionRequest.find(filter)
             .sort({ createdAt: -1 })
             .skip(skip)
@@ -47,7 +47,8 @@ export const getAllDeletionRequests = asyncHandler(async (req, res) => {
         AccountDeletionRequest.countDocuments(filter),
         AccountDeletionRequest.countDocuments({ status: 'PENDING' }),
         AccountDeletionRequest.countDocuments({ status: 'APPROVED' }),
-        AccountDeletionRequest.countDocuments({ status: 'REJECTED' })
+        AccountDeletionRequest.countDocuments({ status: 'REJECTED' }),
+        AccountDeletionRequest.countDocuments({})
     ]);
 
     // Enhance requests with helpful operational metrics (active orders / products)
@@ -60,13 +61,13 @@ export const getAllDeletionRequests = asyncHandler(async (req, res) => {
                 if (reqItem.role === 'customer') {
                     activeOrdersCount = await Order.countDocuments({
                         userId: reqItem.requesterId,
-                        orderStatus: { $in: ['pending', 'processing', 'confirmed', 'shipped', 'out_for_delivery'] }
+                        status: { $in: ['pending', 'processing', 'shipped', 'out_for_delivery'] }
                     });
                 } else if (reqItem.role === 'vendor') {
                     [activeOrdersCount, totalProductsCount] = await Promise.all([
                         Order.countDocuments({
                             'items.vendorId': reqItem.requesterId,
-                            orderStatus: { $in: ['pending', 'processing', 'confirmed', 'shipped', 'out_for_delivery'] }
+                            status: { $in: ['pending', 'processing', 'shipped', 'out_for_delivery'] }
                         }),
                         Product.countDocuments({ vendorId: reqItem.requesterId })
                     ]);
@@ -91,7 +92,7 @@ export const getAllDeletionRequests = asyncHandler(async (req, res) => {
             {
                 requests: enhancedRequests,
                 counts: {
-                    total,
+                    total: allCount, // every request ever made, whatever the filter shows
                     pending: pendingCount,
                     approved: approvedCount,
                     rejected: rejectedCount

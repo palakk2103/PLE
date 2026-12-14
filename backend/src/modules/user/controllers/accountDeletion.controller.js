@@ -100,8 +100,8 @@ export const submitCustomerDeletionRequest = asyncHandler(async (req, res) => {
     sendEmail({
         to: user.email,
         subject: 'We received your account deletion request',
-        text: `Hello ${user.name},\n\nWe received your request to delete your account. The Company will review it and email you the decision. Your account stays active until then, and you can cancel the request from your profile.\n\nRegards,\nTeam PLE`,
-        html: `<p>Hello <strong>${user.name}</strong>,</p><p>We received your request to delete your account. The Company will review it and email you the decision.</p><p>Your account stays active until then, and you can cancel the request from your profile.</p><p>Regards,<br/><strong>Team PLE</strong></p>`,
+        text: `Hello ${user.name},\n\nWe received your request to delete your account. The Company will review it and email you the decision. You can still sign in, but you cannot place new orders while the request is under review. You can cancel the request from your profile.\n\nRegards,\nTeam PLE`,
+        html: `<p>Hello <strong>${user.name}</strong>,</p><p>We received your request to delete your account. The Company will review it and email you the decision.</p><p>You can still sign in, but you cannot place new orders while the request is under review. You can cancel the request from your profile.</p><p>Regards,<br/><strong>Team PLE</strong></p>`,
     }).catch((err) => console.warn(`[Account Deletion] Confirmation email failed: ${err.message}`));
 
     // Notify admins

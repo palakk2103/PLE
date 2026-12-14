@@ -22,6 +22,7 @@ import { useB2BAdminStore } from '../../modules/B2BAdmin/store/b2bAdminStore';
 import { useUserNotificationStore } from '../../modules/UserApp/store/userNotificationStore';
 import { useBusinessBuyer } from '../../modules/UserApp/hooks/useBusinessBuyer';
 import { isValidEmail, isValidPhone } from '../../shared/utils/helpers';
+import PhoneVerifyStatus from '../../shared/components/PhoneVerifyStatus';
 import { performUserLogout } from '../../shared/utils/userLogout';
 import {
   OTPVerificationModal, PasswordStrengthMeter, B2BBusinessBadge, B2BBusinessDashboard, MyProductEnquiries,
@@ -359,6 +360,7 @@ export function Profile() {
               </View>
             </View>
             {!isB2BUser && user?.phone ? <Text className="text-xs text-gray-500">Your phone number cannot be changed. Contact Help & Support if you have lost it.</Text> : null}
+            {!isB2BUser ? <PhoneVerifyStatus /> : null}
             </View>
             {editing ? (
             <Pressable onPress={personal.handleSubmit(onPersonalSubmit)} disabled={isLoading} className={`rounded-xl overflow-hidden ${isLoading ? 'opacity-50' : ''}`}>
@@ -401,7 +403,7 @@ export function Profile() {
                     <Text className="text-xs text-gray-700"><Text className="font-bold text-gray-900 text-xs">Reason:</Text> {deletion?.request?.reason || 'Not specified'}</Text>
                     {deletion?.request?.additionalFeedback ? <Text className="text-xs text-gray-600"><Text className="font-bold text-gray-900 text-xs">Additional Notes:</Text> {deletion.request.additionalFeedback}</Text> : null}
                   </View>
-                  <Text className="text-xs text-amber-800 leading-relaxed">Your account deletion request has been sent to the Company for verification. Your account will be deleted only after the Company reviews it, and stays fully active until then.</Text>
+                  <Text className="text-xs text-amber-800 leading-relaxed">Your account deletion request has been sent to the Company for verification. Your account will be deleted only after the Company reviews it. You can still sign in and browse, but you cannot place new orders while it is under review.</Text>
                   <Pressable onPress={cancelDelete} disabled={cancellingDelete} className={`self-start px-4 py-2 bg-white border border-amber-300 rounded-xl ${cancellingDelete ? 'opacity-50' : ''}`}>
                     <Text className="text-amber-900 font-bold text-xs">{cancellingDelete ? 'Cancelling...' : 'Cancel Deletion Request'}</Text>
                   </Pressable>
@@ -549,7 +551,7 @@ export function Profile() {
               <Text className="text-lg font-extrabold text-gray-900">Request Account Deletion</Text>
               <Text className="text-xs text-gray-600 text-center">Note: Your account will <Text className="font-bold text-xs">not be deleted immediately</Text>. A formal deletion request will be submitted to the Company for verification and approval.</Text>
             </View>
-            <View className="flex-row items-center gap-2 bg-amber-50 p-3 rounded-xl"><Clock size={14} color="#B45309" /><Text className="text-[11px] text-amber-800 flex-1">Once submitted, the Company will verify your request. Your account will be closed after approval.</Text></View>
+            <View className="flex-row items-center gap-2 bg-amber-50 p-3 rounded-xl"><Clock size={14} color="#B45309" /><Text className="text-[11px] text-amber-800 flex-1">Once submitted, you cannot place new orders while the Company reviews your request. Your account will be closed after approval.</Text></View>
             <View>
               <Text className="text-xs font-bold text-gray-700 mb-1.5">Reason for leaving <Text className="text-red-500">*</Text></Text>
               <Select value={deleteReason} onChange={setDeleteReason} options={DELETE_REASONS} title="Reason for leaving" />

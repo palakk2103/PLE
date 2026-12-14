@@ -415,7 +415,7 @@ const CustomerVendorChat = () => {
                     title="View Transaction Box"
                   >
                     <FiShield className="text-amber-400 text-xs" />
-                    <span>Deal</span>
+                    <span>Proposal</span>
                     {proposal?.status === "pending_customer_confirmation" && (
                       <span className="w-2 h-2 rounded-full bg-amber-400 animate-ping absolute -top-0.5 -right-0.5" />
                     )}
@@ -525,6 +525,25 @@ const CustomerVendorChat = () => {
                     {thread.productVariant && (
                       <p className="text-xs text-gray-500 truncate">{thread.productVariant}</p>
                     )}
+                  </div>
+                </div>
+              )}
+
+              {messages.length === 0 && !isClosed && !isBlocked && (
+                <div className="max-w-xs mx-auto text-center pt-6 space-y-3" data-testid="chat-empty">
+                  <p className="text-sm font-bold text-gray-800">Start the conversation</p>
+                  <p className="text-xs text-gray-500">Ask the store a question, or pick one below and edit it before you send.</p>
+                  <div className="flex flex-col gap-2">
+                    {["Is this item in stock?", "Can you give a better price for a larger quantity?", "How soon can you deliver?"].map((question) => (
+                      <button
+                        key={question}
+                        type="button"
+                        onClick={() => setNewMessage(question)}
+                        className="px-3 py-2 bg-white border border-gray-200 rounded-xl text-xs font-medium text-gray-700 hover:border-[#7B0A0A] hover:text-[#7B0A0A] transition-colors"
+                      >
+                        {question}
+                      </button>
+                    ))}
                   </div>
                 </div>
               )}

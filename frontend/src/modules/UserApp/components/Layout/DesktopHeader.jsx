@@ -5,7 +5,6 @@ import { useAuthStore } from "../../../../shared/store/authStore";
 import { useB2bStore } from "../../../../shared/store/b2bStore";
 import appLogoBlack from "../../../../assets/PLELOGOBLACK-removebg-preview (1).png";
 import appLogoWhite from "../../../../assets/PLEwhite-removebg-preview (3).png";
-import api from "../../../../shared/utils/api";
 
 import SearchBar from "../../../../shared/components/SearchBar";
 import { FiHeart, FiShoppingBag, FiUser, FiLogOut, FiGrid, FiBell, FiSun, FiMoon, FiMenu, FiFileText, FiSearch } from "react-icons/fi";
@@ -16,7 +15,7 @@ import { useState, useRef, useEffect, useCallback } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { useUserNotificationStore } from "../../store/userNotificationStore";
 import { useThemeStore } from "../../../../shared/store/themeStore"; // needed for conditional logo
-import { getCatalogBrands } from "../../data/catalogData";
+import api from "../../../../shared/utils/api";
 
 import { useCampaignStore } from "../../../../shared/store/campaignStore";
 
@@ -102,6 +101,15 @@ const DesktopHeader = () => {
     });
 
     const [showUserMenu, setShowUserMenu] = useState(false);
+    const [liveBrands, setLiveBrands] = useState([]);
+    useEffect(() => {
+        api.get("/brands/all")
+            .then((res) => {
+                const list = res?.data ?? res;
+                setLiveBrands(Array.isArray(list) ? list.map((b) => ({ ...b, id: b._id || b.id })) : []);
+            })
+            .catch(() => {});
+    }, []);
     const [isSidebarOpen, setSidebarOpen] = useState(false);
     const userMenuRef = useRef(null);
 
@@ -183,7 +191,8 @@ const DesktopHeader = () => {
                             
                             {/* Hover Dropdown for Brands */}
                             <div className="absolute left-0 top-full mt-1 bg-zinc-950 text-white rounded-xl shadow-xl border border-zinc-800 p-2 z-[60] min-w-[200px] hidden group-hover:block">
-                                {getCatalogBrands().slice(0, 10).map((brand) => (
+                                <Link to="/brands" className="block px-3 py-2 text-sm font-bold text-white hover:bg-zinc-900 rounded-lg">All brands</Link>
+                                {liveBrands.slice(0, 10).map((brand) => (
                                     <button
                                         key={brand.id}
                                         onClick={() => navigate(`/brand/${brand.id}`)}
@@ -398,6 +407,12 @@ const DesktopHeader = () => {
                         className="px-2.5 py-1.5 rounded-lg text-gray-700 dark:text-gray-200 hover:text-[#7B0A0A] dark:hover:text-[#FF4D4D] hover:bg-gray-100/80 dark:hover:bg-neutral-800 font-medium text-xs xl:text-sm flex items-center gap-1.5 whitespace-nowrap transition-colors"
                     >
                         <FiGrid className="text-sm opacity-80" /> Categories
+                    </Link>
+                    <Link 
+                        to="/brands" 
+                        className="px-2.5 py-1.5 rounded-lg text-gray-700 dark:text-gray-200 hover:text-[#7B0A0A] dark:hover:text-[#FF4D4D] hover:bg-gray-100/80 dark:hover:bg-neutral-800 font-medium text-xs xl:text-sm whitespace-nowrap transition-colors"
+                    >
+                        Brands
                     </Link>
                     <Link 
                         to="/offers" 

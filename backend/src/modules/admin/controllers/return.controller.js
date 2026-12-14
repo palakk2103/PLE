@@ -152,7 +152,7 @@ export const getReturnRequestById = asyncHandler(async (req, res) => {
  * @access  Private (Admin)
  */
 export const updateReturnRequestStatus = asyncHandler(async (req, res) => {
-    const { status, adminNote, refundStatus } = req.body;
+    const { status, adminNote, refundStatus, manualRefundReference } = req.body;
 
     const request = await ReturnRequest.findById(req.params.id)
         .populate('userId', 'name email phone')
@@ -271,6 +271,7 @@ export const updateReturnRequestStatus = asyncHandler(async (req, res) => {
             const refundService = await import('../../../services/refund.service.js');
             await refundService.processReturnRequestRefund(request, {
                 adminNote: nextAdminNote,
+                manualReference: manualRefundReference,
                 triggeredBy: req.user?._id || req.user?.id,
                 triggeredByRole: 'admin',
             });
@@ -340,7 +341,7 @@ export const updateReturnRequestStatus = asyncHandler(async (req, res) => {
     }
 
     try {
-        const { getIO } = await import('../../../../config/socket.js');
+        const { getIO } = await import('../../../config/socket.js');
         const io = getIO();
         
         if (request.userId?._id || request.userId) {

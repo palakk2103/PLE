@@ -116,7 +116,7 @@ const UserAgreement = () => {
               <p className="text-xs text-gray-500">
                 {isB2BUser
                   ? "If you have questions about this Business User Agreement, please contact our B2B legal desk at b2blegal@peoplesleagueofelectronics.com."
-                  : "If you have questions about this Agreement, please contact our support desk at support@ple.com."}
+                  : "If you have questions about this Agreement, please contact our support desk at support@peoplesleagueofelectronics.com."}
               </p>
             </div>
           </motion.div>

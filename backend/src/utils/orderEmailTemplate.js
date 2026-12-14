@@ -11,7 +11,7 @@ export const getOrderStatusEmailTemplate = ({
     customerName = 'Valued Customer',
     storeName = 'Peoples League of Electronics',
     storeUrl = process.env.CLIENT_URL || 'http://localhost:5173',
-    supportEmail = process.env.SUPPORT_EMAIL || 'support@peoplesleague.com',
+    supportEmail = process.env.SUPPORT_EMAIL || 'support@peoplesleagueofelectronics.com',
 }) => {
     const config = ORDER_STATUS_CONFIG[status] || {
         label: status ? status.toUpperCase() : 'Order Update',

@@ -655,6 +655,7 @@ export const getInvoiceWithRoleProjection = async (orderIdOrInvoiceNum, user) =>
             items: vendorItems,
             sellerInfo: {
                 storeName: matchedSeller.storeName,
+                sellerAddress: matchedSeller.sellerAddress,
                 sellerGst: matchedSeller.sellerGst,
                 subtotal: matchedSeller.subtotal,
                 shipping: matchedSeller.shipping,
@@ -702,7 +703,9 @@ export const getInvoiceWithRoleProjection = async (orderIdOrInvoiceNum, user) =>
 
         // Clean customer-facing invoice (STRIP ALL INTERNAL COMMISSIONS)
         const sanitizedSellerBreakdown = (invoice.sellerBreakdown || []).map((sb) => ({
+            vendorId: sb.vendorId,
             storeName: sb.storeName,
+            sellerAddress: sb.sellerAddress,
             sellerCity: sb.sellerAddress?.city || '',
             sellerState: sb.sellerAddress?.state || '',
             sellerGst: sb.sellerGst || '',
@@ -876,18 +879,35 @@ export const renderInvoicePdf = (doc, invoice, role = 'customer', vendorId = nul
         currentY += 8;
     }
 
+    // Sold by: each seller's name, address and GSTIN
+    const sellers = (invoice.sellers || invoice.sellerBreakdown || (invoice.sellerInfo ? [invoice.sellerInfo] : []))
+        .filter((s) => role !== 'vendor' || !vendorId || !s.vendorId || String(s.vendorId) === String(vendorId));
+    if (sellers.length) {
+        doc.fillColor(primaryColor).fontSize(9).font('Helvetica-Bold').text('SOLD BY:', 40, currentY);
+        currentY += 13;
+        sellers.forEach((s) => {
+            const a = s.sellerAddress || {};
+            const address = [a.street, a.city, a.state, a.zipCode].filter(Boolean).join(', ');
+            const line = [s.storeName || 'Seller', address, `GSTIN: ${s.sellerGst || 'Not provided'}`].filter(Boolean).join('  |  ');
+            doc.fillColor('#1e293b').fontSize(8).font('Helvetica').text(line, 40, currentY, { width: 515 });
+            currentY = doc.y + 2;
+        });
+        currentY += 6;
+    }
+
     // Line Items Table
     doc.rect(40, currentY, 515, 20).fill('#f1f5f9');
     doc.strokeColor(borderColor).rect(40, currentY, 515, 20).stroke();
 
     doc.fillColor('#334155').fontSize(8).font('Helvetica-Bold');
     doc.text('#', 45, currentY + 6, { width: 20 });
-    doc.text('Item Description', 70, currentY + 6, { width: 190 });
-    doc.text('GST %', 270, currentY + 6, { width: 40, align: 'center' });
-    doc.text('Qty', 320, currentY + 6, { width: 30, align: 'center' });
-    doc.text('Price (Rs)', 360, currentY + 6, { width: 55, align: 'right' });
-    doc.text('GST (Rs)', 425, currentY + 6, { width: 55, align: 'right' });
-    doc.text('Total (Rs)', 490, currentY + 6, { width: 60, align: 'right' });
+    doc.text('Item Description', 68, currentY + 6, { width: 165 });
+    doc.text('GST %', 235, currentY + 6, { width: 35, align: 'center' });
+    doc.text('Qty', 272, currentY + 6, { width: 25, align: 'center' });
+    doc.text('Price (Rs)', 300, currentY + 6, { width: 55, align: 'right' });
+    doc.text('Taxable (Rs)', 358, currentY + 6, { width: 62, align: 'right' });
+    doc.text('GST (Rs)', 423, currentY + 6, { width: 52, align: 'right' });
+    doc.text('Total (Rs)', 480, currentY + 6, { width: 70, align: 'right' });
 
     currentY += 20;
 
@@ -899,8 +919,11 @@ export const renderInvoicePdf = (doc, invoice, role = 'customer', vendorId = nul
     });
 
     itemsToRender.forEach((item, index) => {
-        const itemTotal = item.totalAmount || (item.price * item.quantity);
+        const lineAmount = item.totalAmount || (item.price * item.quantity);
         const gst = item.gstAmount || 0;
+        // Stored lines carry the taxable value; older ones are GST-on-top of the line amount.
+        const taxable = item.taxableAmount > 0 ? item.taxableAmount : lineAmount;
+        const itemTotal = taxable + gst;
         const rate = Number(item.gstRate ?? 18);
         const half = Math.round((rate / 2) * 100) / 100;
         let splitLine = '';
@@ -914,12 +937,13 @@ export const renderInvoicePdf = (doc, invoice, role = 'customer', vendorId = nul
         doc.strokeColor('#e2e8f0').rect(40, currentY, 515, rowH).stroke();
         doc.fillColor('#1e293b').fontSize(8).font('Helvetica');
         doc.text(String(index + 1), 45, currentY + 6, { width: 20 });
-        doc.text(String(item.name || 'Item').slice(0, 36), 70, currentY + 6, { width: 190 });
-        doc.text(`${rate}%`, 270, currentY + 6, { width: 40, align: 'center' });
-        doc.text(String(item.quantity || 1), 320, currentY + 6, { width: 30, align: 'center' });
-        doc.text(Number(item.price || 0).toFixed(2), 360, currentY + 6, { width: 55, align: 'right' });
-        doc.text(Number(gst).toFixed(2), 425, currentY + 6, { width: 55, align: 'right' });
-        doc.font('Helvetica-Bold').text(Number(itemTotal).toFixed(2), 490, currentY + 6, { width: 60, align: 'right' });
+        doc.text(String(item.name || 'Item'), 68, currentY + 6, { width: 165, height: 10, ellipsis: true });
+        doc.text(`${rate}%`, 235, currentY + 6, { width: 35, align: 'center' });
+        doc.text(String(item.quantity || 1), 272, currentY + 6, { width: 25, align: 'center' });
+        doc.text(Number(item.price || 0).toFixed(2), 300, currentY + 6, { width: 55, align: 'right' });
+        doc.text(Number(taxable).toFixed(2), 358, currentY + 6, { width: 62, align: 'right' });
+        doc.text(Number(gst).toFixed(2), 423, currentY + 6, { width: 52, align: 'right' });
+        doc.font('Helvetica-Bold').text(Number(itemTotal).toFixed(2), 480, currentY + 6, { width: 70, align: 'right' });
         if (splitLine) {
             doc.font('Helvetica').fontSize(6.5).fillColor(secondaryColor).text(splitLine, 70, currentY + 18, { width: 400 });
         }
@@ -1006,7 +1030,7 @@ export const renderInvoicePdf = (doc, invoice, role = 'customer', vendorId = nul
         doc.text('• This is an electronically generated valid tax invoice.', 50, custY + 40);
         doc.text('• Applicable GST has been charged per Government of India norms.', 50, custY + 54);
         doc.text('• For returns, replacements or warranty, visit your orders page.', 50, custY + 68);
-        doc.text('• Customer Support: support@ple.com | www.ple.com', 50, custY + 82);
+        doc.text('• Support: support@peoplesleagueofelectronics.com', 50, custY + 82);
     }
 
     // Bottom Footer

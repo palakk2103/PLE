@@ -91,6 +91,7 @@ const OrderDetail = () => {
                 const res = await getVendorOrderById(id);
                 const data = res?.data ?? res;
                 setOrder(data ?? null);
+                setShipmentInfo(data?.shipment ?? null);
             } catch {
                 // api.js shows toast
                 setOrder(null);
@@ -299,7 +300,7 @@ const OrderDetail = () => {
                             ) : (
                                 <>
                                     <FiTruck className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
-                                    <span>{order.trackingNumber || shipmentInfo ? 'Re-ship Shiprocket' : 'Ship via Shiprocket'}</span>
+                                    <span>{shipmentInfo ? 'Re-ship Shiprocket' : 'Ship via Shiprocket'}</span>
                                 </>
                             )}
                         </motion.button>
@@ -480,9 +481,17 @@ const OrderDetail = () => {
                         )}
                     </div>
 
+                    {/* PLE's own tracking number, until a courier shipment is booked */}
+                    {!shipmentInfo && order.trackingNumber && (
+                        <div className="bg-white dark:bg-zinc-900 rounded-xl shadow-sm border border-gray-200 dark:border-white/10 p-4 flex items-center justify-between gap-3">
+                            <span className="text-xs text-gray-500 dark:text-gray-400 font-medium">PLE Tracking Number</span>
+                            <span className="text-sm font-bold text-gray-900 dark:text-gray-100 font-mono">{order.trackingNumber}</span>
+                        </div>
+                    )}
+
                     {/* Shiprocket Shipment Info */}
                     <AnimatePresence>
-                        {(order.trackingNumber || shipmentInfo) && (
+                        {shipmentInfo && (
                             <motion.div
                                 initial={{ opacity: 0, y: 10 }}
                                 animate={{ opacity: 1, y: 0 }}
@@ -494,11 +503,11 @@ const OrderDetail = () => {
                                     Shiprocket Shipment
                                 </h2>
                                 <div className="space-y-2">
-                                    {(shipmentInfo?.awbCode || order.trackingNumber) && (
+                                    {shipmentInfo.awbCode && (
                                         <div className="flex items-center justify-between">
                                             <span className="text-xs text-violet-600 dark:text-violet-400 font-medium">AWB Code</span>
                                             <span className="text-sm font-bold text-violet-900 dark:text-violet-100 font-mono">
-                                                {shipmentInfo?.awbCode || order.trackingNumber}
+                                                {shipmentInfo.awbCode}
                                             </span>
                                         </div>
                                     )}

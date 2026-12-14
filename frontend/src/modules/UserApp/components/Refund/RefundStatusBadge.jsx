@@ -16,7 +16,7 @@ const RefundStatusBadge = ({ destination }) => {
           Refund Destination
         </span>
         <span className="text-xs font-bold text-gray-800 dark:text-gray-200">
-          {isWallet ? "Wallet" : "Original Payment Method"}
+          {isWallet ? "Wallet" : (destination || "Original Payment Method")}
         </span>
       </div>
     </div>

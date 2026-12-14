@@ -1,4 +1,6 @@
+import { useState } from 'react';
 import { Link } from 'react-router-dom';
+import { sendEnquiry, enquiryError } from '../../services/enquiryService';
 import { Phone, Mail, ArrowRight, MapPin, ArrowUpRight } from 'lucide-react';
 import { SERVICES } from '../../constants';
 import { useTheme } from '../../context/ThemeContext';
@@ -43,6 +45,31 @@ const TwitterIcon = (props) => (
 );
 
 export default function Footer() {
+  const [email, setEmail] = useState('');
+  const [isSending, setIsSending] = useState(false);
+  const [notice, setNotice] = useState(null);
+
+  const handleSubscribe = async (e) => {
+    e.preventDefault();
+    setNotice(null);
+    setIsSending(true);
+    try {
+      await sendEnquiry({
+        name: 'Newsletter subscriber',
+        email,
+        category: 'Newsletter',
+        subject: 'Newsletter subscription',
+        message: `Please add ${email} to the newsletter.`,
+      });
+      setEmail('');
+      setNotice({ ok: true, text: 'Thank you. We have received your subscription.' });
+    } catch (err) {
+      setNotice({ ok: false, text: enquiryError(err) });
+    } finally {
+      setIsSending(false);
+    }
+  };
+
   const { theme } = useTheme();
   const { footer, contact, social } = useCMS();
 
@@ -267,21 +294,27 @@ export default function Footer() {
               </p>
             </div>
             
-            <form onSubmit={(e) => e.preventDefault()} className="w-full max-w-md">
+            <form onSubmit={handleSubscribe} className="w-full max-w-md">
               <div className="relative flex items-center bg-app-bg border border-app-border focus-within:border-client-primary/40 focus-within:ring-1 focus-within:ring-client-primary/40 rounded-full p-1 shadow-md transition-all duration-300">
                 <input
                   type="email"
                   placeholder="Enter email address"
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
                   className="w-full bg-transparent outline-none pl-4 pr-28 py-1.5 text-xs text-app-text placeholder-gray-500 transition-all"
                   required
                 />
                 <button
                   type="submit"
-                  className="absolute right-1 bg-client-primary hover:bg-client-primary-hover text-black font-extrabold text-xs px-5 py-1.5 rounded-full transition-all duration-300 shadow-md cursor-pointer hover:shadow-[0_0_15px_rgba(215,25,32,0.4)]"
+                  disabled={isSending}
+                  className="absolute right-1 disabled:opacity-60 bg-client-primary hover:bg-client-primary-hover text-black font-extrabold text-xs px-5 py-1.5 rounded-full transition-all duration-300 shadow-md cursor-pointer hover:shadow-[0_0_15px_rgba(215,25,32,0.4)]"
                 >
-                  Submit
+                  {isSending ? 'Sending' : 'Submit'}
                 </button>
               </div>
+              {notice && (
+                <p role="status" className={`mt-2 text-xs font-bold ${notice.ok ? 'text-green-500' : 'text-red-500'}`}>{notice.text}</p>
+              )}
             </form>
           </div>
 
@@ -298,9 +331,9 @@ export default function Footer() {
             
             <div className="flex items-center gap-6">
               <div className="flex flex-wrap justify-center gap-4 text-app-text-muted text-[11px] sm:text-xs">
-                <Link to="/get-quote" className="hover:text-client-primary transition-colors">Privacy Policy</Link>
+                <Link to="/privacy-policy" className="hover:text-client-primary transition-colors">Privacy Policy</Link>
                 <span>•</span>
-                <Link to="/get-quote" className="hover:text-client-primary transition-colors">Terms of Service</Link>
+                <Link to="/terms-and-conditions" className="hover:text-client-primary transition-colors">Terms of Service</Link>
               </div>
 
               {/* Beautiful Rounded Scroll-to-Top Card */}

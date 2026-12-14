@@ -44,6 +44,7 @@ import MobileLayout from "../components/Layout/MobileLayout";
 import { useAuthStore } from "../../../shared/store/authStore";
 import { useLoyaltyStore } from "../../../shared/store/loyaltyStore";
 import { isValidEmail, isValidPhone } from "../../../shared/utils/helpers";
+import PhoneVerifyStatus from "../../../shared/components/PhoneVerifyStatus";
 import toast from "react-hot-toast";
 import PageTransition from "../../../shared/components/PageTransition";
 import PasswordStrengthMeter from "../components/Mobile/PasswordStrengthMeter";
@@ -1184,6 +1185,7 @@ const MobileProfile = () => {
                       {!isB2BUser && user?.phone && (
                         <p className="mt-1 text-xs text-gray-500">Your phone number cannot be changed. Contact Help &amp; Support if you have lost it.</p>
                       )}
+                      {!isB2BUser && <PhoneVerifyStatus />}
                       <AnimatePresence>
                         {personalErrors.phone && (
                           <motion.p
@@ -1373,7 +1375,7 @@ const MobileProfile = () => {
 
                         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 pt-1">
                           <p className="text-xs text-amber-800 leading-relaxed">
-                            Your account deletion request has been sent to the Company for verification. Your account will be deleted only after the Company reviews it, and stays fully active until then.
+                            Your account deletion request has been sent to the Company for verification. Your account will be deleted only after the Company reviews it. You can still sign in and browse, but you cannot place new orders while it is under review.
                           </p>
                           <button
                             type="button"
@@ -2230,7 +2232,7 @@ const MobileProfile = () => {
                 <div className="bg-amber-50 rounded-2xl p-3 border border-amber-200 text-xs text-amber-900 flex items-start gap-2">
                   <FiClock className="text-amber-700 text-base shrink-0 mt-0.5" />
                   <span>
-                    Once submitted, the Company will verify your request. Your account will be closed after approval.
+                    Once submitted, you cannot place new orders while the Company reviews your request. Your account will be closed after approval.
                   </span>
                 </div>
 

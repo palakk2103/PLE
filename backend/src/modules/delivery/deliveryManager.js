@@ -19,6 +19,7 @@ export async function createShipment(context) {
         {
             orderId: String(context.orderId),
             orderMongoId: context.orderMongoId || null,
+            vendorId: context.vendorId || null,
             providerName: provider.name,
             externalShipmentId: result.externalShipmentId,
             shiprocketOrderId: result.shiprocketOrderId,
@@ -42,7 +43,15 @@ export async function createShipment(context) {
     );
 
     // Link tracking information back to Order document if order exists
-    if (context.orderMongoId || context.orderId) {
+    if (context.splitOrder) {
+        // One seller's parcel: its AWB stays on the shipment, so sellers never overwrite each other
+        // and the order keeps its own tracking number. Only this seller's part moves on.
+        await Order.updateOne(
+            { _id: context.orderMongoId, vendorItems: { $elemMatch: { vendorId: context.vendorId, status: 'pending' } } },
+            { $set: { 'vendorItems.$.status': 'processing' } }
+        );
+        await Order.updateOne({ _id: context.orderMongoId, status: 'pending' }, { $set: { status: 'processing' } });
+    } else if (context.orderMongoId || context.orderId) {
         const orderQuery = context.orderMongoId
             ? { _id: context.orderMongoId }
             : { orderId: String(context.orderId) };

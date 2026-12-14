@@ -695,7 +695,7 @@ const Cart = () => {
                           <button
                             type="button"
                             onClick={() => setIsChangingPincode(!isChangingPincode)}
-                            className="text-primary-600 dark:text-primary-400 font-bold hover:underline shrink-0 ml-2"
+                            className="text-primary-600 dark:text-red-400 font-bold hover:underline shrink-0 ml-2"
                           >
                             {isChangingPincode ? "Cancel" : destinationPincode ? "Change PIN" : "Check PIN"}
                           </button>

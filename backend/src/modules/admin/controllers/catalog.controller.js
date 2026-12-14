@@ -7,6 +7,7 @@ import Brand from '../../../models/Brand.model.js';
 import Settings from '../../../models/Settings.model.js';
 import { createNotification } from '../../../services/notification.service.js';
 import { slugify } from '../../../utils/slugify.js';
+import { categoryKey, findSameNamedCategory } from '../../../utils/categoryName.js';
 import { sanitizeSpecifications } from '../../../services/productSpecs.service.js';
 import { sendVendorProductReviewEmail } from '../../../services/vendorNotification.service.js';
 
@@ -566,6 +567,8 @@ export const createCategory = asyncHandler(async (req, res) => {
     const payload = sanitizeCategoryPayload(req.body);
     const { name, ...rest } = payload;
     await assertValidCategoryParent({ parentId: rest.parentId });
+    const same = await findSameNamedCategory(Category, { name, parentId: rest.parentId || null });
+    if (same) throw new ApiError(409, `A category called "${same.name}" already exists here.`);
     const slug = slugify(name);
     const category = await Category.create({ name, slug, ...rest });
     res.status(201).json(new ApiResponse(201, category, 'Category created.'));
@@ -582,7 +585,18 @@ export const updateCategory = asyncHandler(async (req, res) => {
         parentId: payload.parentId,
     });
 
-    if (payload.name) {
+    // Only a new name or a new parent is checked, so existing duplicates can still be edited.
+    const nextName = payload.name || existingCategory.name;
+    const nextParent = payload.parentId !== undefined ? payload.parentId : existingCategory.parentId;
+    if (
+        categoryKey(nextName) !== categoryKey(existingCategory.name)
+        || String(nextParent || '') !== String(existingCategory.parentId || '')
+    ) {
+        const same = await findSameNamedCategory(Category, { name: nextName, parentId: nextParent || null, excludeId: existingCategory._id });
+        if (same) throw new ApiError(409, `A category called "${same.name}" already exists here.`);
+    }
+
+    if (payload.name && payload.name !== existingCategory.name) {
         payload.slug = slugify(payload.name);
     }
 

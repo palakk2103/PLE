@@ -1,6 +1,5 @@
 import React from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Link } from 'react-router-dom';
 import { ShoppingBag, ArrowRight } from 'lucide-react';
 import * as LucideIcons from 'lucide-react';
 import { OptimizedLazyImage } from '../ui/lazy-image';
@@ -174,12 +173,12 @@ export default function PortfolioPreview() {
           transition={{ delay: 0.3 }}
           className="mt-12 text-center"
         >
-          <Link
-            to="/products"
+          <a
+            href="/categories"
             className="inline-flex items-center gap-2 px-6 py-3 bg-client-primary hover:bg-client-primary/90 text-black font-black text-xs uppercase tracking-widest rounded-xl transition-all shadow-[0_0_20px_rgba(215,25,32,0.2)] hover:shadow-[0_0_30px_rgba(215,25,32,0.4)]"
           >
             View All Products
-          </Link>
+          </a>
         </motion.div>
 
       </div>

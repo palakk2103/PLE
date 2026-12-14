@@ -84,6 +84,7 @@ const NotificationsSEOSettings = () => {
         testRecipient,
       });
       toast.success(res.data?.message || "SMTP verified & test email dispatched successfully!");
+      if (res.data?.warning) toast.error(res.data.warning, { duration: 12000 });
     } catch (err) {
       toast.error(err.response?.data?.message || "Failed to verify SMTP settings.");
     } finally {

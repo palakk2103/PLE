@@ -31,6 +31,20 @@ const escapeHtml = (value) => String(value ?? '')
     .replace(/'/g, '&#39;');
 
 /**
+ * Mail "from" one domain but sent through an account on another usually fails the from-domain's
+ * SPF/DKIM checks, so inboxes file it as spam. Returns a sentence to show, or null.
+ */
+export const senderMismatchWarning = (smtpUser, fromEmail) => {
+    const domain = (address) => String(address || '').split('@')[1]?.trim().toLowerCase();
+    const from = domain(fromEmail);
+    const account = domain(smtpUser);
+    if (!from || !account || from === account) return null;
+    return `The "From" address is on ${from} but mail is sent through an account on ${account}. `
+        + `It is likely to reach Spam. Send through a ${from} mailbox instead, or ask your mail `
+        + `provider to add ${account}'s SPF and DKIM records to ${from}.`;
+};
+
+/**
  * Build nodemailer transport options. Certificate checks stay on unless the operator
  * explicitly opts out with SMTP_ALLOW_INSECURE_TLS=true (e.g. a local relay with a self-signed cert).
  */
@@ -143,6 +157,8 @@ export const getTransporter = async (forceRefresh = false, config = null) => {
         pass: effective.pass,
         pool: true,
     }));
+    const warning = senderMismatchWarning(effective.user, effective.fromEmail);
+    if (warning) console.warn(`[EmailService] ${warning}`);
     cachedConfigKey = configFingerprint;
     // Close the old pool so its connections (and stale credentials) are released
     if (previous && previous !== cachedTransporter) closeTransporter(previous);
@@ -219,6 +235,7 @@ export const testSmtpConnection = async ({ smtpHost, smtpPort, smtpUser, smtpPas
     return {
         verified: true,
         message: 'SMTP credentials verified successfully.',
+        warning: senderMismatchWarning(smtpUser, fromEmail || smtpUser),
         messageId: sendResult?.messageId || null,
     };
 };
