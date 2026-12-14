@@ -63,23 +63,15 @@ const StoreSettings = () => {
       // Parse address string into the object shape the backend expects
       let addressData = typeof vendor.address === 'object' && vendor.address !== null ? { ...vendor.address } : {};
       if (formData.address && typeof formData.address === 'string') {
-        const addressParts = formData.address.split(",");
-        if (addressParts.length >= 3) {
-          const stateZip = (addressParts[2] || "").trim().split(" ");
-          addressData = {
-            ...addressData,
-            street: addressParts[0]?.trim() || "",
-            city: addressParts[1]?.trim() || "",
-            state: stateZip[0] || "",
-            zipCode: stateZip[1] || "",
-            country: vendor.address?.country || "India",
-          };
+        // Read from the end, so a street that has commas of its own stays whole.
+        const zipCode = formData.address.match(/\b\d{6}\b(?!.*\b\d{6}\b)/s)?.[0] || '';
+        const parts = formData.address.replace(zipCode, '').split(',').map((p) => p.replace(/[\s-]+$/, '').trim()).filter(Boolean);
+        if (parts.length >= 3) {
+          const state = parts.pop();
+          const city = parts.pop();
+          addressData = { ...addressData, street: parts.join(', '), city, state, zipCode, country: vendor.address?.country || 'India' };
         } else {
-          addressData = {
-            ...addressData,
-            street: formData.address.trim(),
-            country: vendor.address?.country || "India",
-          };
+          addressData = { ...addressData, street: formData.address.trim(), ...(zipCode && { zipCode }), country: vendor.address?.country || 'India' };
         }
       }
 

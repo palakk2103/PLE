@@ -89,7 +89,7 @@ export const calculateVendorShippingForGroups = async ({
         const vendor = vendorMap.get(vendorId);
         const shop = shopMap.get(vendorId);
         const shopPin = String(shop?.warehouse || '').match(/\b\d{6}\b/) || String(shop?.address || '').match(/\b\d{6}\b/);
-        return [pickupByVendor.get(vendorId), vendor?.pincode, vendor?.address?.zipCode, shopPin?.[0]]
+        return [pickupByVendor.get(vendorId), vendor?.address?.zipCode, vendor?.pincode, shopPin?.[0]]
             .map((value) => String(value || '').trim())
             .find(isValidPincode) || null;
     };

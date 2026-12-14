@@ -188,12 +188,15 @@ export function StoreSettings() {
     try {
       let addressData = typeof vendor.address === 'object' && vendor.address !== null ? { ...vendor.address } : {};
       if (form.address && typeof form.address === 'string') {
-        const parts = form.address.split(',');
+        // Read from the end, so a street that has commas of its own stays whole.
+        const zipCode = form.address.match(/\b\d{6}\b(?!.*\b\d{6}\b)/s)?.[0] || '';
+        const parts = form.address.replace(zipCode, '').split(',').map((p) => p.replace(/[\s-]+$/, '').trim()).filter(Boolean);
         if (parts.length >= 3) {
-          const stateZip = (parts[2] || '').trim().split(' ');
-          addressData = { ...addressData, street: parts[0]?.trim() || '', city: parts[1]?.trim() || '', state: stateZip[0] || '', zipCode: stateZip[1] || '', country: vendor.address?.country || 'India' };
+          const state = parts.pop();
+          const city = parts.pop();
+          addressData = { ...addressData, street: parts.join(', '), city, state, zipCode, country: vendor.address?.country || 'India' };
         } else {
-          addressData = { ...addressData, street: form.address.trim(), country: vendor.address?.country || 'India' };
+          addressData = { ...addressData, street: form.address.trim(), ...(zipCode && { zipCode }), country: vendor.address?.country || 'India' };
         }
       }
       const res = await updateProfile({ storeName: form.storeName, storeLogo: form.storeLogo, storeDescription: form.storeDescription, phone: form.phone, address: addressData });

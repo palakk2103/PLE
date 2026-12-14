@@ -186,7 +186,7 @@ const resolvePickupPincode = async (vendorId) => {
     const pickup = await PickupLocation.findOne({ vendorId }).sort({ isDefault: -1 }).select('zipCode').lean().catch(() => null);
     if (PIN_RE.test(String(pickup?.zipCode || '').trim())) return String(pickup.zipCode).trim();
     const vendor = await Vendor.findById(vendorId).select('pincode address').lean().catch(() => null);
-    const vp = String(vendor?.pincode || vendor?.address?.zipCode || '').trim();
+    const vp = String(vendor?.address?.zipCode || vendor?.pincode || '').trim();
     if (PIN_RE.test(vp)) return vp;
     const shop = await ManagedShop.findById(vendorId).select('warehouse address').lean().catch(() => null);
     const m = `${shop?.warehouse || ''} ${shop?.address || ''}`.match(/\b\d{6}\b/);

@@ -13,6 +13,7 @@ import mongoose from 'mongoose';
 import { createNotification } from '../../../services/notification.service.js';
 import { createShipment } from '../../delivery/deliveryManager.js';
 import { isCashOnDelivery, isSplitOrder, shipmentReference, vendorShipmentAmount } from '../../delivery/vendorShipment.js';
+import { resolvePickupLocation } from '../../delivery/vendorPickup.js';
 import DeliveryShipment from '../../../models/DeliveryShipment.model.js';
 import { handleOrderStatusTransition } from '../../../services/orderStatus.service.js';
 import { sendVendorOrderProgressEmail } from '../../../services/vendorNotification.service.js';
@@ -580,6 +581,8 @@ export const createShiprocketShipment = asyncHandler(async (req, res) => {
         orderId: shipmentReference(order, vendorItem),
         orderMongoId: order._id,
         vendorId: vendorItem?.vendorId,
+        // Each seller's parcel is collected from their own address.
+        pickupLocation: await resolvePickupLocation(vendorItem?.vendorId),
         splitOrder: isSplitOrder(order),
         orderDate: order.createdAt,
         billingAddress: {

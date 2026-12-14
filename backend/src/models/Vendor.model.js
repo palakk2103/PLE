@@ -82,6 +82,8 @@ const vendorSchema = new mongoose.Schema(
             zipCode: String,
             country: String,
         },
+        // Shiprocket pickup location registered for the current store address
+        courierPickupName: { type: String },
         bankDetails: {
             accountName: { type: String, default: '' },
             accountNumber: { type: String, default: '' },
