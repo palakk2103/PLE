@@ -9,7 +9,7 @@ const clean = (v) => String(v ?? '').trim();
 const pickupAddress = (vendor) => {
     const a = vendor.address || {};
     const candidates = [
-        { street: clean(a.street), city: clean(a.city), state: clean(a.state), pincode: clean(a.zipCode) },
+        { street: clean(a.street), street2: clean(a.street2), city: clean(a.city), state: clean(a.state), pincode: clean(a.zipCode) },
         { street: clean(vendor.businessAddress), city: clean(vendor.city), state: clean(vendor.state), pincode: clean(vendor.pincode) },
     ];
     return candidates.find((c) => c.street && c.city && c.state && /^[1-9]\d{5}$/.test(c.pincode)) || null;
@@ -49,7 +49,7 @@ export const resolvePickupLocation = async (vendorId) => {
             email: vendor.email,
             phone,
             address: address.street.slice(0, 80),
-            address_2: address.street.slice(80, 160),
+            address_2: [address.street.slice(80), address.street2].filter(Boolean).join(', ').slice(0, 80),
             city: address.city,
             state: address.state,
             country: 'India',

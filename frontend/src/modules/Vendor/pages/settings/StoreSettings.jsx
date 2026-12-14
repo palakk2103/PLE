@@ -6,6 +6,7 @@ import AnimatedSelect from "../../../Admin/components/AnimatedSelect";
 import StoreAppearance from "../../components/settings/StoreAppearance";
 import OTPVerificationModal from "../../../../shared/components/OTPVerificationModal";
 import toast from "react-hot-toast";
+import { INDIAN_STATES, addressChanged, addressError, addressFields, addressPayload } from "../../utils/storeAddress";
 
 const StoreSettings = () => {
   const { vendor, updateProfile, verifyProfileOTP, resendProfileOTP } = useVendorAuthStore();
@@ -22,11 +23,7 @@ const StoreSettings = () => {
         storeDescription: vendor.storeDescription || "",
         email: vendor.email || "",
         phone: vendor.phone || "",
-        address: vendor.address
-          ? (typeof vendor.address === 'string'
-              ? vendor.address
-              : [vendor.address.street, vendor.address.city, vendor.address.state, vendor.address.zipCode].filter(Boolean).join(", "))
-          : "",
+        ...addressFields(vendor.address),
         businessHours: vendor.businessHours || "Mon-Fri 9AM-6PM",
         timezone: vendor.timezone || "UTC",
         currency: vendor.currency || "INR",
@@ -60,19 +57,17 @@ const StoreSettings = () => {
     if (!vendor) return;
 
     try {
-      // Parse address string into the object shape the backend expects
-      let addressData = typeof vendor.address === 'object' && vendor.address !== null ? { ...vendor.address } : {};
-      if (formData.address && typeof formData.address === 'string') {
-        // Read from the end, so a street that has commas of its own stays whole.
-        const zipCode = formData.address.match(/\b\d{6}\b(?!.*\b\d{6}\b)/s)?.[0] || '';
-        const parts = formData.address.replace(zipCode, '').split(',').map((p) => p.replace(/[\s-]+$/, '').trim()).filter(Boolean);
-        if (parts.length >= 3) {
-          const state = parts.pop();
-          const city = parts.pop();
-          addressData = { ...addressData, street: parts.join(', '), city, state, zipCode, country: vendor.address?.country || 'India' };
-        } else {
-          addressData = { ...addressData, street: formData.address.trim(), ...(zipCode && { zipCode }), country: vendor.address?.country || 'India' };
-        }
+      // Checked only when edited, so an old address does not block saving other settings
+      const editedAddress = addressChanged(formData, vendor.address);
+      const problem = editedAddress ? addressError(formData) : '';
+      if (problem) {
+        toast.error(problem);
+        return;
+      }
+      const phone = String(formData.phone || '').trim();
+      if (phone !== String(vendor.phone || '').trim() && !/^\d{10}$/.test(phone)) {
+        toast.error('Contact phone must be 10 digits.');
+        return;
       }
 
       // Only send fields accepted by PUT /vendor/auth/profile
@@ -81,7 +76,7 @@ const StoreSettings = () => {
         storeLogo: formData.storeLogo,
         storeDescription: formData.storeDescription,
         phone: formData.phone,
-        address: addressData,
+        ...(editedAddress && { address: addressPayload(formData) }),
       });
       // The server only applies these changes after the emailed code is entered
       if (res?.pendingUpdateId) {
@@ -288,18 +283,93 @@ const StoreSettings = () => {
                 </div>
 
                 <div className="md:col-span-2">
+                  <p className="text-sm font-bold text-gray-800 dark:text-gray-100">Pickup address</p>
+                  <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">The courier collects your parcels from this address.</p>
+                </div>
+
+                <div className="md:col-span-2">
                   <label className="block text-sm font-semibold text-gray-700 dark:text-gray-300 mb-2">
-                    Address
+                    Address line 1 (shop / house no., road) *
                   </label>
-                  <textarea
-                    name="address"
-                    value={formData.address || ""}
+                  <input
+                    type="text"
+                    name="street"
+                    value={formData.street || ""}
                     onChange={handleChange}
                     disabled={isManaged}
-                    rows={2}
+                    maxLength={80}
+                    placeholder="12 Commercial Street"
                     className="w-full px-4 py-2 border border-gray-300 dark:border-white/10 dark:bg-[#222] dark:text-white rounded-lg focus:outline-none focus:ring-2 focus:ring-purple-500 placeholder-gray-400 dark:placeholder-gray-500 disabled:opacity-60 disabled:cursor-not-allowed"
-                    placeholder="Street, City, State ZIP"
                   />
+                </div>
+
+                <div className="md:col-span-2">
+                  <label className="block text-sm font-semibold text-gray-700 dark:text-gray-300 mb-2">
+                    Address line 2 / landmark
+                  </label>
+                  <input
+                    type="text"
+                    name="street2"
+                    value={formData.street2 || ""}
+                    onChange={handleChange}
+                    disabled={isManaged}
+                    maxLength={80}
+                    placeholder="Near City Mall (optional)"
+                    className="w-full px-4 py-2 border border-gray-300 dark:border-white/10 dark:bg-[#222] dark:text-white rounded-lg focus:outline-none focus:ring-2 focus:ring-purple-500 placeholder-gray-400 dark:placeholder-gray-500 disabled:opacity-60 disabled:cursor-not-allowed"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-sm font-semibold text-gray-700 dark:text-gray-300 mb-2">
+                    City *
+                  </label>
+                  <input
+                    type="text"
+                    name="city"
+                    value={formData.city || ""}
+                    onChange={handleChange}
+                    disabled={isManaged}
+                    maxLength={60}
+                    placeholder="Mumbai"
+                    className="w-full px-4 py-2 border border-gray-300 dark:border-white/10 dark:bg-[#222] dark:text-white rounded-lg focus:outline-none focus:ring-2 focus:ring-purple-500 placeholder-gray-400 dark:placeholder-gray-500 disabled:opacity-60 disabled:cursor-not-allowed"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-sm font-semibold text-gray-700 dark:text-gray-300 mb-2">
+                    State *
+                  </label>
+                  <AnimatedSelect
+                    name="state"
+                    value={formData.state || ""}
+                    onChange={handleChange}
+                    disabled={isManaged}
+                    options={[{ value: "", label: "Select state" }, ...INDIAN_STATES.map((s) => ({ value: s, label: s }))]}
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-sm font-semibold text-gray-700 dark:text-gray-300 mb-2">
+                    PIN code *
+                  </label>
+                  <input
+                    type="text"
+                    name="zipCode"
+                    value={formData.zipCode || ""}
+                    onChange={handleChange}
+                    disabled={isManaged}
+                    maxLength={6}
+                    inputMode="numeric"
+                    placeholder="400001"
+                    className="w-full px-4 py-2 border border-gray-300 dark:border-white/10 dark:bg-[#222] dark:text-white rounded-lg focus:outline-none focus:ring-2 focus:ring-purple-500 placeholder-gray-400 dark:placeholder-gray-500 disabled:opacity-60 disabled:cursor-not-allowed"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-sm font-semibold text-gray-700 dark:text-gray-300 mb-2">
+                    Country
+                  </label>
+                  <input type="text" value="India" disabled className="w-full px-4 py-2 border border-gray-300 dark:border-white/10 dark:bg-[#222] dark:text-white rounded-lg focus:outline-none focus:ring-2 focus:ring-purple-500 placeholder-gray-400 dark:placeholder-gray-500 disabled:opacity-60 disabled:cursor-not-allowed" />
                 </div>
 
                 <div>

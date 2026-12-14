@@ -67,7 +67,7 @@ export const buildStoreProfileUpdates = (body = {}, current = {}) => {
 /** The address a customer sees: the verified business address, else the registered store address. */
 export const publicAddress = (vendor) => {
     const a = vendor.address || {};
-    const line = String(vendor.businessAddress || a.street || '').trim();
+    const line = String(vendor.businessAddress || [a.street, a.street2].filter(Boolean).join(', ')).trim();
     const city = String(vendor.city || a.city || '').trim();
     const state = String(vendor.state || a.state || '').trim();
     const pincode = String(vendor.pincode || a.zipCode || '').trim();

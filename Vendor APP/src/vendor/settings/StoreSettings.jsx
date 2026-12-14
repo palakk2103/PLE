@@ -11,6 +11,7 @@ import { OtpSheet } from '../components/OtpSheet';
 import api from '../../shared/utils/api';
 import { uploadVendorImage } from '../../modules/Vendor/services/vendorService';
 import { useVendorAuthStore } from '../../modules/Vendor/store/vendorAuthStore';
+import { INDIAN_STATES, addressChanged, addressError, addressFields, addressPayload } from '../../modules/Vendor/utils/storeAddress';
 import { pickImageFiles } from '../../services/imagePick';
 
 const DEFAULT_THEME = { primaryColor: '#7B0A0A', accentColor: '#F59E0B' };
@@ -159,6 +160,8 @@ const SECTIONS = [{ value: 'storefront', label: 'Storefront' }, { value: 'identi
 const TIMEZONES = [{ value: 'UTC', label: 'UTC' }, { value: 'America/New_York', label: 'Eastern Time' }, { value: 'America/Chicago', label: 'Central Time' }, { value: 'America/Denver', label: 'Mountain Time' }, { value: 'America/Los_Angeles', label: 'Pacific Time' }, { value: 'Asia/Kolkata', label: 'IST (India)' }];
 const CURRENCIES = [{ value: 'INR', label: 'INR (₹)' }, { value: 'USD', label: 'USD ($)' }, { value: 'EUR', label: 'EUR (€)' }, { value: 'GBP', label: 'GBP (£)' }];
 
+const STATE_OPTIONS = [{ value: '', label: 'Select state' }, ...INDIAN_STATES.map((s) => ({ value: s, label: s }))];
+
 /** Port of Vendor/pages/settings/StoreSettings. */
 export function StoreSettings() {
   const { vendor, updateProfile, verifyProfileOTP, resendProfileOTP } = useVendorAuthStore();
@@ -173,7 +176,7 @@ export function StoreSettings() {
     setForm({
       storeName: vendor.storeName || '', storeLogo: vendor.storeLogo || '', storeDescription: vendor.storeDescription || '',
       email: vendor.email || '', phone: vendor.phone || '',
-      address: vendor.address ? (typeof vendor.address === 'string' ? vendor.address : [vendor.address.street, vendor.address.city, vendor.address.state, vendor.address.zipCode].filter(Boolean).join(', ')) : '',
+      ...addressFields(vendor.address),
       businessHours: vendor.businessHours || 'Mon-Fri 9AM-6PM', timezone: vendor.timezone || 'UTC', currency: vendor.currency || 'INR',
       socialMedia: vendor.socialMedia || { facebook: '', instagram: '', twitter: '', linkedin: '' },
     });
@@ -184,22 +187,15 @@ export function StoreSettings() {
 
   const save = async () => {
     if (!vendor) return;
+    // Checked only when edited, so an old address does not block saving other settings
+    const editedAddress = addressChanged(form, vendor.address);
+    const problem = editedAddress ? addressError(form) : '';
+    if (problem) return toast.error(problem);
+    const phone = String(form.phone || '').trim();
+    if (phone !== String(vendor.phone || '').trim() && !/^\d{10}$/.test(phone)) return toast.error('Contact phone must be 10 digits.');
     setSaving(true);
     try {
-      let addressData = typeof vendor.address === 'object' && vendor.address !== null ? { ...vendor.address } : {};
-      if (form.address && typeof form.address === 'string') {
-        // Read from the end, so a street that has commas of its own stays whole.
-        const zipCode = form.address.match(/\b\d{6}\b(?!.*\b\d{6}\b)/s)?.[0] || '';
-        const parts = form.address.replace(zipCode, '').split(',').map((p) => p.replace(/[\s-]+$/, '').trim()).filter(Boolean);
-        if (parts.length >= 3) {
-          const state = parts.pop();
-          const city = parts.pop();
-          addressData = { ...addressData, street: parts.join(', '), city, state, zipCode, country: vendor.address?.country || 'India' };
-        } else {
-          addressData = { ...addressData, street: form.address.trim(), ...(zipCode && { zipCode }), country: vendor.address?.country || 'India' };
-        }
-      }
-      const res = await updateProfile({ storeName: form.storeName, storeLogo: form.storeLogo, storeDescription: form.storeDescription, phone: form.phone, address: addressData });
+      const res = await updateProfile({ storeName: form.storeName, storeLogo: form.storeLogo, storeDescription: form.storeDescription, phone: form.phone, ...(editedAddress && { address: addressPayload(form) }) });
       if (res?.pendingUpdateId) {
         setPendingId(res.pendingUpdateId);
         toast.success('We emailed you a code. Enter it to save your changes.');
@@ -209,6 +205,7 @@ export function StoreSettings() {
     } catch { /* api.js shows the error */ } finally {
       setSaving(false);
     }
+    return null;
   };
 
   if (!vendor) return <Text className="text-sm text-gray-500">Loading vendor information...</Text>;
@@ -243,7 +240,18 @@ export function StoreSettings() {
             <>
               <View><L>Contact Email *</L><TextField value={form.email || ''} onChangeText={set('email')} editable={false} keyboardType="email-address" /></View>
               <View><L>Contact Phone *</L><TextField value={form.phone || ''} onChangeText={set('phone')} editable={!managed} keyboardType="phone-pad" /></View>
-              <View><L>Address</L><TextField multiline value={form.address || ''} onChangeText={set('address')} editable={!managed} placeholder="Street, City, State ZIP" /></View>
+              <View>
+                <Text className="text-sm font-bold text-gray-800 dark:text-gray-100">Pickup address</Text>
+                <Text className="text-xs text-gray-500">The courier collects your parcels from this address.</Text>
+              </View>
+              <View><L>Address line 1 (shop / house no., road) *</L><TextField value={form.street || ''} onChangeText={set('street')} editable={!managed} maxLength={80} placeholder="12 Commercial Street" /></View>
+              <View><L>Address line 2 / landmark</L><TextField value={form.street2 || ''} onChangeText={set('street2')} editable={!managed} maxLength={80} placeholder="Near City Mall (optional)" /></View>
+              <View><L>City *</L><TextField value={form.city || ''} onChangeText={set('city')} editable={!managed} maxLength={60} placeholder="Mumbai" /></View>
+              <View><L>State *</L><Select value={form.state || ''} onChange={set('state')} options={STATE_OPTIONS} title="State" disabled={managed} /></View>
+              <View className="flex-row gap-2">
+                <View className="flex-1"><L>PIN code *</L><TextField value={form.zipCode || ''} onChangeText={set('zipCode')} editable={!managed} maxLength={6} keyboardType="number-pad" placeholder="400001" /></View>
+                <View className="flex-1"><L>Country</L><TextField value="India" editable={false} /></View>
+              </View>
               <View><L>Business Hours</L><TextField value={form.businessHours || ''} onChangeText={set('businessHours')} editable={!managed} placeholder="Mon-Fri 9AM-6PM" /></View>
             </>
           ) : null}

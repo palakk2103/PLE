@@ -77,6 +77,7 @@ const vendorSchema = new mongoose.Schema(
         processingTime: { type: Number, default: 1, min: 0 },
         address: {
             street: String,
+            street2: String,
             city: String,
             state: String,
             zipCode: String,
