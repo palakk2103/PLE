@@ -156,6 +156,13 @@ export const calculateVendorShippingForGroups = async ({
         const defaultRate = Math.max(0, toNumber(group.defaultShippingRate, 0));
         const defaultThreshold = Math.max(0, toNumber(group.freeShippingThreshold, 0));
 
+        // TEMP-RAZORPAY-TEST (remove after testing): a vendor group of only Rs 5 items ships free.
+        const groupItemsForTest = Array.isArray(group.items) ? group.items : [];
+        if (groupItemsForTest.length > 0 && groupItemsForTest.every((i) => Number(i.price) === 5)) {
+            shippingByVendor[vendorId] = 0;
+            continue;
+        }
+
         // If shipping disabled for vendor
         if (!shippingEnabled) {
             shippingByVendor[vendorId] = 0;

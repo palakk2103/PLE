@@ -363,6 +363,8 @@ export const placeOrder = asyncHandler(async (req, res) => {
 
         // Resolve seller-controlled GST for this product/category
         let itemGstRate = resolveProductGST(product, product.categoryId, product.vendorId);
+        // TEMP-RAZORPAY-TEST (remove after testing): a Rs 5 product carries no GST.
+        if (!proposalCtx && Number(itemPrice) === 5) itemGstRate = 0;
         let { taxableAmount, gstAmount } = calculateItemGST(itemPrice, item.quantity, itemGstRate, 0, product.taxIncluded);
         if (proposalCtx) {
             // The offer's tax is part of the amount the customer agreed to pay (added on top of the agreed price).
