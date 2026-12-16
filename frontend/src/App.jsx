@@ -6,6 +6,7 @@ import CartDrawer from "./shared/components/Cart/CartDrawer";
 import ErrorBoundary from "./shared/components/ErrorBoundary/ErrorBoundary";
 import ScrollToTop from "./shared/components/ScrollToTop";
 import AppBootstrap from "./shared/components/AppBootstrap";
+import DeletionPendingGate from "./shared/components/DeletionPendingGate";
 import OfflineDetector from "./shared/components/OfflineDetector";
 import AppSuspenseLoader from "./shared/components/AppSuspenseLoader";
 import SEO from "./shared/components/SEO/SEO";
@@ -47,6 +48,7 @@ function App() {
         <SEO />
         <OfflineDetector>
           <AppBootstrap />
+          <DeletionPendingGate />
           <ScrollToTop />
           <Suspense fallback={<AppSuspenseLoader />}>
             <ActiveRoutes />

@@ -22,12 +22,8 @@ const CustomerChatsList = () => {
     user?.isEmployee ||
     b2bUserRole === 'business_buyer';
 
-  // Fetch threads for B2B users; redirect B2C users
+  // Retail and business customers both have store chats
   useEffect(() => {
-    if (user && !isB2BUser) {
-      navigate('/home', { replace: true });
-      return;
-    }
     fetchThreads();
   }, [user, isB2BUser]);
 

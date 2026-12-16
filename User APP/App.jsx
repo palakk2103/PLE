@@ -12,6 +12,7 @@ import { onPushOpened } from './src/services/push';
 import { openPushLink } from './src/services/pushRouting';
 import { AppNavigator } from './src/router/AppNavigator';
 import AppBootstrap from './src/shared/components/AppBootstrap';
+import DeletionPendingGate from './src/shared/components/DeletionPendingGate';
 import { PLESplash } from './src/user/intro/PLESplash';
 import { useAuthStore } from './src/shared/store/authStore';
 import { useB2BAdminStore } from './src/modules/B2BAdmin/store/b2bAdminStore';
@@ -104,6 +105,7 @@ export default function App() {
                 />
               </ErrorBoundary>
               <AppBootstrap />
+              {navReady ? <DeletionPendingGate /> : null}
               {navReady ? <PushTaps /> : null}
               {/* Sheets and dialogs render here, above every screen. */}
               <PortalHost name="root" />

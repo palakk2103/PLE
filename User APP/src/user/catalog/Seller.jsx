@@ -119,7 +119,7 @@ export function Seller() {
   const active = filters.minPrice || filters.maxPrice || filters.minRating;
 
   const chat = async () => {
-    if (!isB2BUser || chatting) return;
+    if (chatting) return;
     if (!isAuthenticated) { toast.error('Please login to chat with the store.'); rememberCurrentPage(); navigate('/login'); return; }
     try {
       setChatting(true);
@@ -143,11 +143,9 @@ export function Seller() {
   const header = (
     <View className="pb-3">
       <StorefrontPreview vendor={vendor} rating={vendor.rating} productCount={products.length}>
-        {isB2BUser ? (
-          <Pressable onPress={chat} disabled={chatting} className="mt-3 flex-row items-center justify-center gap-2 px-4 py-2.5 rounded-xl" style={{ backgroundColor: vendor?.storeProfile?.theme?.primaryColor || '#7B0A0A' }}>
+                  <Pressable onPress={chat} disabled={chatting} className="mt-3 flex-row items-center justify-center gap-2 px-4 py-2.5 rounded-xl" style={{ backgroundColor: vendor?.storeProfile?.theme?.primaryColor || '#7B0A0A' }}>
             <MessageSquare size={14} color="#FFFFFF" /><Text className="text-white font-bold text-sm">{chatting ? 'Connecting...' : 'Chat with Store'}</Text>
           </Pressable>
-        ) : null}
         {/* Vendor-specific SourceNow (same as web Seller.jsx): the request goes to PLE Admin first,
             keeps this vendor's id, and Admin can only allocate it to this vendor. */}
         <View className="mt-3 rounded-xl border border-gray-200 bg-white p-3">

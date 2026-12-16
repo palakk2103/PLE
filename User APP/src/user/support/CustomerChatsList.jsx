@@ -27,7 +27,6 @@ export function CustomerChatsList() {
     } catch { /* keep the list */ } finally { setLoading(false); }
   };
   useEffect(() => {
-    if (user && !isB2BUser) { navigate('/home', { replace: true }); return; }
     fetchThreads();
   }, [user, isB2BUser]); // eslint-disable-line react-hooks/exhaustive-deps
 

@@ -389,6 +389,14 @@ const MobileProfile = () => {
       setShowDeleteConfirm(false);
       setDeletePassword("");
       setAdditionalFeedback("");
+      if (user?.role === "customer") {
+        sessionStorage.setItem("session-ended-notice", JSON.stringify({
+          at: Date.now(),
+          message: "Your deletion request was sent to the Company and you have been signed out. Sign in to check its status or cancel it.",
+        }));
+        performUserLogout("/login");
+        return;
+      }
       await fetchDeletionStatus();
     } catch (e) {
       toast.error(e?.response?.data?.message || e?.message || "Failed to submit deletion request");
@@ -595,14 +603,14 @@ const MobileProfile = () => {
         bg: "bg-[#7B0A0A]/10",
         link: "/support-tickets",
       },
-      ...(isB2BUser ? [{
+      {
         id: "my-chats",
         label: "My Store Chats",
         icon: FiMessageSquare,
         color: "text-[#7B0A0A]",
         bg: "bg-[#7B0A0A]/10",
         link: "/chats",
-      }] : []),
+      },
       {
         id: "help",
         label: "Help & Support",

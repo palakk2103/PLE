@@ -119,7 +119,6 @@ const Seller = () => {
     const filterButtonRef = useRef(null);
 
     const handleChatWithStore = async () => {
-        if (!isB2BUser) return;
         if (isInitiatingChat) return;
         try {
             if (!isAuthenticated) {
@@ -461,8 +460,7 @@ const Seller = () => {
 
                             {/* Vendor storefront: theme, banner, real name, GST and address come from the Vendor Panel */}
                             <StorefrontPreview vendor={vendor} rating={vendor.rating} productCount={vendorProducts.length}>
-                                {isB2BUser && (
-                                    <button
+                                                                    <button
                                         type="button"
                                         onClick={handleChatWithStore}
                                         disabled={isInitiatingChat}
@@ -472,7 +470,6 @@ const Seller = () => {
                                         <FiMessageSquare className="text-sm" />
                                         <span>{isInitiatingChat ? "Connecting..." : "Chat with Store"}</span>
                                     </button>
-                                )}
                             </StorefrontPreview>
                         </div>
                     </div>

@@ -81,6 +81,11 @@ export const submitCustomerDeletionRequest = asyncHandler(async (req, res) => {
     });
 
     user.deletionStatus = 'PENDING';
+    if (user.role === 'customer') {
+        // The customer is signed out on every device; signing in again shows the request's status.
+        user.refreshTokenHash = undefined;
+        user.refreshTokenExpiresAt = undefined;
+    }
     await user.save();
 
     // Notify user
@@ -100,8 +105,8 @@ export const submitCustomerDeletionRequest = asyncHandler(async (req, res) => {
     sendEmail({
         to: user.email,
         subject: 'We received your account deletion request',
-        text: `Hello ${user.name},\n\nWe received your request to delete your account. The Company will review it and email you the decision. You can still sign in, but you cannot place new orders while the request is under review. You can cancel the request from your profile.\n\nRegards,\nTeam PLE`,
-        html: `<p>Hello <strong>${user.name}</strong>,</p><p>We received your request to delete your account. The Company will review it and email you the decision.</p><p>You can still sign in, but you cannot place new orders while the request is under review. You can cancel the request from your profile.</p><p>Regards,<br/><strong>Team PLE</strong></p>`,
+        text: `Hello ${user.name},\n\nWe received your request to delete your account. The Company will review it and email you the decision. You have been signed out, and shopping is paused while the request is under review. Sign in any time to check its status or cancel the request.\n\nRegards,\nTeam PLE`,
+        html: `<p>Hello <strong>${user.name}</strong>,</p><p>We received your request to delete your account. The Company will review it and email you the decision.</p><p>You have been signed out, and shopping is paused while the request is under review. Sign in any time to check its status or cancel the request.</p><p>Regards,<br/><strong>Team PLE</strong></p>`,
     }).catch((err) => console.warn(`[Account Deletion] Confirmation email failed: ${err.message}`));
 
     // Notify admins

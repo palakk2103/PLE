@@ -177,6 +177,11 @@ export function Profile() {
       setShowDelete(false);
       setDeletePassword('');
       setDeleteNotes('');
+      if (user?.role === 'customer') {
+        toast.success('You have been signed out. Sign in to check the status of your request or cancel it.');
+        performUserLogout('/login');
+        return;
+      }
       await fetchDeletion();
     } catch (e) {
       toast.error(e?.response?.data?.message || e?.message || 'Failed to submit deletion request');
@@ -239,7 +244,7 @@ export function Profile() {
     ['offers', 'My Offers', Tag],
     ['password', 'Change Password', Lock],
     ['support-tickets', 'My Support Tickets', MessageSquare, '/support-tickets'],
-    ...(isB2BUser ? [['my-chats', 'My Store Chats', MessageSquare, '/chats']] : []),
+    ['my-chats', 'My Store Chats', MessageSquare, '/chats'],
     ['help', 'Help & Support', HelpCircle, '/help-support'],
     ['feedback', 'Give Feedback', MessageSquare],
     ['settings', 'Settings', Settings, '/settings', '#4B5563', 'bg-gray-100'],
