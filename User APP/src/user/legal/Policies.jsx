@@ -3,6 +3,7 @@ import { Text } from '../../kit/Text';
 import { Navigate } from '../../router';
 import { LegalDoc, FooterNote, MailLink, TelLink, useIsB2BUser } from './LegalDoc';
 import { useBusinessBuyer } from '../../modules/UserApp/hooks/useBusinessBuyer';
+import { editable } from './published';
 
 /**
  * The storefront's policy pages (UserApp/pages/*Policy.jsx and friends), with
@@ -21,7 +22,9 @@ const content = {
 };
 const pick = (doc, b2b) => (b2b && doc.b2b ? doc.b2b : doc.retail);
 
-export function PrivacyPolicy() {
+export const PrivacyPolicy = editable({ slug: 'privacy' }, BuiltinPrivacyPolicy);
+
+function BuiltinPrivacyPolicy() {
   const { isBusiness } = useBusinessBuyer();
   return (
     <LegalDoc
@@ -43,7 +46,9 @@ export function PrivacyPolicy() {
   );
 }
 
-export function TermsConditions() {
+export const TermsConditions = editable({ slug: 'terms', b2bSlug: 'business-terms' }, BuiltinTermsConditions);
+
+function BuiltinTermsConditions() {
   const b2b = useIsB2BUser();
   const { isBusiness } = useBusinessBuyer();
   return (
@@ -63,7 +68,9 @@ export function TermsConditions() {
   );
 }
 
-export function UserAgreement() {
+export const UserAgreement = editable({ slug: 'user-agreement', b2bSlug: 'business-user-agreement' }, BuiltinUserAgreement);
+
+function BuiltinUserAgreement() {
   const b2b = useIsB2BUser();
   return (
     <LegalDoc
@@ -81,7 +88,9 @@ export function UserAgreement() {
   );
 }
 
-export function ReturnPolicy() {
+export const ReturnPolicy = editable({ slug: 'return-policy', b2bSlug: 'business-return-policy' }, BuiltinReturnPolicy);
+
+function BuiltinReturnPolicy() {
   const b2b = useIsB2BUser();
   return (
     <LegalDoc
@@ -100,7 +109,9 @@ export function ReturnPolicy() {
   );
 }
 
-export function WarrantyPolicy() {
+export const WarrantyPolicy = editable({ b2bSlug: 'business-warranty-policy' }, BuiltinWarrantyPolicy);
+
+function BuiltinWarrantyPolicy() {
   // This document is the business policy; retail customers get the retail one.
   const b2b = useIsB2BUser();
   if (!b2b) return <Navigate to="/portal/policies/b2c?policy=warranty-policy" replace />;
@@ -117,7 +128,9 @@ export function WarrantyPolicy() {
   );
 }
 
-export function ShippingDeliveryPolicy() {
+export const ShippingDeliveryPolicy = editable({ b2bSlug: 'business-shipping-policy' }, BuiltinShippingDeliveryPolicy);
+
+function BuiltinShippingDeliveryPolicy() {
   // This document is the business policy; retail customers get the retail one.
   const b2b = useIsB2BUser();
   if (!b2b) return <Navigate to="/portal/policies/b2c?policy=shipping-policy" replace />;
@@ -134,7 +147,9 @@ export function ShippingDeliveryPolicy() {
   );
 }
 
-export function BusinessOnboardingPolicy() {
+export const BusinessOnboardingPolicy = editable({ slug: 'business-onboarding' }, BuiltinBusinessOnboardingPolicy);
+
+function BuiltinBusinessOnboardingPolicy() {
   return (
     <LegalDoc
       icon={Briefcase}
@@ -147,7 +162,9 @@ export function BusinessOnboardingPolicy() {
   );
 }
 
-export function ExecutionAcceptancePolicy() {
+export const ExecutionAcceptancePolicy = editable({ slug: 'execution-acceptance' }, BuiltinExecutionAcceptancePolicy);
+
+function BuiltinExecutionAcceptancePolicy() {
   return (
     <LegalDoc
       icon={CheckSquare}

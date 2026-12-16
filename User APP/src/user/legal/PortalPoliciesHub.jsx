@@ -8,6 +8,7 @@ import { Text } from '../../kit/Text';
 import { Screen } from '../../kit/web';
 import { useThemeStore } from '../../shared/store/themeStore';
 import { legalContent } from '../../modules/UserApp/data/legalContent';
+import { hubPolicySlug, usePublishedPolicy } from './published';
 
 const hub = require('./content/PoliciesHub.json');
 
@@ -46,9 +47,10 @@ export function PortalPoliciesHub() {
     scrollRef.current?.scrollTo({ y: 0, animated: true });
   };
 
-  const data = useMemo(() => legalContent[selectedPolicyId] || hub.extra[selectedPolicyId] || {
+  const { doc: publishedPolicy } = usePublishedPolicy(hubPolicySlug(currentPortal, selectedPolicyId));
+  const data = useMemo(() => publishedPolicy || legalContent[selectedPolicyId] || hub.extra[selectedPolicyId] || {
     title: 'Policy Document', category: 'Legal', lastUpdated: 'June 2026', intro: 'Please refer to the official documentation on the PLE platform.', sections: [],
-  }, [selectedPolicyId]);
+  }, [selectedPolicyId, publishedPolicy]);
   const meta = policiesList.find((p) => p.id === selectedPolicyId) || policiesList[0];
   const Icon = ICONS[meta.icon] || FileText;
   const sections = (Array.isArray(data.sections) ? data.sections.flat(Infinity) : []).filter((s) => s && typeof s === 'object');

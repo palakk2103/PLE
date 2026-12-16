@@ -62,6 +62,7 @@ const MobileOrderConfirmation = lazy(() => import("../modules/UserApp/pages/Orde
 const PortalSelection = lazy(() => import("../modules/UserApp/pages/PortalSelection"));
 const PortalWelcome = lazy(() => import("../modules/UserApp/pages/PortalWelcome"));
 const PortalPoliciesHub = lazy(() => import("../modules/UserApp/pages/PortalPoliciesHub"));
+const EditablePolicy = lazy(() => import("../modules/UserApp/components/EditablePolicy"));
 const UserPrivacyPolicy = lazy(() => import("../modules/UserApp/pages/PrivacyPolicy"));
 const UserSupport = lazy(() => import("../modules/UserApp/pages/Support"));
 const UserTermsConditions = lazy(() => import("../modules/UserApp/pages/TermsConditions"));
@@ -558,7 +559,7 @@ export default function PortalRoutes() {
         path="/privacy-policy"
         element={
           <RouteWrapper>
-            <UserPrivacyPolicy />
+            <EditablePolicy slug="privacy"><UserPrivacyPolicy /></EditablePolicy>
           </RouteWrapper>
         }
       />
@@ -574,7 +575,7 @@ export default function PortalRoutes() {
         path="/terms-and-conditions"
         element={
           <RouteWrapper>
-            <UserTermsConditions />
+            <EditablePolicy slug="terms" b2bSlug="business-terms"><UserTermsConditions /></EditablePolicy>
           </RouteWrapper>
         }
       />
@@ -582,7 +583,7 @@ export default function PortalRoutes() {
         path="/user-agreement"
         element={
           <RouteWrapper>
-            <UserAgreement />
+            <EditablePolicy slug="user-agreement" b2bSlug="business-user-agreement"><UserAgreement /></EditablePolicy>
           </RouteWrapper>
         }
       />
@@ -590,7 +591,7 @@ export default function PortalRoutes() {
         path="/business-onboarding-policy"
         element={
           <RouteWrapper>
-            <BusinessOnboardingPolicy />
+            <EditablePolicy slug="business-onboarding"><BusinessOnboardingPolicy /></EditablePolicy>
           </RouteWrapper>
         }
       />
@@ -598,7 +599,7 @@ export default function PortalRoutes() {
         path="/execution-acceptance-policy"
         element={
           <RouteWrapper>
-            <ExecutionAcceptancePolicy />
+            <EditablePolicy slug="execution-acceptance"><ExecutionAcceptancePolicy /></EditablePolicy>
           </RouteWrapper>
         }
       />
@@ -606,7 +607,7 @@ export default function PortalRoutes() {
         path="/shipping-and-delivery-policy"
         element={
           <RouteWrapper>
-            <ShippingDeliveryPolicy />
+            <EditablePolicy b2bSlug="business-shipping-policy"><ShippingDeliveryPolicy /></EditablePolicy>
           </RouteWrapper>
         }
       />
@@ -614,7 +615,7 @@ export default function PortalRoutes() {
         path="/legal/:type"
         element={
           <RouteWrapper>
-            <LegalPage />
+            <EditablePolicy><LegalPage /></EditablePolicy>
           </RouteWrapper>
         }
       />
@@ -622,7 +623,7 @@ export default function PortalRoutes() {
         path="/return-policy"
         element={
           <RouteWrapper>
-            <UserReturnPolicy />
+            <EditablePolicy slug="return-policy" b2bSlug="business-return-policy"><UserReturnPolicy /></EditablePolicy>
           </RouteWrapper>
         }
       />
@@ -630,7 +631,7 @@ export default function PortalRoutes() {
         path="/warranty-policy"
         element={
           <RouteWrapper>
-            <UserWarrantyPolicy />
+            <EditablePolicy b2bSlug="business-warranty-policy"><UserWarrantyPolicy /></EditablePolicy>
           </RouteWrapper>
         }
       />

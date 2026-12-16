@@ -537,6 +537,10 @@
       {
         "title": "Notifications & SEO",
         "route": "/ple-ops-desk/settings/notifications-seo"
+      },
+      {
+        "title": "Policies",
+        "route": "/ple-ops-desk/settings/policies"
       }
     ]
   }

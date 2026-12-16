@@ -21,6 +21,7 @@ import {
 import { useThemeStore } from '../../../shared/store/themeStore';
 import { legalContent } from '../data/legalContent';
 import PageTransition from '../../../shared/components/PageTransition';
+import { hubPolicySlug, usePublishedPolicy } from '../components/EditablePolicy';
 
 // Extra sections for policies not solely in legalContent.js
 const extraPolicyContents = {
@@ -388,9 +389,11 @@ const PortalPoliciesHub = () => {
     );
   }, [policiesList, searchFilter]);
 
-  // Retrieve policy content from legalContent or extraPolicyContents
+  // The Admin's published text first, then legalContent or extraPolicyContents
+  const { doc: publishedPolicy } = usePublishedPolicy(hubPolicySlug(currentPortal, selectedPolicyId));
   const selectedPolicyData = useMemo(() => {
     return (
+      publishedPolicy ||
       legalContent[selectedPolicyId] ||
       extraPolicyContents[selectedPolicyId] || {
         title: 'Policy Document',
@@ -400,7 +403,7 @@ const PortalPoliciesHub = () => {
         sections: []
       }
     );
-  }, [selectedPolicyId]);
+  }, [selectedPolicyId, publishedPolicy]);
 
   const activePolicyMeta = policiesList.find((p) => p.id === selectedPolicyId) || policiesList[0];
   const IconComponent = activePolicyMeta.icon || FiFileText;

@@ -110,6 +110,7 @@ const AdminFinanceOverview = lazy(() => import("../modules/Admin/pages/finance/A
 const AdminVendorWithdrawals = lazy(() => import("../modules/Admin/pages/finance/AdminVendorWithdrawals"));
 const AdminSettlements = lazy(() => import("../modules/Admin/pages/finance/AdminSettlements"));
 const AdminFinanceTransactions = lazy(() => import("../modules/Admin/pages/finance/AdminFinanceTransactions"));
+const PolicyDocuments = lazy(() => import("../modules/Admin/pages/settings/PolicyDocuments"));
 const GeneralSettings = lazy(() => import("../modules/Admin/pages/settings/GeneralSettings"));
 const PaymentShippingSettings = lazy(() => import("../modules/Admin/pages/settings/PaymentShippingSettings"));
 const OrdersCustomersSettings = lazy(() => import("../modules/Admin/pages/settings/OrdersCustomersSettings"));
@@ -323,9 +324,8 @@ export default function AdminRoutes() {
         <Route path="settings/products-inventory" element={<Settings />} />
         <Route path="settings/content-features" element={<Settings />} />
         <Route path="settings/notifications-seo" element={<Settings />} />
-        {/* The admin policy editors only showed a "saved" toast (nothing was stored) and the public
-            policy pages are static legal text, so the editors are retired. */}
-        <Route path="policies/*" element={<Navigate to="/ple-ops-desk/settings/general" replace />} />
+        <Route path="settings/policies" element={<PolicyDocuments />} />
+        <Route path="policies/*" element={<Navigate to="/ple-ops-desk/settings/policies" replace />} />
         {/* Firebase config pages only showed "saved" toasts (nothing stored; real push config is the
             server's FIREBASE_SERVICE_ACCOUNT env var), so they are retired. */}
         <Route path="firebase/*" element={<Navigate to="/ple-ops-desk/settings/general" replace />} />

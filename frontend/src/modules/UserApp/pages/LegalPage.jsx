@@ -14,11 +14,11 @@ const iconMap = {
   "business-terms": FiBriefcase,
 };
 
-const LegalPage = () => {
+const LegalPage = ({ document: publishedDoc }) => {
   const { type } = useParams();
   const navigate = useNavigate();
 
-  const content = legalContent[type];
+  const content = publishedDoc || legalContent[type];
 
   if (!content) {
     return (
@@ -66,7 +66,7 @@ const LegalPage = () => {
             animate={{ opacity: 1, y: 0 }}
             className="bg-white rounded-2xl border border-gray-100 p-6 md:p-8 shadow-sm space-y-6"
           >
-            <p className="text-sm text-gray-600 leading-relaxed font-medium">
+            <p className="text-sm text-gray-600 leading-relaxed font-medium whitespace-pre-line">
               {content.intro}
             </p>
 
@@ -95,11 +95,13 @@ const LegalPage = () => {
               ))}
             </div>
 
-            <div className="border-t border-gray-100 pt-6 text-center">
-              <p className="text-xs text-gray-500">
-                {content.footer}
-              </p>
-            </div>
+            {content.footer && (
+              <div className="border-t border-gray-100 pt-6 text-center">
+                <p className="text-xs text-gray-500">
+                  {content.footer}
+                </p>
+              </div>
+            )}
           </motion.div>
         </div>
       </MobileLayout>

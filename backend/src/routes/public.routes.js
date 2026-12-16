@@ -19,6 +19,7 @@ import Banner from '../models/Banner.model.js';
 import Campaign from '../models/Campaign.model.js';
 import { calculateVendorShippingForGroups } from '../services/vendorShipping.service.js';
 import AboutPage from '../models/AboutPage.model.js';
+import { getPublicPolicy } from '../modules/admin/controllers/policy.controller.js';
 import Portfolio from '../models/Portfolio.model.js';
 import PortfolioPage from '../models/PortfolioPage.model.js';
 import { getPortfolioPage } from '../modules/admin/controllers/cms.controller.js';
@@ -1034,6 +1035,9 @@ router.get('/settings/:key', asyncHandler(async (req, res) => {
     const setting = await Settings.findOne({ key: req.params.key });
     res.status(200).json(new ApiResponse(200, setting ? setting.value : null, `Settings for ${req.params.key} fetched.`));
 }));
+
+// GET /api/policy-documents/:slug (public; text published by the Admin, null when the built-in text applies)
+router.get('/policy-documents/:slug', getPublicPolicy);
 
 // GET /api/about (public CMS)
 router.get('/about', asyncHandler(async (req, res) => {

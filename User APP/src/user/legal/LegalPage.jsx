@@ -4,14 +4,20 @@ import { useNavigate, useParams } from '../../router';
 import { Text } from '../../kit/Text';
 import { Screen } from '../../kit/web';
 import { legalContent } from '../../modules/UserApp/data/legalContent';
+import { usePublishedPolicy } from './published';
 
 const ICONS = { terms: FileText, privacy: Shield, 'user-agreement': Users, trademark: Award, 'business-terms': Briefcase };
 
 /** Port of UserApp/pages/LegalPage.jsx (/legal/:type): a legalContent document. */
-export function LegalPage() {
+const LEGAL_TYPES = ['terms', 'privacy', 'user-agreement', 'trademark', 'cookie', 'business-terms'];
+
+export function LegalPage({ document: publishedDoc }) {
   const { type } = useParams();
   const navigate = useNavigate();
-  const content = legalContent[type];
+  const legalSlug = !publishedDoc && LEGAL_TYPES.includes(type) ? type : null;
+  const published = usePublishedPolicy(legalSlug);
+  if (published.loading) return <Screen className="bg-gray-50 dark:bg-zinc-950" />;
+  const content = publishedDoc || published.doc || legalContent[type];
 
   if (!content) {
     return (

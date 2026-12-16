@@ -22,6 +22,7 @@ import * as uploadController from '../controllers/upload.controller.js';
 import * as refurbishedController from '../controllers/refurbished.controller.js';
 import * as loyaltyController from '../controllers/loyalty.controller.js';
 import * as settingsController from '../controllers/settings.controller.js';
+import * as policyController from '../controllers/policy.controller.js';
 import * as walletController from '../controllers/wallet.controller.js';
 import b2bUserRoutes from './b2bUser.routes.js';
 import cmsRoutes from './cms.routes.js';
@@ -328,6 +329,9 @@ router.put('/wallet/settings', ...adminAuth, walletController.updateWalletSettin
 router.post('/settings/email/test', ...superAdminAuth, settingsController.testEmailSettings);
 router.get('/settings/:key', ...superAdminAuth, settingsController.getSettings);
 router.put('/settings/:key', ...superAdminAuth, settingsController.updateSettings);
+router.get('/policy-documents', ...superAdminAuth, policyController.listPolicies);
+router.put('/policy-documents/:slug', ...superAdminAuth, policyController.savePolicy);
+router.delete('/policy-documents/:slug', ...superAdminAuth, policyController.resetPolicy);
 
 // ─── Account Team Management (Super Admin only) ─────────────────────────────
 router.get('/account-team/next-id', ...superAdminAuth, accountTeamController.getNextId);
