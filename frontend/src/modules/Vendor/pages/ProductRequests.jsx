@@ -770,7 +770,7 @@ const VendorProductRequests = () => {
                         </div>
                       )}
                     </div>
-                  ) : (
+                  ) : (req.windowStatus === 'VENDOR_LOCKED' || req.status === 'Completed') ? null : (
                     <div className="flex flex-wrap gap-2">
                       <button
                         onClick={() => handleAction(req, "supply")}
@@ -996,6 +996,8 @@ const VendorProductRequests = () => {
                       <span>Chat with Customer</span>
                     </button>
                   </>
+                ) : (viewingDetailsReq.windowStatus === 'VENDOR_LOCKED' || viewingDetailsReq.status === 'Completed') ? (
+                  <p className="flex-1 self-center text-xs text-gray-500 font-bold text-center">🔒 This request is currently assigned to another vendor</p>
                 ) : (
                   <>
                     <button

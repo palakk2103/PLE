@@ -45,8 +45,9 @@ const ProductRequestsDashboard = () => {
   const [vendorWindowNote, setVendorWindowNote] = useState("");
   const [vendorWindowDays, setVendorWindowDays] = useState(14);
   const [isOpeningWindow, setIsOpeningWindow] = useState(false);
-  // Vendors PLE Admin allocates the request to (a request never goes to all vendors).
+  // Vendors PLE Admin allocates the request to: hand-picked, or all approved vendors.
   const [windowVendorIds, setWindowVendorIds] = useState([]);
+  const [sendToAllVendors, setSendToAllVendors] = useState(false);
   const [approvedVendors, setApprovedVendors] = useState([]);
   const [vendorSearch, setVendorSearch] = useState("");
   const [isLoadingVendors, setIsLoadingVendors] = useState(false);
@@ -59,6 +60,7 @@ const ProductRequestsDashboard = () => {
   useEffect(() => {
     if (!vendorWindowReq) return;
     setVendorSearch("");
+    setSendToAllVendors(false);
     if (isVendorSpecificReq(vendorWindowReq)) {
       setWindowVendorIds([targetIdOf(vendorWindowReq)]);
       return;
@@ -259,7 +261,7 @@ const ProductRequestsDashboard = () => {
 
   const handleOpenVendorWindow = async () => {
     if (!vendorWindowReq) return;
-    if (windowVendorIds.length === 0) {
+    if (!sendToAllVendors && windowVendorIds.length === 0) {
       toast.error("Select at least one vendor to allocate this request to.");
       return;
     }
@@ -273,10 +275,11 @@ const ProductRequestsDashboard = () => {
       const response = await api.post(`/admin/product-requests/${vendorWindowReq.id || vendorWindowReq.requestId}/open-vendor-window`, {
         windowDays: days,
         note: vendorWindowNote || undefined,
-        vendorIds: windowVendorIds
+        ...(sendToAllVendors ? { allVendors: true } : { vendorIds: windowVendorIds })
       });
       if (response.success || response.statusCode === 200) {
-        toast.success(`✅ Request allocated to ${windowVendorIds.length} vendor${windowVendorIds.length === 1 ? '' : 's'}. Window closes in ${vendorWindowDays} days.`);
+        const allocatedCount = response.data?.assignedVendors?.length ?? windowVendorIds.length;
+        toast.success(`✅ Request allocated to ${allocatedCount} vendor${allocatedCount === 1 ? '' : 's'}. Window closes in ${vendorWindowDays} days.`);
         loadRequests();
         setVendorWindowReq(null);
         setVendorWindowNote("");
@@ -1411,7 +1414,9 @@ const ProductRequestsDashboard = () => {
               initial={{ opacity: 0, scale: 0.95 }}
               animate={{ opacity: 1, scale: 1 }}
               exit={{ opacity: 0, scale: 0.95 }}
-              className="bg-white rounded-3xl shadow-2xl max-w-lg w-full p-6 space-y-5"
+              data-lenis-prevent
+              data-testid="vendor-window-modal"
+              className="bg-white rounded-3xl shadow-2xl max-w-lg w-full p-6 space-y-5 max-h-[90vh] overflow-y-auto overscroll-contain"
             >
               <div className="flex items-start justify-between">
                 <div>
@@ -1419,7 +1424,7 @@ const ProductRequestsDashboard = () => {
                   <p className="text-xs text-gray-500 mt-1">
                     {isVendorSpecificReq(vendorWindowReq)
                       ? "Vendor-specific request: it can only be allocated to the vendor the customer selected."
-                      : "Only the vendors you select below are notified and can accept. The first of them to accept gets the exclusive fulfillment window."}
+                      : "Send it to all approved vendors, or only to the ones you select. The first of them to accept gets the exclusive fulfillment window."}
                   </p>
                 </div>
                 <button onClick={() => setVendorWindowReq(null)} className="p-2 hover:bg-gray-100 rounded-xl text-gray-400">
@@ -1442,6 +1447,13 @@ const ProductRequestsDashboard = () => {
                       <span className="text-[11px] text-indigo-500 ml-auto">Selected by customer</span>
                     </div>
                   ) : (
+                    <>
+                    <label className="flex items-center gap-2 px-4 py-2.5 mb-2 border border-orange-200 bg-orange-50 rounded-xl text-sm cursor-pointer">
+                      <input type="checkbox" checked={sendToAllVendors} onChange={(e) => setSendToAllVendors(e.target.checked)} data-testid="send-to-all-vendors" />
+                      <span className="font-bold text-gray-800">Send to all vendors</span>
+                      <span className="text-[11px] text-gray-500 ml-auto">Every approved vendor</span>
+                    </label>
+                    {!sendToAllVendors && (
                     <div className="border border-gray-200 rounded-xl">
                       <input
                         type="text"
@@ -1467,9 +1479,11 @@ const ProductRequestsDashboard = () => {
                         )}
                       </div>
                     </div>
+                    )}
+                    </>
                   )}
                   {!isVendorSpecificReq(vendorWindowReq) && (
-                    <p className="text-[11px] text-gray-400 mt-1">{windowVendorIds.length} vendor{windowVendorIds.length === 1 ? '' : 's'} selected.</p>
+                    <p className="text-[11px] text-gray-400 mt-1">{sendToAllVendors ? 'This request will go to all approved vendors.' : `${windowVendorIds.length} vendor${windowVendorIds.length === 1 ? '' : 's'} selected.`}</p>
                   )}
                 </div>
                 <div>
@@ -1503,7 +1517,7 @@ const ProductRequestsDashboard = () => {
               <div className="flex gap-3">
                 <button
                   onClick={handleOpenVendorWindow}
-                  disabled={isOpeningWindow || windowVendorIds.length === 0}
+                  disabled={isOpeningWindow || (!sendToAllVendors && windowVendorIds.length === 0)}
                   className="flex-1 py-3 bg-orange-600 hover:bg-orange-700 text-white font-black rounded-2xl text-sm transition-colors disabled:opacity-60"
                 >
                   {isOpeningWindow ? "Opening..." : `🚀 Open Window (${vendorWindowDays} days)`}

@@ -98,6 +98,22 @@ const v1Accept = await api(T.v1, 'POST', `/vendor/product-requests/${G.requestId
 check('Allocated V1 accepts it', v1Accept.status === 200, `${v1Accept.status} ${v1Accept.body?.message}`);
 const v2Accept = await api(T.v2, 'POST', `/vendor/product-requests/${G.requestId}/accept-window`);
 check('V2 cannot take it once V1 locked it', v2Accept.status === 409, v2Accept.status);
+const v2Respond = await api(T.v2, 'PUT', `/vendor/product-requests/${G.requestId}/respond`, { responseType: 'Need Info', message: 'still available?' });
+check('V2 cannot respond once V1 locked it', v2Respond.status === 409, `${v2Respond.status} ${v2Respond.body?.message}`);
+check('Request stays accepted by V1 after the refused response', (await M.ProductRequest.findById(G._id)).status === 'Vendor Accepted', 'Vendor Accepted');
+
+// ── General SourceNow with the explicit "Send to all vendors" option
+console.log('\n— General SourceNow, Admin chooses "Send to all vendors"');
+const a = await api(T.cust, 'POST', '/user/product-requests', { productName: 'LED high-bay lights', category: 'Electrical', quantity: 100, expectedBudget: 200000, requestType: 'GENERAL' });
+const A = a.data;
+const all = await api(T.admin, 'POST', `/admin/product-requests/${A.requestId}/open-vendor-window`, { windowDays: 7, allVendors: true });
+check('Admin opens the window for all vendors', all.status === 200 && all.data?.assignedVendors?.length === 3, `${all.status} ${all.data?.assignedVendors?.length}`);
+check('All approved vendors are notified', (await vendorNotifs(V1, A._id)) === 1 && (await vendorNotifs(V2, A._id)) === 1 && (await vendorNotifs(V3, A._id)) === 1, 'V1 V2 V3');
+check('Pending vendor is not notified', (await vendorNotifs(VP, A._id)) === 0, 0);
+check('All approved vendors can see it', (await visibleTo(T.v1, A.requestId)) && (await visibleTo(T.v2, A.requestId)) && (await visibleTo(T.v3, A.requestId)), 'visible');
+const sa = await api(T.cust, 'POST', '/user/product-requests', { productName: 'Store-only item', category: 'Hardware', quantity: 5, expectedBudget: 5000, requestType: 'SHOP_SPECIFIC', targetEntityType: 'Vendor', targetEntityId: String(V1) });
+const saAll = await api(T.admin, 'POST', `/admin/product-requests/${sa.data.requestId}/open-vendor-window`, { windowDays: 7, allVendors: true });
+check('A vendor-specific request cannot be sent to all vendors', saAll.status === 403, saAll.status);
 
 // ── Test 5: Vendor-specific SourceNow
 console.log('\n— Test 5: Vendor-specific SourceNow (Admin first, then ONLY the selected vendor)');

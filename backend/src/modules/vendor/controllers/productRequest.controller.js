@@ -139,6 +139,11 @@ export const respondToProductRequest = asyncHandler(async (req, res) => {
         }
     }
 
+    // Once a vendor has accepted the request it is theirs: the others cannot respond (until it is released).
+    if (request.acceptedVendorId && String(request.acceptedVendorId) !== String(sellerId)) {
+        throw new ApiError(409, 'This request is currently assigned to another vendor.');
+    }
+
     // 2. Validate current stock of vendor's product before accepting response
     const { default: Product } = await import('../../../models/Product.model.js');
     const vendorProduct = await Product.findOne({

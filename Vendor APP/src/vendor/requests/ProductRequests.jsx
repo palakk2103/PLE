@@ -394,7 +394,7 @@ export function VendorProductRequests() {
                 {myResponse.message ? <Text className="text-xs text-gray-600 dark:text-gray-300">{myResponse.message}</Text> : null}
                 {myResponse.responseType === 'Can Supply' ? <Text className="text-xs font-semibold text-emerald-700">Offered Price: ₹{myResponse.offeredPrice} | Delivery: {myResponse.deliveryTimeline} days</Text> : null}
               </View>
-            ) : (
+            ) : (r.windowStatus === 'VENDOR_LOCKED' || r.status === 'Completed') ? null : (
               <View className="flex-row gap-2">
                 <Pressable onPress={() => { setRespond({ req: r, type: 'supply' }); setRespondData({ price: '', days: '', comment: '' }); }} className="flex-1 h-10 rounded-xl bg-emerald-600 flex-row items-center justify-center gap-1"><Check size={14} color="#FFFFFF" /><Text className="text-xs font-bold text-white">Can Supply</Text></Pressable>
                 <Pressable onPress={() => cannotSupply(r)} className="flex-1 h-10 rounded-xl bg-red-50 border border-red-200 flex-row items-center justify-center gap-1"><X size={14} color="#DC2626" /><Text className="text-xs font-bold text-red-600">Cannot</Text></Pressable>
@@ -461,6 +461,8 @@ export function VendorProductRequests() {
                   {canExtend(details) ? <Pressable onPress={() => { const r = details; setDetails(null); setExtendFor(r); setExtendDays(''); setExtendReason(''); }} className="h-11 rounded-xl border border-amber-300 items-center justify-center"><Text className="font-semibold text-amber-700">Request More Days</Text></Pressable> : null}
                   <Pressable onPress={() => { const r = details; setDetails(null); chat(r); }} className="h-11 rounded-xl border border-blue-300 items-center justify-center"><Text className="font-semibold text-blue-700">Chat with Customer</Text></Pressable>
                 </View>
+              ) : (details.windowStatus === 'VENDOR_LOCKED' || details.status === 'Completed') ? (
+                <Text className="text-xs text-gray-500 p-2.5 rounded-lg bg-gray-100 dark:bg-white/10">🔒 This request is currently assigned to another vendor</Text>
               ) : (
                 <View className="gap-2">
                   <Pressable onPress={() => { setRespond({ req: details, type: 'supply' }); setRespondData({ price: '', days: '', comment: '' }); }} className="h-11 rounded-xl bg-emerald-600 items-center justify-center"><Text className="font-bold text-white">Offer Supply Proposal</Text></Pressable>

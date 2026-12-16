@@ -605,11 +605,22 @@ export const openVendorWindow = asyncHandler(async (req, res) => {
         throw new ApiError(400, 'This request is for a PLE shop. Allocate it with "Assign sourcing" instead of a vendor window.');
     }
 
-    // Admin must explicitly choose the vendors (§5): a request never circulates to all vendors.
+    // Admin must explicitly choose the vendors (§5), either one by one or with the explicit
+    // "Send to all vendors" option (allVendors: true). Nothing is broadcast by default.
     // A vendor-specific request defaults to, and may only go to, the vendor the customer selected (§6).
-    const requestedIds = Array.isArray(req.body.vendorIds) && req.body.vendorIds.length
-        ? req.body.vendorIds
-        : (isVendorSpecific(request) ? [request.targetEntityId] : []);
+    const allVendors = req.body.allVendors === true;
+    if (allVendors && isVendorSpecific(request)) {
+        throw new ApiError(403, 'This is a vendor-specific SourceNow request. It can only be allocated to the vendor the customer selected.');
+    }
+    let requestedIds;
+    if (allVendors) {
+        requestedIds = (await Vendor.find({ status: 'approved' }).select('_id').lean()).map((v) => v._id);
+        if (!requestedIds.length) throw new ApiError(400, 'There are no approved vendors to send this request to.');
+    } else {
+        requestedIds = Array.isArray(req.body.vendorIds) && req.body.vendorIds.length
+            ? req.body.vendorIds
+            : (isVendorSpecific(request) ? [request.targetEntityId] : []);
+    }
     const allocated = await validateAllocation(request, requestedIds);
     applyAllocation(request, allocated, { adminId: req.user._id || req.user.id, adminName: await adminDisplayName(req), note });
     advanceIfIn(request, [STATES.TICKET_CREATED, STATES.AWAITING_ADMIN_REVIEW, STATES.VENDOR_ASSIGNED, STATES.VENDOR_RESPONDED, STATES.EXPIRED], STATES.VENDOR_ASSIGNED, { by: req.user._id || req.user.id, byRole: 'admin', note: `Allocated to ${allocated.map((a) => a.name).join(', ')}` });
@@ -656,7 +667,7 @@ export const openVendorWindow = asyncHandler(async (req, res) => {
         }
     });
 
-    // Notify ONLY the vendors PLE Admin allocated (never every approved vendor).
+    // Notify ONLY the vendors PLE Admin allocated (every approved vendor only if Admin chose "Send to all").
     await Notification.insertMany(allocated.map((vendor) => ({
             recipientId: vendor._id,
             recipientType: 'vendor',
