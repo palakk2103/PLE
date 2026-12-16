@@ -441,7 +441,8 @@ const AddProduct = () => {
   );
   const vendorCategoryRate = vendorCatRule ? vendorCatRule.gstRate : null;
   const platformCategoryRate = matchedCategory?.gstRate ?? 18;
-  const effectiveCategoryRate = vendorCategoryRate !== null && vendorCategoryRate !== undefined ? vendorCategoryRate : platformCategoryRate;
+  const storeGstRate = vendorGstData?.storeDefaultGstRate ?? null;
+  const effectiveCategoryRate = vendorCategoryRate ?? storeGstRate ?? platformCategoryRate;
 
   const handleNextStep = () => {
     const container = step1Ref.current;
@@ -991,6 +992,8 @@ const AddProduct = () => {
                     <span>
                       {vendorCategoryRate !== null && vendorCategoryRate !== undefined ? (
                         <>Using your store's custom category rate: <strong className="font-bold">{vendorCategoryRate}%</strong> (defined in your GST Settings).</>
+                      ) : storeGstRate !== null ? (
+                        <>Using your store-wide GST rate: <strong className="font-bold">{storeGstRate}%</strong> (defined in your <a href="/vendor/settings/gst" className="underline font-bold text-emerald-900">GST Settings</a>).</>
                       ) : (
                         <>Using category default rate: <strong className="font-bold">{platformCategoryRate}%</strong>. You can customize category rates anytime in your <a href="/vendor/settings/gst" className="underline font-bold text-emerald-900">GST Settings</a>.</>
                       )}

@@ -321,7 +321,7 @@ export const placeOrder = asyncHandler(async (req, res) => {
     for (const item of items) {
         if (proposalCtx) item.quantity = proposalCtx.quantity; // quantity is part of the agreed offer
         const product = await Product.findById(item.productId)
-            .populate('vendorId', 'commissionRate storeName shippingEnabled defaultShippingRate freeShippingThreshold categoryGstRates defaultGstRate gstNumber documents.gst b2bSellingGstNumber b2bSellingState state address businessAddress')
+            .populate('vendorId', 'commissionRate storeName shippingEnabled defaultShippingRate freeShippingThreshold categoryGstRates defaultGstRate defaultGstRateSet gstNumber documents.gst b2bSellingGstNumber b2bSellingState state address businessAddress')
             .populate('shopId', 'name logo gst address warehouse')
             .populate('categoryId', 'name gstRate parentId');
         if (!product) throw new ApiError(404, `Product not found: ${item.productId}`);

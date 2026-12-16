@@ -153,8 +153,22 @@ export function RFQDetail() {
   const q = rfq.quotations?.[0];
   const target = rfq.targetPrice * (rfq.quantity || 1);
   const actionable = ['Awaiting B2B Approval', 'Vendor Selected', 'Approved'].includes(rfq.status);
+  // What approving will charge. A Direct RFQ is ordered at its locked price, with no GST added.
+  const approvalPricing = isDirect
+    ? (() => { const t = (rfq.finalAgreedPrice || rfq.targetPrice || 0) * (rfq.quantity || 0); return { subtotal: t, tax: 0, total: t }; })()
+    : rfq.approvalPricing;
+  const approvalSummary = approvalPricing ? (
+    <View className="bg-emerald-50 border border-emerald-200 rounded-xl px-3 py-2">
+      <Text className="text-xs text-gray-600 font-semibold">
+        Price <Text className="text-xs font-bold text-gray-900">{formatPrice(approvalPricing.subtotal)}</Text>{'  +  '}
+        GST <Text className="text-xs font-bold text-gray-900">{formatPrice(approvalPricing.tax)}</Text>{'  =  '}
+        <Text className="text-xs font-bold text-emerald-800">Total </Text><Text className="text-sm font-extrabold text-emerald-800">{formatPrice(approvalPricing.total)}</Text>
+      </Text>
+    </View>
+  ) : null;
   const ActionButtons = ({ emoji }) => (
     <View className="flex-row flex-wrap gap-2">
+      {approvalSummary ? <View className="w-full">{approvalSummary}</View> : null}
       <Pressable onPress={() => setModal({ type: 'approve', reason: '' })} disabled={approving} className="py-2.5 px-4 bg-emerald-600 rounded-xl flex-row items-center gap-2">{approving ? <Spinner size={14} /> : <CheckCircle size={15} color="#FFFFFF" />}<Text className="text-white text-xs font-bold">{approving ? 'Generating PO...' : `${emoji ? '✅ ' : ''}Approve & Place Order`}</Text></Pressable>
       <Pressable onPress={() => setModal({ type: 'renegotiate', reason: '' })} className="py-2.5 px-4 bg-[#D71920] rounded-xl flex-row items-center gap-2"><Clock size={15} color="#FFFFFF" /><Text className="text-white text-xs font-bold">{emoji ? '🔄 ' : ''}Request Re-Negotiation</Text></Pressable>
       <Pressable onPress={() => setRejectOpen(true)} className="py-2.5 px-4 bg-red-600 rounded-xl flex-row items-center gap-2"><XCircle size={15} color="#FFFFFF" /><Text className="text-white text-xs font-bold">{emoji ? '❌ ' : ''}{rfq.targetType || isDirect ? 'Reject Quote' : emoji ? 'Decline Proposal' : 'Reject Recommendation'}</Text></Pressable>
@@ -357,6 +371,7 @@ export function RFQDetail() {
         {modal?.type === 'approve' ? (
           <View className="gap-4">
             <Text className="text-xs text-gray-600 font-semibold leading-relaxed">Are you sure you want to approve this {rfq.targetType ? 'quotation' : 'vendor recommendation'} and place the order? This action will finalize the transaction.</Text>
+            {approvalSummary}
             <CompanyPoSelector productIds={rfq.productId ? [String(rfq.productId._id || rfq.productId)] : []} value={companyPoId} onChange={setCompanyPoId} />
           </View>
         ) : modal ? (

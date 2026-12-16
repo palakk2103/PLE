@@ -251,7 +251,8 @@ export function ProductEditor() {
   const vendorCategoryRate = vendorRule ? vendorRule.gstRate : null;
   const platformCategoryRate = matchedCategory?.gstRate ?? 18;
   const hasVendorRate = vendorCategoryRate !== null && vendorCategoryRate !== undefined;
-  const effectiveRate = hasVendorRate ? vendorCategoryRate : platformCategoryRate;
+  const storeGstRate = gstData?.storeDefaultGstRate ?? null;
+  const effectiveRate = hasVendorRate ? vendorCategoryRate : (storeGstRate ?? platformCategoryRate);
 
   /* ── variants ── */
   const updateAxes = (axis, list) => {
@@ -514,7 +515,7 @@ export function ProductEditor() {
             <Section title="GST Configuration" subtitle="Set GST rate manually according to your billing setup or use category default.">
               <View className="gap-2">
                 <RadioChip
-                  label={hasVendorRate ? `Use My Category GST (${vendorCategoryRate}%)` : `Use Category GST (${platformCategoryRate}%)`}
+                  label={hasVendorRate ? `Use My Category GST (${vendorCategoryRate}%)` : storeGstRate !== null ? `Use My Store GST (${storeGstRate}%)` : `Use Category GST (${platformCategoryRate}%)`}
                   checked={(form.gstMode || 'category') === 'category'}
                   onPress={() => set('gstMode', 'category')}
                 />
@@ -536,7 +537,7 @@ export function ProductEditor() {
               ) : (
                 <View className="p-2.5 rounded-lg bg-gray-50 dark:bg-white/5 flex-row gap-2">
                   <Info size={14} color="#6B7280" />
-                  <Text className="text-xs text-gray-600 dark:text-gray-300 flex-1">Active effective GST: <Text className="font-bold">{effectiveRate}%</Text> {hasVendorRate ? '(Store Category Rule)' : '(Platform Category Default)'}. You can customize category rates in GST Settings.</Text>
+                  <Text className="text-xs text-gray-600 dark:text-gray-300 flex-1">Active effective GST: <Text className="font-bold">{effectiveRate}%</Text> {hasVendorRate ? '(Store Category Rule)' : storeGstRate !== null ? '(Store Global Rate)' : '(Platform Category Default)'}. You can customize category rates in GST Settings.</Text>
                 </View>
               )}
             </Section>

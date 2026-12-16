@@ -5,6 +5,7 @@ import { ApiResponse } from '../../../utils/ApiResponse.js';
 import { asyncHandler } from '../../../utils/asyncHandler.js';
 import { ApiError } from '../../../utils/ApiError.js';
 import mongoose from 'mongoose';
+import { resolveProductGST, storeDefaultGstRate } from '../../../utils/gstUtils.js';
 
 /**
  * @desc Get vendor GST settings overview & categories stats
@@ -14,7 +15,7 @@ export const getVendorGstSettings = asyncHandler(async (req, res) => {
   const vendorId = req.user.id;
 
   // Get vendor profile settings
-  const vendorDoc = await Vendor.findById(vendorId).select('categoryGstRates defaultGstRate');
+  const vendorDoc = await Vendor.findById(vendorId).select('categoryGstRates defaultGstRate defaultGstRateSet');
 
   // Get total count of products for this vendor
   const totalProducts = await Product.countDocuments({ vendorId });
@@ -70,7 +71,7 @@ export const getVendorGstSettings = asyncHandler(async (req, res) => {
       (r) => String(r.categoryId) === catIdStr
     );
     const vendorRate = vendorRule ? vendorRule.gstRate : null;
-    const effectiveRate = vendorRate !== null && vendorRate !== undefined ? vendorRate : (cat?.gstRate ?? 18);
+    const effectiveRate = resolveProductGST({ gstMode: 'category' }, cat, vendorDoc);
 
     return {
       categoryId: cat._id,
@@ -97,7 +98,7 @@ export const getVendorGstSettings = asyncHandler(async (req, res) => {
   // Get list of all products for product-wise manager
   const products = await Product.find({ vendorId })
     .select('name image price gstMode gstRate categoryId brandId stockQuantity isVisible')
-    .populate('categoryId', 'name gstRate')
+    .populate('categoryId', 'name gstRate parentId')
     .sort({ updatedAt: -1 });
 
   res.status(200).json(
@@ -108,16 +109,15 @@ export const getVendorGstSettings = asyncHandler(async (req, res) => {
         customGstCount,
         categoryGstCount,
         vendorDefaultGstRate: vendorDoc?.defaultGstRate ?? 18,
+        // null until the vendor applies a store-wide rate (and again after a reset)
+        storeDefaultGstRate: storeDefaultGstRate(vendorDoc),
         categoryGstRates: vendorDoc?.categoryGstRates || [],
         categoryBreakdown,
         products: products.map((p) => {
           const vendorCatRule = vendorDoc?.categoryGstRates?.find(
             (r) => String(r.categoryId) === String(p.categoryId?._id || p.categoryId)
           );
-          const effectiveCatRate = vendorCatRule ? vendorCatRule.gstRate : (p.categoryId?.gstRate ?? 18);
-          const resolvedRate = p.gstMode === 'custom' && Number.isFinite(p.gstRate)
-            ? p.gstRate
-            : effectiveCatRate;
+          const resolvedRate = resolveProductGST(p, p.categoryId, vendorDoc);
 
           return {
             _id: p._id,
@@ -154,7 +154,7 @@ export const updateGlobalGst = asyncHandler(async (req, res) => {
 
   // If applyToAll is true, set all vendor products to custom mode with specified gstRate
   if (applyToAll) {
-    await Vendor.findByIdAndUpdate(vendorId, { defaultGstRate: rate });
+    await Vendor.findByIdAndUpdate(vendorId, { defaultGstRate: rate, defaultGstRateSet: true });
     const result = await Product.updateMany(
       { vendorId },
       { $set: { gstMode: 'custom', gstRate: rate, taxRate: rate } }
@@ -169,7 +169,9 @@ export const updateGlobalGst = asyncHandler(async (req, res) => {
         )
       );
   } else {
-    // Revert all products to category mode
+    // Revert all products to category mode and drop the store-wide rate, which would otherwise
+    // keep overriding the category rate. Per-category store rates are kept.
+    await Vendor.findByIdAndUpdate(vendorId, { defaultGstRate: 18, defaultGstRateSet: false });
     const result = await Product.updateMany(
       { vendorId },
       { $set: { gstMode: 'category' } }

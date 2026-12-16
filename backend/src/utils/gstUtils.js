@@ -5,10 +5,27 @@ import { stateFromGstin, normalizeState, stateFromAddressText } from './gstState
  * Hierarchy:
  * 1. Product Custom GST (if product.gstMode === 'custom' and product.gstRate is specified)
  * 2. Vendor Custom Category GST (if vendor has configured categoryGstRates for product.categoryId)
- * 3. Vendor Store Default GST (if vendor has defaultGstRate)
+ * 3. Vendor Store Default GST (only once the vendor has set one, see storeDefaultGstRate)
  * 4. Category Default GST (if category/populated categoryId has gstRate)
  * 5. Product legacy taxRate / default fallback (18%)
  */
+/**
+ * The vendor's store-wide GST rate, or null when the vendor has not set one.
+ * `defaultGstRate` has a schema default of 18, so 18 alone does not mean the vendor chose it:
+ * `defaultGstRateSet` records the choice. Vendors saved before that flag existed count as
+ * having chosen their rate only when it differs from the old default.
+ * Queries that resolve GST must select both fields.
+ */
+export const storeDefaultGstRate = (vendor) => {
+    const raw = vendor?.defaultGstRate;
+    if (raw === null || raw === undefined || raw === '') return null;
+    const rate = Number(raw);
+    if (!Number.isFinite(rate)) return null;
+    if (vendor.defaultGstRateSet === true) return rate;
+    if (vendor.defaultGstRateSet === false) return null;
+    return rate === 18 ? null : rate;
+};
+
 export const resolveProductGST = (product, category = null, vendor = null) => {
     if (!product) return 18;
 
@@ -41,8 +58,9 @@ export const resolveProductGST = (product, category = null, vendor = null) => {
     }
 
     // 3. If vendor has a default global GST rate configured
-    if (ven && Number.isFinite(Number(ven.defaultGstRate))) {
-        return Number(ven.defaultGstRate);
+    const storeRate = storeDefaultGstRate(ven);
+    if (storeRate !== null) {
+        return storeRate;
     }
 
     // 4. If Category is provided or populated on product

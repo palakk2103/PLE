@@ -515,7 +515,7 @@ export const acceptAndConvert = async (id, actor, { expectedVersion, shippingAdd
             }
 
             const product = await Product.findById(claim.productId)
-                .populate('vendorId', 'storeName name commissionRate status isDeleted categoryGstRates defaultGstRate')
+                .populate('vendorId', 'storeName name commissionRate status isDeleted categoryGstRates defaultGstRate defaultGstRateSet')
                 .populate('shopId', 'name')
                 .populate('categoryId', 'name gstRate parentId')
                 .session(session);

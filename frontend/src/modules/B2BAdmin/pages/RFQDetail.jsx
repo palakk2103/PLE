@@ -348,6 +348,20 @@ const RFQDetail = () => {
     );
   }
 
+  // What approving will charge. A Direct RFQ is ordered at its locked price, with no GST added.
+  const approvalPricing = isDirectRFQ
+    ? (() => { const t = (rfq.finalAgreedPrice || rfq.targetPrice || 0) * (rfq.quantity || 0); return { subtotal: t, tax: 0, total: t }; })()
+    : rfq.approvalPricing;
+  const approvalSummary = approvalPricing && (
+    <div data-testid="approval-pricing" className="w-full flex flex-wrap items-center justify-end gap-x-2 gap-y-1 text-xs bg-emerald-50 border border-emerald-200 rounded-xl px-3 py-2">
+      <span className="text-gray-600 font-semibold">Price <b className="text-gray-900">{formatPrice(approvalPricing.subtotal)}</b></span>
+      <span className="text-gray-400">+</span>
+      <span className="text-gray-600 font-semibold">GST <b className="text-gray-900">{formatPrice(approvalPricing.tax)}</b></span>
+      <span className="text-gray-400">=</span>
+      <span className="text-emerald-800 font-bold">Total <b className="text-sm font-extrabold">{formatPrice(approvalPricing.total)}</b></span>
+    </div>
+  );
+
   return (
     <motion.div
       initial={{ opacity: 0, y: 15 }}
@@ -401,6 +415,7 @@ const RFQDetail = () => {
         <div className="flex flex-wrap gap-2.5 w-full md:w-auto">
           {!isEmployee && (isDirectRFQ || hasSelectedQuote) && ['Awaiting B2B Approval','Vendor Selected', 'Approved', 'Pending Admin Approval', 'Vendor Accepted'].includes(rfq.status) && (
             <div className="flex flex-wrap gap-2 w-full md:w-auto">
+              {approvalSummary}
               <button
                 onClick={handleApprove}
                 disabled={approvingPO}
@@ -678,6 +693,7 @@ const RFQDetail = () => {
                         <FiShield className="w-4 h-4 text-amber-600" />
                         <p className="text-xs font-bold text-amber-800">B2B Admin Action Required — Please review the {rfq.targetType ? 'seller quotation' : 'vendor recommendation'} above and take action:</p>
                       </div>
+                      {!isEmployee && approvalSummary}
                       <div className="flex flex-wrap gap-3 justify-end">
                         <button
                           onClick={handleApprove}
@@ -931,6 +947,8 @@ const RFQDetail = () => {
                 </div>
               )}
             </div>
+
+            {modalConfig.type === 'approve' && approvalSummary}
 
             {modalConfig.type === 'approve' && (
               <div className="max-h-[45vh] overflow-y-auto">

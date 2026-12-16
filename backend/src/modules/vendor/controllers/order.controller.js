@@ -338,7 +338,7 @@ export const createBulkOrders = asyncHandler(async (req, res) => {
     const sellerDoc = isManaged
         ? await mongoose.model('ManagedShop').findById(shopId).select('name gst address warehouse').lean().catch(() => null)
         : await mongoose.model('Vendor').findById(vendorId)
-            .select('storeName name categoryGstRates defaultGstRate gstNumber documents.gst b2bSellingGstNumber b2bSellingState state address businessAddress')
+            .select('storeName name categoryGstRates defaultGstRate defaultGstRateSet gstNumber documents.gst b2bSellingGstNumber b2bSellingState state address businessAddress')
             .lean();
     const vendorName = isManaged
         ? (sellerDoc?.name || req.user.storeName || req.user.name || 'Managed Vendor')

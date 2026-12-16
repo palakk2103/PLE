@@ -295,7 +295,7 @@ export const getProductRequestById = asyncHandler(async (req, res) => {
 
 const round2 = (n) => Math.round((Number(n) || 0) * 100) / 100;
 const escapeRegex = (str) => String(str || '').replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-const SELLER_GST_FIELDS = 'storeName name commissionRate gstNumber documents.gst b2bSellingGstNumber b2bSellingState state address businessAddress';
+const SELLER_GST_FIELDS = 'storeName name commissionRate categoryGstRates defaultGstRate defaultGstRateSet gstNumber documents.gst b2bSellingGstNumber b2bSellingState state address businessAddress';
 
 const resolveShippingAddress = async (userId, body) => {
     const user = await User.findById(userId).select('name email phone').lean();

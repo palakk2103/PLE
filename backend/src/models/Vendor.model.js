@@ -181,6 +181,8 @@ const vendorSchema = new mongoose.Schema(
         },
         gstRegistered: { type: Boolean, default: false },
         defaultGstRate: { type: Number, default: 18, min: 0, max: 100 },
+        // true once the vendor applies a store-wide GST rate, false after they reset it
+        defaultGstRateSet: { type: Boolean },
         categoryGstRates: [
             {
                 categoryId: { type: mongoose.Schema.Types.ObjectId, ref: 'Category' },

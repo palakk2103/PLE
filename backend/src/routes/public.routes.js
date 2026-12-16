@@ -272,7 +272,7 @@ const listProducts = asyncHandler(async (req, res) => {
         .select('-negotiatedSupplyPrice -requestedSupplyPrice -agreementId -sourceProductId -auditLog')
         .populate('categoryId', 'name gstRate parentId')
         .populate('brandId', 'name')
-        .populate('vendorId', 'storeName categoryGstRates defaultGstRate')
+        .populate('vendorId', 'storeName categoryGstRates defaultGstRate defaultGstRateSet')
         .sort(order)
         .skip(from)
         .limit(count);
@@ -504,7 +504,7 @@ const getProductDetail = asyncHandler(async (req, res) => {
         .select('-negotiatedSupplyPrice -requestedSupplyPrice -agreementId -sourceProductId -auditLog')
         .populate('categoryId', 'name gstRate parentId')
         .populate('brandId', 'name')
-        .populate('vendorId', 'storeName storeLogo rating categoryGstRates defaultGstRate');
+        .populate('vendorId', 'storeName storeLogo rating categoryGstRates defaultGstRate defaultGstRateSet');
     if (!product) throw new ApiError(404, 'Product not found.');
     
     const prodObj = product.toObject ? product.toObject() : product;

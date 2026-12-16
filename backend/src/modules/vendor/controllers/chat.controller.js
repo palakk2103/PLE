@@ -595,7 +595,7 @@ export const createVendorProposal = asyncHandler(async (req, res) => {
 
     // GST is worked out from the product's real GST rate, not typed in by hand, so the offer,
     // the order and the invoice always agree. The negotiated price is exclusive of GST.
-    const vendorForGst = await Vendor.findById(req.user.id).select('categoryGstRates').lean();
+    const vendorForGst = await Vendor.findById(req.user.id).select('categoryGstRates defaultGstRate defaultGstRateSet').lean();
     const gstRate = resolveProductGST(ownProduct, ownProduct.categoryId, vendorForGst);
     const parsedTax = Math.round((agreedAmount - parsedDiscount) * gstRate) / 100;
 

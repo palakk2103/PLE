@@ -571,7 +571,8 @@ const ProductForm = () => {
   );
   const vendorCategoryRate = vendorCatRule ? vendorCatRule.gstRate : null;
   const platformCategoryRate = matchedCategory?.gstRate ?? 18;
-  const effectiveCategoryRate = vendorCategoryRate !== null && vendorCategoryRate !== undefined ? vendorCategoryRate : platformCategoryRate;
+  const storeGstRate = vendorGstData?.storeDefaultGstRate ?? null;
+  const effectiveCategoryRate = vendorCategoryRate ?? storeGstRate ?? platformCategoryRate;
 
   const handleNextStep = () => {
     const container = step1Ref.current;
@@ -1080,11 +1081,15 @@ const ProductForm = () => {
                     <span className="text-sm font-bold block">
                       {vendorCategoryRate !== null && vendorCategoryRate !== undefined
                         ? `Use My Category GST (${vendorCategoryRate}%)`
+                        : storeGstRate !== null
+                        ? `Use My Store GST (${storeGstRate}%)`
                         : `Use Category GST (${platformCategoryRate}%)`}
                     </span>
                     <span className="text-xs text-gray-500 block">
                       {vendorCategoryRate !== null && vendorCategoryRate !== undefined
                         ? `Inherits your store's saved rate for ${matchedCategory?.name || 'this category'}.`
+                        : storeGstRate !== null
+                        ? `Inherits the store-wide rate from your GST Settings.`
                         : `Inherits platform default GST rate configured for ${matchedCategory?.name || 'this category'}.`}
                     </span>
                   </div>
@@ -1119,7 +1124,7 @@ const ProductForm = () => {
               <div className="p-3 bg-emerald-50/60 rounded-lg border border-emerald-200 flex items-center justify-between">
                 <span className="text-xs text-gray-600">Active Effective GST:</span>
                 <span className="text-sm font-bold text-emerald-800">
-                  {effectiveCategoryRate}% {vendorCategoryRate !== null && vendorCategoryRate !== undefined ? '(Store Category Rule)' : '(Platform Category Default)'}
+                  {effectiveCategoryRate}% {vendorCategoryRate !== null && vendorCategoryRate !== undefined ? '(Store Category Rule)' : storeGstRate !== null ? '(Store Global Rate)' : '(Platform Category Default)'}
                 </span>
               </div>
             ) : (

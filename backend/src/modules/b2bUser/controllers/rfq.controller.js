@@ -140,6 +140,21 @@ export const getRFQDetail = asyncHandler(async (req, res) => {
         rfqObj.quotations = [];
     }
 
+    // What the order will come to if the company approves now, worked out the same way as approveQuotation.
+    const selectedQuote = rfqObj.quotations.find(q => q.status === 'Selected');
+    if (selectedQuote && ['Awaiting B2B Approval', 'Vendor Selected', 'Approved'].includes(rfqObj.status)) {
+        const [priced, vendor] = await Promise.all([
+            RFQ.findById(rfq._id).select('productId').populate({ path: 'productId', populate: { path: 'categoryId', select: 'name gstRate parentId' } }),
+            selectedQuote.isPlatform ? null : Vendor.findById(selectedQuote.vendorId),
+        ]);
+        rfqObj.approvalPricing = quotationPricing({
+            quotedTotal: selectedQuote.totalPrice,
+            taxDetails: selectedQuote.taxDetails,
+            product: priced?.productId?.name ? priced.productId : null,
+            vendor,
+        });
+    }
+
     res.status(200).json(new ApiResponse(200, rfqObj, 'RFQ details fetched successfully.'));
 });
 
@@ -508,7 +523,7 @@ export const confirmQuote = asyncHandler(async (req, res) => {
 });
 
 const approveQuotation = async ({ req, companyId, companyPoId, session }) => {
-    let rfq = await RFQ.findOne({ _id: req.params.id, companyId }).populate({ path: 'productId', populate: { path: 'categoryId', select: 'name' } }).session(session);
+    let rfq = await RFQ.findOne({ _id: req.params.id, companyId }).populate({ path: 'productId', populate: { path: 'categoryId', select: 'name gstRate parentId' } }).session(session);
     let isDirect = false;
     let directRfq = null;
 
