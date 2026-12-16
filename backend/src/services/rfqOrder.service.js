@@ -10,6 +10,7 @@ import ManagedShop from '../models/ManagedShop.model.js';
 import { generateOrderId } from '../utils/generateOrderId.js';
 import { generateTrackingNumber } from '../utils/generateTrackingNumber.js';
 import { companyPoForPurchase } from './companyPoOrder.service.js';
+import ApiError from '../utils/ApiError.js';
 
 const round2 = (n) => Math.round((Number(n) + Number.EPSILON) * 100) / 100;
 
@@ -45,6 +46,15 @@ export const takeStock = async (productId, quantity, session) => {
  * custom item) and `vendor` the selling vendor (null when PLE is the seller).
  */
 export const createRfqOrder = async ({ rfq, quote, pricing, company, product, vendor, approver, companyPoId, session }) => {
+    // A courier cannot be booked without these, so this is asked for now and not discovered after payment.
+    const shippingAddress = companyShippingAddress(company);
+    const missing = [['city', 'city'], ['state', 'state'], ['zipCode', 'PIN code']]
+        .filter(([key]) => !String(shippingAddress[key] || '').trim())
+        .map(([, label]) => label);
+    if (missing.length) {
+        throw new ApiError(400, `Your company's delivery address is incomplete (${missing.join(', ')} missing). Add it in Company Profile, then approve again.`);
+    }
+
     const orderId = generateOrderId();
     const sellerShop = vendor ? null : (
         (product?.shopId ? await ManagedShop.findById(product.shopId).session(session) : null)
@@ -84,7 +94,7 @@ export const createRfqOrder = async ({ rfq, quote, pricing, company, product, ve
         companyId: company._id,
         items: [item],
         vendorItems: [{ vendorId: sellerId, vendorName: sellerName, items: [item], subtotal: pricing.subtotal, shipping: 0, tax: pricing.tax, discount: 0, status: 'pending' }],
-        shippingAddress: companyShippingAddress(company),
+        shippingAddress,
         paymentMethod: 'card',
         paymentStatus: 'pending',
         awaitingPayment: true,

@@ -3,6 +3,7 @@ import ApiResponse from '../../../utils/ApiResponse.js';
 import ApiError from '../../../utils/ApiError.js';
 import Product from '../../../models/Product.model.js';
 import Category from '../../../models/Category.model.js';
+import { MAX_PRODUCT_PRICE } from '../validators/product.validator.js';
 import Brand from '../../../models/Brand.model.js';
 import Vendor from '../../../models/Vendor.model.js';
 import ProductNegotiation from '../../../models/ProductNegotiation.model.js';
@@ -617,6 +618,12 @@ export const updateProduct = asyncHandler(async (req, res) => {
         }
     }
 
+    // A price-only edit must still respect the stored original price
+    if (req.body.price !== undefined && req.body.originalPrice === undefined
+        && Number(product.originalPrice) > 0 && Number(product.originalPrice) < Number(req.body.price)) {
+        throw new ApiError(400, 'Original price cannot be lower than the selling price. Update the original price too.');
+    }
+
     const isManaged = req.user.role === 'managed_vendor';
     let reviewNeeded = false;
     let brandReviewNeeded = false;
@@ -856,8 +863,11 @@ export const createBulkProducts = asyncHandler(async (req, res) => {
             if (!name) {
                 throw new Error(`Row #${rowNum}: Missing product name.`);
             }
-            if (!Number.isFinite(price) || price < 0) {
-                throw new Error(`Row #${rowNum}: Invalid or missing product price.`);
+            if (!Number.isFinite(price) || price <= 0 || price > MAX_PRODUCT_PRICE) {
+                throw new Error(`Row #${rowNum}: Price must be more than 0 and at most ${MAX_PRODUCT_PRICE}.`);
+            }
+            if (Number(item.originalPrice) > 0 && Number(item.originalPrice) < price) {
+                throw new Error(`Row #${rowNum}: Original price cannot be lower than the selling price.`);
             }
 
             let categoryId = item.categoryId;

@@ -53,8 +53,7 @@ const transactionSchema = new mongoose.Schema({
     ref: 'ReturnRequest'
   },
   idempotencyKey: {
-    type: String,
-    sparse: true
+    type: String
   },
   description: { 
     type: String, 
@@ -73,7 +72,12 @@ const transactionSchema = new mongoose.Schema({
   }
 }, { timestamps: true });
 
-transactionSchema.index({ idempotencyKey: 1 }, { unique: true, sparse: true });
+// One credit per payment / refund key. Partial, because credits without a key are allowed, and
+// named, because older databases already have a non-unique index called idempotencyKey_1.
+transactionSchema.index(
+  { idempotencyKey: 1 },
+  { name: 'idempotencyKey_unique', unique: true, partialFilterExpression: { idempotencyKey: { $type: 'string' } } }
+);
 transactionSchema.index({ userId: 1, createdAt: -1 });
 transactionSchema.index({ companyId: 1, createdAt: -1 });
 transactionSchema.plugin(companyScopePlugin);

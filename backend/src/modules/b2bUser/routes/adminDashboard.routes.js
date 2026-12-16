@@ -1,6 +1,7 @@
 import { updatePoSettings } from '../controllers/checkoutPO.controller.js';
 import { setProcurementRole } from '../controllers/poRequest.controller.js';
 import * as walletRequest from '../controllers/walletRequest.controller.js';
+import { getCompanyActivityLogs } from '../controllers/activityLog.controller.js';
 import express from 'express';
 import { getDashboardOverview } from '../controllers/dashboard.controller.js';
 import { 
@@ -92,6 +93,8 @@ router.post('/employees/:id/allot-wallet', requireAdmin, allotWalletFunds);
 router.get('/wallet-requests', requireAdmin, walletRequest.getCompanyWalletRequests);
 router.post('/wallet-requests/:id/approve', requireAdmin, walletRequest.approveWalletRequest);
 router.post('/wallet-requests/:id/reject', requireAdmin, walletRequest.rejectWalletRequest);
+
+router.get('/activity-logs', requireAdmin, getCompanyActivityLogs);
 
 // Vendors for dropdowns
 router.get('/vendors', rfqController.getVendorsForSourcing);

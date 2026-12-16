@@ -512,6 +512,35 @@ export const getProfile = asyncHandler(async (req, res) => {
     res.status(200).json(new ApiResponse(200, out, 'Profile fetched.'));
 });
 
+// Checks the profile fields before an OTP is sent, so a bad value never waits for the code.
+const validateProfileUpdates = (u) => {
+    const text = (v) => String(v ?? '').trim();
+    const fail = (msg) => { throw new ApiError(400, msg); };
+    if ('name' in u && (text(u.name).length < 2 || text(u.name).length > 50)) fail('Name must be 2 to 50 characters.');
+    if ('storeName' in u && (text(u.storeName).length < 2 || text(u.storeName).length > 100)) fail('Store name must be 2 to 100 characters.');
+    if ('storeDescription' in u && text(u.storeDescription).length > 500) fail('Store description can be at most 500 characters.');
+    if ('phone' in u) {
+        const digits = text(u.phone).replace(/[\s-]/g, '').replace(/^\+?91(?=\d{10}$)/, '');
+        if (!/^\d{10}$/.test(digits)) fail('Enter a valid 10-digit phone number.');
+        u.phone = digits;
+    }
+    for (const k of ['freeShippingThreshold', 'defaultShippingRate']) {
+        if (k in u && !(Number.isFinite(Number(u[k])) && Number(u[k]) >= 0 && u[k] !== '' && u[k] !== null)) fail('Shipping amounts must be 0 or more.');
+    }
+    for (const k of ['handlingTime', 'processingTime']) {
+        if (k in u && !(Number.isInteger(Number(u[k])) && Number(u[k]) >= 0 && Number(u[k]) <= 60 && u[k] !== '' && u[k] !== null)) fail('Handling and processing time must be whole days from 0 to 60.');
+    }
+    if ('address' in u && u.address && typeof u.address === 'object') {
+        const a = u.address;
+        const street = text(a.street);
+        if (street.length < 10 || street.length > 80 || !/\d/.test(street)) fail('Address line 1 must be 10 to 80 characters and include a shop, house or road number.');
+        if (text(a.street2).length > 80) fail('Address line 2 can be at most 80 characters.');
+        if (!text(a.city)) fail('Enter the city.');
+        if (!text(a.state)) fail('Select the state.');
+        if (!/^[1-9]\d{5}$/.test(text(a.zipCode))) fail('Enter a 6-digit PIN code.');
+    }
+};
+
 // PUT /api/vendor/auth/profile
 export const updateProfile = asyncHandler(async (req, res) => {
     if (req.user.role === 'managed_vendor') {
@@ -539,6 +568,7 @@ export const updateProfile = asyncHandler(async (req, res) => {
 
     const updates = Object.fromEntries(Object.entries(req.body).filter(([k]) => allowed.includes(k)));
     if (updates.gstNumber) updates.gstNumber = updates.gstNumber.toUpperCase();
+    validateProfileUpdates(updates);
 
     const pendingUpdateId = await initiateProfileUpdateOTP({
         userId: req.user.id,

@@ -3,6 +3,7 @@ import { useB2BAdminStore } from '../../modules/B2BAdmin/store/b2bAdminStore';
 import { useB2bStore } from '../store/b2bStore';
 import { unregisterFCMToken } from '../../services/pushNotificationService';
 import api from './api';
+import { clearPrivateShopData } from './clearPrivateShopData';
 
 const USER_STORAGE_KEYS = [
   'token',
@@ -58,6 +59,8 @@ export const performUserLogout = (redirectUrl = '/') => {
   });
 
   // 4. Reset all zustand state stores
+  clearPrivateShopData();
+
   try {
     useAuthStore.setState({
       user: null,

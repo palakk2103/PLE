@@ -314,6 +314,9 @@ export function ProductEditor() {
     if (!hasCategory || form.categoryId === '') return toast.error('Please select a category');
     if (form.stockQuantity === '' || form.stockQuantity === undefined) return toast.error('Please enter stock quantity');
     if (b2cOnly && !form.price) return toast.error('Please enter retail price');
+    if (b2cOnly && !(Number(form.price) > 0)) return toast.error('Price must be greater than 0');
+    if (b2cOnly && Number(form.price) > 10000000) return toast.error('Price cannot be more than Rs 1,00,00,000');
+    if (b2cOnly && Number(form.originalPrice) > 0 && Number(form.originalPrice) < Number(form.price)) return toast.error('Original price cannot be lower than the selling price');
     setStep(2);
     scroll.current?.scrollTo?.({ y: 0, animated: true });
     return null;

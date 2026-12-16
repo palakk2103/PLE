@@ -2,7 +2,9 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Pressable, ScrollView, View } from 'react-native';
 import { Search, Plus, Eye, Edit3, XCircle, MessageCircle, TrendingUp, Inbox, RefreshCw, Download, ArrowLeft } from 'lucide-react-native';
 import toast from 'react-hot-toast';
-import { useNavigate } from '../../router';
+import { Navigate, useNavigate } from '../../router';
+import { useAuthStore } from '../../shared/store/authStore';
+import { useB2BAdminStore } from '../../modules/B2BAdmin/store/b2bAdminStore';
 import { Text } from '../../kit/Text';
 import { Screen } from '../../kit/web';
 import { TextField, Select } from '../../kit/form';
@@ -202,6 +204,11 @@ export function B2BRFQs() {
 /** /rfqs (UserApp/pages/RFQList.jsx): the same page inside the store layout. */
 export function RFQList() {
   const navigate = useNavigate();
+  const user = useAuthStore((state) => state.user);
+  const isB2BSession = useB2BAdminStore((state) => state.isAuthenticated);
+  const isB2BUser = isB2BSession || ['b2bAdmin', 'b2bEmployee'].includes(user?.role) || user?.isEmployee;
+  // This is the business RFQ screen; a B2C customer's requests live on their own page.
+  if (!isB2BUser) return <Navigate to="/consumer-rfqs" replace />;
   return (
     <Screen className="bg-gray-50 dark:bg-black">
       <View className="px-4 py-3 bg-white dark:bg-zinc-950 border-b border-gray-200 flex-row items-center gap-2">

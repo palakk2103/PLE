@@ -9,6 +9,7 @@ import ApiResponse from '../utils/ApiResponse.js';
 import ApiError from '../utils/ApiError.js';
 import Product from '../models/Product.model.js';
 import { publicApprovalFilter } from '../utils/productVisibility.js';
+import { catalogViewer, applyChannelFilter } from '../utils/channelVisibility.js';
 import Category from '../models/Category.model.js';
 
 import Brand from '../models/Brand.model.js';
@@ -238,13 +239,7 @@ const listProducts = asyncHandler(async (req, res) => {
         filter.isRefurbished = { $ne: true };
     }
     
-    // Channel filter based on user type context
-    const channelQuery = req.query.channel;
-    if (channelQuery === 'b2c') {
-        filter.salesChannel = { $in: ['B2C', 'BOTH'] };
-    } else if (channelQuery === 'b2b') {
-        filter.salesChannel = { $in: ['B2B', 'BOTH'] };
-    }
+    applyChannelFilter(filter, req);
 
     const searchQuery = String(search || q || '').trim();
     let nameRegex = null;
@@ -309,8 +304,8 @@ const listProducts = asyncHandler(async (req, res) => {
     res.status(200).json(new ApiResponse(200, { products: resolvedProducts, total, page: Number(page), pages: Math.ceil(total / limit), nameMatches }, 'Products fetched.'));
 });
 
-router.get('/', listProducts);
-router.get('/products', listProducts);
+router.get('/', catalogViewer, listProducts);
+router.get('/products', catalogViewer, listProducts);
 
 // GET /api/flash-sale & /api/products/flash-sale
 const getFlashSale = asyncHandler(async (req, res) => {
@@ -321,12 +316,7 @@ const getFlashSale = asyncHandler(async (req, res) => {
         isSourceProduct: { $ne: true },
         publicationStatus: { $nin: ['draft', 'unpublished', 'archived'] },
     };
-    const channelQuery = req.query.channel;
-    if (channelQuery === 'b2c') {
-        filter.salesChannel = { $in: ['B2C', 'BOTH'] };
-    } else if (channelQuery === 'b2b') {
-        filter.salesChannel = { $in: ['B2B', 'BOTH'] };
-    }
+    applyChannelFilter(filter, req);
     const products = await Product.find(filter)
         .select('-negotiatedSupplyPrice -requestedSupplyPrice -agreementId -sourceProductId -auditLog')
         .limit(20);
@@ -362,13 +352,7 @@ const getNewArrivals = asyncHandler(async (req, res) => {
         ]
     };
     
-    // Channel filter based on user type context
-    const channelQuery = req.query.channel;
-    if (channelQuery === 'b2c') {
-        filter.salesChannel = { $in: ['B2C', 'BOTH'] };
-    } else if (channelQuery === 'b2b') {
-        filter.salesChannel = { $in: ['B2B', 'BOTH'] };
-    }
+    applyChannelFilter(filter, req);
 
     const searchQuery = String(search || q || '').trim();
     if (searchQuery) {
@@ -436,12 +420,7 @@ const getPopular = asyncHandler(async (req, res) => {
         isSourceProduct: { $ne: true },
         publicationStatus: { $nin: ['draft', 'unpublished', 'archived'] },
     };
-    const channelQuery = req.query.channel;
-    if (channelQuery === 'b2c') {
-        filter.salesChannel = { $in: ['B2C', 'BOTH'] };
-    } else if (channelQuery === 'b2b') {
-        filter.salesChannel = { $in: ['B2B', 'BOTH'] };
-    }
+    applyChannelFilter(filter, req);
     const products = await Product.find(filter)
         .select('-negotiatedSupplyPrice -requestedSupplyPrice -agreementId -sourceProductId -auditLog')
         .sort({ reviewCount: -1, rating: -1 })
@@ -449,28 +428,28 @@ const getPopular = asyncHandler(async (req, res) => {
     res.status(200).json(new ApiResponse(200, products, 'Popular products.'));
 });
 
-router.get('/flash-sale', getFlashSale);
-router.get('/products/flash-sale', getFlashSale);
+router.get('/flash-sale', catalogViewer, getFlashSale);
+router.get('/products/flash-sale', catalogViewer, getFlashSale);
 
-router.get('/new-arrivals', getNewArrivals);
-router.get('/products/new-arrivals', getNewArrivals);
+router.get('/new-arrivals', catalogViewer, getNewArrivals);
+router.get('/products/new-arrivals', catalogViewer, getNewArrivals);
 
-router.get('/popular', getPopular);
-router.get('/products/popular', getPopular);
+router.get('/popular', catalogViewer, getPopular);
+router.get('/products/popular', catalogViewer, getPopular);
 
 // GET /api/products/compare?ids=a,b,c  (public; 2-4 products, side by side with seller details)
-router.get('/products/compare', asyncHandler(async (req, res) => {
+router.get('/products/compare', catalogViewer, asyncHandler(async (req, res) => {
     const ids = parseCompareIds(req.query.ids);
-    res.status(200).json(new ApiResponse(200, await buildComparison(ids), 'Product comparison.'));
+    res.status(200).json(new ApiResponse(200, await buildComparison(ids, applyChannelFilter({}, req)), 'Product comparison.'));
 }));
 
 // GET /api/products/similar/:id
-router.get('/similar/:id', asyncHandler(async (req, res) => {
-    const product = await Product.findOne({
+router.get('/similar/:id', catalogViewer, asyncHandler(async (req, res) => {
+    const product = await Product.findOne(applyChannelFilter({
         _id: req.params.id,
         isSourceProduct: { $ne: true },
         publicationStatus: { $nin: ['draft', 'unpublished', 'archived'] },
-    });
+    }, { canSeeB2B: req.canSeeB2B }));
     if (!product) throw new ApiError(404, 'Product not found.');
     
     const filter = {
@@ -481,12 +460,7 @@ router.get('/similar/:id', asyncHandler(async (req, res) => {
         _id: { $ne: product._id },
         categoryId: product.categoryId,
     };
-    const channelQuery = req.query.channel;
-    if (channelQuery === 'b2c') {
-        filter.salesChannel = { $in: ['B2C', 'BOTH'] };
-    } else if (channelQuery === 'b2b') {
-        filter.salesChannel = { $in: ['B2B', 'BOTH'] };
-    }
+    applyChannelFilter(filter, req);
 
     const similar = await Product.find(filter)
         .select('-negotiatedSupplyPrice -requestedSupplyPrice -agreementId -sourceProductId -auditLog')
@@ -495,13 +469,13 @@ router.get('/similar/:id', asyncHandler(async (req, res) => {
 }));
 
 const getProductDetail = asyncHandler(async (req, res) => {
-    const product = await Product.findOne({
+    const product = await Product.findOne(applyChannelFilter({
         _id: req.params.id,
         isSourceProduct: { $ne: true },
         publicationStatus: { $nin: ['draft', 'unpublished', 'archived'] },
         isActive: true,
         ...publicApprovalFilter(),
-    })
+    }, { canSeeB2B: req.canSeeB2B }))
         .select('-negotiatedSupplyPrice -requestedSupplyPrice -agreementId -sourceProductId -auditLog')
         .populate('categoryId', 'name gstRate parentId')
         .populate('brandId', 'name')
@@ -519,18 +493,18 @@ const getProductDetail = asyncHandler(async (req, res) => {
 });
 
 // GET /api/products/:id
-router.get('/products/:id', getProductDetail);
+router.get('/products/:id', catalogViewer, getProductDetail);
 
 // GET /api/products/:id/delivery-check?pincode=560001
 // Real delivery check for the product page: the same courier/zone logic checkout uses, so what the
 // customer sees here matches what checkout will charge (replaces the old simulated "speed check").
 const deliveryCheckLimiter = rateLimit({ windowMs: 60 * 1000, max: 30, standardHeaders: true, legacyHeaders: false });
-router.get('/products/:id/delivery-check', deliveryCheckLimiter, asyncHandler(async (req, res) => {
+router.get('/products/:id/delivery-check', deliveryCheckLimiter, catalogViewer, asyncHandler(async (req, res) => {
     const pincode = String(req.query.pincode || '').trim();
     if (!isIndianPincode(pincode)) throw new ApiError(400, 'That PIN code does not exist. Please check the 6 digits and try again.');
     if (!mongoose.isValidObjectId(req.params.id)) throw new ApiError(404, 'Product not found.');
 
-    const product = await Product.findOne({ _id: req.params.id, isActive: { $ne: false } })
+    const product = await Product.findOne(applyChannelFilter({ _id: req.params.id, isActive: { $ne: false } }, { canSeeB2B: req.canSeeB2B }))
         .select('vendorId shopId price weight packageWeight')
         .lean();
     if (!product) throw new ApiError(404, 'Product not found.');
@@ -708,7 +682,7 @@ router.get('/vendors/:id', asyncHandler(async (req, res) => {
 }));
 
 // GET /api/vendors/:id/products (public)
-router.get('/vendors/:id/products', asyncHandler(async (req, res) => {
+router.get('/vendors/:id/products', catalogViewer, asyncHandler(async (req, res) => {
     const { page = 1, limit = 20, sort = 'newest' } = req.query;
     const numericPage = Math.max(parseInt(page, 10) || 1, 1);
     const numericLimit = Math.max(parseInt(limit, 10) || 20, 1);
@@ -735,12 +709,7 @@ router.get('/vendors/:id/products', asyncHandler(async (req, res) => {
         filter.vendorId = req.params.id;
     }
 
-    const channelQuery = req.query.channel;
-    if (channelQuery === 'b2c') {
-        filter.salesChannel = { $in: ['B2C', 'BOTH'] };
-    } else if (channelQuery === 'b2b') {
-        filter.salesChannel = { $in: ['B2B', 'BOTH'] };
-    }
+    applyChannelFilter(filter, req);
 
     const products = await Product.find(filter)
         .populate('categoryId', 'name')
@@ -978,7 +947,7 @@ router.get('/campaigns', asyncHandler(async (req, res) => {
 }));
 
 // GET /api/campaigns/:slug
-router.get('/campaigns/:slug', asyncHandler(async (req, res) => {
+router.get('/campaigns/:slug', catalogViewer, asyncHandler(async (req, res) => {
     const slug = String(req.params.slug || '').trim().toLowerCase();
     if (!slug) throw new ApiError(400, 'Campaign slug is required.');
 
@@ -999,11 +968,11 @@ router.get('/campaigns/:slug', asyncHandler(async (req, res) => {
             .filter((value) => value && /^[a-fA-F0-9]{24}$/.test(value))
         : [];
 
-    const products = await Product.find({
+    const products = await Product.find(applyChannelFilter({
         _id: { $in: productIds },
         isActive: true,
         ...publicApprovalFilter(),
-    })
+    }, { canSeeB2B: req.canSeeB2B }))
         .populate('categoryId', 'name')
         .populate('brandId', 'name')
         .populate('vendorId', 'storeName')

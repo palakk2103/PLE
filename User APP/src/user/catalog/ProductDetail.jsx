@@ -110,7 +110,6 @@ export function ProductDetail() {
     if (!product) return rawIsBusiness;
     const channel = product.salesChannel || (product.b2bEnabled ? 'BOTH' : 'B2C');
     if (channel === 'B2C') return false;
-    if (channel === 'B2B') return true;
     return rawIsBusiness;
   }, [product, rawIsBusiness]);
   const { rules: loyaltyConfig, fetchConfig } = useLoyaltyStore();

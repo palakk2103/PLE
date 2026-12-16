@@ -428,6 +428,11 @@ const Wallet = () => {
                       disabled={isProcessingPayment}
                       className="w-full bg-slate-50 border border-slate-100 rounded-2xl px-4 py-3.5 text-slate-800 font-bold focus:outline-none focus:ring-1 focus:ring-[#7B0A0A]"
                     />
+                    {settings.maxRecharge > 0 && settings.maxBalance > 0 && (
+                      <p className="text-[11px] text-slate-500">
+                        Up to ₹{Number(settings.maxRecharge).toLocaleString('en-IN')} per recharge. Maximum wallet balance: ₹{Number(settings.maxBalance).toLocaleString('en-IN')}.
+                      </p>
+                    )}
                   </div>
 
                   {/* Predefined packs */}

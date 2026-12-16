@@ -375,6 +375,7 @@ const CreateRFQ = () => {
               <label className="text-xs font-bold text-gray-700">Expected Delivery Timeline</label>
               <input
                 type="date"
+                min={new Date().toLocaleDateString('en-CA')}
                 value={expectedDeliveryDate}
                 onChange={(e) => setExpectedDeliveryDate(e.target.value)}
                 className="w-full bg-gray-50 border border-gray-200 rounded-xl p-3 text-xs focus:outline-none focus:ring-2 focus:ring-[#D71920] font-medium text-gray-700"

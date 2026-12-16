@@ -140,7 +140,8 @@ const AppBootstrap = () => {
           const list = Array.isArray(payload?.products)
             ? payload.products.map(normalizeProduct)
             : [];
-          if (list.length) {
+          // An empty list is stored too, so products that were removed stop showing from the old cache.
+          if (Array.isArray(payload?.products)) {
             localStorage.setItem(PRODUCTS_CACHE_KEY, JSON.stringify(list));
             updated = true;
           }
@@ -151,7 +152,7 @@ const AppBootstrap = () => {
           const list = Array.isArray(payload?.vendors)
             ? payload.vendors.map(normalizeVendor)
             : [];
-          if (list.length) {
+          if (Array.isArray(payload?.vendors)) {
             localStorage.setItem(VENDORS_CACHE_KEY, JSON.stringify(list));
             updated = true;
           }
@@ -160,7 +161,7 @@ const AppBootstrap = () => {
         if (brandsRes.status === "fulfilled" && !cancelled) {
           const payload = brandsRes.value?.data;
           const list = Array.isArray(payload) ? payload.map(normalizeBrand) : [];
-          if (list.length) {
+          if (Array.isArray(payload)) {
             localStorage.setItem(BRANDS_CACHE_KEY, JSON.stringify(list));
             updated = true;
           }
@@ -178,7 +179,8 @@ const AppBootstrap = () => {
     return () => {
       cancelled = true;
     };
-  }, []);
+    // Re-fetched on login/logout: business accounts see products and prices that others don't.
+  }, [mainAuthIsAuthenticated, b2bAuthIsAuthenticated]);
 
   useEffect(() => {
     // If a customer was marked deleted/approved, clear their session and redirect to Portal Selection (/)

@@ -129,7 +129,7 @@ const DesktopFooter = () => {
                 </Link>
               </li>
               <li>
-                <Link to="/terms-conditions" className="text-sm text-gray-500 hover:text-[#7B0A0A] dark:text-gray-400 dark:hover:text-[#FF4D4D] transition-colors duration-200">
+                <Link to="/terms-and-conditions" className="text-sm text-gray-500 hover:text-[#7B0A0A] dark:text-gray-400 dark:hover:text-[#FF4D4D] transition-colors duration-200">
                   Terms & Conditions
                 </Link>
               </li>
@@ -218,7 +218,8 @@ const DesktopFooter = () => {
           <span>&copy; {new Date().getFullYear()} PLE Inc. All rights reserved.</span>
           <div className="flex items-center gap-6">
             <Link to="/privacy-policy" className="hover:text-[#7B0A0A] dark:hover:text-[#FF4D4D] transition-colors">Privacy</Link>
-            <Link to="/terms-conditions" className="hover:text-[#7B0A0A] dark:hover:text-[#FF4D4D] transition-colors">Terms</Link>
+            <Link to="/terms-and-conditions" className="hover:text-[#7B0A0A] dark:hover:text-[#FF4D4D] transition-colors">Terms</Link>
+            <Link to="/cookie-policy" className="hover:text-[#7B0A0A] dark:hover:text-[#FF4D4D] transition-colors">Cookies</Link>
             <Link to="/help-support" className="hover:text-[#7B0A0A] dark:hover:text-[#FF4D4D] transition-colors">Sitemap</Link>
           </div>
         </div>

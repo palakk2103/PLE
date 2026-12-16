@@ -328,6 +328,10 @@ export const placeOrder = asyncHandler(async (req, res) => {
         if (!isProductPubliclyApproved(product) || product.isActive === false) {
             throw new ApiError(400, `${product.name} is not available for purchase.`);
         }
+        // A negotiated offer is the one exception: the seller chose to sell it to this customer.
+        if (product.salesChannel === 'B2B' && !isB2BRole(req.user?.role) && !proposalCtx) {
+            throw new ApiError(400, `${product.name} is sold to business accounts only.`);
+        }
         if (proposalCtx && String(product.vendorId?._id || product.vendorId || '') !== String(proposalCtx.vendorId)) {
             throw new ApiError(400, 'This offer was made by a different seller than the product owner.');
         }
@@ -644,6 +648,10 @@ export const placeOrder = asyncHandler(async (req, res) => {
                     if (!employeeUser) {
                         throw new ApiError(404, 'Employee user not found.');
                     }
+                    const employeeWallet = await walletService.getOrCreateWallet(req.user.id, session);
+                    if (employeeWallet.isFrozen) {
+                        throw new ApiError(400, 'Your wallet is frozen. Cannot place order.');
+                    }
                     if (employeeUser.b2bWalletBalance < reqWalletAmount) {
                         throw new ApiError(400, `Insufficient employee wallet balance. Available: ₹${employeeUser.b2bWalletBalance}`);
                     }
@@ -653,7 +661,6 @@ export const placeOrder = asyncHandler(async (req, res) => {
                     await employeeUser.save({ session });
 
                     // Update their Wallet document and record transaction log
-                    const employeeWallet = await walletService.getOrCreateWallet(req.user.id, session);
                     employeeWallet.balance = employeeUser.b2bWalletBalance;
                     employeeWallet.totalDebit = parseFloat((employeeWallet.totalDebit + reqWalletAmount).toFixed(2));
                     await employeeWallet.save({ session });

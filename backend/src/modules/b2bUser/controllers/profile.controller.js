@@ -15,6 +15,8 @@ import { logActivity } from '../../../services/auditLog.service.js';
 import { sendPasswordChangedNotification } from '../../../services/customerNotification.service.js';
 import mongoose from 'mongoose';
 import bcrypt from 'bcryptjs';
+import { companyViewFor } from '../../../utils/companyView.js';
+import { isIndianPincode } from '../../../utils/pincode.js';
 
 // Fields a company admin may change from Company Profile. Everything else (status, verification,
 // documents, owner secret key, logo, admin data, ...) has its own guarded workflow.
@@ -57,7 +59,7 @@ export const getCompanyProfile = asyncHandler(async (req, res) => {
         throw new ApiError(404, 'Company not found.');
     }
 
-    res.status(200).json(new ApiResponse(200, await buildCompanyResponse(company), 'Company profile fetched successfully.'));
+    res.status(200).json(new ApiResponse(200, companyViewFor(user.role, await buildCompanyResponse(company)), 'Company profile fetched successfully.'));
 });
 
 /**
@@ -85,6 +87,24 @@ export const updateCompanyProfile = asyncHandler(async (req, res) => {
             throw new ApiError(400, `${field} must be text.`);
         }
         updates[field] = body[field] === null ? '' : body[field].trim();
+    }
+    // Older companies can have no type yet; an unselected dropdown must not block the rest of the save.
+    if (updates.companyType === '') delete updates.companyType;
+
+    // Where RFQ orders are delivered. Set field by field, so the rest of the address is kept.
+    if (body.addressDetails !== undefined) {
+        const address = body.addressDetails;
+        if (!address || typeof address !== 'object' || Array.isArray(address)) {
+            throw new ApiError(400, 'Address details must be an object.');
+        }
+        for (const field of ['city', 'state', 'pincode']) {
+            if (address[field] === undefined) continue;
+            const value = address[field] === null ? '' : String(address[field]).trim();
+            if (field === 'pincode' && value && !isIndianPincode(value)) {
+                throw new ApiError(400, 'That PIN code does not exist. Please check the 6 digits and try again.');
+            }
+            updates[`addressDetails.${field}`] = value;
+        }
     }
 
     if (body.bankDetails !== undefined) {

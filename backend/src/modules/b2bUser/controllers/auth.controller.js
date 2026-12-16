@@ -1,3 +1,4 @@
+import { companyViewFor } from '../../../utils/companyView.js';
 import asyncHandler from '../../../utils/asyncHandler.js';
 import { normalizePermissions } from '../../../services/b2bPermissions.service.js';
 import ApiResponse from '../../../utils/ApiResponse.js';
@@ -386,7 +387,9 @@ export const loginB2BUser = asyncHandler(async (req, res) => {
     const adminObj = b2bAdmin.toObject();
     delete adminObj.password;
     delete adminObj.refreshTokenHash;
-    
+    // companyId is populated here, so it is the whole company record: cut it to what this role may see.
+    adminObj.companyId = companyViewFor(b2bAdmin.role, b2bCompany);
+
     // Fallback mapping for frontend stores
     adminObj.adminEmail = adminObj.email;
     adminObj.adminName = adminObj.name;
@@ -402,7 +405,7 @@ export const loginB2BUser = asyncHandler(async (req, res) => {
         maxAge: 7 * 24 * 60 * 60 * 1000,
     });
 
-    res.status(200).json(new ApiResponse(200, { b2bAdmin: adminObj, company: b2bCompany, accessToken, refreshToken }, 'Login successful.'));
+    res.status(200).json(new ApiResponse(200, { b2bAdmin: adminObj, company: companyViewFor(b2bAdmin.role, b2bCompany), accessToken, refreshToken }, 'Login successful.'));
 });
 
 // POST /api/b2b-user/auth/refresh   { refreshToken }

@@ -88,6 +88,9 @@ const CompanyProfile = () => {
     businessEmail: '',
     businessPhone: '',
     companyAddress: '',
+    city: '',
+    state: '',
+    pincode: '',
     website: '',
     gstNumber: '',
     companyType: '',
@@ -121,6 +124,9 @@ const CompanyProfile = () => {
         businessEmail: companyProfile.businessEmail || '',
         businessPhone: companyProfile.businessPhone || '',
         companyAddress: companyProfile.companyAddress || '',
+        city: companyProfile.addressDetails?.city || '',
+        state: companyProfile.addressDetails?.state || '',
+        pincode: companyProfile.addressDetails?.pincode || '',
         website: companyProfile.website || '',
         gstNumber: companyProfile.gstNumber || '',
         companyType: companyProfile.companyType || '',
@@ -148,6 +154,7 @@ const CompanyProfile = () => {
     await updateCompanyProfile({
       businessPhone: formData.businessPhone,
       companyAddress: formData.companyAddress,
+      addressDetails: { city: formData.city, state: formData.state, pincode: formData.pincode },
       website: formData.website,
       companyType: formData.companyType
     });
@@ -385,6 +392,18 @@ const CompanyProfile = () => {
           <div>
             <label className="block text-sm font-medium text-gray-700 mb-1">Company Address</label>
             <textarea rows="3" value={formData.companyAddress} onChange={(e) => setFormData({...formData, companyAddress: e.target.value})} className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#D71920] outline-none text-sm"></textarea>
+          </div>
+
+          <div>
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+              {[['city', 'City', {}], ['state', 'State', {}], ['pincode', 'PIN Code', { inputMode: 'numeric', maxLength: 6 }]].map(([key, label, extra]) => (
+                <div key={key}>
+                  <label htmlFor={`company-${key}`} className="block text-sm font-medium text-gray-700 mb-1">{label}</label>
+                  <input id={`company-${key}`} type="text" {...extra} value={formData[key]} onChange={(e) => setFormData({...formData, [key]: e.target.value})} className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#D71920] outline-none text-sm" />
+                </div>
+              ))}
+            </div>
+            <p className="text-xs text-gray-500 mt-1">RFQ orders are delivered to this address. City, state and PIN code are needed before a quotation can be approved.</p>
           </div>
 
           {/* The administrator's own identity is kept separately, in Admin Profile */}

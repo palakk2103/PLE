@@ -106,13 +106,14 @@ const effectiveStock = (p) => {
  * unapproved) are reported in `unavailable` instead of failing the whole comparison.
  * Seller details are the public ones only: never phone, email, GST number, PAN or bank details.
  */
-export const buildComparison = async (ids) => {
+export const buildComparison = async (ids, extraFilter = {}) => {
     const found = await Product.find({
         _id: { $in: ids },
         isSourceProduct: { $ne: true },
         publicationStatus: { $nin: ['draft', 'unpublished', 'archived'] },
         isActive: true,
         ...publicApprovalFilter(),
+        ...extraFilter,
     })
         .select('name slug image images price originalPrice unit rating reviewCount stock stockQuantity minimumOrderQuantity warrantyPeriod guaranteePeriod returnable cancelable codAllowed taxIncluded isRefurbished condition variants specifications categoryId brandId vendorId shopId')
         .populate('categoryId', 'name')

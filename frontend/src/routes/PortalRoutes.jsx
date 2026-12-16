@@ -619,6 +619,7 @@ export default function PortalRoutes() {
           </RouteWrapper>
         }
       />
+      <Route path="/cookie-policy" element={<Navigate to="/legal/cookie" replace />} />
       <Route
         path="/return-policy"
         element={

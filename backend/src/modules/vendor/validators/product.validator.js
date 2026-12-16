@@ -2,11 +2,29 @@ import Joi from 'joi';
 
 const objectId = Joi.string().trim().hex().length(24);
 
+export const MAX_PRODUCT_PRICE = 10000000; // Rs 1 crore
+
+const priceRule = Joi.number().greater(0).max(MAX_PRODUCT_PRICE).messages({
+    'number.greater': 'Price must be greater than 0.',
+    'number.max': 'Price cannot be more than Rs 1,00,00,000.',
+});
+const originalPriceRule = Joi.number().min(0).max(MAX_PRODUCT_PRICE).allow(null).messages({
+    'number.max': 'Original price cannot be more than Rs 1,00,00,000.',
+});
+// An original price of 0 or null means "no discount shown"; otherwise it cannot be below the selling price.
+export const originalNotBelowPrice = (value, helpers) => {
+    const { price, originalPrice } = value;
+    if (price !== undefined && Number(originalPrice) > 0 && Number(originalPrice) < Number(price)) {
+        return helpers.message('Original price cannot be lower than the selling price.');
+    }
+    return value;
+};
+
 export const createProductSchema = Joi.object({
     name: Joi.string().trim().min(2).max(200).required(),
     description: Joi.string().allow('').optional(),
-    price: Joi.number().min(0).required(),
-    originalPrice: Joi.number().min(0).allow(null).optional(),
+    price: priceRule.required(),
+    originalPrice: originalPriceRule.optional(),
     unit: Joi.string().trim().pattern(/[A-Za-z]/).allow('').default('Piece').messages({ 'string.pattern.base': 'Unit must be a word such as Piece, Pair, Box or Kg, not a number.' }),
     categoryId: objectId.allow(null, '').optional(),
     subcategoryId: objectId.allow(null, '').optional(),
@@ -67,13 +85,13 @@ export const createProductSchema = Joi.object({
         }).optional(),
         defaultSelection: Joi.object().optional(),
     }).optional(),
-}).unknown(true);
+}).unknown(true).custom(originalNotBelowPrice);
 
 export const updateProductSchema = Joi.object({
     name: Joi.string().trim().min(2).max(200).optional(),
     description: Joi.string().allow('').optional(),
-    price: Joi.number().min(0).optional(),
-    originalPrice: Joi.number().min(0).allow(null).optional(),
+    price: priceRule.optional(),
+    originalPrice: originalPriceRule.optional(),
     unit: Joi.string().trim().pattern(/[A-Za-z]/).allow('').optional().messages({ 'string.pattern.base': 'Unit must be a word such as Piece, Pair, Box or Kg, not a number.' }),
     categoryId: objectId.allow(null, '').optional(),
     subcategoryId: objectId.allow(null, '').optional(),
@@ -134,7 +152,7 @@ export const updateProductSchema = Joi.object({
         }).optional(),
         defaultSelection: Joi.object().optional(),
     }).optional(),
-}).unknown(true);
+}).unknown(true).custom(originalNotBelowPrice);
 
 export const productIdParamSchema = Joi.object({
     id: objectId.required(),

@@ -145,7 +145,7 @@ export function CreateRFQ() {
             {customUnit ? <View className="mt-2"><TextField value={f.unit} onChangeText={set('unit')} placeholder="Specify Unit" /></View> : null}
           </View>
           <View><Label>Target Rate (per unit) ₹ *</Label><TextField value={f.targetRate} onChangeText={set('targetRate')} keyboardType="decimal-pad" placeholder="0.00" /></View>
-          <View><Label>Expected Delivery Timeline</Label><DateInput value={f.expectedDeliveryDate} onChange={set('expectedDeliveryDate')} clearable /></View>
+          <View><Label>Expected Delivery Timeline</Label><DateInput value={f.expectedDeliveryDate} onChange={set('expectedDeliveryDate')} min={new Date().toISOString().slice(0, 10)} clearable /></View>
         </Section>
 
         <View className="h-px bg-gray-100" />

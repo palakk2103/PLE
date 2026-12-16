@@ -78,10 +78,10 @@ export default function B2BRoutes() {
         <Route path="company-pos" element={<EmployeeAccessGuard adminOnly><B2BCompanyPOs /></EmployeeAccessGuard>} />
         <Route path="po-signatories" element={<EmployeeAccessGuard adminOnly><B2BPOSignatories /></EmployeeAccessGuard>} />
         <Route path="po-requests" element={<B2BPORequests />} />
-        <Route path="company-profile" element={<B2BCompanyProfile />} />
+        <Route path="company-profile" element={<EmployeeAccessGuard adminOnly><B2BCompanyProfile /></EmployeeAccessGuard>} />
         <Route path="legal-documents" element={<B2BLegalDocuments />} />
         <Route path="admin-profile" element={<EmployeeAccessGuard adminOnly><B2BAdminProfile /></EmployeeAccessGuard>} />
-        <Route path="activity-logs" element={<B2BActivityLogs />} />
+        <Route path="activity-logs" element={<EmployeeAccessGuard adminOnly><B2BActivityLogs /></EmployeeAccessGuard>} />
         <Route path="notifications" element={<B2BNotifications />} />
         <Route path="settings" element={<B2BDashboardSettings />} />
         <Route path="product-requests" element={<EmployeeAccessGuard permission="sourceNow"><UserProductRequestHistory /></EmployeeAccessGuard>} />

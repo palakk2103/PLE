@@ -8,6 +8,9 @@ const normalizeAddress = (address) => ({
 });
 const normalizePhone = (value) => String(value || '').replace(/\D/g, '').slice(-10);
 const normalizeText = (value) => String(value ?? '').trim();
+// The server's own words ("Address must be at least 5 characters"), for the caller to show.
+const saveError = (error, fallback) => new Error(error?.response?.data?.message || fallback);
+const quiet = { skipErrorToast: true }; // callers show the error themselves
 
 export const useAddressStore = create(
   persist(
@@ -36,9 +39,7 @@ export const useAddressStore = create(
       // Add a new address
       addAddress: async (address) => {
         set({ isLoading: true });
-        const localId = 'local_' + Math.random().toString(36).substr(2, 9);
-        const newLocalAddress = {
-          id: localId,
+        const payload = {
           name: normalizeText(address?.name),
           fullName: normalizeText(address?.fullName),
           phone: normalizePhone(address?.phone),
@@ -51,9 +52,7 @@ export const useAddressStore = create(
         };
 
         try {
-          const payload = { ...newLocalAddress };
-          delete payload.id;
-          const response = await api.post('/user/addresses', payload);
+          const response = await api.post('/user/addresses', payload, quiet);
           const created = normalizeAddress(response?.data ?? response);
 
           set((curr) => ({
@@ -65,26 +64,23 @@ export const useAddressStore = create(
 
           return created;
         } catch (error) {
-          console.warn("Backend add address failed, falling back to local storage:", error);
-          set((curr) => ({
-            addresses: newLocalAddress.isDefault
-              ? [...curr.addresses.map((addr) => ({ ...addr, isDefault: false })), newLocalAddress]
-              : [...curr.addresses, newLocalAddress],
-            isLoading: false,
-          }));
-          return newLocalAddress;
+          set({ isLoading: false });
+          throw saveError(error, 'Could not save the address. Please try again.');
         }
       },
 
       // Update an existing address
       updateAddress: async (id, updatedAddress) => {
         set({ isLoading: true });
-        const isLocalOnly = String(id).startsWith('local_');
+        // Older versions kept addresses the server had refused under a local_ id: saving one now creates it.
+        if (String(id).startsWith('local_')) {
+          const existing = get().addresses.find((addr) => String(addr.id) === String(id));
+          const created = await get().addAddress({ ...existing, ...updatedAddress });
+          set((state) => ({ addresses: state.addresses.filter((addr) => String(addr.id) !== String(id)) }));
+          return created;
+        }
 
         try {
-          if (isLocalOnly) {
-            throw new Error("Local-only address cannot sync to backend");
-          }
           const payload = {
             ...updatedAddress,
             ...(updatedAddress?.name !== undefined ? { name: normalizeText(updatedAddress?.name) } : {}),
@@ -96,7 +92,7 @@ export const useAddressStore = create(
             ...(updatedAddress?.zipCode !== undefined ? { zipCode: normalizeText(updatedAddress?.zipCode) } : {}),
             ...(updatedAddress?.country !== undefined ? { country: normalizeText(updatedAddress?.country) } : {}),
           };
-          const response = await api.put(`/user/addresses/${id}`, payload);
+          const response = await api.put(`/user/addresses/${id}`, payload, quiet);
           const updated = normalizeAddress(response?.data ?? response);
 
           set((state) => ({
@@ -111,39 +107,8 @@ export const useAddressStore = create(
           }));
           return updated;
         } catch (error) {
-          console.warn("Backend update address failed/skipped, falling back to local storage:", error);
-          const state = get();
-          const existing = state.addresses.find((addr) => String(addr.id) === String(id));
-          if (!existing) {
-            set({ isLoading: false });
-            throw new Error("Address not found.");
-          }
-
-          const updatedLocal = {
-            ...existing,
-            ...updatedAddress,
-            id,
-            ...(updatedAddress?.name !== undefined ? { name: normalizeText(updatedAddress?.name) } : {}),
-            ...(updatedAddress?.fullName !== undefined ? { fullName: normalizeText(updatedAddress?.fullName) } : {}),
-            ...(updatedAddress?.phone !== undefined ? { phone: normalizePhone(updatedAddress?.phone) } : {}),
-            ...(updatedAddress?.address !== undefined ? { address: normalizeText(updatedAddress?.address) } : {}),
-            ...(updatedAddress?.city !== undefined ? { city: normalizeText(updatedAddress?.city) } : {}),
-            ...(updatedAddress?.state !== undefined ? { state: normalizeText(updatedAddress?.state) } : {}),
-            ...(updatedAddress?.zipCode !== undefined ? { zipCode: normalizeText(updatedAddress?.zipCode) } : {}),
-            ...(updatedAddress?.country !== undefined ? { country: normalizeText(updatedAddress?.country) } : {}),
-          };
-
-          set((curr) => ({
-            addresses: curr.addresses.map((addr) =>
-              String(addr.id) === String(id)
-                ? updatedLocal
-                : updatedLocal.isDefault
-                  ? { ...addr, isDefault: false }
-                  : addr
-            ),
-            isLoading: false,
-          }));
-          return updatedLocal;
+          set({ isLoading: false });
+          throw saveError(error, 'Could not update the address. Please try again.');
         }
       },
 
@@ -154,10 +119,14 @@ export const useAddressStore = create(
 
         try {
           if (!isLocalOnly) {
-            await api.delete(`/user/addresses/${id}`);
+            await api.delete(`/user/addresses/${id}`, quiet);
           }
         } catch (error) {
-          console.warn("Backend delete address failed/skipped, falling back to local storage:", error);
+          // Already gone on the server is as good as deleted.
+          if (error?.response?.status !== 404) {
+            set({ isLoading: false });
+            throw saveError(error, 'Could not delete the address. Please try again.');
+          }
         }
 
         const deletedId = String(id);
@@ -194,9 +163,13 @@ export const useAddressStore = create(
 
         try {
           if (isLocalOnly) {
-            throw new Error("Local-only address cannot sync to backend");
+            set((state) => ({
+              addresses: state.addresses.map((addr) => ({ ...addr, isDefault: String(addr.id) === String(id) })),
+              isLoading: false,
+            }));
+            return get().addresses.find((addr) => String(addr.id) === String(id));
           }
-          const response = await api.patch(`/user/addresses/${id}/default`);
+          const response = await api.patch(`/user/addresses/${id}/default`, undefined, quiet);
           const updated = normalizeAddress(response?.data ?? response);
 
           set((state) => ({
@@ -208,15 +181,8 @@ export const useAddressStore = create(
           }));
           return updated;
         } catch (error) {
-          console.warn("Backend set default failed/skipped, falling back to local storage:", error);
-          set((state) => ({
-            addresses: state.addresses.map((addr) => ({
-              ...addr,
-              isDefault: String(addr.id) === String(id),
-            })),
-            isLoading: false,
-          }));
-          return get().addresses.find((addr) => String(addr.id) === String(id));
+          set({ isLoading: false });
+          throw saveError(error, 'Could not change the default address. Please try again.');
         }
       },
 

@@ -80,6 +80,21 @@ app.post('/api/payments/razorpay/webhook', express.raw({ type: '*/*', limit: '1m
 app.use(express.json({ limit: '10mb' }));
 app.use(express.urlencoded({ extended: true, limit: '10mb' }));
 
+// Null bytes make MongoDB regex/cast calls throw (a 500); they are never valid input, so drop them.
+const stripNullBytes = (v) => {
+    if (typeof v === 'string') return v.includes('\u0000') ? v.replace(/\u0000/g, '') : v;
+    if (Array.isArray(v)) return v.map(stripNullBytes);
+    if (v && typeof v === 'object' && Object.getPrototypeOf(v) === Object.prototype) {
+        for (const k of Object.keys(v)) v[k] = stripNullBytes(v[k]);
+    }
+    return v;
+};
+app.use((req, _res, next) => {
+    if (req.query) for (const k of Object.keys(req.query)) req.query[k] = stripNullBytes(req.query[k]);
+    if (req.body) req.body = stripNullBytes(req.body);
+    next();
+});
+
 // ─── Rate Limiting ───────────────────────────────────────────────────────────
 app.use('/api', apiLimiter);
 

@@ -10,6 +10,19 @@ export const INDIAN_STATES = [
 
 const FIELDS = ['street', 'street2', 'city', 'state', 'zipCode'];
 
+/** The vendor's saved store address; falls back to the address given at registration, which shipping also uses. */
+export const savedAddress = (vendor) => {
+  const a = vendor?.address;
+  if (typeof a === 'object' && a && String(a.street || '').trim()) return a;
+  if (typeof a === 'string' && a.trim()) return a;
+  return {
+    street: vendor?.businessAddress || '',
+    city: vendor?.city || '',
+    state: vendor?.state || '',
+    zipCode: vendor?.pincode || '',
+  };
+};
+
 /** Saved address -> form fields. */
 export const addressFields = (address) => {
   const a = typeof address === 'string' ? { street: address } : address || {};

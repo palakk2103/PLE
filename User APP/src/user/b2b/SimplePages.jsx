@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Pressable, View } from 'react-native';
 import { Bell, Check, Trash2, Inbox, RefreshCw, Lock, ChevronRight } from 'lucide-react-native';
 import toast from 'react-hot-toast';
+import api from '../../shared/utils/api';
 import { useNavigate } from '../../router';
 import { Text } from '../../kit/Text';
 import { Spinner } from '../../kit/Spinner';
@@ -13,12 +14,61 @@ import { B2BShell } from './B2BShell';
 
 const Card = ({ children, className = '' }) => <View className={`bg-white dark:bg-[#121212] rounded-xl border border-gray-100 dark:border-white/10 p-5 ${className}`}>{children}</View>;
 
-/** Port of B2BAdmin/pages/ActivityLogs.jsx (a placeholder page on the web too). */
+/** Port of B2BAdmin/pages/ActivityLogs.jsx */
 export function ActivityLogs() {
+  const [page, setPage] = useState(1);
+  const [data, setData] = useState({ logs: [], pages: 1 });
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+  const [attempt, setAttempt] = useState(0);
+
+  useEffect(() => {
+    let alive = true;
+    setLoading(true);
+    setError('');
+    api.get('/b2b-user/admin/activity-logs', { params: { page }, skipErrorToast: true })
+      .then((res) => { if (alive) setData(res?.data || { logs: [], pages: 1 }); })
+      .catch((e) => { if (alive) setError(e?.response?.data?.message || 'Could not load the activity logs.'); })
+      .finally(() => { if (alive) setLoading(false); });
+    return () => { alive = false; };
+  }, [page, attempt]);
+
   return (
     <B2BShell>
-      <Text className="text-2xl font-bold text-gray-800 dark:text-white">Activity Logs</Text>
-      <Card><Text className="text-gray-600">Company activity logs go here.</Text></Card>
+      <View className="flex-row items-start justify-between gap-3">
+        <View className="flex-1">
+          <Text className="text-2xl font-bold text-gray-800 dark:text-white">Activity Logs</Text>
+          <Text className="text-sm text-gray-500 mt-1">Orders, RFQs and wallet activity of your company and its employees.</Text>
+        </View>
+        <Pressable onPress={() => setAttempt((n) => n + 1)} disabled={loading} accessibilityLabel="Refresh" className={`w-10 h-10 rounded-lg border border-gray-200 bg-white items-center justify-center ${loading ? 'opacity-50' : ''}`}>
+          <RefreshCw size={16} color="#374151" />
+        </Pressable>
+      </View>
+
+      <Card className="mt-4">
+        {error ? (
+          <Text className="text-sm text-red-600">{error}</Text>
+        ) : loading && !data.logs.length ? (
+          <View className="items-center py-4"><Spinner size={20} /></View>
+        ) : !data.logs.length ? (
+          <Text className="text-sm text-gray-500">No activity yet.</Text>
+        ) : (
+          data.logs.map((log, i) => (
+            <View key={`${log.at}-${i}`} className={`py-3 ${i ? 'border-t border-gray-100 dark:border-white/10' : ''}`}>
+              <Text className="text-sm text-gray-800 dark:text-white">{log.message}</Text>
+              <Text className="text-xs text-gray-500 mt-0.5">{log.actor} · {new Date(log.at).toLocaleString('en-IN')}</Text>
+            </View>
+          ))
+        )}
+      </Card>
+
+      {data.pages > 1 ? (
+        <View className="flex-row items-center justify-center gap-3 mt-4">
+          <Pressable disabled={loading || page <= 1} onPress={() => setPage(page - 1)} className={`px-3 py-2 border border-gray-200 rounded-lg bg-white ${page <= 1 ? 'opacity-40' : ''}`}><Text className="text-sm">Previous</Text></Pressable>
+          <Text className="text-sm text-gray-600">Page {page} of {data.pages}</Text>
+          <Pressable disabled={loading || page >= data.pages} onPress={() => setPage(page + 1)} className={`px-3 py-2 border border-gray-200 rounded-lg bg-white ${page >= data.pages ? 'opacity-40' : ''}`}><Text className="text-sm">Next</Text></Pressable>
+        </View>
+      ) : null}
     </B2BShell>
   );
 }

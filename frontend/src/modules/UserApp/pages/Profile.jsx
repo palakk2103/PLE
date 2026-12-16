@@ -841,6 +841,16 @@ const MobileProfile = () => {
                       </Link>
                     ))}
                   </div>
+                  <div className="pt-2 mt-2 border-t border-gray-100">
+                    <button
+                      type="button"
+                      onClick={handleLogout}
+                      className="w-full flex items-center gap-3 px-4 py-3 rounded-xl transition-all text-left font-medium text-sm text-red-600 hover:bg-red-50"
+                    >
+                      <FiLogOut className="text-lg shrink-0" />
+                      <span>Logout</span>
+                    </button>
+                  </div>
                 </div>
               </div>
             </div>

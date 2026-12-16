@@ -6,7 +6,7 @@ import AnimatedSelect from "../../../Admin/components/AnimatedSelect";
 import StoreAppearance from "../../components/settings/StoreAppearance";
 import OTPVerificationModal from "../../../../shared/components/OTPVerificationModal";
 import toast from "react-hot-toast";
-import { INDIAN_STATES, addressChanged, addressError, addressFields, addressPayload } from "../../utils/storeAddress";
+import { INDIAN_STATES, addressChanged, addressError, addressFields, addressPayload, savedAddress } from "../../utils/storeAddress";
 
 const StoreSettings = () => {
   const { vendor, updateProfile, verifyProfileOTP, resendProfileOTP } = useVendorAuthStore();
@@ -23,7 +23,7 @@ const StoreSettings = () => {
         storeDescription: vendor.storeDescription || "",
         email: vendor.email || "",
         phone: vendor.phone || "",
-        ...addressFields(vendor.address),
+        ...addressFields(savedAddress(vendor)),
         businessHours: vendor.businessHours || "Mon-Fri 9AM-6PM",
         timezone: vendor.timezone || "UTC",
         currency: vendor.currency || "INR",
@@ -58,7 +58,7 @@ const StoreSettings = () => {
 
     try {
       // Checked only when edited, so an old address does not block saving other settings
-      const editedAddress = addressChanged(formData, vendor.address);
+      const editedAddress = addressChanged(formData, savedAddress(vendor));
       const problem = editedAddress ? addressError(formData) : '';
       if (problem) {
         toast.error(problem);

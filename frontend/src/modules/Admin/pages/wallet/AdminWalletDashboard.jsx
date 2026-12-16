@@ -39,7 +39,7 @@ const AdminWalletDashboard = () => {
   const [settingsForm, setSettingsForm] = useState({
     minRecharge: 100,
     maxRecharge: 50000,
-    maxBalance: 100000,
+    maxBalance: 1000000,
     cashbackPercent: 0,
     refundPolicy: ""
   });
@@ -60,7 +60,7 @@ const AdminWalletDashboard = () => {
         setSettingsForm({
           minRecharge: res.data.minRecharge || 100,
           maxRecharge: res.data.maxRecharge || 50000,
-          maxBalance: res.data.maxBalance || 100000,
+          maxBalance: res.data.maxBalance || 1000000,
           cashbackPercent: res.data.cashbackPercent || 0,
           refundPolicy: res.data.refundPolicy || ""
         });

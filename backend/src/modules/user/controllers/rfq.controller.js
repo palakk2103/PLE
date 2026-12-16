@@ -35,6 +35,7 @@ import {
     cleanupLocalFiles
 } from '../../../services/upload.service.js';
 import { CATALOGUE_ONLY_MESSAGE } from '../../../utils/rfqCatalogueOnly.js';
+import { assertDeliveryDateNotPast } from '../../../utils/deliveryDate.js';
 
 // Generate a random RFQ ID
 const generateRfqId = () => {
@@ -72,6 +73,7 @@ export const createRFQ = asyncHandler(async (req, res) => {
     if (!productId) {
         throw new ApiError(400, CATALOGUE_ONLY_MESSAGE);
     }
+    assertDeliveryDateNotPast(expectedDeliveryDate);
     const product = await Product.findById(productId);
     if (!product) {
         throw new ApiError(404, 'Product not found.');

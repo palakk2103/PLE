@@ -384,6 +384,7 @@ export const useB2BAdminStore = create(
   },
 
   logout: () => {
+    import('../../../shared/utils/clearPrivateShopData').then((m) => m.clearPrivateShopData()).catch(() => {});
     localStorage.removeItem('b2bAdminToken');
     localStorage.removeItem('b2bAdminRefreshToken');
     localStorage.removeItem('token');

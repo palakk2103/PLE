@@ -117,6 +117,7 @@ export const SCREENS = {
   PrivacyPolicy: () => require('../user/legal/Policies').PrivacyPolicy,
   TermsConditions: () => require('../user/legal/Policies').TermsConditions,
   UserAgreement: () => require('../user/legal/Policies').UserAgreement,
+  CookiePolicy: () => require('../user/legal/Policies').CookiePolicy,
   ReturnPolicy: () => require('../user/legal/Policies').ReturnPolicy,
   WarrantyPolicy: () => require('../user/legal/Policies').WarrantyPolicy,
   ShippingDeliveryPolicy: () => require('../user/legal/Policies').ShippingDeliveryPolicy,

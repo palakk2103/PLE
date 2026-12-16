@@ -21,10 +21,32 @@ export const getOrCreateWallet = async (userId, session = null) => {
     return wallet;
 };
 
+const MAX_CREDIT_ATTEMPTS = 8;
+
+const isRetryableCreditError = (error, idempotencyKey) =>
+    error?.code === 112 // WriteConflict
+    || error?.code === 11000 // another request created the wallet first
+    || error?.hasErrorLabel?.('TransientTransactionError')
+    // The commit may have gone through; only a keyed credit can be repeated safely.
+    || (Boolean(idempotencyKey) && error?.hasErrorLabel?.('UnknownTransactionCommitResult'));
+
 /**
- * Credit funds to a user's wallet with session safety and optional idempotency
+ * Credit funds to a user's wallet with session safety and optional idempotency.
+ * Simultaneous credits to one wallet (e.g. the same payment confirmed twice) conflict in MongoDB,
+ * so a credit that owns its transaction is retried. With a caller's session, the caller retries.
  */
-export const creditWallet = async ({
+export const creditWallet = async (params) => {
+    for (let attempt = 1; ; attempt++) {
+        try {
+            return await creditWalletOnce(params);
+        } catch (error) {
+            if (params.session || attempt >= MAX_CREDIT_ATTEMPTS || !isRetryableCreditError(error, params.idempotencyKey)) throw error;
+            await new Promise((resolve) => setTimeout(resolve, attempt * 25 + Math.random() * 50));
+        }
+    }
+};
+
+const creditWalletOnce = async ({
     userId,
     amount,
     category,
@@ -88,8 +110,8 @@ export const creditWallet = async ({
             return { wallet, transaction, alreadyProcessed: false };
 
         } catch (error) {
-            if (isLocalTransaction) {
-                await localSession.abortTransaction();
+            if (isLocalTransaction && localSession.inTransaction()) {
+                await localSession.abortTransaction().catch(() => {});
             }
             throw error;
         } finally {

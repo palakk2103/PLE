@@ -279,7 +279,7 @@ export function ReviewForm({ productId, onSubmit }) {
           {rating > 0 ? <Text className="ml-2 text-sm text-gray-600">({rating} out of 5)</Text> : null}
         </View>
       </View>
-      <FormInput control={control} name="title" label="Review Title" placeholder="Give your review a title" error={errors.title}
+      <FormInput control={control} name="title" label="Review Title *" placeholder="Give your review a title" error={errors.title}
         rules={{ required: 'Review title is required', minLength: { value: 3, message: 'Title must be at least 3 characters' } }} />
       <FormInput control={control} name="comment" label="Your Review *" placeholder="Share your experience with this product..." multiline error={errors.comment}
         rules={{ required: 'Review text is required', minLength: { value: 10, message: 'Review must be at least 10 characters' } }} inputClassName="min-h-[110px]" />

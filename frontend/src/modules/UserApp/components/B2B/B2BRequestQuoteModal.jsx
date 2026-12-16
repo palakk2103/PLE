@@ -215,6 +215,7 @@ export const B2BRequestQuoteModal = ({ isOpen, onClose, product }) => {
                 </label>
                 <input
                   type="date"
+                  min={new Date().toLocaleDateString('en-CA')}
                   value={expectedDeliveryDate}
                   onChange={(e) => setExpectedDeliveryDate(e.target.value)}
                   className="w-full border border-gray-300 rounded-xl px-4 py-2.5 font-bold text-gray-900 focus:border-red-500 focus:outline-none focus:ring-1 focus:ring-red-500 transition-colors"

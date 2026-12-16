@@ -588,6 +588,9 @@ const ProductForm = () => {
     if (!hasCategory || formData.categoryId === "") return toast.error("Please select a category");
     if (formData.stockQuantity === "" || formData.stockQuantity === undefined) return toast.error("Please enter stock quantity");
     if (isB2cOnly && !formData.price) return toast.error("Please enter retail price");
+    if (isB2cOnly && !(Number(formData.price) > 0)) return toast.error("Price must be greater than 0");
+    if (isB2cOnly && Number(formData.price) > 10000000) return toast.error("Price cannot be more than Rs 1,00,00,000");
+    if (isB2cOnly && Number(formData.originalPrice) > 0 && Number(formData.originalPrice) < Number(formData.price)) return toast.error("Original price cannot be lower than the selling price");
     setStep(2);
     window.scrollTo({ top: 0, behavior: "smooth" });
   };

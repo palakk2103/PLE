@@ -20,6 +20,7 @@ import { useLoyaltyStore } from '../../shared/store/loyaltyStore';
 import { useB2BAdminStore } from '../../modules/B2BAdmin/store/b2bAdminStore';
 import { useBusinessBuyer } from '../../modules/UserApp/hooks/useBusinessBuyer';
 import { formatPrice } from '../../shared/utils/helpers';
+import { isIndianPincode } from '../../shared/utils/pincode';
 import { openRazorpayCheckout } from '../../services/payments';
 import { CheckoutSteps, OrderSummary, CompanyPoSelector, AddressListModal, AddressFormModal } from './CheckoutParts';
 import PendingDeletionNotice from '../../shared/components/PendingDeletionNotice';
@@ -347,6 +348,9 @@ export function Checkout() {
     };
     if (Object.values(ship).some((v) => !v)) { toast.error('Please fill all shipping details correctly.'); return; }
     if (ship.phone.length !== 10) { toast.error('Please enter a valid 10-digit phone number.'); return; }
+    if (ship.address.length < 5) { toast.error('Please enter your full street address.'); return; }
+    if (!/^[A-Za-z][A-Za-z .'()-]*$/.test(ship.city)) { toast.error('Please enter a valid city name.'); return; }
+    if (/^(india|in)$/i.test(ship.country) && !isIndianPincode(ship.zipCode)) { toast.error('Please enter a valid 6-digit PIN code.'); return; }
     if (form.paymentMethod === 'cash' && !codAvailable && /^\d{6}$/.test(ship.zipCode)) { toast.error(`Cash on Delivery is not available for pincode ${ship.zipCode}. Please select Online Payment.`); return; }
     if (!serviceable && /^\d{6}$/.test(ship.zipCode)) { toast.error(`Delivery is currently not serviceable to pincode ${ship.zipCode}. Please verify your address.`); return; }
     if (isBusiness && b2bSettings?.minOrderValue && total < b2bSettings.minOrderValue) { toast.error(`Minimum order value for B2B purchases is ${formatPrice(b2bSettings.minOrderValue)}`); return; }

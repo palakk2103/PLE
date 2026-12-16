@@ -258,7 +258,9 @@ const getCacheKey = (config) => {
   const url = config.url || '';
   const params = config.params ? JSON.stringify(config.params) : '';
   const scope = getScopeFromUrl(url);
-  return `${scope}:${url}:${params}`;
+  // What the catalogue contains depends on who is asking (B2B-only products, wholesale prices).
+  const viewer = String(config.headers?.Authorization || 'guest').slice(-24);
+  return `${scope}:${viewer}:${url}:${params}`;
 };
 
 const clearCacheByUrlMatch = (url = '') => {

@@ -36,7 +36,7 @@ export function CompanyProfile() {
   const { companyProfile: cp, fetchCompanyProfile, updateCompanyProfile, uploadCompanyLegalDocument, uploadCompanyLogo, removeCompanyLogo, isLoading } = useB2BAdminStore();
   const [logoBusy, setLogoBusy] = useState(false);
   const [logoPreview, setLogoPreview] = useState(null);
-  const [form, setForm] = useState({ companyName: '', businessEmail: '', businessPhone: '', companyAddress: '', website: '', gstNumber: '', companyType: '', adminName: '' });
+  const [form, setForm] = useState({ companyName: '', businessEmail: '', businessPhone: '', companyAddress: '', city: '', state: '', pincode: '', website: '', gstNumber: '', companyType: '', adminName: '' });
   const [bank, setBank] = useState({ accountHolderName: '', bankName: '', accountNumber: '', confirmAccountNumber: '', ifscCode: '', accountType: 'Current', branchName: '', upiId: '' });
   const [savingBank, setSavingBank] = useState(false);
   const [uploadingCheque, setUploadingCheque] = useState(false);
@@ -46,7 +46,7 @@ export function CompanyProfile() {
   useEffect(() => { fetchCompanyProfile(); }, [fetchCompanyProfile]);
   useEffect(() => {
     if (!cp) return;
-    setForm({ companyName: cp.companyName || '', businessEmail: cp.businessEmail || '', businessPhone: cp.businessPhone || '', companyAddress: cp.companyAddress || '', website: cp.website || '', gstNumber: cp.gstNumber || '', companyType: cp.companyType || '', adminName: cp.admin?.name || '' });
+    setForm({ companyName: cp.companyName || '', businessEmail: cp.businessEmail || '', businessPhone: cp.businessPhone || '', companyAddress: cp.companyAddress || '', city: cp.addressDetails?.city || '', state: cp.addressDetails?.state || '', pincode: cp.addressDetails?.pincode || '', website: cp.website || '', gstNumber: cp.gstNumber || '', companyType: cp.companyType || '', adminName: cp.admin?.name || '' });
     const b = cp.bankDetails || {};
     setBank({ accountHolderName: b.accountHolderName || cp.companyName || '', bankName: b.bankName || '', accountNumber: b.accountNumber || '', confirmAccountNumber: b.accountNumber || '', ifscCode: b.ifscCode || '', accountType: b.accountType || 'Current', branchName: b.branchName || '', upiId: b.upiId || '' });
   }, [cp]);
@@ -65,7 +65,7 @@ export function CompanyProfile() {
     { text: 'Remove', style: 'destructive', onPress: async () => { setLogoBusy(true); await removeCompanyLogo(); setLogoBusy(false); } },
   ]);
 
-  const saveGeneral = () => updateCompanyProfile({ businessPhone: form.businessPhone, companyAddress: form.companyAddress, website: form.website, companyType: form.companyType });
+  const saveGeneral = () => updateCompanyProfile({ businessPhone: form.businessPhone, companyAddress: form.companyAddress, addressDetails: { city: form.city, state: form.state, pincode: form.pincode }, website: form.website, companyType: form.companyType });
   const saveBank = async () => {
     if (!bank.accountHolderName.trim()) { toast.error('Account Holder Name is required.'); return; }
     if (!bank.bankName.trim()) { toast.error('Bank Name is required.'); return; }
@@ -145,6 +145,12 @@ export function CompanyProfile() {
         <View><Label>Business Email</Label><TextField value={form.businessEmail} editable={false} /><Hint>Company communication address. Separate from the admin&apos;s sign-in email; contact PLE support to change it.</Hint></View>
         <View><Label>Business Phone</Label><TextField value={form.businessPhone} onChangeText={setF('businessPhone')} keyboardType="phone-pad" /></View>
         <View><Label>Company Address</Label><TextField value={form.companyAddress} onChangeText={setF('companyAddress')} multiline numberOfLines={3} /></View>
+        <View><Label>City</Label><TextField value={form.city} onChangeText={setF('city')} /></View>
+        <View><Label>State</Label><TextField value={form.state} onChangeText={setF('state')} /></View>
+        <View>
+          <Label>PIN Code</Label><TextField value={form.pincode} onChangeText={setF('pincode')} keyboardType="number-pad" maxLength={6} />
+          <Text className="text-xs text-gray-500 mt-1">RFQ orders are delivered to this address. City, state and PIN code are needed before a quotation can be approved.</Text>
+        </View>
         <View className="border-t border-gray-100 pt-5 flex-row items-start gap-3 flex-wrap">
           <View className="w-10 h-10 rounded-xl bg-gray-50 items-center justify-center"><User size={17} color="#4B5563" /></View>
           <View className="flex-1 min-w-[200px]">

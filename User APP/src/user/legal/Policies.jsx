@@ -128,6 +128,11 @@ function BuiltinWarrantyPolicy() {
   );
 }
 
+/** /cookie-policy opens the cookie document of the /legal/:type page. */
+export function CookiePolicy() {
+  return <Navigate to="/legal/cookie" replace />;
+}
+
 export const ShippingDeliveryPolicy = editable({ b2bSlug: 'business-shipping-policy' }, BuiltinShippingDeliveryPolicy);
 
 function BuiltinShippingDeliveryPolicy() {

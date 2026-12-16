@@ -11,7 +11,7 @@ export const useWalletStore = create((set, get) => ({
   settings: {
     minRecharge: 100,
     maxRecharge: 50000,
-    maxBalance: 100000,
+    maxBalance: 1000000,
     cashbackPercent: 0,
     refundPolicy: ''
   },

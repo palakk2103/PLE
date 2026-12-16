@@ -26,6 +26,7 @@ import {
 } from '../../../services/upload.service.js';
 import { getIO } from '../../../config/socket.js';
 import { CATALOGUE_ONLY_MESSAGE } from '../../../utils/rfqCatalogueOnly.js';
+import { assertDeliveryDateNotPast } from '../../../utils/deliveryDate.js';
 
 // Helper to get company ID from request
 const getCompanyId = async (req) => {
@@ -194,6 +195,8 @@ export const createRFQ = asyncHandler(async (req, res) => {
         throw new ApiError(400, 'Target price must be a positive number.');
     }
 
+    assertDeliveryDateNotPast(expectedDeliveryDate);
+
     if (productId && !mongoose.isValidObjectId(productId)) {
         throw new ApiError(400, 'Selected product is not valid. Please choose it again.');
     }
@@ -300,6 +303,10 @@ export const updateRFQ = asyncHandler(async (req, res) => {
     if (productId && !mongoose.isValidObjectId(productId)) {
         throw new ApiError(400, 'Selected product is not valid. Please choose it again.');
     }
+    // Only a newly chosen date is checked, so other fields of an older RFQ stay editable.
+    if (expectedDeliveryDate && String(expectedDeliveryDate).slice(0, 10) !== rfq.expectedDeliveryDate?.toISOString().slice(0, 10)) {
+        assertDeliveryDateNotPast(expectedDeliveryDate);
+    }
     let productName = customProductName || rfq.customProductName;
     if (productId && productId !== String(rfq.productId)) {
         const product = await Product.findById(productId);
@@ -355,6 +362,7 @@ export const submitRFQ = asyncHandler(async (req, res) => {
     if (!rfq.productId) {
         throw new ApiError(400, CATALOGUE_ONLY_MESSAGE);
     }
+    assertDeliveryDateNotPast(rfq.expectedDeliveryDate);
 
     rfq.status = 'Submitted';
     rfq.approvalHistory.push({

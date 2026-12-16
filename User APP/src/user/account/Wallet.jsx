@@ -291,6 +291,9 @@ export function Wallet() {
               placeholder={`Enter amount (Min ₹${settings?.minRecharge ?? ''})`} placeholderTextColor="#94A3B8"
               className="bg-slate-50 border border-slate-100 rounded-2xl px-4 py-3.5 text-slate-800 font-bold"
             />
+            {settings?.maxRecharge > 0 && settings?.maxBalance > 0 ? (
+              <Text className="text-[11px] text-slate-500">Up to ₹{Number(settings.maxRecharge).toLocaleString('en-IN')} per recharge. Maximum wallet balance: ₹{Number(settings.maxBalance).toLocaleString('en-IN')}.</Text>
+            ) : null}
           </View>
           <View className="flex-row flex-wrap gap-2">
             {[500, 1000, 5000, 10000, 25000, 50000].map((v) => (

@@ -27,6 +27,7 @@ import { useLoyaltyStore } from "../../../shared/store/loyaltyStore";
 import { useB2BAdminStore } from "../../B2BAdmin/store/b2bAdminStore";
 
 import { formatPrice } from "../../../shared/utils/helpers";
+import { isIndianPincode } from "../../../shared/utils/pincode";
 import api from "../../../shared/utils/api";
 import toast from "react-hot-toast";
 import MobileLayout from "../components/Layout/MobileLayout";
@@ -708,6 +709,19 @@ const MobileCheckout = () => {
 
     if (normalizedShipping.phone.length !== 10) {
       toast.error("Please enter a valid 10-digit phone number.");
+      return;
+    }
+
+    if (normalizedShipping.address.length < 5) {
+      toast.error("Please enter your full street address.");
+      return;
+    }
+    if (!/^[A-Za-z][A-Za-z .'()-]*$/.test(normalizedShipping.city)) {
+      toast.error("Please enter a valid city name.");
+      return;
+    }
+    if (/^(india|in)$/i.test(normalizedShipping.country) && !isIndianPincode(normalizedShipping.zipCode)) {
+      toast.error("Please enter a valid 6-digit PIN code.");
       return;
     }
 

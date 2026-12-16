@@ -11,7 +11,7 @@ import { OtpSheet } from '../components/OtpSheet';
 import api from '../../shared/utils/api';
 import { uploadVendorImage } from '../../modules/Vendor/services/vendorService';
 import { useVendorAuthStore } from '../../modules/Vendor/store/vendorAuthStore';
-import { INDIAN_STATES, addressChanged, addressError, addressFields, addressPayload } from '../../modules/Vendor/utils/storeAddress';
+import { INDIAN_STATES, addressChanged, addressError, addressFields, addressPayload, savedAddress } from '../../modules/Vendor/utils/storeAddress';
 import { pickImageFiles } from '../../services/imagePick';
 
 const DEFAULT_THEME = { primaryColor: '#7B0A0A', accentColor: '#F59E0B' };
@@ -176,7 +176,7 @@ export function StoreSettings() {
     setForm({
       storeName: vendor.storeName || '', storeLogo: vendor.storeLogo || '', storeDescription: vendor.storeDescription || '',
       email: vendor.email || '', phone: vendor.phone || '',
-      ...addressFields(vendor.address),
+      ...addressFields(savedAddress(vendor)),
       businessHours: vendor.businessHours || 'Mon-Fri 9AM-6PM', timezone: vendor.timezone || 'UTC', currency: vendor.currency || 'INR',
       socialMedia: vendor.socialMedia || { facebook: '', instagram: '', twitter: '', linkedin: '' },
     });
@@ -188,7 +188,7 @@ export function StoreSettings() {
   const save = async () => {
     if (!vendor) return;
     // Checked only when edited, so an old address does not block saving other settings
-    const editedAddress = addressChanged(form, vendor.address);
+    const editedAddress = addressChanged(form, savedAddress(vendor));
     const problem = editedAddress ? addressError(form) : '';
     if (problem) return toast.error(problem);
     const phone = String(form.phone || '').trim();

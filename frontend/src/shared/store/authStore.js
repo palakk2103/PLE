@@ -302,6 +302,8 @@ export const useAuthStore = create(
         sessionStorage.removeItem('b2badmin-auth-storage');
         sessionStorage.removeItem('fcm_token_web');
 
+        import('../utils/clearPrivateShopData').then((m) => m.clearPrivateShopData()).catch(() => {});
+
         // Also logout B2B store if it is still authenticated
         try {
           const b2bAuth = useB2BAdminStore.getState();

@@ -141,7 +141,7 @@ const ReviewForm = ({ productId, onSubmit }) => {
         {/* Review Title */}
         <div>
           <label className="block text-sm font-semibold text-gray-700 mb-2">
-            Review Title
+            Review Title <span className="text-red-500">*</span>
           </label>
           <input
             type="text"

@@ -1149,6 +1149,60 @@ export const legalContent = {
     ],
     footer: "If you have questions about Trademark Usage, contact our legal desk at support@peoplesleagueofelectronics.com."
   },
+  cookie: {
+    title: "Cookie Policy",
+    lastUpdated: "December 2026",
+    intro: "This Cookie Policy explains what cookies and similar technologies are, how Peoples League Of Electronics Private Limited (\"PLE\") uses them on the PLE Portal and applications, and the choices you have.",
+    sections: [
+      {
+        heading: "1. What Are Cookies?",
+        clauses: [
+          "Cookies are small files placed on your computer or mobile device by a website or application. Similar technologies, such as local storage and session storage in your browser, work in the same way. They are widely used to make websites work, work more efficiently, and provide reporting information."
+        ]
+      },
+      {
+        heading: "2. How We Use Cookies",
+        clauses: [
+          "• To provide functionality: keeping you signed in, protecting your account, and remembering your cart, so that the Platform works securely.",
+          "• To remember your preferences: such as your selected portal, theme, and language or display settings.",
+          "• For analytics and performance: understanding how the Platform is used, which pages are visited, and finding errors or issues so that we can fix them.",
+          "• For marketing: where permitted by applicable law, to measure the effectiveness of our campaigns and to show offers that are relevant to you."
+        ]
+      },
+      {
+        heading: "3. Types of Cookies We Use",
+        clauses: [
+          "A. Essential Cookies: These are strictly necessary to deliver the Platform, including sign-in, security, checkout, and fraud prevention. Refusing them will affect how the Platform works.",
+          "B. Functional Cookies: These remember your choices and preferences to give you a more personal experience.",
+          "C. Analytics Cookies: These collect information, in aggregate form, about how the Platform is being used and how well it performs.",
+          "D. Advertising and Marketing Cookies: Where used, these make messages more relevant to you and limit how often you see the same message."
+        ]
+      },
+      {
+        heading: "4. Third-Party Cookies",
+        clauses: [
+          "Some services integrated with the Platform, including payment gateways, analytics providers, and communication services, may place or read their own cookies in line with their own privacy policies. The Company does not control cookies set directly by these third parties."
+        ]
+      },
+      {
+        heading: "5. Your Choices",
+        clauses: [
+          "You can block or delete cookies from your browser settings at any time. If you do, some parts of the Platform, such as staying signed in or completing a checkout, may not work properly.",
+          "• Google Chrome: support.google.com/chrome/answer/95647",
+          "• Apple Safari: support.apple.com/guide/safari/sfri11471",
+          "• Mozilla Firefox: support.mozilla.org/en-US/kb/enhanced-tracking-protection-firefox-desktop",
+          "• Microsoft Edge: support.microsoft.com (search for 'Microsoft Edge browsing data and privacy')"
+        ]
+      },
+      {
+        heading: "6. Changes to This Policy",
+        clauses: [
+          "We may update this Cookie Policy from time to time. The updated version takes effect when it is published on the Platform, and the date above shows when it was last changed. Please also read our Privacy Policy, which explains how we handle your personal information."
+        ]
+      }
+    ],
+    footer: "If you have questions about this Cookie Policy, contact us at support@peoplesleagueofelectronics.com."
+  },
   "business-terms": {
     title: "Business Terms",
     lastUpdated: "June 2026",

@@ -174,7 +174,7 @@ export const getWalletSettings = asyncHandler(async (req, res) => {
     const settings = setting ? setting.value : {
         minRecharge: 100,
         maxRecharge: 50000,
-        maxBalance: 100000,
+        maxBalance: 1000000,
         cashbackPercent: 0,
         refundPolicy: 'Refund will be processed back to the wallet.'
     };
@@ -188,7 +188,7 @@ export const updateWalletSettings = asyncHandler(async (req, res) => {
     const value = {
         minRecharge: Number(minRecharge) || 100,
         maxRecharge: Number(maxRecharge) || 50000,
-        maxBalance: Number(maxBalance) || 100000,
+        maxBalance: Number(maxBalance) || 1000000,
         cashbackPercent: Number(cashbackPercent) || 0,
         refundPolicy: refundPolicy || 'Refund will be processed back to the wallet.'
     };

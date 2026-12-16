@@ -141,6 +141,7 @@ export const B2BRequestStockModal = ({ isOpen, onClose, product }) => {
               </label>
               <input
                 type="date"
+                min={new Date().toLocaleDateString('en-CA')}
                 value={expectedDeliveryDate}
                 onChange={(e) => setExpectedDeliveryDate(e.target.value)}
                 className="w-full border border-gray-300 rounded-xl px-4 py-2.5 font-bold text-gray-900 focus:border-primary-500 focus:outline-none focus:ring-1 focus:ring-primary-500 transition-colors"
