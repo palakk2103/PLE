@@ -26,6 +26,7 @@ export const getEmployeeActivity = (id, params) => api.get(`/b2b-user/admin/empl
 export const getEmployeeRFQs = (id, params) => api.get(`/b2b-user/admin/employees/${id}/rfqs`, { params });
 export const getEmployeeSourceNow = (id, params) => api.get(`/b2b-user/admin/employees/${id}/source-now`, { params });
 export const getEmployeeShopChats = (id, params) => api.get(`/b2b-user/admin/employees/${id}/shop-chats`, { params });
+export const getEmployeeShopChatTransaction = (id, threadId) => api.get(`/b2b-user/admin/employees/${id}/shop-chats/${threadId}/transaction`);
 export const getEmployeeShopChatMessages = (id, threadId) => api.get(`/b2b-user/admin/employees/${id}/shop-chats/${threadId}/messages`);
 export const getMyB2BPermissions = () => api.get('/b2b-user/employee/me/permissions');
 

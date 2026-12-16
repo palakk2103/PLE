@@ -25,7 +25,7 @@ const proofLabel = (type) => COMPANY_TYPE_PROOFS[type] || 'Business Registration
 
 const INITIAL = {
   name: '', email: '', phone: '', password: '', confirmPassword: '', storeName: '', storeDescription: '',
-  businessType: 'Other', gstRegistered: false, businessName: '', tradeName: '', gstNumber: '', panNumber: '',
+  businessType: 'Other', businessName: '', tradeName: '', gstNumber: '', panNumber: '',
   ownerName: '', businessAddress: '', city: '', state: '', pincode: '',
   bankAccountName: '', bankAccountNumber: '', confirmAccountNumber: '', bankName: '', bankIfscCode: '',
   bankBranchName: '', bankAccountType: 'Current', bankUpiId: '', bankProofType: 'cancelled_cheque',
@@ -73,7 +73,7 @@ export function VendorRegister() {
   const [form, setForm] = useState(INITIAL);
   const [settings, setSettings] = useState(null);
   const [files, setFiles] = useState({
-    gstCertificate: null, msmeCertificate: null, identityProof: null, registrationProof: null,
+    gstCertificate: null, msmeCertificate: null, registrationProof: null,
     businessLetter: null, partnershipAgreement: null, bankProof: null,
   });
   const set = (k) => (v) => setForm((f) => ({ ...f, [k]: v }));
@@ -90,14 +90,10 @@ export function VendorRegister() {
     if (!form.name || !form.email || !form.phone || !form.password || !form.storeName) return toast.error('Please fill in all required fields');
     if (form.password !== form.confirmPassword) return toast.error('Passwords do not match');
     if (form.password.length < 6) return toast.error('Password must be at least 6 characters');
-    if (form.gstRegistered) {
-      if (!form.businessName || !form.gstNumber || !form.panNumber) return toast.error('Business Legal Name, GSTIN, and PAN are mandatory for GST registration.');
-      if (!/^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z]{1}[1-9A-Z]{1}Z[0-9A-Z]{1}$/.test(form.gstNumber.trim().toUpperCase())) return toast.error('Invalid GST Number format.');
-      if (!files.gstCertificate) return toast.error('Please upload your GST Certificate.');
-    } else {
-      if (!form.businessName || !form.ownerName) return toast.error('Business Name and Owner Name are mandatory.');
-      if (!files.identityProof) return toast.error('Please upload an Identity Proof document.');
-    }
+    // GST registration is mandatory for every vendor
+    if (!form.businessName || !form.gstNumber || !form.panNumber) return toast.error('Business Legal Name, GSTIN, and PAN are mandatory.');
+    if (!/^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z]{1}[1-9A-Z]{1}Z[0-9A-Z]{1}$/.test(form.gstNumber.trim().toUpperCase())) return toast.error('Invalid GST Number format.');
+    if (!files.gstCertificate) return toast.error('Please upload your GST Certificate.');
     if (!form.bankAccountName.trim() || !form.bankName.trim()) return toast.error('Account holder name and bank name are required.');
     if (!/^\d{9,18}$/.test(form.bankAccountNumber.trim())) return toast.error('Account number must be 9 to 18 digits.');
     if (form.bankAccountNumber.trim() !== form.confirmAccountNumber.trim()) return toast.error('Account numbers do not match.');
@@ -122,7 +118,7 @@ export function VendorRegister() {
       zipCode: form.pincode || form.address.zipCode,
       country: 'USA',
     }));
-    data.append('gstRegistered', String(form.gstRegistered));
+    data.append('gstRegistered', 'true');
     data.append('businessName', form.businessName.trim());
     data.append('tradeName', form.tradeName.trim());
     data.append('gstNumber', form.gstNumber.trim().toUpperCase());
@@ -132,12 +128,8 @@ export function VendorRegister() {
     data.append('city', form.city.trim());
     data.append('state', form.state.trim());
     data.append('pincode', form.pincode.trim());
-    if (form.gstRegistered) {
-      if (files.gstCertificate) data.append('gstCertificate', filePart(files.gstCertificate));
-      if (files.msmeCertificate) data.append('msmeCertificate', filePart(files.msmeCertificate));
-    } else if (files.identityProof) {
-      data.append('identityProof', filePart(files.identityProof));
-    }
+    data.append('gstCertificate', filePart(files.gstCertificate));
+    if (files.msmeCertificate) data.append('msmeCertificate', filePart(files.msmeCertificate));
     data.append('bankAccountName', form.bankAccountName.trim());
     data.append('bankAccountNumber', form.bankAccountNumber.trim());
     data.append('bankName', form.bankName.trim());
@@ -223,29 +215,13 @@ export function VendorRegister() {
             </View>
           ) : null}
 
-          <Field label="Are you GST Registered?" required>
-            <View className="flex-row gap-2">
-              <RadioChip label="Yes" checked={form.gstRegistered === true} onPress={() => set('gstRegistered')(true)} className="flex-1" />
-              <RadioChip label="No" checked={form.gstRegistered === false} onPress={() => set('gstRegistered')(false)} className="flex-1" />
-            </View>
-          </Field>
-
-          {form.gstRegistered ? (
-            <>
-              <Field label="Business Legal Name" required><TextField value={form.businessName} onChangeText={set('businessName')} placeholder="As per GST registry" /></Field>
-              <Field label="Trade Name"><TextField value={form.tradeName} onChangeText={set('tradeName')} placeholder="e.g. Brand Name" /></Field>
-              <Field label="GST Number" required><TextField value={form.gstNumber} onChangeText={(v) => set('gstNumber')(v.toUpperCase())} placeholder="15-digit GSTIN" autoCapitalize="characters" maxLength={15} /></Field>
-              <Field label="PAN Number" required><TextField value={form.panNumber} onChangeText={(v) => set('panNumber')(v.toUpperCase())} placeholder="10-digit PAN" autoCapitalize="characters" maxLength={10} /></Field>
-              <FilePick label="GST Certificate (PDF/Image)" required file={files.gstCertificate} onChange={setFile('gstCertificate')} />
-              <FilePick label="MSME Certificate (Optional)" file={files.msmeCertificate} onChange={setFile('msmeCertificate')} />
-            </>
-          ) : (
-            <>
-              <Field label="Business Name" required><TextField value={form.businessName} onChangeText={set('businessName')} placeholder="Name of your business" /></Field>
-              <Field label="Owner Name" required><TextField value={form.ownerName} onChangeText={set('ownerName')} placeholder="Full name of owner" autoCapitalize="words" /></Field>
-              <FilePick label="Identity Proof (Aadhaar/PAN/Passport)" required file={files.identityProof} onChange={setFile('identityProof')} />
-            </>
-          )}
+          {/* GST registration is mandatory for every vendor */}
+          <Field label="Business Legal Name" required><TextField value={form.businessName} onChangeText={set('businessName')} placeholder="As per GST registry" /></Field>
+          <Field label="Trade Name"><TextField value={form.tradeName} onChangeText={set('tradeName')} placeholder="e.g. Brand Name" /></Field>
+          <Field label="GST Number" required><TextField value={form.gstNumber} onChangeText={(v) => set('gstNumber')(v.toUpperCase())} placeholder="15-digit GSTIN" autoCapitalize="characters" maxLength={15} /></Field>
+          <Field label="PAN Number" required><TextField value={form.panNumber} onChangeText={(v) => set('panNumber')(v.toUpperCase())} placeholder="10-digit PAN" autoCapitalize="characters" maxLength={10} /></Field>
+          <FilePick label="GST Certificate (PDF/Image)" required file={files.gstCertificate} onChange={setFile('gstCertificate')} />
+          <FilePick label="MSME Certificate (Optional)" file={files.msmeCertificate} onChange={setFile('msmeCertificate')} />
 
           <Field label="Business Address"><TextField value={form.businessAddress} onChangeText={set('businessAddress')} placeholder="Street, locality" /></Field>
           <View className="flex-row gap-3">

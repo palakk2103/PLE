@@ -200,7 +200,7 @@ export const createRFQ = asyncHandler(async (req, res) => {
     if (productId && !mongoose.isValidObjectId(productId)) {
         throw new ApiError(400, 'Selected product is not valid. Please choose it again.');
     }
-    if (!await Product.exists({ _id: productId })) throw new ApiError(404, 'Selected product was not found.');
+    if (!await Product.exists({ _id: productId, 'adminBlock.isBlocked': { $ne: true } })) throw new ApiError(404, 'Selected product was not found.');
 
     const initialStatus = status === 'Submitted' ? 'Submitted' : 'Draft';
 
@@ -310,6 +310,7 @@ export const updateRFQ = asyncHandler(async (req, res) => {
     let productName = customProductName || rfq.customProductName;
     if (productId && productId !== String(rfq.productId)) {
         const product = await Product.findById(productId);
+        if (product?.adminBlock?.isBlocked) throw new ApiError(400, `${product.name} is no longer available for RFQ.`);
         if (product) productName = product.name;
     }
 
@@ -640,6 +641,7 @@ const approveQuotation = async ({ req, companyId, companyPoId, session }) => {
     const product = productId
         ? await Product.findById(productId).populate('categoryId', 'name').session(session)
         : null;
+    if (product?.adminBlock?.isBlocked) throw new ApiError(409, `${product.name} is no longer available for purchase.`);
 
     const order = await createRfqOrder({
         rfq, quote: selectedQuote, pricing: { subtotal, tax, total }, company, product,

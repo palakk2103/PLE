@@ -21,7 +21,6 @@ const VendorRegister = () => {
     storeName: '',
     storeDescription: '',
     businessType: 'Other',
-    gstRegistered: false,
     businessName: '',
     tradeName: '',
     gstNumber: '',
@@ -64,7 +63,6 @@ const VendorRegister = () => {
 
   const [gstCertificateFile, setGstCertificateFile] = useState(null);
   const [msmeCertificateFile, setMsmeCertificateFile] = useState(null);
-  const [identityProofFile, setIdentityProofFile] = useState(null);
   const [registrationProofFile, setRegistrationProofFile] = useState(null);
   const [uploadProgress, setUploadProgress] = useState(0);
 
@@ -259,30 +257,19 @@ const VendorRegister = () => {
       return;
     }
 
-    // New verification fields validation
-    if (formData.gstRegistered) {
-      if (!formData.businessName || !formData.gstNumber || !formData.panNumber) {
-        toast.error('Business Legal Name, GSTIN, and PAN are mandatory for GST registration.');
-        return;
-      }
-      const gstRegex = /^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z]{1}[1-9A-Z]{1}Z[0-9A-Z]{1}$/;
-      if (!gstRegex.test(formData.gstNumber.trim().toUpperCase())) {
-        toast.error('Invalid GST Number format.');
-        return;
-      }
-      if (!gstCertificateFile) {
-        toast.error('Please upload your GST Certificate.');
-        return;
-      }
-    } else {
-      if (!formData.businessName || !formData.ownerName) {
-        toast.error('Business Name and Owner Name are mandatory.');
-        return;
-      }
-      if (!identityProofFile) {
-        toast.error('Please upload an Identity Proof document.');
-        return;
-      }
+    // GST registration is mandatory for every vendor
+    if (!formData.businessName || !formData.gstNumber || !formData.panNumber) {
+      toast.error('Business Legal Name, GSTIN, and PAN are mandatory.');
+      return;
+    }
+    const gstRegex = /^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z]{1}[1-9A-Z]{1}Z[0-9A-Z]{1}$/;
+    if (!gstRegex.test(formData.gstNumber.trim().toUpperCase())) {
+      toast.error('Invalid GST Number format.');
+      return;
+    }
+    if (!gstCertificateFile) {
+      toast.error('Please upload your GST Certificate.');
+      return;
     }
 
     // Bank details validation
@@ -345,7 +332,7 @@ const VendorRegister = () => {
       country: 'USA'
     }));
 
-    data.append('gstRegistered', String(formData.gstRegistered));
+    data.append('gstRegistered', 'true');
     data.append('businessName', formData.businessName.trim());
     data.append('tradeName', formData.tradeName.trim());
     data.append('gstNumber', formData.gstNumber.trim().toUpperCase());
@@ -356,17 +343,9 @@ const VendorRegister = () => {
     data.append('state', formData.state.trim());
     data.append('pincode', formData.pincode.trim());
 
-    if (formData.gstRegistered) {
-      if (gstCertificateFile) {
-        data.append('gstCertificate', gstCertificateFile);
-      }
-      if (msmeCertificateFile) {
-        data.append('msmeCertificate', msmeCertificateFile);
-      }
-    } else {
-      if (identityProofFile) {
-        data.append('identityProof', identityProofFile);
-      }
+    data.append('gstCertificate', gstCertificateFile);
+    if (msmeCertificateFile) {
+      data.append('msmeCertificate', msmeCertificateFile);
     }
 
     data.append('bankAccountName', formData.bankAccountName.trim());
@@ -762,36 +741,7 @@ const VendorRegister = () => {
                 </div>
               )}
 
-              <div>
-                <label className="block text-sm font-semibold text-gray-700 mb-2">
-                  Are you GST Registered? <span className="text-red-500">*</span>
-                </label>
-                <div className="flex gap-4">
-                  <label className="flex items-center gap-2 cursor-pointer">
-                    <input
-                      type="radio"
-                      name="gstRegistered"
-                      checked={formData.gstRegistered === true}
-                      onChange={() => setFormData({ ...formData, gstRegistered: true })}
-                      className="w-5 h-5 text-primary-600 border-gray-300 focus:ring-primary-500"
-                    />
-                    <span className="text-sm font-semibold text-gray-700">Yes</span>
-                  </label>
-                  <label className="flex items-center gap-2 cursor-pointer">
-                    <input
-                      type="radio"
-                      name="gstRegistered"
-                      checked={formData.gstRegistered === false}
-                      onChange={() => setFormData({ ...formData, gstRegistered: false })}
-                      className="w-5 h-5 text-primary-600 border-gray-300 focus:ring-primary-500"
-                    />
-                    <span className="text-sm font-semibold text-gray-700">No</span>
-                  </label>
-                </div>
-              </div>
-
-              {formData.gstRegistered ? (
-                /* GST Registered Fields */
+              {/* GST registration is mandatory for every vendor */}
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4 bg-gray-50/50 p-4 rounded-2xl border-2 border-dashed border-gray-200">
                   <div>
                     <label className="block text-sm font-semibold text-gray-700 mb-2">
@@ -870,51 +820,6 @@ const VendorRegister = () => {
                     />
                   </div>
                 </div>
-              ) : (
-                /* Non-GST Registered Fields */
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4 bg-gray-50/50 p-4 rounded-2xl border-2 border-dashed border-gray-200">
-                  <div>
-                    <label className="block text-sm font-semibold text-gray-700 mb-2">
-                      Business Name <span className="text-red-500">*</span>
-                    </label>
-                    <input
-                      type="text"
-                      name="businessName"
-                      value={formData.businessName}
-                      onChange={handleChange}
-                      placeholder="Name of your business"
-                      className="w-full px-4 py-2.5 bg-white border-2 border-gray-200 rounded-xl focus:outline-none focus:border-primary-500 text-gray-800 text-sm"
-                      required
-                    />
-                  </div>
-                  <div>
-                    <label className="block text-sm font-semibold text-gray-700 mb-2">
-                      Owner Name <span className="text-red-500">*</span>
-                    </label>
-                    <input
-                      type="text"
-                      name="ownerName"
-                      value={formData.ownerName}
-                      onChange={handleChange}
-                      placeholder="Full name of owner"
-                      className="w-full px-4 py-2.5 bg-white border-2 border-gray-200 rounded-xl focus:outline-none focus:border-primary-500 text-gray-800 text-sm"
-                      required
-                    />
-                  </div>
-                  <div className="md:col-span-2">
-                    <label className="block text-sm font-semibold text-gray-700 mb-2">
-                      Identity Proof (Aadhaar/PAN/Passport) <span className="text-red-500">*</span>
-                    </label>
-                    <input
-                      type="file"
-                      accept="application/pdf,image/*"
-                      onChange={(e) => setIdentityProofFile(e.target.files[0])}
-                      className="w-full text-sm text-gray-500 file:mr-4 file:py-2 file:px-4 file:rounded-xl file:border-0 file:text-xs file:font-semibold file:bg-primary-50 file:text-primary-700 hover:file:bg-primary-100"
-                      required
-                    />
-                  </div>
-                </div>
-              )}
 
               {/* Address details */}
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4 bg-gray-50/30 p-4 rounded-2xl border border-gray-150">

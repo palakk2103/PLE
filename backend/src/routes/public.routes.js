@@ -504,7 +504,7 @@ router.get('/products/:id/delivery-check', deliveryCheckLimiter, catalogViewer, 
     if (!isIndianPincode(pincode)) throw new ApiError(400, 'That PIN code does not exist. Please check the 6 digits and try again.');
     if (!mongoose.isValidObjectId(req.params.id)) throw new ApiError(404, 'Product not found.');
 
-    const product = await Product.findOne(applyChannelFilter({ _id: req.params.id, isActive: { $ne: false } }, { canSeeB2B: req.canSeeB2B }))
+    const product = await Product.findOne(applyChannelFilter({ _id: req.params.id, isActive: { $ne: false }, 'adminBlock.isBlocked': { $ne: true } }, { canSeeB2B: req.canSeeB2B }))
         .select('vendorId shopId price weight packageWeight')
         .lean();
     if (!product) throw new ApiError(404, 'Product not found.');

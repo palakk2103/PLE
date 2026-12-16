@@ -1,9 +1,13 @@
 import { useEffect, useRef, useState } from 'react';
 import { Pressable, ScrollView, TextInput, View } from 'react-native';
 import { KeyboardAvoidingView } from 'react-native-keyboard-controller';
-import { MessageSquare, Send, Inbox, CheckCircle } from 'lucide-react-native';
+import { MessageSquare, Send, Inbox, CheckCircle, Shield } from 'lucide-react-native';
 import toast from 'react-hot-toast';
-import { useSearchParams } from '../../router';
+import { useNavigate, useSearchParams } from '../../router';
+import { BottomSheet } from '../../kit/BottomSheet';
+import TransactionBox from '../../shared/components/TransactionBox';
+import SourceNowTransactionBox from '../../shared/components/sourceNow/TransactionBox';
+import { CompanyPoSelector } from '../shop/CheckoutParts';
 import { Text } from '../../kit/Text';
 import { Spinner } from '../../kit/Spinner';
 import { Img } from '../../kit/web';
@@ -17,6 +21,55 @@ const Logo = ({ src, name }) => (
   </View>
 );
 
+/** The in-chat deal (price proposal) for a normal store conversation, buyer side. */
+function DealBox({ threadId, onDone }) {
+  const navigate = useNavigate();
+  const [proposal, setProposal] = useState(null);
+  const [busy, setBusy] = useState(false);
+  const base = `/user/chat/vendor/threads/${threadId}/proposal`;
+
+  useEffect(() => {
+    let active = true;
+    api.get(base, { skipErrorToast: true })
+      .then((res) => { if (active) setProposal(res?.data?.data || res?.data || null); })
+      .catch(() => {});
+    const socket = socketService.getSocket();
+    const onUpdate = (p) => {
+      if (p?.threadId && String(p.threadId) !== String(threadId)) return;
+      setProposal(p);
+    };
+    socket?.on('transaction_proposal_updated', onUpdate);
+    return () => { active = false; socket?.off('transaction_proposal_updated', onUpdate); };
+  }, [base, threadId]);
+
+  const respond = async (proposalId, body, success, failure) => {
+    try {
+      setBusy(true);
+      const res = await api.post(`${base}/${proposalId}/respond`, body);
+      setProposal(res?.data?.data || res?.data);
+      toast.success(success);
+    } catch (err) { toast.error(err?.response?.data?.message || failure); } finally { setBusy(false); }
+  };
+  const checkout = async (p) => {
+    try {
+      setBusy(true);
+      const res = await api.post(`${base}/${p._id}/checkout`);
+      onDone();
+      navigate('/checkout', { state: { proposalCheckout: res?.data?.data || res?.data } });
+    } catch (err) { toast.error(err?.response?.data?.message || 'Failed to prepare official checkout.'); } finally { setBusy(false); }
+  };
+
+  return (
+    <TransactionBox
+      proposal={proposal}
+      onAccept={(id) => respond(id, { action: 'ACCEPT' }, 'Proposal accepted! You can proceed to official checkout.', 'Failed to accept proposal.')}
+      onDecline={(reason) => proposal?._id && respond(proposal._id, { action: 'REJECT', rejectionReason: reason }, 'Proposal declined.', 'Failed to decline proposal.')}
+      onCheckout={checkout}
+      isSubmitting={busy}
+    />
+  );
+}
+
 /** Port of B2BAdmin/pages/ShopChats.jsx: the company's conversations with vendor shops. */
 export function ShopChats() {
   const [searchParams, setSearchParams] = useSearchParams();
@@ -27,6 +80,7 @@ export function ShopChats() {
   const [loading, setLoading] = useState(true);
   const [text, setText] = useState('');
   const [sending, setSending] = useState(false);
+  const [showTransaction, setShowTransaction] = useState(false);
   const scrollRef = useRef(null);
 
   const loadMessages = async (threadId) => {
@@ -109,10 +163,13 @@ export function ShopChats() {
               <View className="flex-1 mx-4 mb-4 bg-white dark:bg-[#121212] rounded-3xl border border-gray-100 overflow-hidden">
                 <View className="p-4 border-b border-gray-100 flex-row items-center gap-3">
                   <Logo src={selected.vendorId?.storeLogo} name={name(selected)} />
-                  <View>
+                  <View className="flex-1">
                     <View className="flex-row items-center gap-1"><Text className="font-bold text-sm text-gray-800 dark:text-white">{name(selected)}</Text>{selected.vendorId?.isVerified ? <CheckCircle size={12} color="#3B82F6" /> : null}</View>
-                    <Text className="text-[10px] text-gray-400">Direct Chat</Text>
+                    <Text className="text-[10px] text-gray-400">{selected.productRequestId ? `Source Now · ${selected.productRequestId}` : 'Direct Chat'}</Text>
                   </View>
+                  <Pressable onPress={() => setShowTransaction(true)} className="flex-row items-center gap-1.5 px-2.5 py-1.5 bg-[#14161F] rounded-xl" accessibilityLabel="Transaction Box">
+                    <Shield size={12} color="#FBBF24" /><Text className="text-zinc-100 text-xs font-bold">Transaction Box</Text>
+                  </Pressable>
                 </View>
                 <ScrollView ref={scrollRef} style={{ flex: 1 }} onContentSizeChange={() => scrollRef.current?.scrollToEnd({ animated: true })} contentContainerStyle={{ padding: 16, gap: 12 }}>
                   {messages.map((m, i) => {
@@ -123,7 +180,7 @@ export function ShopChats() {
                     const fromAdmin = m.sender === 'admin';
                     return (
                       <View key={m._id || m.id || i} className={mine ? 'items-end' : 'items-start'}>
-                        <Text className={`text-[10px] font-bold mb-1 px-1 ${fromAdmin ? 'text-amber-700' : 'text-gray-500'}`}>{mine ? 'You' : fromAdmin ? 'Admin' : `Seller · ${name(selected)}`}</Text>
+                        <Text className={`text-[10px] font-bold mb-1 px-1 ${fromAdmin ? 'text-amber-700' : 'text-gray-500'}`}>{mine ? (m.kind === 'change_request' ? 'You · Change requested' : 'You') : fromAdmin ? 'Admin' : `Seller · ${name(selected)}`}</Text>
                         <View className={`max-w-[85%] rounded-2xl p-3.5 ${mine ? 'bg-[#D71920] rounded-tr-none' : fromAdmin ? 'bg-amber-50 border border-amber-200 rounded-tl-none' : 'bg-white dark:bg-[#1A1A1A] border border-gray-100 rounded-tl-none'}`}>
                           <Text className={`text-xs leading-relaxed font-medium ${mine ? 'text-white' : fromAdmin ? 'text-amber-950' : 'text-gray-800 dark:text-gray-100'}`}>{m.message}</Text>
                           <Text className={`text-[9px] text-right mt-1 font-semibold ${mine ? 'text-white/75' : 'text-gray-400'}`}>{new Date(m.time || m.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</Text>
@@ -143,6 +200,13 @@ export function ShopChats() {
           </View>
         )}
       </KeyboardAvoidingView>
+      <BottomSheet open={showTransaction && !!selected} onClose={() => setShowTransaction(false)} title="Transaction Box">
+        {selected?.productRequestId ? (
+          <SourceNowTransactionBox key={selected.productRequestId} role="customer" requestId={selected.productRequestId} renderCompanyPo={(props) => <CompanyPoSelector productIds={[]} {...props} />} />
+        ) : selected ? (
+          <DealBox key={selected._id} threadId={selected._id} onDone={() => setShowTransaction(false)} />
+        ) : null}
+      </BottomSheet>
     </B2BShell>
   );
 }

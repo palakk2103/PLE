@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { FiRefreshCw, FiFileText, FiCheckCircle, FiAlertTriangle, FiClock, FiLock, FiCreditCard } from "react-icons/fi";
 import toast from "react-hot-toast";
 import api from "../../utils/api";
+import socketService from "../../utils/socket";
 import CompanyPoSelector from "../../../modules/UserApp/components/Checkout/CompanyPoSelector";
 
 /**
@@ -114,10 +115,10 @@ const ProposalTerms = ({ p }) => (
   </div>
 );
 
-const TransactionBox = ({ role, requestId, onChanged }) => {
+const TransactionBox = ({ role, requestId, onChanged, readOnlyTx = null }) => {
   const base = `${BASE[role]}/${requestId}`;
-  const [tx, setTx] = useState(null);
-  const [loading, setLoading] = useState(true);
+  const [tx, setTx] = useState(readOnlyTx);
+  const [loading, setLoading] = useState(!readOnlyTx);
   const [busy, setBusy] = useState(false);
   const [panel, setPanel] = useState(""); // proposal | changes | cancel | dispute | decide | resolve
   const [text, setText] = useState("");
@@ -132,6 +133,7 @@ const TransactionBox = ({ role, requestId, onChanged }) => {
   const [companyPoId, setCompanyPoId] = useState("");
 
   const load = useCallback(async () => {
+    if (readOnlyTx) return;
     try {
       const res = await api.get(`${base}/transaction`);
       setTx(res.data);
@@ -140,9 +142,18 @@ const TransactionBox = ({ role, requestId, onChanged }) => {
     } finally {
       setLoading(false);
     }
-  }, [base]);
+  }, [base, readOnlyTx]);
 
   useEffect(() => { load(); }, [load]);
+
+  // The other party's proposal, confirmation or change request shows up without a refresh.
+  useEffect(() => {
+    const socket = socketService.getSocket();
+    if (!socket) return undefined;
+    const onUpdate = (e) => { if (e?.requestId === requestId) load(); };
+    socket.on("sourcenow_transaction_updated", onUpdate);
+    return () => socket.off("sourcenow_transaction_updated", onUpdate);
+  }, [requestId, load]);
 
   useEffect(() => {
     if (role !== "customer" || !tx?.actions?.confirm || addresses.length) return;
@@ -265,7 +276,7 @@ const TransactionBox = ({ role, requestId, onChanged }) => {
         </div>
         <div className="flex items-center gap-2 max-w-full">
           <span data-testid="tx-state" className={`px-2.5 py-1 rounded-full border text-[11px] font-black whitespace-nowrap ${STATE_TONE[tx.state] || "bg-indigo-50 text-indigo-700 border-indigo-200"}`}>{tx.stateLabel}</span>
-          <button onClick={() => { setLoading(true); load(); }} title="Refresh" className="p-1.5 rounded-lg hover:bg-gray-100 text-gray-500"><FiRefreshCw /></button>
+          {!readOnlyTx && <button onClick={() => { setLoading(true); load(); }} title="Refresh" className="p-1.5 rounded-lg hover:bg-gray-100 text-gray-500"><FiRefreshCw /></button>}
         </div>
       </div>
 
@@ -375,7 +386,7 @@ const TransactionBox = ({ role, requestId, onChanged }) => {
               <FiCreditCard /> {busy ? "Opening payment…" : `Pay ${INSTALMENT_LABEL[tx.payment.nextDue.instalment].toLowerCase()} ${inr(tx.payment.nextDue.amount)}`}
             </button>
           )}
-          {role === "customer" && tx.payment.nextDue && !a.pay && ["PAYMENT_PENDING", "FULFILMENT_IN_PROGRESS"].includes(tx.state) && (
+          {role === "customer" && tx.payment.nextDue && !a.pay && !readOnlyTx && ["PAYMENT_PENDING", "FULFILMENT_IN_PROGRESS"].includes(tx.state) && (
             <p className="text-xs text-orange-700 font-semibold">Payment is paused while the cancellation request is decided.</p>
           )}
           {role === "vendor" && tx.payment.nextDue?.instalment === "BALANCE" && <p className="text-xs text-gray-600 font-semibold">Advance received: you can prepare the order. The balance is due before dispatch.</p>}

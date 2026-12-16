@@ -13,6 +13,7 @@ import ChatViolation from '../../../models/ChatViolation.model.js';
 import ChatReport from '../../../models/ChatReport.model.js';
 import ChatTransactionProposal from '../../../models/ChatTransactionProposal.model.js';
 import { decryptMessage } from '../../../utils/chatEncryption.util.js';
+import { presentChatSender } from '../../../utils/chatChangeRequest.js';
 import { normalizeReportReason } from '../../../utils/chatReport.util.js';
 import { assertTextLength } from '../../../utils/chatLimits.js';
 import { resolveProductGST } from '../../../utils/gstUtils.js';
@@ -43,13 +44,17 @@ const buildThreadSeedFromOrder = (order) => {
     };
 };
 
-const serializeMessage = (messageDoc) => ({
-    id: messageDoc._id,
-    sender: messageDoc.senderType,
-    message: decryptMessage(messageDoc.message),
-    time: messageDoc.createdAt,
-    ...receiptFields(messageDoc),
-});
+const serializeMessage = (messageDoc) => {
+    const { senderType, message, kind } = presentChatSender(messageDoc.senderType, decryptMessage(messageDoc.message));
+    return {
+        id: messageDoc._id,
+        sender: senderType,
+        message,
+        ...(kind ? { kind } : {}),
+        time: messageDoc.createdAt,
+        ...receiptFields(messageDoc),
+    };
+};
 
 
 export const getVendorChatThreads = asyncHandler(async (req, res) => {
@@ -549,11 +554,14 @@ export const createVendorProposal = asyncHandler(async (req, res) => {
     }
     const { default: ProductModel } = await import('../../../models/Product.model.js');
     const ownProduct = await ProductModel.findOne({ _id: productId, vendorId: req.user.id })
-        .select('name gstMode gstRate taxRate categoryId variants')
+        .select('name gstMode gstRate taxRate categoryId variants adminBlock')
         .populate('categoryId', 'gstRate parentId')
         .lean();
     if (!ownProduct) {
         throw new ApiError(400, 'You can only make an offer for one of your own products.');
+    }
+    if (ownProduct.adminBlock?.isBlocked) {
+        throw new ApiError(400, 'This product is blocked by the Admin, so you cannot make an offer for it.');
     }
 
     const trimmedProductName = String(ownProduct.name || productName || '').trim();

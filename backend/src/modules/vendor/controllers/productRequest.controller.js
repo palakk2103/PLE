@@ -149,7 +149,8 @@ export const respondToProductRequest = asyncHandler(async (req, res) => {
     const vendorProduct = await Product.findOne({
         vendorId: sellerId,
         name: { $regex: new RegExp(request.productName, 'i') },
-        isActive: true
+        isActive: true,
+        'adminBlock.isBlocked': { $ne: true }
     });
 
     let finalResponseType = responseType;

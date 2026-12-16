@@ -92,6 +92,12 @@ export const updateProduct = (id, data) =>
 export const deleteProduct = (id) =>
     api.delete(`/admin/products/${id}`);
 
+export const blockProduct = (id, reason) =>
+    api.patch(`/admin/products/${id}/block`, { reason });
+
+export const unblockProduct = (id) =>
+    api.patch(`/admin/products/${id}/unblock`);
+
 export const getTaxPricingRules = () =>
     api.get('/admin/products/tax-pricing-rules');
 

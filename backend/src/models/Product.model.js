@@ -152,6 +152,16 @@ const productSchema = new mongoose.Schema(
         customCategoryName: { type: String, trim: true },
         customParentCategoryId: { type: mongoose.Schema.Types.ObjectId, ref: 'Category' },
         rejectionReason: { type: String },
+        // Set only by an admin. Independent of isActive/approvalStatus, so nothing the seller
+        // edits or toggles can bring a blocked product back.
+        adminBlock: {
+            isBlocked: { type: Boolean, default: false, index: true },
+            reason: { type: String },
+            blockedAt: { type: Date },
+            blockedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'Admin' },
+            // Set on a PLE customer listing that is blocked because its source product is blocked.
+            viaSource: { type: Boolean },
+        },
         auditLog: [{
             action: { type: String },
             userId: { type: mongoose.Schema.Types.ObjectId },

@@ -343,6 +343,9 @@ export const createAdminCustomerListing = asyncHandler(async (req, res) => {
     if (!sourceProduct) {
         throw new ApiError(404, 'Source product not found.');
     }
+    if (sourceProduct.adminBlock?.isBlocked) {
+        throw new ApiError(400, 'This product is blocked. Unblock it before creating a customer listing.');
+    }
 
     const negotiation = await ProductNegotiation.findOne({ sourceProductId: productId });
     if (!negotiation || !negotiation.isLocked || !negotiation.finalAgreedPrice) {

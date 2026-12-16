@@ -8,6 +8,7 @@
 import mongoose from 'mongoose';
 import Order from '../models/Order.model.js';
 import ApiError from '../utils/ApiError.js';
+import { assertNoBlockedProducts } from '../utils/productVisibility.js';
 import { createRazorpayOrder, isValidRazorpaySignature, fetchRazorpayPayment } from './razorpay.service.js';
 import { afterOrderPaid, claimOrderPaid, refundPaymentOnCancelledOrder, recordGatewayCharges } from './orderPaymentEffects.service.js';
 import * as walletService from './wallet.service.js';
@@ -25,6 +26,7 @@ const payableOrders = async (companyId, orderIds, session = null) => {
     if (!ids.length || !ids.every((id) => mongoose.isValidObjectId(id))) throw new ApiError(400, 'Choose the orders to pay.');
     const orders = await Order.find({ _id: { $in: ids }, companyId, awaitingPayment: true, status: { $ne: 'cancelled' } }).session(session);
     if (orders.length !== ids.length) throw new ApiError(409, 'Some of these orders are no longer awaiting payment. Refresh and try again.');
+    await assertNoBlockedProducts(orders.flatMap((o) => o.items.map((i) => i.productId)), session);
     return orders;
 };
 

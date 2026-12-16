@@ -1,3 +1,4 @@
+import { isProductBlocked } from '../utils/productVisibility.js';
 /**
  * Consumer RFQ service (customer -> product owner -> customer -> order).
  *
@@ -89,6 +90,7 @@ const assertProductQuotable = (product) => {
     const live =
         product.isActive !== false &&
         product.isVisible !== false &&
+        !isProductBlocked(product) &&
         (!product.approvalStatus || product.approvalStatus === 'approved') &&
         (!product.publicationStatus || product.publicationStatus === 'published');
     if (!live) throw new ApiError(400, 'This product is no longer available.');

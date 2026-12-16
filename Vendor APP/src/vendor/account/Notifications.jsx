@@ -15,6 +15,7 @@ const TYPE_LABEL = { order: 'Order', payment: 'Payment', promotion: 'Promotion',
 
 /** A notification's page in the vendor app, when it carries one. */
 const linkOf = (n) => {
+  if (['blocked', 'unblocked'].includes(n?.data?.status) && n?.data?.productId) return '/vendor/products/manage-products';
   const raw = n?.data?.link || n?.link || n?.actionUrl || '';
   const path = String(raw).replace(/^https?:\/\/(www\.)?[^/]+/i, '');
   return path.startsWith('/vendor') ? path : '';

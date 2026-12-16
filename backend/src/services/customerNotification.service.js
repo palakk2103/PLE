@@ -251,7 +251,7 @@ export const sendBackInStockNotification = async ({ user, product }) => {
  * Scan Wishlists and notify customers when a product is back in stock
  */
 export const notifyBackInStockWishlistUsers = async (product) => {
-    if (!product || !product._id) return;
+    if (!product || !product._id || product.adminBlock?.isBlocked) return;
     try {
         const Wishlist = (await import('../models/Wishlist.model.js')).default;
         const wishlists = await Wishlist.find({ 'items.productId': product._id }).populate('userId', 'name email');

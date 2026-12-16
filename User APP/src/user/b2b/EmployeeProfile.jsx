@@ -10,10 +10,12 @@ import { TextField, Select } from '../../kit/form';
 import { DateInput } from '../../kit/DateInput';
 import {
   getEmployeePurchaseOverview, getEmployeeOrders, getEmployeeOrderDetail, getEmployeeReturns, getEmployeeWalletTransactions,
-  getEmployeeActivity, getEmployeeRFQs, getEmployeeSourceNow, getEmployeeShopChats, getEmployeeShopChatMessages, updateEmployee as updateEmployeeApi,
+  getEmployeeActivity, getEmployeeRFQs, getEmployeeSourceNow, getEmployeeShopChats, getEmployeeShopChatMessages, getEmployeeShopChatTransaction, updateEmployee as updateEmployeeApi,
 } from '../../modules/B2BAdmin/services/b2bAdminService';
 import { EMPLOYEE_PERMISSIONS, normalizePermissions } from '../../modules/B2BAdmin/constants/permissions';
 import { B2BShell } from './B2BShell';
+import DealTransactionBox from '../../shared/components/TransactionBox';
+import SourceNowTransactionBox from '../../shared/components/sourceNow/TransactionBox';
 import { money, fmtDate, humanize, StatCard, StatGrid, StatusPill, Pager, Card, Empty } from './purchaseUi';
 
 const ORDER_STATUSES = ['pending', 'processing', 'shipped', 'out_for_delivery', 'delivered', 'cancelled', 'returned'];
@@ -268,9 +270,27 @@ function ShopChatsTab({ id, onOpenChat }) {
   );
 }
 
+function ChatTransactionPanel({ employeeId, threadId }) {
+  const [data, setData] = useState(null);
+  const [error, setError] = useState(null);
+  useEffect(() => {
+    getEmployeeShopChatTransaction(employeeId, threadId)
+      .then((res) => setData(res.data))
+      .catch((err) => setError(err.response?.data?.message || 'Failed to load the Transaction Box'));
+  }, [employeeId, threadId]);
+
+  if (error) return <Text className="text-sm text-red-600">{error}</Text>;
+  if (!data) return <Text className="text-sm text-gray-500">Loading Transaction Box…</Text>;
+  if (data.kind === 'deal') return <DealTransactionBox proposal={data.proposal} readOnly />;
+  if (!data.transaction) return <Text className="text-sm text-gray-500">This Source Now request is no longer handled in this chat.</Text>;
+  return <SourceNowTransactionBox role="customer" requestId={data.transaction.ticket.requestId} readOnlyTx={data.transaction} />;
+}
+
 function ChatSheet({ employeeId, threadId, onClose }) {
   const [data, setData] = useState(null);
   const [error, setError] = useState(null);
+  const [view, setView] = useState('chat');
+  useEffect(() => { setView('chat'); }, [threadId]);
   useEffect(() => {
     setData(null); setError(null);
     if (!threadId) return;
@@ -278,7 +298,15 @@ function ChatSheet({ employeeId, threadId, onClose }) {
   }, [employeeId, threadId]);
   return (
     <BottomSheet open={!!threadId} onClose={onClose} title={data?.thread?.vendorId?.storeName || 'Shop chat'} subtitle="Read-only view. Opening this does not mark anything as read.">
-      <View className="gap-3">
+      <View className="flex-row gap-2 mb-3">
+        {[['chat', 'Chat'], ['transaction', 'Transaction Box']].map(([key, label]) => (
+          <Pressable key={key} onPress={() => setView(key)} className={`flex-1 py-2 rounded-xl items-center ${view === key ? 'bg-[#14161F]' : 'bg-gray-100'}`}>
+            <Text className={`text-xs font-bold ${view === key ? 'text-white' : 'text-gray-600'}`}>{label}</Text>
+          </Pressable>
+        ))}
+      </View>
+      {view === 'transaction' && threadId ? <ChatTransactionPanel key={threadId} employeeId={employeeId} threadId={threadId} /> : null}
+      <View className={view === 'chat' ? 'gap-3' : 'hidden'}>
         {error ? <Text className="text-sm text-red-600">{error}</Text> : null}
         {!data && !error ? <Text className="text-sm text-gray-500">Loading…</Text> : null}
         {data?.messages?.length === 0 ? <Text className="text-sm text-gray-500">No messages.</Text> : null}

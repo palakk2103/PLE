@@ -32,7 +32,7 @@ export const createEnquiry = asyncHandler(async (req, res) => {
     assertTextLength(subject, 'Subject', 200);
 
     const product = await Product.findById(productId);
-    if (!product) {
+    if (!product || product.adminBlock?.isBlocked) {
         throw new ApiError(404, 'Product not found.');
     }
 

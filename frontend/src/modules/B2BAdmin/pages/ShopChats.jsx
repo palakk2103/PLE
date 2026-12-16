@@ -1,7 +1,8 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { motion } from 'framer-motion';
-import { FiMessageSquare, FiSend, FiUser, FiInbox, FiCheckCircle } from 'react-icons/fi';
+import { FiMessageSquare, FiSend, FiUser, FiInbox, FiCheckCircle, FiShield } from 'react-icons/fi';
+import ShopChatTransactionBox from '../components/chat/ShopChatTransactionBox';
 import api from '../../../shared/utils/api';
 import toast from 'react-hot-toast';
 import socketService from '../../../shared/utils/socket';
@@ -18,6 +19,8 @@ const ShopChats = () => {
   const [messages, setMessages] = useState([]);
   const [loading, setLoading] = useState(true);
   
+  // Open beside the chat where there is room for it; a toggle (overlay) on smaller screens
+  const [showTransaction, setShowTransaction] = useState(() => window.innerWidth >= 1280);
   const [messageText, setMessageText] = useState('');
   const [sending, setSending] = useState(false);
   const chatEndRef = useRef(null);
@@ -150,9 +153,9 @@ const ShopChats = () => {
       </div>
 
       {threads.length > 0 ? (
-        <div className="bg-white dark:bg-[#121212] rounded-3xl border border-gray-150 dark:border-white/10 shadow-sm flex flex-col md:flex-row h-[650px] overflow-hidden">
+        <div className="bg-white dark:bg-[#121212] rounded-3xl border border-gray-150 dark:border-white/10 shadow-sm relative flex flex-col md:flex-row h-[650px] overflow-hidden">
           {/* Threads Sidebar */}
-          <div className="w-full md:w-80 border-b md:border-b-0 md:border-r border-gray-150 dark:border-white/10 flex flex-col bg-gray-50/50 dark:bg-[#161616] shrink-0 h-48 md:h-full">
+          <div className={`w-full md:w-80 ${showTransaction ? 'xl:w-60 2xl:w-80' : ''} border-b md:border-b-0 md:border-r border-gray-150 dark:border-white/10 flex flex-col bg-gray-50/50 dark:bg-[#161616] shrink-0 h-48 md:h-full`}>
             <div className="p-4 border-b border-gray-150 dark:border-white/10 bg-white dark:bg-[#141414] flex items-center justify-between">
               <span className="text-[10px] font-bold text-gray-400 dark:text-gray-400 uppercase tracking-wider">Active Shops</span>
               <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-gray-100 dark:bg-white/10 text-gray-600 dark:text-gray-300">
@@ -208,7 +211,7 @@ const ShopChats = () => {
 
           {/* Chat Workspace */}
           {selectedThread ? (
-            <div className="flex-1 flex flex-col h-full bg-white dark:bg-[#121212] overflow-hidden">
+            <div className="flex-1 min-w-0 flex flex-col h-full bg-white dark:bg-[#121212] overflow-hidden">
               {/* Active Header */}
               <div className="p-4 border-b border-gray-150 dark:border-white/10 flex items-center justify-between bg-gray-50/50 dark:bg-[#161616]">
                 <div className="flex items-center gap-3">
@@ -229,9 +232,17 @@ const ShopChats = () => {
                         <FiCheckCircle className="text-xs text-blue-500 dark:text-blue-400 animate-pulse" />
                       )}
                     </h3>
-                    <p className="text-[10px] text-gray-400 dark:text-gray-400 font-bold uppercase tracking-wider">Direct Chat</p>
+                    <p className="text-[10px] text-gray-400 dark:text-gray-400 font-bold uppercase tracking-wider">{selectedThread.productRequestId ? `Source Now · ${selectedThread.productRequestId}` : 'Direct Chat'}</p>
                   </div>
                 </div>
+                <button
+                  type="button"
+                  onClick={() => setShowTransaction((v) => !v)}
+                  data-testid="shop-chat-transaction-toggle"
+                  className="flex items-center gap-1.5 px-3 py-2 bg-[#14161F] text-zinc-100 rounded-xl text-xs font-bold shrink-0"
+                >
+                  <FiShield className="text-amber-400" /> Transaction Box
+                </button>
               </div>
 
               {/* Messages Area */}
@@ -252,7 +263,7 @@ const ShopChats = () => {
                       className={`flex flex-col ${isCustomer ? 'items-end' : 'items-start'}`}
                     >
                       <span className={`text-[10px] font-bold mb-1 px-1 ${isAdmin ? 'text-amber-700' : 'text-gray-500'}`} data-testid="message-sender">
-                        {isCustomer ? 'You' : isAdmin ? 'Admin' : `Seller · ${selectedThread.vendorId?.storeName || selectedThread.vendorId?.name || 'Store'}`}
+                        {isCustomer ? (msg.kind === 'change_request' ? 'You · Change requested' : 'You') : isAdmin ? 'Admin' : `Seller · ${selectedThread.vendorId?.storeName || selectedThread.vendorId?.name || 'Store'}`}
                       </span>
                       <div className={`max-w-[85%] sm:max-w-[70%] rounded-2xl p-3.5 shadow-sm ${
                         isCustomer
@@ -296,6 +307,12 @@ const ShopChats = () => {
             <div className="flex-1 flex flex-col items-center justify-center bg-gray-50/20 dark:bg-[#121212] p-6 text-center">
               <FiMessageSquare className="text-4xl text-gray-300 dark:text-gray-600 mb-2" />
               <p className="text-xs text-gray-400 dark:text-gray-400 font-bold">Select a conversation to start chatting</p>
+            </div>
+          )}
+
+          {selectedThread && showTransaction && (
+            <div className="absolute inset-y-0 right-0 z-10 w-full sm:w-96 bg-white shadow-2xl xl:static xl:w-80 2xl:w-96 xl:shrink-0 xl:shadow-none xl:border-l xl:border-gray-150">
+              <ShopChatTransactionBox thread={selectedThread} onClose={() => setShowTransaction(false)} />
             </div>
           )}
         </div>

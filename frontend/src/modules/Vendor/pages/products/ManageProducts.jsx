@@ -45,6 +45,11 @@ const ManageProducts = () => {
     }
   }, [vendorId, initCategories, fetchProducts]);
 
+  const blockedCount = useMemo(
+    () => products.filter((product) => product.adminBlock?.isBlocked).length,
+    [products]
+  );
+
   const filteredProducts = useMemo(() => {
     let filtered = products;
 
@@ -206,6 +211,16 @@ const ManageProducts = () => {
       sortable: true,
       render: (value, row) => {
         const status = value || row.approvalStatus || (row.shopId ? "pending" : "approved");
+        if (row.adminBlock?.isBlocked) {
+          return (
+            <div className="flex flex-col gap-1 items-start min-w-[180px]" data-testid="vendor-blocked-info">
+              <Badge variant="error">BLOCKED BY ADMIN</Badge>
+              <span className="text-[11px] text-red-600 max-w-[240px] whitespace-pre-wrap break-words max-h-24 overflow-y-auto">
+                Reason: {row.adminBlock.reason}
+              </span>
+            </div>
+          );
+        }
         return (
           <div className="flex flex-col gap-1">
             <Badge
@@ -290,7 +305,7 @@ const ManageProducts = () => {
                 <FiEdit className="opacity-40" />
               </span>
             )}
-            {!isManagedVendor && (
+            {!isManagedVendor && !row.adminBlock?.isBlocked && (
               <button
                 onClick={(e) => {
                   e.stopPropagation();
@@ -349,6 +364,14 @@ const ManageProducts = () => {
           </button>
         </div>
       </div>
+
+      {blockedCount > 0 && (
+        <div className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700" role="alert">
+          {blockedCount === 1 ? "1 product has" : `${blockedCount} products have`} been blocked by the Admin and
+          {blockedCount === 1 ? " is" : " are"} hidden from customers. See the reason in the Approval Status column,
+          fix the issue and contact the Admin to get it unblocked.
+        </div>
+      )}
 
       <div className="bg-white dark:bg-[#1A1A1A] rounded-xl p-4 sm:p-6 shadow-sm border border-gray-200 dark:border-white/5 min-w-0">
         {/* Filters Section */}

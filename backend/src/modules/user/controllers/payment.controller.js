@@ -1,6 +1,7 @@
 import Order from '../../../models/Order.model.js';
 import ApiResponse from '../../../utils/ApiResponse.js';
 import ApiError from '../../../utils/ApiError.js';
+import { assertNoBlockedProducts } from '../../../utils/productVisibility.js';
 import asyncHandler from '../../../utils/asyncHandler.js';
 import { sendAdminFinanceAlert } from '../../../services/adminNotification.service.js';
 import { createRazorpayOrder, isValidRazorpaySignature, fetchRazorpayPayment } from '../../../services/razorpay.service.js';
@@ -149,6 +150,7 @@ export const retryPayment = asyncHandler(async (req, res) => {
     if (['cancelled', 'returned', 'refunded'].includes(String(order.status).toLowerCase())) {
         throw new ApiError(400, 'This order is no longer payable.');
     }
+    await assertNoBlockedProducts(order.items.map((i) => i.productId));
 
     const amount = order.paymentMethod === 'mixed'
         ? Math.max(0, Number(order.total || 0) - Number(order.walletAmountUsed || 0))

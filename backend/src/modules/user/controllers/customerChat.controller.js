@@ -18,15 +18,20 @@ import Notification from '../../../models/Notification.model.js';
 import { assertTextLength } from '../../../utils/chatLimits.js';
 import ChatTransactionProposal from '../../../models/ChatTransactionProposal.model.js';
 import { decryptMessage } from '../../../utils/chatEncryption.util.js';
+import { presentChatSender } from '../../../utils/chatChangeRequest.js';
 import { normalizeReportReason } from '../../../utils/chatReport.util.js';
 
-const serializeMessage = (messageDoc) => ({
-    id: messageDoc._id,
-    sender: messageDoc.senderType,
-    message: decryptMessage(messageDoc.message),
-    time: messageDoc.createdAt,
-    ...receiptFields(messageDoc),
-});
+const serializeMessage = (messageDoc) => {
+    const { senderType, message, kind } = presentChatSender(messageDoc.senderType, decryptMessage(messageDoc.message));
+    return {
+        id: messageDoc._id,
+        sender: senderType,
+        message,
+        ...(kind ? { kind } : {}),
+        time: messageDoc.createdAt,
+        ...receiptFields(messageDoc),
+    };
+};
 
 export const initiateVendorChat = asyncHandler(async (req, res) => {
     const { vendorId } = req.body;
@@ -310,8 +315,8 @@ export const startProductEnquiryChat = asyncHandler(async (req, res) => {
     if (!mongoose.isValidObjectId(productId)) throw new ApiError(400, 'A valid product is required.');
     const variantLabel = toVariantLabel(req.body?.variant);
 
-    const product = await Product.findById(productId).select('name image images vendorId shopId isActive').lean();
-    if (!product || product.isActive === false) throw new ApiError(404, 'Product not found.');
+    const product = await Product.findById(productId).select('name image images vendorId shopId isActive adminBlock.isBlocked').lean();
+    if (!product || product.isActive === false || product.adminBlock?.isBlocked) throw new ApiError(404, 'Product not found.');
 
     // Same rule as checkout: admin-managed shop products are answered by PLE Shop staff.
     const vendor = product.shopId ? await getPLEShopVendor() : await Vendor.findById(product.vendorId);

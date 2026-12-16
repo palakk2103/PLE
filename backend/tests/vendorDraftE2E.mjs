@@ -179,12 +179,25 @@ let ownerToken2;
 
 // 7. Submitting the real registration clears the draft
 {
-    const f = new FormData();
-    const fields = { ...formFields(), password: 'Passw0rd!', phone: '9876501234', bankAccountNumber: '123456789012', gstRegistered: 'false', address: JSON.stringify(formFields().address) };
-    for (const [k, v] of Object.entries(fields)) f.append(k, String(v));
     const pdf = () => new Blob([Buffer.from('%PDF-1.4\n%%EOF')], { type: 'application/pdf' });
-    for (const k of ['identityProof', 'bankProof', 'registrationProof']) f.append(k, pdf(), `${k}.pdf`);
-    const r = await post('/register', null, f);
+    const form = (over = {}, files = ['gstCertificate', 'bankProof', 'registrationProof']) => {
+        const f = new FormData();
+        const fields = { ...formFields(), password: 'Passw0rd!', phone: '9876501234', bankAccountNumber: '123456789012', gstRegistered: 'true', gstNumber: '27AAPCG9838F1Z1', panNumber: 'AAPCG9838F', address: JSON.stringify(formFields().address), ...over };
+        for (const [k, v] of Object.entries(fields)) f.append(k, String(v));
+        for (const k of files) f.append(k, pdf(), `${k}.pdf`);
+        return f;
+    };
+    // GST is mandatory for vendors
+    for (const [name, body] of [
+        ['without a GST number', form({ gstRegistered: 'false', gstNumber: '' })],
+        ['with an invalid GSTIN', form({ gstNumber: '12345' })],
+        ['without a PAN', form({ panNumber: '' })],
+        ['without a GST certificate', form({}, ['bankProof', 'registrationProof'])],
+    ]) {
+        const no = await post('/register', null, body);
+        check(`Registration ${name} -> 400`, (no.status === 400 || no.status === 422) && !(await Vendor.findOne({ email: EMAIL })), `${no.status} ${no.body?.message}`);
+    }
+    const r = await post('/register', null, form());
     check('Submitting the real registration works (201)', r.status === 201, `${r.status} ${r.body?.message}`);
     check('...and the saved draft is gone', r.status === 201 && !(await Draft.findOne({ email: EMAIL })), 'cleared');
     const after = await post('/draft/resume-link', { email: EMAIL, token: tokenOf(linkFor(EMAIL)) });

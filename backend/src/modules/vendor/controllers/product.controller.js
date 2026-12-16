@@ -771,6 +771,10 @@ export const deleteProduct = asyncHandler(async (req, res) => {
     if (req.user.role === 'managed_vendor') {
         throw new ApiError(403, 'Managed vendors are not allowed to delete products.');
     }
+    // Deleting and re-listing would otherwise be a way around an admin block.
+    if (await Product.exists({ _id: req.params.id, vendorId: req.user.id, 'adminBlock.isBlocked': true })) {
+        throw new ApiError(403, 'This product is blocked by the Admin and cannot be deleted. Please fix the issue in the block reason or contact the Admin.');
+    }
     const product = await Product.findOneAndDelete({ _id: req.params.id, vendorId: req.user.id });
     if (!product) throw new ApiError(404, 'Product not found or access denied.');
     res.status(200).json(new ApiResponse(200, null, 'Product deleted.'));

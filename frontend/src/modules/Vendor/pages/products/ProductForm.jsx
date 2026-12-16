@@ -42,6 +42,7 @@ const ProductForm = () => {
   const [b2bSettings, setB2bSettings] = useState(null);
   const [vendorGstData, setVendorGstData] = useState(null);
 
+  const [adminBlock, setAdminBlock] = useState(null);
   const [formData, setFormData] = useState({
     name: "",
     unit: "",
@@ -180,6 +181,7 @@ const ProductForm = () => {
   }, [isEdit, id, vendorId, navigate, categories, getById, fetchProductById]);
 
   const populateForm = (product, cats) => {
+    setAdminBlock(product.adminBlock?.isBlocked ? product.adminBlock : null);
     const normalizedCategoryId = normalizeId(product.categoryId);
     const normalizedBrandId = normalizeId(product.brandId);
     const normalizedSubcategoryId = normalizeId(product.subcategoryId);
@@ -774,6 +776,13 @@ const ProductForm = () => {
       initial={{ opacity: 0, y: 20 }}
       animate={{ opacity: 1, y: 0 }}
       className="space-y-3">
+      {isEdit && adminBlock && (
+        <div className="rounded-xl border border-red-200 bg-red-50 p-3 sm:p-4 text-sm text-red-700" role="alert">
+          <p className="font-bold">This product is blocked by the Admin and is hidden from customers.</p>
+          <p className="mt-1 whitespace-pre-wrap break-words">Reason: {adminBlock.reason}</p>
+          <p className="mt-1 text-xs">You can fix the issue and save. It will go live again once the Admin unblocks it.</p>
+        </div>
+      )}
       {/* Form */}
       <form
         onSubmit={handleSubmit}

@@ -20,6 +20,8 @@ import VendorChatThread from '../../../models/VendorChatThread.model.js';
 import VendorChatMessage from '../../../models/VendorChatMessage.model.js';
 import WalletRequest from '../../../models/WalletRequest.model.js';
 import PurchaseOrder from '../../../models/PurchaseOrder.model.js';
+import ChatTransactionProposal from '../../../models/ChatTransactionProposal.model.js';
+import { transactionView } from '../../../services/sourceNowTransaction.service.js';
 import { decryptMessage } from '../../../utils/chatEncryption.util.js';
 import { istDateRangeFilter } from '../../../utils/istDateRange.js';
 import { getScopedEmployee } from './employeePurchase.controller.js';
@@ -343,4 +345,40 @@ export const getEmployeeShopChatMessages = asyncHandler(async (req, res) => {
             createdAt: m.createdAt,
         })),
     }, 'Chat messages fetched.'));
+});
+
+/**
+ * @desc    Transaction Box of one of the employee's shop chats. Read-only for the admin: the
+ *          Source Now box is returned without any actions, a normal chat returns its price proposal.
+ * @route   GET /api/b2b-user/admin/employees/:id/shop-chats/:threadId/transaction
+ * @access  Private (B2B Admin)
+ */
+export const getEmployeeShopChatTransaction = asyncHandler(async (req, res) => {
+    const { employee } = await getScopedEmployee(req);
+    if (!mongoose.isValidObjectId(req.params.threadId)) throw new ApiError(400, 'Invalid chat id.');
+    const thread = await VendorChatThread.findOne({ _id: req.params.threadId, customerUserId: employee._id })
+        .select('vendorId productRequestRef productRequestId archivedProductRequestRef')
+        .lean();
+    if (!thread) throw new ApiError(404, 'Chat not found for this employee.');
+
+    let data;
+    if (thread.productRequestRef || thread.archivedProductRequestRef || thread.productRequestId) {
+        const request = await ProductRequest.findOne({
+            _id: thread.productRequestRef || thread.archivedProductRequestRef,
+            userId: employee._id,
+        });
+        // After a reallocation the ticket belongs to another vendor's chat
+        const sameVendor = request && String(request.acceptedVendorId || '') === String(thread.vendorId);
+        data = sameVendor
+            ? { kind: 'source_now', transaction: { ...(await transactionView(request, 'customer')), actions: {} } }
+            : { kind: 'source_now', transaction: null };
+    } else {
+        const proposal = await ChatTransactionProposal.findOne({
+            threadId: thread._id,
+            status: { $in: ['pending_customer_confirmation', 'accepted', 'rejected', 'converted_to_order'] },
+        }).sort({ createdAt: -1 }).lean();
+        data = { kind: 'deal', proposal };
+    }
+
+    res.status(200).json(new ApiResponse(200, data, 'Chat transaction fetched.'));
 });

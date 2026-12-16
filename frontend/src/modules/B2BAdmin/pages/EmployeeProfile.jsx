@@ -1,4 +1,6 @@
 import React, { useEffect, useState, useCallback } from 'react';
+import DealTransactionBox from '../../../shared/components/TransactionBox';
+import SourceNowTransactionBox from '../../../shared/components/sourceNow/TransactionBox';
 import { createPortal } from 'react-dom';
 import { useParams, useNavigate } from 'react-router-dom';
 import toast from 'react-hot-toast';
@@ -10,7 +12,7 @@ import {
 import {
   getEmployeePurchaseOverview, getEmployeeOrders, getEmployeeOrderDetail,
   getEmployeeReturns, getEmployeeWalletTransactions, getEmployeeActivity, getEmployeeRFQs,
-  getEmployeeSourceNow, getEmployeeShopChats, getEmployeeShopChatMessages,
+  getEmployeeSourceNow, getEmployeeShopChats, getEmployeeShopChatMessages, getEmployeeShopChatTransaction,
   updateEmployee as updateEmployeeApi,
 } from '../services/b2bAdminService';
 import { EMPLOYEE_PERMISSIONS, normalizePermissions } from '../constants/permissions';
@@ -469,9 +471,30 @@ const ShopChatsTab = ({ id, onOpenChat }) => {
   );
 };
 
+const ChatTransactionPanel = ({ employeeId, threadId }) => {
+  const [data, setData] = useState(null);
+  const [error, setError] = useState(null);
+  useEffect(() => {
+    getEmployeeShopChatTransaction(employeeId, threadId)
+      .then((res) => setData(res.data))
+      .catch((err) => setError(err.response?.data?.message || 'Failed to load the Transaction Box'));
+  }, [employeeId, threadId]);
+
+  if (error) return <p className="p-5 text-sm text-red-600">{error}</p>;
+  if (!data) return <p className="p-5 text-sm text-gray-500">Loading Transaction Box…</p>;
+  if (data.kind === 'deal') return <DealTransactionBox proposal={data.proposal} readOnly className="h-full rounded-none border-0" />;
+  if (!data.transaction) return <p className="p-5 text-sm text-gray-500">This Source Now request is no longer handled in this chat.</p>;
+  return (
+    <div className="h-full overflow-y-auto p-3">
+      <SourceNowTransactionBox role="customer" requestId={data.transaction.ticket.requestId} readOnlyTx={data.transaction} />
+    </div>
+  );
+};
+
 const ChatDrawer = ({ employeeId, threadId, onClose }) => {
   const [data, setData] = useState(null);
   const [error, setError] = useState(null);
+  const [showTransaction, setShowTransaction] = useState(() => window.innerWidth >= 1024);
   useEffect(() => {
     getEmployeeShopChatMessages(employeeId, threadId)
       .then((res) => setData(res.data))
@@ -485,15 +508,23 @@ const ChatDrawer = ({ employeeId, threadId, onClose }) => {
 
   return createPortal(
     <div className="fixed inset-0 z-[10050] flex justify-end bg-black/40" onClick={onClose}>
-      <div className="w-full max-w-xl h-full bg-white shadow-xl flex flex-col" onClick={(e) => e.stopPropagation()} role="dialog" aria-label="Shop chat">
+      <div className={`w-full ${showTransaction ? 'max-w-5xl' : 'max-w-xl'} h-full bg-white shadow-xl flex flex-col`} onClick={(e) => e.stopPropagation()} role="dialog" aria-label="Shop chat">
         <div className="flex items-center justify-between px-5 py-4 border-b border-gray-100">
           <div>
             <p className="font-semibold text-gray-900">{data?.thread?.vendorId?.storeName || 'Shop chat'}</p>
             <p className="text-xs text-gray-500">Read-only view. Opening this does not mark anything as read.</p>
           </div>
-          <button onClick={onClose} className="p-2 rounded-lg hover:bg-gray-100" aria-label="Close"><FiX /></button>
+          <div className="flex items-center gap-2 flex-shrink-0 ml-3">
+            <button type="button" onClick={() => setShowTransaction((v) => !v)} data-testid="employee-chat-transaction-toggle" className="flex items-center gap-1.5 px-3 py-2 bg-[#14161F] text-zinc-100 rounded-xl text-xs font-bold">
+              <FiShield className="text-amber-400" />
+              <span className={showTransaction ? 'lg:inline hidden' : ''}>Transaction Box</span>
+              {showTransaction && <span className="lg:hidden">Chat</span>}
+            </button>
+            <button onClick={onClose} className="p-2 rounded-lg hover:bg-gray-100" aria-label="Close"><FiX /></button>
+          </div>
         </div>
-        <div className="flex-1 overflow-y-auto p-5 space-y-3 bg-gray-50">
+        <div className="flex-1 min-h-0 flex">
+        <div className={`flex-1 min-w-0 overflow-y-auto p-5 space-y-3 bg-gray-50 ${showTransaction ? 'hidden lg:block' : ''}`}>
           {error && <p className="text-sm text-red-600">{error}</p>}
           {!data && !error && <p className="text-sm text-gray-500">Loading…</p>}
           {data?.messages?.length === 0 && <p className="text-sm text-gray-500">No messages.</p>}
@@ -503,6 +534,12 @@ const ChatDrawer = ({ employeeId, threadId, onClose }) => {
               <p className={`inline-block mt-0.5 px-3 py-2 rounded-xl text-sm whitespace-pre-wrap text-left ${m.senderType === 'customer' ? 'bg-[#D71920] text-white' : m.senderType === 'vendor' ? 'bg-white border border-gray-200 text-gray-800' : 'bg-gray-200 text-gray-700'}`}>{m.message}</p>
             </div>
           ))}
+        </div>
+        {showTransaction && (
+          <div className="w-full lg:w-96 lg:flex-shrink-0 min-h-0 lg:border-l border-gray-100 bg-white" data-testid="employee-chat-transaction-box">
+            <ChatTransactionPanel employeeId={employeeId} threadId={threadId} />
+          </div>
+        )}
         </div>
       </div>
     </div>,

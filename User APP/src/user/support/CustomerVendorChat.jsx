@@ -11,6 +11,8 @@ import { BottomSheet } from '../../kit/BottomSheet';
 import { ActionSheet } from '../../kit/ActionSheet';
 import { Select } from '../../kit/form';
 import TransactionBox from '../../shared/components/TransactionBox';
+import SourceNowTransactionBox from '../../shared/components/sourceNow/TransactionBox';
+import { CompanyPoSelector } from '../shop/CheckoutParts';
 import MessageTicks from '../../shared/components/Chat/MessageTicks';
 import api from '../../shared/utils/api';
 import socketService from '../../shared/utils/socket';
@@ -214,7 +216,7 @@ export function CustomerVendorChat() {
         </View>
         <View className="flex-row items-center gap-2">
           <Pressable onPress={() => setShowDeal(true)} className="flex-row items-center gap-1.5 px-2.5 py-1.5 bg-[#14161F] rounded-xl border border-zinc-700">
-            <Shield size={12} color="#FBBF24" /><Text className="text-zinc-100 text-xs font-bold">Proposal</Text>
+            <Shield size={12} color="#FBBF24" /><Text className="text-zinc-100 text-xs font-bold">{thread?.productRequestId ? 'Transaction Box' : 'Proposal'}</Text>
             {proposal?.status === 'pending_customer_confirmation' ? <View className="w-2 h-2 rounded-full bg-amber-400 absolute -top-0.5 -right-0.5" /> : null}
           </Pressable>
           <Pressable onPress={() => setShowMenu(true)} className="p-2 rounded-full" accessibilityLabel="Chat options"><MoreVertical size={18} color="#4B5563" /></Pressable>
@@ -262,7 +264,7 @@ export function CustomerVendorChat() {
             }
             const mine = msg.sender === 'customer';
             const fromAdmin = msg.sender === 'admin';
-            const senderLabel = mine ? 'You' : fromAdmin ? 'Admin' : `Seller · ${vendor.storeName || vendor.name || 'Store'}`;
+            const senderLabel = mine ? (msg.kind === 'change_request' ? 'You · Change requested' : 'You') : fromAdmin ? 'Admin' : `Seller · ${vendor.storeName || vendor.name || 'Store'}`;
             return (
               <View key={msg.id || idx} className={mine ? 'items-end' : 'items-start'}>
                 <Text className={`text-[10px] font-bold mb-1 px-1 ${fromAdmin ? 'text-amber-700' : 'text-gray-500'}`}>{senderLabel}</Text>
@@ -271,7 +273,7 @@ export function CustomerVendorChat() {
                 </View>
                 <View className="flex-row items-center gap-1 mt-1 px-1">
                   <Text className="text-[9px] text-gray-400">{new Date(msg.time).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</Text>
-                  {mine ? <MessageTicks status={msg.status} tone="onLight" /> : null}
+                  {mine && msg.kind !== 'change_request' ? <MessageTicks status={msg.status} tone="onLight" /> : null}
                 </View>
               </View>
             );
@@ -326,8 +328,12 @@ export function CustomerVendorChat() {
         </View>
       </BottomSheet>
 
-      <BottomSheet open={showDeal} onClose={() => setShowDeal(false)} title="Deal details">
-        <TransactionBox proposal={proposal} onAccept={accept} onDecline={decline} onCheckout={checkout} isSubmitting={busy} />
+      <BottomSheet open={showDeal} onClose={() => setShowDeal(false)} title={thread?.productRequestId ? 'Transaction Box' : 'Deal details'}>
+        {thread?.productRequestId ? (
+          <SourceNowTransactionBox role="customer" requestId={thread.productRequestId} renderCompanyPo={(props) => <CompanyPoSelector productIds={[]} {...props} />} />
+        ) : (
+          <TransactionBox proposal={proposal} onAccept={accept} onDecline={decline} onCheckout={checkout} isSubmitting={busy} />
+        )}
       </BottomSheet>
     </Screen>
   );

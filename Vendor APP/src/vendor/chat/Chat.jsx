@@ -12,6 +12,7 @@ import { ActionSheet } from '../../kit/ActionSheet';
 import { Select } from '../../kit/form';
 import { VendorShell } from '../layout/VendorShell';
 import TransactionBox from '../../shared/components/TransactionBox';
+import SourceNowTransactionBox from '../../shared/components/sourceNow/TransactionBox';
 import MessageTicks from '../../shared/components/Chat/MessageTicks';
 import socketService from '../../shared/utils/socket';
 import { useChatReceipts } from '../../shared/hooks/useChatReceipts';
@@ -224,7 +225,7 @@ function Conversation({ chat, onBack, onPatch }) {
             }
             const mine = msg.sender === 'vendor';
             const fromAdmin = msg.sender === 'admin';
-            const senderLabel = mine ? 'You' : fromAdmin ? 'Admin' : `Customer · ${String(chat.customerName || 'Customer').replace(/^(.+?)\s*\(\1\)$/i, '$1')}`;
+            const senderLabel = mine ? 'You' : fromAdmin ? 'Admin' : `Customer · ${String(chat.customerName || 'Customer').replace(/^(.+?)\s*\(\1\)$/i, '$1')}${msg.kind === 'change_request' ? ' · Change requested' : ''}`;
             return (
               <View key={msg.id || i} className={mine ? 'items-end' : 'items-start'}>
                 <Text className={`text-[10px] font-bold mb-1 px-1 ${fromAdmin ? 'text-amber-700' : 'text-gray-500 dark:text-gray-400'}`} numberOfLines={1}>{senderLabel}</Text>
@@ -288,8 +289,12 @@ function Conversation({ chat, onBack, onPatch }) {
         </View>
       </BottomSheet>
 
-      <BottomSheet open={showDeal} onClose={() => setShowDeal(false)} title="Deal details">
-        <TransactionBox proposal={proposal} isVendor defaultVariant={chat.productVariant || ''} onPropose={propose} onCancel={cancelProposal} isSubmitting={busy} />
+      <BottomSheet open={showDeal} onClose={() => setShowDeal(false)} title={chat.productRequestId ? 'Transaction Box' : 'Deal details'}>
+        {chat.productRequestId ? (
+          <SourceNowTransactionBox role="vendor" requestId={chat.productRequestId} />
+        ) : (
+          <TransactionBox proposal={proposal} isVendor defaultVariant={chat.productVariant || ''} onPropose={propose} onCancel={cancelProposal} isSubmitting={busy} />
+        )}
       </BottomSheet>
     </Screen>
   );

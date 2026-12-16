@@ -638,8 +638,9 @@ export const createAdminRFQ = asyncHandler(async (req, res) => {
 
     let product = null;
     if (productId) {
-        product = await Product.findById(productId).select('name vendorId shopId listingType').lean();
+        product = await Product.findById(productId).select('name vendorId shopId listingType adminBlock').lean();
         if (!product) throw new ApiError(404, 'Selected product was not found.');
+        if (product.adminBlock?.isBlocked) throw new ApiError(400, 'This product is blocked. Unblock it before raising an RFQ for it.');
         // The product must belong to the vendor/shop the RFQ is for.
         const owner = await resolveOwnership(product);
         const matches = vendor
@@ -814,7 +815,7 @@ export const getAdminRFQTargetProducts = asyncHandler(async (req, res) => {
         ? { vendorId, shopId: null }
         : shopId && mongoose.isValidObjectId(shopId) ? { shopId } : null;
     if (!filter) throw new ApiError(400, 'Choose a vendor or a shop.');
-    const products = await Product.find({ ...filter, isActive: { $ne: false } }).select('name price').sort({ name: 1 }).limit(500).lean();
+    const products = await Product.find({ ...filter, isActive: { $ne: false }, 'adminBlock.isBlocked': { $ne: true } }).select('name price').sort({ name: 1 }).limit(500).lean();
     res.status(200).json(new ApiResponse(200, products, 'Products fetched.'));
 });
 

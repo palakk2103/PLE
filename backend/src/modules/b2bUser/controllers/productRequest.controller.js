@@ -1,3 +1,4 @@
+import { assertNoBlockedProducts } from '../../../utils/productVisibility.js';
 import { assertPoChosenIfRequired, companyPoForPurchase } from '../../../services/companyPoOrder.service.js';
 import mongoose from 'mongoose';
 import asyncHandler from '../../../utils/asyncHandler.js';
@@ -349,6 +350,7 @@ export const confirmProductRequestProposal = asyncHandler(async (req, res) => {
             throw new ApiError(400, 'This proposal is already confirmed and paid.');
         }
         if (existing && !['cancelled', 'returned'].includes(String(existing.status).toLowerCase())) {
+            await assertNoBlockedProducts(existing.items.map((i) => i.productId));
             const rzp = await createRazorpayOrder(existing.total, { receipt: `rcpt_${existing.orderId}`, notes: { orderId: existing.orderId, requestId: request.requestId } });
             existing.paymentDetails = { razorpayOrderId: rzp.id, amount: existing.total, status: 'created', gatewayName: 'Razorpay', paymentMethod: 'card' };
             if (existing.paymentStatus === 'failed') existing.paymentStatus = 'pending';
@@ -372,7 +374,7 @@ export const confirmProductRequestProposal = asyncHandler(async (req, res) => {
     if (proposal.pleQuantity > 0) {
         const pleShop = await ManagedShop.findOne({ name: 'PLE Shop' }) || await ManagedShop.findOne({ status: 'active' });
         const pleProduct = pleShop
-            ? await Product.findOne({ shopId: pleShop._id, name: nameMatch, isActive: true }).populate('categoryId').populate('shopId', 'name logo gst address warehouse')
+            ? await Product.findOne({ shopId: pleShop._id, name: nameMatch, isActive: true, 'adminBlock.isBlocked': { $ne: true } }).populate('categoryId').populate('shopId', 'name logo gst address warehouse')
             : null;
         if (!pleProduct || pleProduct.stockQuantity < proposal.pleQuantity) {
             throw new ApiError(400, 'Fulfillment failed. PLE Shop stock has changed and is now insufficient.');
@@ -380,7 +382,7 @@ export const confirmProductRequestProposal = asyncHandler(async (req, res) => {
         lines.push({ product: pleProduct, sellerId: pleShop._id, sellerName: pleShop.name || 'PLE Shop', seller: pleProduct.shopId, isShop: true, quantity: Number(proposal.pleQuantity), price: Number(proposal.finalPrice) });
     }
     for (const v of proposal.vendors || []) {
-        const vProduct = await Product.findOne({ vendorId: v.vendorId, name: nameMatch, isActive: true })
+        const vProduct = await Product.findOne({ vendorId: v.vendorId, name: nameMatch, isActive: true, 'adminBlock.isBlocked': { $ne: true } })
             .populate('categoryId').populate('vendorId', SELLER_GST_FIELDS);
         if (!vProduct || vProduct.stockQuantity < v.quantity) {
             throw new ApiError(400, 'Fulfillment failed. Sourcing vendor stock is insufficient.');
@@ -742,9 +744,10 @@ export const requestChanges = asyncHandler(async (req, res) => {
                     message: `[Change Requested] ${changeDetail}`,
                 });
                 thread.lastActivity = new Date();
-                thread.lastMessage = '[Change Requested]';
+                thread.lastMessage = changeDetail;
                 await thread.save();
-                getIO().to(`chat_${thread._id}`).emit('new_message', { id: note._id, sender: 'system', message: note.message, time: note.createdAt });
+                getIO().to(`chat_${thread._id}`).emit('new_message', { id: note._id, sender: 'customer', kind: 'change_request', message: changeDetail, time: note.createdAt });
+                getIO().to(`chat_${thread._id}`).emit('sourcenow_transaction_updated', { requestId: request.requestId });
             }
         } catch (chatErr) {
             console.warn('Could not post change request to chat:', chatErr.message);

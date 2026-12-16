@@ -303,7 +303,8 @@ export const sourcingCheck = asyncHandler(async (req, res) => {
         const pleProduct = await Product.findOne({
             shopId: pleShop._id,
             name: { $regex: new RegExp(request.productName, 'i') },
-            isActive: true
+            isActive: true,
+            'adminBlock.isBlocked': { $ne: true }
         });
 
         if (pleProduct) {
@@ -321,7 +322,8 @@ export const sourcingCheck = asyncHandler(async (req, res) => {
     const matchingProducts = await Product.find({
         name: { $regex: new RegExp(request.productName, 'i') },
         vendorId: { $exists: true, $ne: null },
-        isActive: true
+        isActive: true,
+        'adminBlock.isBlocked': { $ne: true }
     }).populate('vendorId');
 
     const vendorsList = [];
@@ -398,7 +400,7 @@ export const assignSourcing = asyncHandler(async (req, res) => {
 
     if (fulfillmentType === 'PLE_SHOP') {
         const pleShop = await ManagedShop.findOne({ name: 'PLE Shop' }) || await ManagedShop.findOne({ status: 'active' });
-        const pleProduct = pleShop ? await Product.findOne({ shopId: pleShop._id, name: { $regex: new RegExp(request.productName, 'i') }, isActive: true }) : null;
+        const pleProduct = pleShop ? await Product.findOne({ shopId: pleShop._id, name: { $regex: new RegExp(request.productName, 'i') }, isActive: true, 'adminBlock.isBlocked': { $ne: true } }) : null;
         const available = pleProduct ? pleProduct.stockQuantity : 0;
 
         request.pleFulfillment = {

@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { FiSearch, FiExternalLink, FiEdit2, FiRefreshCw } from 'react-icons/fi';
+import { FiSearch, FiExternalLink, FiEdit2, FiRefreshCw, FiSlash } from 'react-icons/fi';
+import BlockProductModal from '../BlockProductModal';
 import api from '../../../../shared/utils/api';
 import { ADMIN_BASE_ROUTE } from '../../config/adminRoutesConfig';
 
@@ -24,6 +25,7 @@ const VendorProductsPanel = ({ vendorId }) => {
   const [page, setPage] = useState(1);
   const [state, setState] = useState({ loading: true, error: '', products: [], total: 0, pages: 1 });
   const [tick, setTick] = useState(0);
+  const [blockTarget, setBlockTarget] = useState(null);
 
   useEffect(() => {
     let alive = true;
@@ -104,10 +106,15 @@ const VendorProductsPanel = ({ vendorId }) => {
                     <td className="px-3 py-2 whitespace-nowrap">{inr(p.price)}</td>
                     <td className="px-3 py-2 whitespace-nowrap">{p.stock === 'out_of_stock' ? <span className="text-red-600">Out of stock</span> : (p.stockQuantity ?? '—')}</td>
                     <td className="px-3 py-2"><span className={`text-xs px-2 py-0.5 rounded-full border ${APPROVAL_STYLE[approval] || APPROVAL_STYLE.draft}`}>{approval}</span></td>
-                    <td className="px-3 py-2">{p.isActive === false ? <span className="text-gray-500">Hidden</span> : <span className="text-green-700">Yes</span>}</td>
+                    <td className="px-3 py-2">
+                      {p.adminBlock?.isBlocked ? (
+                        <span className="text-xs px-2 py-0.5 rounded-full border bg-red-50 text-red-700 border-red-200" title={p.adminBlock.reason}>Blocked</span>
+                      ) : p.isActive === false ? <span className="text-gray-500">Hidden</span> : <span className="text-green-700">Yes</span>}
+                    </td>
                     <td className="px-3 py-2">
                       <div className="flex items-center justify-end gap-2">
                         <Link to={`${ADMIN_BASE_ROUTE}/products/${id}`} className="p-2 rounded-lg border border-gray-200 hover:bg-gray-50" title="Open product details" aria-label={`Open ${p.name}`}><FiEdit2 /></Link>
+                        <button type="button" onClick={() => setBlockTarget(p)} className={`p-2 rounded-lg border ${p.adminBlock?.isBlocked ? 'bg-red-600 text-white border-red-600 hover:bg-red-700' : 'border-gray-200 text-amber-600 hover:bg-amber-50'}`} title={p.adminBlock?.isBlocked ? 'Unblock or change reason' : 'Block product'} aria-label={p.adminBlock?.isBlocked ? `Unblock ${p.name}` : `Block ${p.name}`}><FiSlash /></button>
                         <a href={`/product/${id}`} target="_blank" rel="noreferrer" className="p-2 rounded-lg border border-gray-200 hover:bg-gray-50" title="View on store" aria-label={`View ${p.name} on store`}><FiExternalLink /></a>
                       </div>
                     </td>
@@ -118,6 +125,8 @@ const VendorProductsPanel = ({ vendorId }) => {
           </table>
         </div>
       )}
+
+      <BlockProductModal product={blockTarget} onClose={() => setBlockTarget(null)} onDone={() => setTick((t) => t + 1)} />
 
       {state.pages > 1 && (
         <div className="flex items-center justify-end gap-2 text-sm">

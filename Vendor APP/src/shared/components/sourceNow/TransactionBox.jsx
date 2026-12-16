@@ -6,6 +6,7 @@ import { Text } from '../../../kit/Text';
 import { TextField, Select } from '../../../kit/form';
 import { Spinner } from '../../../kit/Spinner';
 import api from '../../utils/api';
+import socketService from '../../utils/socket';
 import { openRazorpayCheckout } from '../../../services/payments';
 
 /**
@@ -115,10 +116,10 @@ const Terms = ({ p }) => (
  * `renderCompanyPo({ amount, value, onChange })`: optional company-PO picker supplied by the User app
  * (business buyers); kept as a prop so this file stays identical in the User and Vendor apps.
  */
-export default function TransactionBox({ role, requestId, onChanged, renderCompanyPo }) {
+export default function TransactionBox({ role, requestId, onChanged, renderCompanyPo, readOnlyTx = null }) {
   const base = `${BASE[role]}/${requestId}`;
-  const [tx, setTx] = useState(null);
-  const [loading, setLoading] = useState(true);
+  const [tx, setTx] = useState(readOnlyTx);
+  const [loading, setLoading] = useState(!readOnlyTx);
   const [busy, setBusy] = useState(false);
   const [panel, setPanel] = useState('');
   const [text, setText] = useState('');
@@ -133,6 +134,7 @@ export default function TransactionBox({ role, requestId, onChanged, renderCompa
   const [companyPoId, setCompanyPoId] = useState('');
 
   const load = useCallback(async () => {
+    if (readOnlyTx) return;
     try {
       const res = await api.get(`${base}/transaction`, { skipErrorToast: true });
       setTx(res?.data || null);
@@ -141,9 +143,18 @@ export default function TransactionBox({ role, requestId, onChanged, renderCompa
     } finally {
       setLoading(false);
     }
-  }, [base]);
+  }, [base, readOnlyTx]);
 
   useEffect(() => { load(); }, [load]);
+
+  // The other party's proposal, confirmation or change request shows up without a refresh.
+  useEffect(() => {
+    const socket = socketService.getSocket();
+    if (!socket) return undefined;
+    const onUpdate = (e) => { if (e?.requestId === requestId) load(); };
+    socket.on('sourcenow_transaction_updated', onUpdate);
+    return () => socket.off('sourcenow_transaction_updated', onUpdate);
+  }, [requestId, load]);
 
   useEffect(() => {
     if (role !== 'customer' || !tx?.actions?.confirm || addresses.length) return;
@@ -366,7 +377,7 @@ export default function TransactionBox({ role, requestId, onChanged, renderCompa
               <Text className="text-white font-black text-sm">{`Pay ${INSTALMENT_LABEL[tx.payment.nextDue.instalment].toLowerCase()} ${inr(tx.payment.nextDue.amount)}`}</Text>
             </Pressable>
           ) : null}
-          {role === 'customer' && tx.payment.nextDue && !a.pay && ['PAYMENT_PENDING', 'FULFILMENT_IN_PROGRESS'].includes(tx.state) ? (
+          {role === 'customer' && tx.payment.nextDue && !a.pay && !readOnlyTx && ['PAYMENT_PENDING', 'FULFILMENT_IN_PROGRESS'].includes(tx.state) ? (
             <Text className="text-[11px] text-orange-700 font-semibold">Payment is paused while the cancellation request is decided.</Text>
           ) : null}
           {role === 'vendor' && tx.payment.nextDue?.instalment === 'BALANCE' ? <Text className="text-[11px] text-gray-600 font-semibold">Advance received: you can prepare the order. The balance is due before dispatch.</Text> : null}

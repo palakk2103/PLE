@@ -9,10 +9,13 @@ export const registerSchema = Joi.object({
     storeDescription: Joi.string().trim().max(500).allow('').optional(),
     businessType: Joi.string().valid('Home Business', 'Small Business', 'MSME', 'Startup', 'Proprietorship', 'Partnership', 'LLP', 'Private Limited', 'Public Limited', 'Other').optional(),
     gstRegistered: Joi.any().optional(),
-    businessName: Joi.string().trim().allow('').optional(),
+    businessName: Joi.string().trim().required()
+        .messages({ 'any.required': 'Business Legal Name is required.', 'string.empty': 'Business Legal Name is required.' }),
     tradeName: Joi.string().trim().allow('').optional(),
-    gstNumber: Joi.string().trim().allow('').optional(),
-    panNumber: Joi.string().trim().allow('').optional(),
+    gstNumber: Joi.string().trim().uppercase().pattern(/^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z]{1}[1-9A-Z]{1}Z[0-9A-Z]{1}$/).required()
+        .messages({ 'any.required': 'GST Number is required.', 'string.empty': 'GST Number is required.', 'string.pattern.base': 'Invalid GST Number format.' }),
+    panNumber: Joi.string().trim().required()
+        .messages({ 'any.required': 'PAN Number is required.', 'string.empty': 'PAN Number is required.' }),
     ownerName: Joi.string().trim().allow('').optional(),
     businessAddress: Joi.string().trim().allow('').optional(),
     city: Joi.string().trim().allow('').optional(),

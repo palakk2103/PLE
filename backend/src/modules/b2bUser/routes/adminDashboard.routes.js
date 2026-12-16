@@ -81,6 +81,7 @@ router.get('/employees/:id/rfqs', requireAdmin, employeeActivity.getEmployeeRFQs
 router.get('/employees/:id/source-now', requireAdmin, employeeActivity.getEmployeeSourceNow);
 router.get('/employees/:id/shop-chats', requireAdmin, employeeActivity.getEmployeeShopChats);
 router.get('/employees/:id/shop-chats/:threadId/messages', requireAdmin, employeeActivity.getEmployeeShopChatMessages);
+router.get('/employees/:id/shop-chats/:threadId/transaction', requireAdmin, employeeActivity.getEmployeeShopChatTransaction);
 
 // Employees (Admin only)
 router.get('/employees', requireAdmin, getEmployees);

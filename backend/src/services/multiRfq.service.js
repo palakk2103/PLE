@@ -1,3 +1,4 @@
+import { isProductBlocked, assertNoBlockedProducts } from '../utils/productVisibility.js';
 import mongoose from 'mongoose';
 import ApiError from '../utils/ApiError.js';
 import MultiItemRFQ from '../models/MultiItemRFQ.model.js';
@@ -52,12 +53,13 @@ const assertRfqable = (product) => {
     const live = product
         && product.isActive !== false
         && product.isVisible !== false
+        && !isProductBlocked(product)
         && (!product.approvalStatus || product.approvalStatus === 'approved')
         && (!product.publicationStatus || product.publicationStatus === 'published');
     if (!live) throw new ApiError(400, `${product?.name || 'This product'} is no longer available for RFQ.`);
 };
 
-const PRODUCT_FIELDS = 'name image images categoryId vendorId shopId listingType isActive isVisible approvalStatus publicationStatus price unit';
+const PRODUCT_FIELDS = 'name image images categoryId vendorId shopId listingType isActive isVisible approvalStatus adminBlock.isBlocked publicationStatus price unit';
 
 /** Seller of a catalogue product: its vendor, or PLE for admin-owned / managed-shop listings. */
 const sellerOf = async (product) => {
@@ -675,6 +677,7 @@ export const awardLines = async ({ id, companyId, approver, body }) => {
             for (const a of requested) {
                 const line = rfq.lines.find((l) => l.lineId === a?.lineId);
                 if (!line) throw new ApiError(400, 'Unknown line item.');
+                await assertNoBlockedProducts([line.productId], session);
                 if (CLOSED_LINE.includes(line.status)) throw new ApiError(409, `${line.productName} is already ${line.status.toLowerCase()}.`);
                 const q = rfq.quotations.find((x) => x.quotationId === a?.quotationId);
                 if (!q || !['active', 'partially_awarded'].includes(q.status)) throw new ApiError(409, 'That quotation is no longer open. Refresh and compare again.');

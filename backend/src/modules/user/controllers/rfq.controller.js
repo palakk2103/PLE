@@ -75,7 +75,7 @@ export const createRFQ = asyncHandler(async (req, res) => {
     }
     assertDeliveryDateNotPast(expectedDeliveryDate);
     const product = await Product.findById(productId);
-    if (!product) {
+    if (!product || product.adminBlock?.isBlocked) {
         throw new ApiError(404, 'Product not found.');
     }
     const sellerId = product.vendorId;

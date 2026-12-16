@@ -1,3 +1,4 @@
+import mongoose from 'mongoose';
 import asyncHandler from '../../../utils/asyncHandler.js';
 import ApiResponse from '../../../utils/ApiResponse.js';
 import ApiError from '../../../utils/ApiError.js';
@@ -260,7 +261,10 @@ export const getAllProducts = asyncHandler(async (req, res) => {
     // Pending/rejected products are inactive until approved, so they must stay visible
     // when the admin is reviewing by approval status.
     const reviewingByApproval = ['pending', 'rejected', 'draft'].includes(String(approvalStatus || ''));
-    if (String(includeInactive) !== 'true' && !reviewingByApproval) {
+    const { blocked } = req.query;
+    if (String(blocked) === 'true') filter['adminBlock.isBlocked'] = true;
+    // A blocked product must stay findable for the admin even if the seller switched it off.
+    if (String(includeInactive) !== 'true' && !reviewingByApproval && String(blocked) !== 'true') {
         filter.isActive = { $ne: false };
     }
     if (String(b2bOnly) === 'true') {
@@ -995,4 +999,79 @@ export const reviewProduct = asyncHandler(async (req, res) => {
     }
 
     res.status(200).json(new ApiResponse(200, product, `Product successfully ${status}.`));
+});
+
+const notifySellerOfBlockChange = (product, blocked, reason) => {
+    const recipientId = product.vendorId || product.vendorUserId;
+    if (!recipientId) return;
+    createNotification({
+        recipientId,
+        recipientType: 'vendor',
+        title: blocked ? 'Product blocked by Admin' : 'Product unblocked by Admin',
+        message: blocked
+            ? `Your product "${product.name}" has been blocked and is hidden from customers. Reason: ${reason}`
+            : `Your product "${product.name}" has been unblocked by the Admin.`,
+        type: 'system',
+        data: { productId: String(product._id), productName: product.name, status: blocked ? 'blocked' : 'unblocked' },
+    }).catch((err) => console.error('Notification error:', err));
+    if (product.vendorId) {
+        sendVendorProductReviewEmail({
+            product,
+            status: blocked ? 'blocked' : 'unblocked',
+            reason: blocked ? reason : 'The block on this listing has been removed.',
+        }).catch((err) => console.error('[ProductBlock] Email error:', err.message));
+    }
+};
+
+// PATCH /api/admin/products/:id/block  { reason }  (also used to change the reason of a blocked product)
+export const blockProduct = asyncHandler(async (req, res) => {
+    const reason = typeof req.body?.reason === 'string' ? req.body.reason.trim() : '';
+    if (reason.length < 5) throw new ApiError(400, 'Please write the reason for blocking this product (at least 5 characters).');
+    if (reason.length > 1000) throw new ApiError(400, 'The reason can be at most 1000 characters.');
+    if (!mongoose.isValidObjectId(req.params.id)) throw new ApiError(404, 'Product not found.');
+
+    const block = { isBlocked: true, reason, blockedAt: new Date(), blockedBy: req.user.id };
+    const audit = { action: 'blocked', userId: req.user.id, userType: 'admin', timestamp: new Date(), reason };
+    const product = await Product.findByIdAndUpdate(
+        req.params.id,
+        { $set: { adminBlock: block }, $push: { auditLog: audit } },
+        { new: true }
+    );
+    if (!product) throw new ApiError(404, 'Product not found.');
+
+    // PLE listings sold from this product go down with it. One the admin blocked directly keeps its own reason.
+    await Product.updateMany(
+        { sourceProductId: product._id, $or: [{ 'adminBlock.isBlocked': { $ne: true } }, { 'adminBlock.viaSource': true }] },
+        { $set: { adminBlock: { ...block, viaSource: true } } }
+    );
+
+    notifySellerOfBlockChange(product, true, reason);
+    res.status(200).json(new ApiResponse(200, product, 'Product blocked. It is now hidden from customers and the seller has been told why.'));
+});
+
+// PATCH /api/admin/products/:id/unblock
+export const unblockProduct = asyncHandler(async (req, res) => {
+    if (!mongoose.isValidObjectId(req.params.id)) throw new ApiError(404, 'Product not found.');
+    const current = await Product.findById(req.params.id).select('adminBlock sourceProductId');
+    if (!current) throw new ApiError(404, 'Product not found.');
+    if (!current.adminBlock?.isBlocked) throw new ApiError(409, 'This product is not blocked.');
+    if (current.adminBlock.viaSource && await Product.exists({ _id: current.sourceProductId, 'adminBlock.isBlocked': true })) {
+        throw new ApiError(409, 'This listing is blocked because its source product is blocked. Unblock the source product first.');
+    }
+
+    const product = await Product.findByIdAndUpdate(
+        req.params.id,
+        {
+            $set: { adminBlock: { isBlocked: false } },
+            $push: { auditLog: { action: 'unblocked', userId: req.user.id, userType: 'admin', timestamp: new Date() } },
+        },
+        { new: true }
+    );
+    await Product.updateMany(
+        { sourceProductId: product._id, 'adminBlock.viaSource': true },
+        { $set: { adminBlock: { isBlocked: false } } }
+    );
+
+    notifySellerOfBlockChange(product, false);
+    res.status(200).json(new ApiResponse(200, product, 'Product unblocked.'));
 });

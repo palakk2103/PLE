@@ -559,7 +559,7 @@ const CustomerVendorChat = () => {
                 }
                 const isAdmin = msg.sender === "admin";
                 const senderLabel = isCustomer
-                  ? "You"
+                  ? (msg.kind === "change_request" ? "You · Change requested" : "You")
                   : isAdmin
                   ? "Admin"
                   : `Seller · ${vendorInfo.storeName || vendorInfo.name || "Store"}`;
@@ -590,7 +590,7 @@ const CustomerVendorChat = () => {
                         hour: "2-digit",
                         minute: "2-digit",
                       })}
-                      {isCustomer && <MessageTicks status={msg.status} tone="onLight" />}
+                      {isCustomer && msg.kind !== "change_request" && <MessageTicks status={msg.status} tone="onLight" />}
                     </span>
                   </div>
                 );

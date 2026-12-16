@@ -25,6 +25,7 @@ const inr = (n) =>
 export const TransactionBox = ({
   proposal,
   isVendor = false,
+  readOnly = false,
   defaultVariant = "",
   onPropose,
   onCancel,
@@ -339,12 +340,14 @@ export const TransactionBox = ({
                 No Active Proposal
               </h3>
               <p className="text-[11px] text-zinc-400 max-w-xs mx-auto leading-relaxed">
-                {isVendor
+                {readOnly
+                  ? "The seller has not sent a price proposal in this chat."
+                  : isVendor
                   ? "Agree on custom pricing with the buyer and register an official proposal here."
                   : "Discuss product requirements with the store. The seller will register an agreed proposal here."}
               </p>
             </div>
-            {!isVendor && (
+            {!isVendor && !readOnly && (
               <ol className="max-w-xs mx-auto text-left space-y-2 pt-2">
                 {["Agree the product, quantity and price in the chat", "The seller sends a proposal here", "You accept or decline it", "Pay through the official checkout"].map((step, index) => (
                   <li key={step} className="flex items-start gap-2 text-[11px] text-zinc-300">
@@ -405,7 +408,7 @@ export const TransactionBox = ({
         )}
 
         {/* Customer Actions */}
-        {!isVendor && proposal && (
+        {!isVendor && !readOnly && proposal && (
           <div>
             {proposal.status === "pending_customer_confirmation" && (
               <div className="flex gap-2">

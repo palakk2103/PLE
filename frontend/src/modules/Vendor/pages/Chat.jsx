@@ -728,7 +728,7 @@ const Chat = () => {
                         ? "You"
                         : msg.sender === "admin"
                         ? "Admin"
-                        : `Customer · ${String(selectedChat.customerName || "Customer").replace(/^(.+?)\s*\(\1\)$/i, "$1")}`}
+                        : `Customer · ${String(selectedChat.customerName || "Customer").replace(/^(.+?)\s*\(\1\)$/i, "$1")}${msg.kind === "change_request" ? " · Change requested" : ""}`}
                     </span>
                     <div
                       className={`max-w-xs lg:max-w-md px-4 py-2 rounded-lg ${

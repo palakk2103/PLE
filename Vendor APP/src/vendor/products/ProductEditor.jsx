@@ -197,6 +197,7 @@ export function ProductEditor() {
   const [axisInput, setAxisInput] = useState({ sizes: '', colors: '' });
   const [savedCategory, setSavedCategory] = useState({ id: '', name: '' });
   const [loadingProduct, setLoadingProduct] = useState(isEdit);
+  const [adminBlock, setAdminBlock] = useState(null);
   const scroll = useRef(null);
 
   const set = (k, v) => setForm((f) => ({ ...f, [k]: v }));
@@ -222,6 +223,7 @@ export function ProductEditor() {
   useEffect(() => {
     if (!isEdit || !vendorId) return;
     const apply = (p) => {
+      setAdminBlock(p.adminBlock?.isBlocked ? p.adminBlock : null);
       setForm(formFromProduct(p, categories));
       setSavedCategory({ id: normalizeId(p.categoryId) || '', name: String(p.customCategoryName || (typeof p.categoryId === 'object' ? p.categoryId?.name : '') || '').trim().toLowerCase() });
     };
@@ -414,6 +416,13 @@ export function ProductEditor() {
   return (
     <VendorShell title={isEdit ? 'Edit Product' : 'Add Product'} back scroll={false}>
       <ScrollView ref={scroll} contentContainerClassName="p-4 gap-4 pb-28" keyboardShouldPersistTaps="handled">
+        {isEdit && adminBlock ? (
+          <View className="rounded-xl bg-red-50 border border-red-200 p-3 gap-1">
+            <Text className="text-xs font-bold text-red-700">This product is blocked by the Admin and is hidden from customers.</Text>
+            <Text className="text-xs text-red-700">Reason: {adminBlock.reason}</Text>
+            <Text className="text-[11px] text-red-600">You can fix the issue and save. It will go live again once the Admin unblocks it.</Text>
+          </View>
+        ) : null}
         <View className="flex-row gap-2">
           {[{ n: 1, label: 'Product Details' }, { n: 2, label: 'Specifications' }].map((s) => (
             <Pressable key={s.n} onPress={() => (s.n === 1 ? setStep(1) : next())} className={`flex-1 flex-row items-center gap-2 p-2.5 rounded-xl border ${step === s.n ? 'border-[#AE020B] bg-red-50 dark:bg-red-950/20' : 'border-gray-200 dark:border-white/10'}`}>

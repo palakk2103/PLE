@@ -7,7 +7,7 @@ import { publicApprovalFilter } from '../../../utils/productVisibility.js';
 import mongoose from 'mongoose';
 
 const wishlistPopulate = 'items.productId';
-const wishlistSelect = 'name price image stock unit rating originalPrice isActive';
+const wishlistSelect = 'name price image stock unit rating originalPrice isActive adminBlock.isBlocked';
 
 // Keep only simple "option: value" pairs from the client.
 const cleanVariant = (value) => {
@@ -21,7 +21,7 @@ const cleanVariant = (value) => {
 // GET /api/user/wishlist
 export const getWishlist = asyncHandler(async (req, res) => {
     const wishlist = await Wishlist.findOne({ userId: req.user.id }).populate(wishlistPopulate, wishlistSelect);
-    const items = (wishlist?.items || []).filter((item) => item?.productId && item?.productId?.isActive !== false);
+    const items = (wishlist?.items || []).filter((item) => item?.productId && item?.productId?.isActive !== false && !item?.productId?.adminBlock?.isBlocked);
     res.status(200).json(new ApiResponse(200, items, 'Wishlist fetched.'));
 });
 

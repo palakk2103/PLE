@@ -22,7 +22,7 @@ const Line = ({ label, value, valueClass = 'text-zinc-300', labelClass = 'text-z
  * price for a chat, which the buyer accepts, declines or checks out. (The
  * seller's "propose" form belongs to the vendor app.)
  */
-export default function TransactionBox({ proposal, onAccept, onDecline, onCheckout, isSubmitting = false, onCloseMobile }) {
+export default function TransactionBox({ proposal, onAccept, onDecline, onCheckout, isSubmitting = false, onCloseMobile, readOnly = false }) {
   const [showDecline, setShowDecline] = useState(false);
   const [declineReason, setDeclineReason] = useState('');
   const badge = proposal ? STATUS[proposal.status] : null;
@@ -108,8 +108,8 @@ export default function TransactionBox({ proposal, onAccept, onDecline, onChecko
           <View className="py-8 px-4 items-center gap-3">
             <View className="w-12 h-12 rounded-2xl bg-zinc-800/70 border border-zinc-700/50 items-center justify-center"><ShoppingBag size={20} color="#A1A1AA" /></View>
             <Text className="text-xs font-bold uppercase tracking-wider text-zinc-200">No Active Proposal</Text>
-            <Text className="text-[11px] text-zinc-400 text-center leading-relaxed">Discuss product requirements with the store. The seller will register an agreed proposal here.</Text>
-            <View className="gap-2 pt-2 self-stretch">
+            <Text className="text-[11px] text-zinc-400 text-center leading-relaxed">{readOnly ? 'The seller has not sent a price proposal in this chat.' : 'Discuss product requirements with the store. The seller will register an agreed proposal here.'}</Text>
+            <View className={readOnly ? 'hidden' : 'gap-2 pt-2 self-stretch'}>
               {['Agree the product, quantity and price in the chat', 'The seller sends a proposal here', 'You accept or decline it', 'Pay through the official checkout'].map((step, index) => (
                 <View key={step} className="flex-row items-start gap-2">
                   <Text className="text-[11px] font-bold text-zinc-400">{index + 1}.</Text>
@@ -122,7 +122,7 @@ export default function TransactionBox({ proposal, onAccept, onDecline, onChecko
       </ScrollView>
 
       <View className="p-3 bg-[#181B26] border-t border-zinc-800 gap-2">
-        {proposal?.status === 'pending_customer_confirmation' ? (
+        {!readOnly && proposal?.status === 'pending_customer_confirmation' ? (
           <View className="flex-row gap-2">
             <Pressable onPress={() => setShowDecline(true)} disabled={isSubmitting} className="flex-1 py-2.5 px-3 rounded-xl border border-rose-800/80 flex-row items-center justify-center gap-1.5">
               <XCircle size={14} color="#FB7185" /><Text className="text-xs font-semibold text-rose-400">Decline</Text>
@@ -132,7 +132,7 @@ export default function TransactionBox({ proposal, onAccept, onDecline, onChecko
             </Pressable>
           </View>
         ) : null}
-        {proposal?.status === 'accepted' ? (
+        {!readOnly && proposal?.status === 'accepted' ? (
           <View className="gap-2">
             <Pressable onPress={() => onCheckout?.(proposal)} disabled={isSubmitting} className={`py-2.5 px-4 rounded-xl bg-emerald-600 flex-row items-center justify-center gap-2 ${isSubmitting ? 'opacity-50' : ''}`}>
               <ExternalLink size={14} color="#FFFFFF" /><Text className="text-xs font-bold text-white">Proceed to Official Checkout</Text>

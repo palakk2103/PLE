@@ -105,6 +105,7 @@ export function VendorManageProducts() {
     const id = p._id ?? p.id;
     const approval = p.approvalStatus || (p.shopId ? 'pending' : 'approved');
     const editable = !managed || ['pending', 'rejected'].includes(p.approvalStatus || 'pending');
+    const blocked = !!p.adminBlock?.isBlocked;
     const agreement = p.agreementId;
     const isManagedRow = managed || !!p.shopId;
     const priceShown = isManagedRow && agreement?.isLocked && agreement.finalAgreedPrice ? agreement.finalAgreedPrice : p.price;
@@ -132,12 +133,17 @@ export function VendorManageProducts() {
         </View>
         <View className="flex-row flex-wrap gap-1.5">
           <Pill label={p.stock ? humanize(p.stock) : 'N/A'} tone={stockTone(p.stock)} />
-          <Pill label={approval} tone={approvalTone(approval)} />
+          {blocked ? <Pill label="Blocked by Admin" tone="red" /> : <Pill label={approval} tone={approvalTone(approval)} />}
           <Pill label={channelOf(p)} tone={channelOf(p) === 'B2C' ? 'green' : channelOf(p) === 'B2B' ? 'yellow' : 'blue'} />
           {p.condition && p.condition !== 'brand_new' ? <Pill label={`${humanize(p.condition)}${p.refurbishedGrade ? ` (Grade ${p.refurbishedGrade})` : ''}`} tone="indigo" /> : null}
           {p.refurbishedApprovalStatus ? <Pill label={`Vetting: ${humanize(p.refurbishedApprovalStatus)}`} tone={approvalTone(p.refurbishedApprovalStatus)} /> : null}
         </View>
-        {approval === 'rejected' && p.rejectionReason ? <Text className="text-[11px] text-red-600">Reason: {p.rejectionReason}</Text> : null}
+        {blocked ? (
+          <View className="rounded-lg bg-red-50 border border-red-200 p-2 gap-0.5">
+            <Text className="text-[11px] font-semibold text-red-700">Hidden from customers. Fix the issue and contact the Admin to get it unblocked.</Text>
+            <Text className="text-[11px] text-red-600">Reason: {p.adminBlock.reason}</Text>
+          </View>
+        ) : approval === 'rejected' && p.rejectionReason ? <Text className="text-[11px] text-red-600">Reason: {p.rejectionReason}</Text> : null}
         <View className="flex-row gap-2 justify-end">
           {managed ? (
             <Pressable onPress={() => setNegotiate({ id, name: p.name })} className="flex-row items-center gap-1 px-3 h-9 rounded-lg bg-orange-50 border border-orange-200">
@@ -149,7 +155,7 @@ export function VendorManageProducts() {
               <Pencil size={13} color="#2563EB" /><Text className="text-xs font-semibold text-blue-600">Edit</Text>
             </Pressable>
           ) : <Text className="text-[11px] text-gray-400 self-center">Live products cannot be edited</Text>}
-          {!managed ? (
+          {!managed && !blocked ? (
             <Pressable onPress={() => setDeleteId(id)} className="flex-row items-center gap-1 px-3 h-9 rounded-lg bg-red-50 border border-red-200">
               <Trash2 size={13} color="#DC2626" /><Text className="text-xs font-semibold text-red-600">Delete</Text>
             </Pressable>

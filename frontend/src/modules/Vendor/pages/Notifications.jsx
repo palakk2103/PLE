@@ -256,6 +256,8 @@ const Notifications = () => {
           onRowClick={(row) => {
             if (row.data?.returnRequestId) navigate("/vendor/return-requests");
             else if (row.data?.documentId) navigate("/vendor/documents");
+            else if (["blocked", "unblocked"].includes(row.data?.status) && row.data?.productId)
+              navigate("/vendor/products/manage-products");
             else if (row.orderId || row.data?.orderId)
               navigate("/vendor/orders/all-orders");
             if (!row.isRead) {

@@ -43,7 +43,10 @@ export const register = asyncHandler(async (req, res) => {
         }
     }
 
-    const isGst = req.body.gstRegistered === true || req.body.gstRegistered === 'true';
+    // Only GST-registered sellers can register as vendors.
+    if (!req.files?.gstCertificate?.[0]) {
+        throw new ApiError(400, 'Please upload your GST Certificate.');
+    }
 
     if (!req.files?.bankProof?.[0]) {
         throw new ApiError(400, 'Please upload a bank statement or cancelled cheque.');
@@ -146,7 +149,7 @@ export const register = asyncHandler(async (req, res) => {
         storeDescription: String(storeDescription || '').trim(),
         address: parsedAddress,
         businessType: req.body.businessType || 'Other',
-        gstRegistered: isGst,
+        gstRegistered: true,
         businessName: req.body.businessName || '',
         tradeName: req.body.tradeName || '',
         gstNumber: req.body.gstNumber || '',

@@ -117,6 +117,8 @@ router.put('/products/tax-pricing-rules', ...adminAuth, validate(taxPricingRules
 router.put('/products/:id', ...adminAuth, validate(updateProductSchema), catalogController.updateProduct);
 router.delete('/products/:id', ...adminAuth, catalogController.deleteProduct);
 router.patch('/products/:id/review', ...adminAuth, catalogController.reviewProduct);
+router.patch('/products/:id/block', ...adminAuth, catalogController.blockProduct);
+router.patch('/products/:id/unblock', ...adminAuth, catalogController.unblockProduct);
 
 // Managed Vendor Negotiation & Customer Listing Routes
 router.get('/products/:productId/negotiation', ...adminAuth, productNegotiationController.getAdminNegotiation);

@@ -1,11 +1,12 @@
 import { useState, useMemo, useEffect } from "react";
-import { FiSearch, FiEdit, FiTrash2, FiPlus } from "react-icons/fi";
+import { FiSearch, FiEdit, FiTrash2, FiPlus, FiSlash } from "react-icons/fi";
 import { motion } from "framer-motion";
 import DataTable from "../../components/DataTable";
 import ExportButton from "../../components/ExportButton";
 import Badge from "../../../../shared/components/Badge";
 import ConfirmModal from "../../components/ConfirmModal";
 import ProductFormModal from "../../components/ProductFormModal";
+import BlockProductModal from "../../components/BlockProductModal";
 import AnimatedSelect from "../../components/AnimatedSelect";
 import { formatPrice } from "../../../../shared/utils/helpers";
 
@@ -27,6 +28,8 @@ const ManageProducts = () => {
   const [shops, setShops] = useState([]);
   const [selectedSellerType, setSelectedSellerType] = useState("all");
   const [selectedShop, setSelectedShop] = useState("all");
+  const [selectedBlock, setSelectedBlock] = useState("all");
+  const [blockTarget, setBlockTarget] = useState(null);
   const [deleteModal, setDeleteModal] = useState({
     isOpen: false,
     productId: null,
@@ -65,6 +68,18 @@ const ManageProducts = () => {
           : (response.data?.products || []);
         products.push(...pageProducts);
 
+        totalPages = Number(response.data?.pages || 1);
+        currentPage += 1;
+      } while (currentPage <= totalPages);
+
+      // The default list leaves out inactive products; a blocked one must stay here to be unblocked.
+      const loaded = new Set(products.map((p) => String(p._id)));
+      currentPage = 1;
+      do {
+        const response = await getAllProducts({ page: currentPage, limit: 100, blocked: "true" });
+        for (const p of response.data?.products || []) {
+          if (!loaded.has(String(p._id))) products.push(p);
+        }
         totalPages = Number(response.data?.pages || 1);
         currentPage += 1;
       } while (currentPage <= totalPages);
@@ -126,8 +141,12 @@ const ManageProducts = () => {
       );
     }
 
+    if (selectedBlock !== "all") {
+      filtered = filtered.filter((product) => !!product.adminBlock?.isBlocked === (selectedBlock === "blocked"));
+    }
+
     return filtered;
-  }, [products, searchQuery, selectedStatus, selectedCategory, selectedBrand, selectedChannel, selectedSellerType, selectedShop]);
+  }, [products, searchQuery, selectedStatus, selectedCategory, selectedBrand, selectedChannel, selectedSellerType, selectedShop, selectedBlock]);
 
   const columns = [
     {
@@ -149,7 +168,17 @@ const ManageProducts = () => {
               e.target.src = "data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22%3E%3Crect width=%22100%22 height=%22100%22 fill=%22%23f3f4f6%22/%3E%3Ccircle cx=%2234%22 cy=%2236%22 r=%228%22 fill=%22%23d1d5db%22/%3E%3Cpath d=%22M12 80l24-28 16 18 12-13 24 23z%22 fill=%22%23d1d5db%22/%3E%3C/svg%3E";
             }}
           />
-          <span className="font-medium">{value}</span>
+          <div className="min-w-0">
+            <span className="font-medium">{value}</span>
+            {row.adminBlock?.isBlocked && (
+              <div className="mt-1" data-testid="admin-blocked-badge">
+                <Badge variant="error">BLOCKED</Badge>
+                <p className="text-[11px] text-red-600 mt-0.5 max-w-[240px] truncate" title={row.adminBlock.reason}>
+                  {row.adminBlock.reason}
+                </p>
+              </div>
+            )}
+          </div>
         </div>
       ),
     },
@@ -237,6 +266,16 @@ const ManageProducts = () => {
             }}
             className="p-2 text-blue-600 hover:bg-blue-50 rounded-lg transition-colors">
             <FiEdit />
+          </button>
+          <button
+            onClick={(e) => {
+              e.stopPropagation();
+              setBlockTarget(row);
+            }}
+            title={row.adminBlock?.isBlocked ? "Unblock or change reason" : "Block product"}
+            aria-label={row.adminBlock?.isBlocked ? `Unblock ${row.name}` : `Block ${row.name}`}
+            className={`p-2 rounded-lg transition-colors ${row.adminBlock?.isBlocked ? "bg-red-600 text-white hover:bg-red-700" : "text-amber-600 hover:bg-amber-50"}`}>
+            <FiSlash />
           </button>
           <button
             onClick={(e) => {
@@ -362,6 +401,17 @@ const ManageProducts = () => {
               className="w-full sm:w-auto min-w-[160px]"
             />
 
+            <AnimatedSelect
+              value={selectedBlock}
+              onChange={(e) => setSelectedBlock(e.target.value)}
+              options={[
+                { value: "all", label: "Blocked + Not blocked" },
+                { value: "blocked", label: "Blocked only" },
+                { value: "not_blocked", label: "Not blocked" },
+              ]}
+              className="w-full sm:w-auto min-w-[180px]"
+            />
+
             {selectedSellerType === "managed" && (
               <AnimatedSelect
                 value={selectedShop}
@@ -416,6 +466,12 @@ const ManageProducts = () => {
         confirmText="Delete"
         cancelText="Cancel"
         type="danger"
+      />
+
+      <BlockProductModal
+        product={blockTarget}
+        onClose={() => setBlockTarget(null)}
+        onDone={loadProducts}
       />
 
       <ProductFormModal
