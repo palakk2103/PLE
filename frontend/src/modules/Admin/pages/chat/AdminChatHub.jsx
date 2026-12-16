@@ -35,6 +35,14 @@ const fmtDuration = (ms) => {
 };
 const fmtWhen = (d) => (d ? new Date(d).toLocaleString("en-IN", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" }) : "—");
 
+// Business accounts are saved as "Name (Company)"; when both are the same, show it once
+const customerLabel = (thread) => {
+  const raw = String(thread?.customerName || thread?.customerUserId?.name || "Customer").trim();
+  const m = raw.match(/^(.+?)\s*\((.+)\)$/);
+  return m && m[1].trim().toLowerCase() === m[2].trim().toLowerCase() ? m[1].trim() : raw;
+};
+const vendorLabel = (thread) => thread?.vendorId?.storeName || thread?.vendorId?.name || "Store";
+
 const CATEGORY_CONFIG = {
   all: {
     title: "All Chats & Communications",
@@ -448,8 +456,6 @@ const AdminChatHub = ({ category: defaultCategoryProp = "all" }) => {
             ) : (
               threads.map((thread) => {
                 const isSelected = selectedThread?._id === thread._id;
-                const customer = thread.customerUserId;
-                const vendor = thread.vendorId;
                 const isB2B = thread.classification?.isB2B;
 
                 return (
@@ -473,14 +479,13 @@ const AdminChatHub = ({ category: defaultCategoryProp = "all" }) => {
                           {isB2B ? "B2B" : "CU"}
                         </div>
                         <div className="min-w-0">
-                          <h4 className="text-xs font-semibold text-slate-800 truncate">
-                            {thread.customerName || customer?.name || "Customer"}
+                          <h4 className="text-xs font-semibold text-slate-800 truncate" title={customerLabel(thread)}>
+                            <span className="font-medium text-slate-400">Customer: </span>
+                            {customerLabel(thread)}
                           </h4>
-                          <p className="text-[11px] text-slate-500 truncate flex items-center gap-1">
-                            <span>↔</span>
-                            <span className="font-medium text-slate-700">
-                              {vendor?.storeName || vendor?.name || "Store"}
-                            </span>
+                          <p className="text-[11px] font-medium text-slate-700 truncate" title={vendorLabel(thread)}>
+                            <span className="text-slate-400">Vendor: </span>
+                            {vendorLabel(thread)}
                           </p>
                         </div>
                       </div>
@@ -568,24 +573,25 @@ const AdminChatHub = ({ category: defaultCategoryProp = "all" }) => {
                   </button>
 
                   <div className="min-w-0">
-                    <div className="flex items-center gap-2 flex-wrap">
-                      <h3 className="text-sm font-bold text-slate-800 truncate">
-                        {selectedThread.customerName || selectedThread.customerUserId?.name || "Customer"}
-                      </h3>
-                      <span className="text-xs text-slate-400">↔</span>
-                      <span className="text-sm font-semibold text-indigo-700 truncate">
-                        {selectedThread.vendorId?.storeName || selectedThread.vendorId?.name || "Store"}
-                      </span>
-
-                      {selectedThread.classification?.isB2B ? (
-                        <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-purple-100 text-purple-700 border border-purple-200">
-                          B2B: {selectedThread.classification?.companyName || "Corporate"}
+                    <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1">
+                      Chat between
+                    </p>
+                    <div className="flex items-center gap-2 flex-wrap" data-testid="chat-participants">
+                      <div className="flex items-center gap-1.5 min-w-0 px-2.5 py-1 rounded-lg bg-indigo-50 border border-indigo-200">
+                        <span className="text-[10px] font-bold uppercase text-indigo-500 flex-shrink-0">
+                          {selectedThread.classification?.isB2B ? "Customer (B2B)" : "Customer"}
                         </span>
-                      ) : (
-                        <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-blue-100 text-blue-700 border border-blue-200">
-                          Direct Customer
+                        <h3 className="text-sm font-bold text-slate-800 break-words min-w-0">
+                          {customerLabel(selectedThread)}
+                        </h3>
+                      </div>
+                      <span className="text-sm text-slate-400">↔</span>
+                      <div className="flex items-center gap-1.5 min-w-0 px-2.5 py-1 rounded-lg bg-emerald-50 border border-emerald-200">
+                        <span className="text-[10px] font-bold uppercase text-emerald-600 flex-shrink-0">Vendor</span>
+                        <span className="text-sm font-bold text-slate-800 break-words min-w-0">
+                          {vendorLabel(selectedThread)}
                         </span>
-                      )}
+                      </div>
                     </div>
 
                     <div className="flex items-center gap-3 text-[11px] text-slate-500 mt-0.5 truncate">
@@ -640,9 +646,6 @@ const AdminChatHub = ({ category: defaultCategoryProp = "all" }) => {
                   </div>
                 ) : (
                   messages.map((msg, idx) => {
-                    const isVendor = msg.sender === "vendor";
-                    const isCustomer = msg.sender === "customer";
-                    const isSystem = msg.sender === "system" || msg.sender === "admin";
                     if (msg.sender === "system") {
                       return (
                         <div key={msg.id || msg._id || idx} className="text-center">
@@ -651,56 +654,47 @@ const AdminChatHub = ({ category: defaultCategoryProp = "all" }) => {
                       );
                     }
 
+                    // Customer on the left; the vendor and the admin answer from the right
+                    const isCustomer = msg.sender === "customer";
+                    const isAdmin = msg.sender === "admin";
+                    const senderLabel = isAdmin
+                      ? "Admin"
+                      : isCustomer
+                      ? `Customer · ${customerLabel(selectedThread)}`
+                      : `Vendor · ${vendorLabel(selectedThread)}`;
+
                     return (
                       <motion.div
                         key={msg.id || msg._id || idx}
                         initial={{ opacity: 0, y: 5 }}
                         animate={{ opacity: 1, y: 0 }}
-                        className={`flex flex-col ${
-                          isSystem
-                            ? "items-center"
-                            : isVendor
-                            ? "items-start"
-                            : "items-end"
-                        }`}
+                        className={`flex flex-col ${isCustomer ? "items-start" : "items-end"}`}
                       >
-                        {isSystem ? (
-                          <div className="max-w-md bg-amber-50 border border-amber-200 text-amber-900 rounded-xl px-3.5 py-2 text-xs shadow-xs text-center my-1">
-                            <span className="font-bold text-[10px] uppercase tracking-wider block text-amber-700 mb-0.5">
-                              Admin / Platform Notice
-                            </span>
-                            <p className="whitespace-pre-wrap">{msg.message}</p>
-                            <span className="text-[10px] text-amber-600/70 mt-1 flex items-center justify-center gap-1">
-                              {msg.time ? new Date(msg.time).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) : ""}
-                              {msg.sender === "admin" && <MessageTicks status={msg.status} tone="onLight" />}
-                            </span>
-                          </div>
-                        ) : (
-                          <div
-                            className={`max-w-[75%] rounded-2xl px-4 py-2.5 shadow-xs ${
-                              isCustomer
-                                ? "bg-indigo-600 text-white rounded-tr-none"
-                                : "bg-white border border-slate-200 text-slate-800 rounded-tl-none"
-                            }`}
-                          >
-                            <div className="flex items-center gap-1.5 mb-1">
-                              <span className={`text-[10px] font-bold uppercase tracking-wider ${
-                                isCustomer ? "text-indigo-200" : "text-emerald-700"
-                              }`}>
-                                {isCustomer ? "Customer" : "Vendor"}
-                              </span>
-                            </div>
-                            <p className="text-xs md:text-sm whitespace-pre-wrap leading-relaxed break-words">
-                              {msg.message}
-                            </p>
-                            <span className={`text-[10px] flex items-center justify-end gap-1 mt-1 ${
-                              isCustomer ? "text-indigo-200" : "text-slate-400"
-                            }`}>
-                              {msg.time ? new Date(msg.time).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) : ""}
-                              <MessageTicks status={msg.status} tone={isCustomer ? "onDark" : "onLight"} />
-                            </span>
-                          </div>
-                        )}
+                        <span
+                          className={`text-[10px] font-bold mb-1 px-1 ${
+                            isAdmin ? "text-amber-700" : isCustomer ? "text-indigo-600" : "text-emerald-700"
+                          }`}
+                          data-testid="message-sender"
+                        >
+                          {senderLabel}
+                        </span>
+                        <div
+                          className={`max-w-[75%] rounded-2xl px-4 py-2.5 shadow-xs border ${
+                            isAdmin
+                              ? "bg-amber-50 border-amber-200 text-amber-950 rounded-tr-none"
+                              : isCustomer
+                              ? "bg-white border-slate-200 text-slate-800 rounded-tl-none"
+                              : "bg-emerald-50 border-emerald-200 text-slate-800 rounded-tr-none"
+                          }`}
+                        >
+                          <p className="text-xs md:text-sm whitespace-pre-wrap leading-relaxed break-words">
+                            {msg.message}
+                          </p>
+                          <span className="text-[10px] text-slate-400 flex items-center justify-end gap-1 mt-1">
+                            {msg.time ? new Date(msg.time).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) : ""}
+                            <MessageTicks status={msg.status} tone="onLight" />
+                          </span>
+                        </div>
                       </motion.div>
                     );
                   })

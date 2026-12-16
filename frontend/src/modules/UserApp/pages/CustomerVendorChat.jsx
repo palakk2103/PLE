@@ -351,8 +351,8 @@ const CustomerVendorChat = () => {
   return (
     <PageTransition>
       <MobileLayout showBottomNav={false} showCartBar={false} noPadding={true}>
-        <div className="fixed inset-0 top-0 bottom-0 left-0 right-0 bg-gray-100 flex justify-center items-start p-0 sm:px-4 z-50 overflow-hidden h-[100dvh]">
-          <div className="w-full max-w-5xl h-full h-[100dvh] flex flex-row bg-gray-50 sm:shadow-xl border-0 sm:border-x border-gray-200 overflow-hidden relative">
+        <div className="fixed inset-0 top-0 bottom-0 left-0 right-0 bg-gray-100 flex justify-center items-start p-0 z-50 overflow-hidden h-[100dvh]">
+          <div className="w-full h-[100dvh] flex flex-row bg-gray-50 overflow-hidden relative">
             {/* Left: Main Chat Conversation Area */}
             <div className="flex-1 flex flex-col h-full min-w-0 overflow-hidden relative border-r border-gray-200">
               {/* Header */}
@@ -557,15 +557,29 @@ const CustomerVendorChat = () => {
                     </div>
                   );
                 }
+                const isAdmin = msg.sender === "admin";
+                const senderLabel = isCustomer
+                  ? "You"
+                  : isAdmin
+                  ? "Admin"
+                  : `Seller · ${vendorInfo.storeName || vendorInfo.name || "Store"}`;
                 return (
                   <div
                     key={msg.id || idx}
                     className={`flex flex-col ${isCustomer ? "items-end" : "items-start"}`}
                   >
+                    <span
+                      className={`text-[10px] font-bold mb-1 px-1 ${isAdmin ? "text-amber-700" : "text-gray-500"}`}
+                      data-testid="message-sender"
+                    >
+                      {senderLabel}
+                    </span>
                     <div
                       className={`max-w-[80%] p-3.5 rounded-2xl text-sm shadow-xs ${
                         isCustomer
                           ? "bg-[#7B0A0A] text-white rounded-br-none"
+                          : isAdmin
+                          ? "bg-amber-50 border border-amber-200 text-amber-950 rounded-bl-none"
                           : "bg-white border border-gray-150 text-gray-800 rounded-bl-none"
                       }`}
                     >

@@ -116,11 +116,16 @@ export function ShopChats() {
                 </View>
                 <ScrollView ref={scrollRef} style={{ flex: 1 }} onContentSizeChange={() => scrollRef.current?.scrollToEnd({ animated: true })} contentContainerStyle={{ padding: 16, gap: 12 }}>
                   {messages.map((m, i) => {
+                    if (m.sender === 'system') {
+                      return <View key={m._id || m.id || i} className="items-center"><View className="bg-gray-100 dark:bg-white/10 px-3 py-1 rounded-full"><Text className="text-[11px] text-gray-500">{m.message}</Text></View></View>;
+                    }
                     const mine = m.sender === 'customer';
+                    const fromAdmin = m.sender === 'admin';
                     return (
                       <View key={m._id || m.id || i} className={mine ? 'items-end' : 'items-start'}>
-                        <View className={`max-w-[85%] rounded-2xl p-3.5 ${mine ? 'bg-[#D71920] rounded-tr-none' : 'bg-white dark:bg-[#1A1A1A] border border-gray-100 rounded-tl-none'}`}>
-                          <Text className={`text-xs leading-relaxed font-medium ${mine ? 'text-white' : 'text-gray-800 dark:text-gray-100'}`}>{m.message}</Text>
+                        <Text className={`text-[10px] font-bold mb-1 px-1 ${fromAdmin ? 'text-amber-700' : 'text-gray-500'}`}>{mine ? 'You' : fromAdmin ? 'Admin' : `Seller · ${name(selected)}`}</Text>
+                        <View className={`max-w-[85%] rounded-2xl p-3.5 ${mine ? 'bg-[#D71920] rounded-tr-none' : fromAdmin ? 'bg-amber-50 border border-amber-200 rounded-tl-none' : 'bg-white dark:bg-[#1A1A1A] border border-gray-100 rounded-tl-none'}`}>
+                          <Text className={`text-xs leading-relaxed font-medium ${mine ? 'text-white' : fromAdmin ? 'text-amber-950' : 'text-gray-800 dark:text-gray-100'}`}>{m.message}</Text>
                           <Text className={`text-[9px] text-right mt-1 font-semibold ${mine ? 'text-white/75' : 'text-gray-400'}`}>{new Date(m.time || m.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</Text>
                         </View>
                       </View>

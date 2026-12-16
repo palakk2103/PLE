@@ -237,15 +237,28 @@ const ShopChats = () => {
               {/* Messages Area */}
               <div className="flex-1 overflow-y-auto p-4 sm:p-6 space-y-4 bg-gray-50/30 dark:bg-[#0A0A0A]">
                 {messages.map((msg, index) => {
+                  if (msg.sender === 'system') {
+                    return (
+                      <div key={msg._id || msg.id || index} className="text-center">
+                        <span className="text-[11px] text-gray-500 bg-gray-100 dark:bg-white/10 dark:text-gray-300 px-3 py-1 rounded-full">{msg.message}</span>
+                      </div>
+                    );
+                  }
                   const isCustomer = msg.sender === 'customer';
+                  const isAdmin = msg.sender === 'admin';
                   return (
-                    <div 
+                    <div
                       key={msg._id || msg.id || index}
-                      className={`flex ${isCustomer ? 'justify-end' : 'justify-start'}`}
+                      className={`flex flex-col ${isCustomer ? 'items-end' : 'items-start'}`}
                     >
+                      <span className={`text-[10px] font-bold mb-1 px-1 ${isAdmin ? 'text-amber-700' : 'text-gray-500'}`} data-testid="message-sender">
+                        {isCustomer ? 'You' : isAdmin ? 'Admin' : `Seller · ${selectedThread.vendorId?.storeName || selectedThread.vendorId?.name || 'Store'}`}
+                      </span>
                       <div className={`max-w-[85%] sm:max-w-[70%] rounded-2xl p-3.5 shadow-sm ${
-                        isCustomer 
-                          ? 'bg-[#D71920] text-white rounded-tr-none' 
+                        isCustomer
+                          ? 'bg-[#D71920] text-white rounded-tr-none'
+                          : isAdmin
+                          ? 'bg-amber-50 border border-amber-200 text-amber-950 rounded-tl-none'
                           : 'bg-white dark:bg-[#1A1A1A] border border-gray-150 dark:border-white/10 text-gray-800 dark:text-gray-100 rounded-tl-none'
                       }`}>
                         <p className="text-xs leading-relaxed break-words font-medium">{msg.message}</p>

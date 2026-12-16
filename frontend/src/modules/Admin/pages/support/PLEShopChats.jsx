@@ -292,16 +292,33 @@ const PLEShopChats = () => {
                   <div className="text-center text-gray-500 dark:text-gray-400 animate-pulse">Loading message history...</div>
                 ) : (
                   messages.map((msg, idx) => {
+                    if (msg.sender === "system") {
+                      return (
+                        <div key={msg.id || idx} className="text-center">
+                          <span className="text-[11px] text-gray-500 bg-gray-100 dark:bg-white/10 dark:text-gray-300 px-3 py-1 rounded-full">{msg.message}</span>
+                        </div>
+                      );
+                    }
                     const isVendor = msg.sender === "vendor";
+                    const isAdmin = msg.sender === "admin";
                     return (
                       <div
                         key={msg.id || idx}
-                        className={`flex ${isVendor ? "justify-end" : "justify-start"}`}
+                        className={`flex flex-col ${isVendor ? "items-end" : "items-start"}`}
                       >
+                        <span className={`text-[10px] font-bold mb-1 px-1 ${isAdmin ? "text-amber-700" : "text-gray-500"}`} data-testid="message-sender">
+                          {isVendor
+                            ? `Seller · ${selectedShop?.storeName || "Store"}`
+                            : isAdmin
+                            ? "Admin"
+                            : `Customer · ${String(selectedThread.customerName || "Customer").replace(/^(.+?)\s*\(\1\)$/i, "$1")}`}
+                        </span>
                         <div
                           className={`max-w-xs lg:max-w-md px-4 py-2.5 rounded-2xl text-sm shadow-xs ${
                             isVendor
                               ? "bg-[#7B0A0A] text-white rounded-tr-none"
+                              : isAdmin
+                              ? "bg-amber-50 border border-amber-200 text-amber-950 rounded-tl-none"
                               : "bg-white dark:bg-[#1E1E1E] border border-gray-200 dark:border-white/10 text-gray-800 dark:text-gray-100 rounded-tl-none"
                           }`}
                         >

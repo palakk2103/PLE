@@ -223,10 +223,13 @@ function Conversation({ chat, onBack, onPatch }) {
               return <View key={msg.id || i} className="items-center"><View className="bg-gray-100 dark:bg-white/10 px-3 py-1 rounded-full"><Text className="text-[11px] text-gray-500">{msg.message}</Text></View></View>;
             }
             const mine = msg.sender === 'vendor';
+            const fromAdmin = msg.sender === 'admin';
+            const senderLabel = mine ? 'You' : fromAdmin ? 'Admin' : `Customer · ${String(chat.customerName || 'Customer').replace(/^(.+?)\s*\(\1\)$/i, '$1')}`;
             return (
               <View key={msg.id || i} className={mine ? 'items-end' : 'items-start'}>
-                <View className={`max-w-[80%] px-3.5 py-2.5 rounded-2xl ${mine ? 'bg-[#AE020B] rounded-br-none' : 'bg-white dark:bg-[#1A1A1A] border border-gray-100 dark:border-white/5 rounded-bl-none'}`}>
-                  <Text className={`text-sm ${mine ? 'text-white' : 'text-gray-800 dark:text-white'}`}>{msg.message}</Text>
+                <Text className={`text-[10px] font-bold mb-1 px-1 ${fromAdmin ? 'text-amber-700' : 'text-gray-500 dark:text-gray-400'}`} numberOfLines={1}>{senderLabel}</Text>
+                <View className={`max-w-[80%] px-3.5 py-2.5 rounded-2xl ${mine ? 'bg-[#AE020B] rounded-br-none' : fromAdmin ? 'bg-amber-50 border border-amber-200 rounded-bl-none' : 'bg-white dark:bg-[#1A1A1A] border border-gray-100 dark:border-white/5 rounded-bl-none'}`}>
+                  <Text className={`text-sm ${mine ? 'text-white' : fromAdmin ? 'text-amber-950' : 'text-gray-800 dark:text-white'}`}>{msg.message}</Text>
                 </View>
                 <View className="flex-row items-center gap-1 mt-1 px-1">
                   <Text className="text-[9px] text-gray-400">{new Date(msg.time).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</Text>

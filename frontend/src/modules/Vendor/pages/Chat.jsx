@@ -716,14 +716,26 @@ const Chat = () => {
                 ) : (
                   <div
                     key={msg.id}
-                    className={`flex ${
-                      msg.sender === "vendor" ? "justify-end" : "justify-start"
+                    className={`flex flex-col ${
+                      msg.sender === "vendor" ? "items-end" : "items-start"
                     }`}
                   >
+                    <span
+                      className={`text-[10px] font-bold mb-1 px-1 max-w-full truncate ${msg.sender === "admin" ? "text-amber-700" : "text-gray-500 dark:text-gray-400"}`}
+                      data-testid="message-sender"
+                    >
+                      {msg.sender === "vendor"
+                        ? "You"
+                        : msg.sender === "admin"
+                        ? "Admin"
+                        : `Customer · ${String(selectedChat.customerName || "Customer").replace(/^(.+?)\s*\(\1\)$/i, "$1")}`}
+                    </span>
                     <div
                       className={`max-w-xs lg:max-w-md px-4 py-2 rounded-lg ${
                         msg.sender === "vendor"
                           ? "bg-primary-600 text-white"
+                          : msg.sender === "admin"
+                          ? "bg-amber-50 border border-amber-200 text-amber-950"
                           : "bg-gray-100 text-gray-800"
                       }`}
                     >

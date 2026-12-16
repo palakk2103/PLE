@@ -261,10 +261,13 @@ export function CustomerVendorChat() {
               return <View key={msg.id || idx} className="items-center"><View className="bg-gray-100 px-3 py-1 rounded-full"><Text className="text-[11px] text-gray-500">{msg.message}</Text></View></View>;
             }
             const mine = msg.sender === 'customer';
+            const fromAdmin = msg.sender === 'admin';
+            const senderLabel = mine ? 'You' : fromAdmin ? 'Admin' : `Seller · ${vendor.storeName || vendor.name || 'Store'}`;
             return (
               <View key={msg.id || idx} className={mine ? 'items-end' : 'items-start'}>
-                <View className={`max-w-[80%] p-3.5 rounded-2xl ${mine ? 'bg-[#7B0A0A] rounded-br-none' : 'bg-white dark:bg-zinc-900 border border-gray-100 rounded-bl-none'}`}>
-                  <Text className={`text-sm leading-relaxed ${mine ? 'text-white' : 'text-gray-800 dark:text-white'}`}>{msg.message}</Text>
+                <Text className={`text-[10px] font-bold mb-1 px-1 ${fromAdmin ? 'text-amber-700' : 'text-gray-500'}`}>{senderLabel}</Text>
+                <View className={`max-w-[80%] p-3.5 rounded-2xl ${mine ? 'bg-[#7B0A0A] rounded-br-none' : fromAdmin ? 'bg-amber-50 border border-amber-200 rounded-bl-none' : 'bg-white dark:bg-zinc-900 border border-gray-100 rounded-bl-none'}`}>
+                  <Text className={`text-sm leading-relaxed ${mine ? 'text-white' : fromAdmin ? 'text-amber-950' : 'text-gray-800 dark:text-white'}`}>{msg.message}</Text>
                 </View>
                 <View className="flex-row items-center gap-1 mt-1 px-1">
                   <Text className="text-[9px] text-gray-400">{new Date(msg.time).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</Text>
