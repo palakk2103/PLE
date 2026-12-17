@@ -707,6 +707,14 @@ export const transactionView = async (requestDoc, viewer) => {
     const activeAny = activeProposal(request);
     const active = activeAny && ownProposal(activeAny) ? activeAny : null;
     const tx = request.transaction || {};
+    // While the vendor owes a revised proposal: what the customer asked for, and the version they answered.
+    const awaitingRevision = state === STATES.NEGOTIATION_IN_PROGRESS && !activeAny;
+    const change = awaitingRevision
+        ? [...(request.changeRequests || [])].reverse().find((c) => mine.has(String(c.vendorId)))
+        : null;
+    const answered = change
+        ? [...(request.transactionProposals || [])].reverse().find((p) => p.status === 'rejected' && ownProposal(p))
+        : null;
     const [vendor, customer, po, order] = await Promise.all([
         request.acceptedVendorId ? Vendor.findById(request.acceptedVendorId?._id || request.acceptedVendorId).select('storeName name').lean() : null,
         User.findById(request.userId?._id || request.userId).select('name companyName role companyId').lean(),
@@ -764,6 +772,8 @@ export const transactionView = async (requestDoc, viewer) => {
         stateHistory: (viewer === 'vendor' ? vendorStateHistory(request, mine) : request.stateHistory || []).map((h) => ({ state: h.state, label: STATE_LABELS[h.state] || h.state, at: h.at, byRole: h.byRole, note: h.note })),
         binding,
         currentProposal: pickProposal(active),
+        changeRequest: change ? { message: change.message, desiredPrice: change.desiredPrice, desiredDelivery: change.desiredDelivery, requestedAt: change.requestedAt } : null,
+        previousProposal: pickProposal(answered),
         proposals: (request.transactionProposals || []).filter(ownProposal).map(pickProposal).reverse(),
         confirmation: {
             proposalVersion: tx.proposalVersion || null,

@@ -155,6 +155,8 @@ const ensureOrder = async (request, { companyPoId } = {}) => {
             shippingAddress,
             paymentMethod: 'card',
             paymentStatus: 'pending',
+            // Hidden from the vendor until the first instalment is captured.
+            awaitingPayment: true,
             paymentDetails: { amount: round2(t.totalAmount), status: 'created', gatewayName: 'Razorpay', paymentMethod: 'card' },
             subtotal: round2(t.subtotal),
             shipping: round2(t.deliveryCharge),
@@ -328,7 +330,8 @@ export const capturePayment = async ({ razorpayOrderId, razorpayPaymentId, metho
             await afterOrderPaid(paidOrder, { note: `SourceNow ${request.requestId} fully paid` });
         }
     } else {
-        await Order.updateOne({ _id: request.transaction.orderId }, { $set: { amountPaid: summary.amountPaid } });
+        // The advance is in: the vendor sees the order and can prepare it. Dispatch waits for the balance.
+        await Order.updateOne({ _id: request.transaction.orderId }, { $set: { amountPaid: summary.amountPaid, awaitingPayment: false } });
     }
 
     await postTransactionEvent(request, summary.fullyPaid
@@ -427,6 +430,21 @@ export const settleCancelledTransaction = async (requestDoc, { reason = 'SourceN
         await notify('user', fresh.userId, 'SourceNow Refund Issued', `₹${round2(refundedTotal)} for "${fresh.productName}" is being refunded.`, fresh);
     }
     return fresh;
+};
+
+/** The vendor (or PLE, or the courier) delivered a fully paid Source Now order: the ticket is complete. */
+export const completeSourceNowOnDelivery = async (order) => {
+    if (!order?.paymentPlan || !order.requestProductId) return;
+    const request = await ProductRequest.findById(order.requestProductId);
+    if (!request || ![STATES.PAYMENT_COMPLETED, STATES.FULFILMENT_IN_PROGRESS].includes(currentState(request)) || !isFullyPaid(request)) return;
+    const note = `Order ${order.orderId} was delivered.`;
+    setState(request, STATES.COMPLETED, { byRole: 'system', note });
+    request.status = 'Completed';
+    request.vendorFulfillmentStatus = 'FULFILLED';
+    request.windowStatus = 'CLOSED';
+    request.timeline.push({ status: 'Completed', comment: note });
+    await request.save();
+    await postTransactionEvent(request, note);
 };
 
 // ─── Razorpay webhook ────────────────────────────────────────────────────────

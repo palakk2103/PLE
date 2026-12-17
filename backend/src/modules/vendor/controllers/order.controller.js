@@ -563,6 +563,9 @@ export const createShiprocketShipment = asyncHandler(async (req, res) => {
     });
 
     if (!order) throw new ApiError(404, 'Order not found or does not belong to your store.');
+    if (order.paymentPlan && order.paymentStatus !== 'paid') {
+        throw new ApiError(409, 'This order can be shipped once the buyer has paid in full.');
+    }
 
     const vendorItem = order.vendorItems.find((vi) =>
         vendorIdsToMatch.map(String).includes(String(vi.vendorId?._id || vi.vendorId))

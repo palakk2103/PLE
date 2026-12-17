@@ -710,7 +710,7 @@ export const closeVendorWindow = asyncHandler(async (req, res) => {
         // Extend the window instead of closing
         const extraMs = Number(extendDays) * 24 * 60 * 60 * 1000;
         request.windowExpiresAt = new Date(request.windowExpiresAt.getTime() + extraMs);
-        const comment = `Admin extended vendor window by ${extendDays} days. New expiry: ${request.windowExpiresAt.toISOString()}`;
+        const comment = `Admin extended vendor window by ${extendDays} days. New expiry: ${request.windowExpiresAt.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Asia/Kolkata' })}`;
 
         request.timeline.push({ status: request.status, comment });
         request.auditLog.push({

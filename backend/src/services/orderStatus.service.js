@@ -217,6 +217,14 @@ export const handleOrderStatusTransition = async (order, nextStatus, options = {
         } catch (walletErr) {
             console.error(`[OrderStatus] Failed to record delivered earnings for order ${orderId}:`, walletErr.message);
         }
+        try {
+            if (order.paymentPlan) {
+                const { completeSourceNowOnDelivery } = await import('./sourceNowPayment.service.js');
+                await completeSourceNowOnDelivery(order);
+            }
+        } catch (sourceNowErr) {
+            console.error(`[OrderStatus] Failed to complete the Source Now request for order ${orderId}:`, sourceNowErr.message);
+        }
         // Credit the customer's loyalty points here so every delivery path (admin, rider, vendor,
         // carrier webhook) does it. earnPoints is idempotent per order.
         try {

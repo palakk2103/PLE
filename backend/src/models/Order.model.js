@@ -263,6 +263,18 @@ orderSchema.pre('save', function (next) {
     return next(movesForward ? new ApiError(409, unpaid ? 'This order is waiting for the buyer to pay.' : PO_REJECTED_MESSAGE) : undefined);
 });
 
+// A Source Now order (it has a paymentPlan) is prepared only after money arrives and dispatched only once fully paid.
+orderSchema.pre('save', function (next) {
+    if (!this.paymentPlan || this.paymentStatus === 'paid') return next();
+    const blocked = Number(this.amountPaid) > 0 ? ['shipped', 'out_for_delivery', 'delivered'] : FORWARD_ORDER_STATUSES;
+    const movesTo = (status) => blocked.includes(status);
+    const movesForward = (this.isModified('status') && movesTo(this.status))
+        || (this.isModified('vendorItems') && (this.vendorItems || []).some((v) => movesTo(v.status)));
+    return next(movesForward ? new ApiError(409, Number(this.amountPaid) > 0
+        ? 'The buyer still has to pay the balance. This order can be dispatched once it is fully paid.'
+        : 'This order is waiting for the buyer to pay.') : undefined);
+});
+
 // Cancellation, delivery and PLE rejection all change what the order holds on its PO.
 orderSchema.pre('save', function (next) {
     this.$locals.isNewOrder = this.isNew;

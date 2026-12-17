@@ -290,7 +290,7 @@ export const acceptVendorWindow = asyncHandler(async (req, res) => {
                 timeline: {
                     status: 'Vendor Accepted',
                     date: now,
-                    comment: `Vendor ${vendorDoc.storeName || vendorDoc.name} accepted the request. 7-day fulfillment window starts now. Deadline: ${fulfillmentExpiresAt.toISOString()}`
+                    comment: `Vendor ${vendorDoc.storeName || vendorDoc.name} accepted the request. 7-day fulfillment window starts now. Deadline: ${fulfillmentExpiresAt.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Asia/Kolkata' })}`
                 },
                 auditLog: {
                     action: 'VENDOR_ACCEPTED',

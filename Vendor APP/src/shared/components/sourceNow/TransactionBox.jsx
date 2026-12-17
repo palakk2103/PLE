@@ -295,7 +295,21 @@ export default function TransactionBox({ role, requestId, onChanged, renderCompa
           <Text className="flex-1 text-xs text-amber-900 font-semibold">{role === 'vendor' ? `The customer confirmed v${tx.confirmation.proposalVersion}. Confirm to make it binding and issue the Purchase Order.` : `You confirmed v${tx.confirmation.proposalVersion}. Waiting for the vendor's confirmation.`}</Text>
         </View>
       ) : null}
-      {!p && !tx.binding && !['CANCELLED', 'EXPIRED', 'REJECTED'].includes(tx.state) ? (
+      {tx.changeRequest ? (
+        <View testID="tx-change-request" className="rounded-2xl bg-amber-50 border border-amber-200 p-3 gap-1">
+          <Text className="text-xs font-black text-amber-900">{role === 'vendor' ? 'The customer asked for changes. Send a revised proposal.' : "You asked for changes. Waiting for the vendor's revised proposal."}</Text>
+          <Text className="text-xs font-semibold text-amber-900">{tx.changeRequest.message}</Text>
+          {tx.changeRequest.desiredPrice ? <Text className="text-xs text-amber-900">Price asked for: {inr(tx.changeRequest.desiredPrice)} per unit</Text> : null}
+          {tx.changeRequest.desiredDelivery ? <Text className="text-xs text-amber-900">Delivery asked for: {tx.changeRequest.desiredDelivery}</Text> : null}
+        </View>
+      ) : null}
+      {!p && tx.previousProposal ? (
+        <View testID="tx-previous-proposal" className="rounded-2xl border border-gray-100 dark:border-zinc-800 p-3">
+          <Text className="text-[11px] font-black text-gray-500 uppercase mb-1">{`Previous ${tx.previousProposal.kind === 'final' ? 'final proposal' : 'quotation'} v${tx.previousProposal.version} (changes requested)`}</Text>
+          <Terms p={tx.previousProposal} />
+        </View>
+      ) : null}
+      {!p && !tx.changeRequest && !tx.binding && !['CANCELLED', 'EXPIRED', 'REJECTED'].includes(tx.state) ? (
         <Text className="text-sm text-gray-500">{role === 'vendor' ? 'No proposal yet. Send a quotation, or a final proposal the customer can confirm.' : "Waiting for the vendor's quotation."}</Text>
       ) : null}
 
@@ -445,7 +459,7 @@ export default function TransactionBox({ role, requestId, onChanged, renderCompa
       ) : null}
 
       <View className="flex-row flex-wrap gap-2">
-        {a.submitProposal ? <Btn testID="tx-open-proposal" label={p ? 'Revise proposal' : 'Send quotation / final proposal'} onPress={openProposalForm} /> : null}
+        {a.submitProposal ? <Btn testID="tx-open-proposal" label={p || tx.previousProposal ? 'Revise proposal' : 'Send quotation / final proposal'} onPress={openProposalForm} /> : null}
         {a.requestChanges ? <Btn label="Request changes" tone="softBlue" onPress={() => setPanel('changes')} /> : null}
         {a.withdraw ? <Btn label="Withdraw request" tone="soft" onPress={() => setPanel('cancel')} /> : null}
         {a.requestCancellation ? <Btn label="Request cancellation" tone="softOrange" onPress={() => setPanel('cancel')} /> : null}

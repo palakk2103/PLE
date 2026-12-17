@@ -293,7 +293,23 @@ const TransactionBox = ({ role, requestId, onChanged, readOnlyTx = null }) => {
           <span>{role === "vendor" ? `The customer confirmed v${tx.confirmation.proposalVersion} on ${when(tx.confirmation.customer?.at)}. Confirm to make it binding and issue the Purchase Order.` : `Customer confirmed v${tx.confirmation.proposalVersion}. Waiting for the vendor's confirmation.`}</span>
         </div>
       )}
-      {!p && !tx.binding && !["CANCELLED", "EXPIRED", "REJECTED"].includes(tx.state) && (
+      {tx.changeRequest && (
+        <div className="rounded-2xl bg-amber-50 border border-amber-200 p-3 text-xs text-amber-900 space-y-1" data-testid="tx-change-request">
+          <p className="font-black">{role === "vendor" ? "The customer asked for changes. Send a revised proposal." : "You asked for changes. Waiting for the vendor's revised proposal."}</p>
+          <p className="font-semibold whitespace-pre-wrap">{tx.changeRequest.message}</p>
+          {tx.changeRequest.desiredPrice && <p>Price asked for: <strong>{inr(tx.changeRequest.desiredPrice)} per unit</strong></p>}
+          {tx.changeRequest.desiredDelivery && <p>Delivery asked for: <strong>{tx.changeRequest.desiredDelivery}</strong></p>}
+        </div>
+      )}
+      {!p && tx.previousProposal && (
+        <div className="rounded-2xl border border-gray-100 p-4" data-testid="tx-previous-proposal">
+          <div className="text-xs font-black text-gray-500 uppercase tracking-wide mb-2">
+            Previous {tx.previousProposal.kind === "final" ? "final proposal" : "quotation"} v{tx.previousProposal.version} (changes requested)
+          </div>
+          <ProposalTerms p={tx.previousProposal} />
+        </div>
+      )}
+      {!p && !tx.changeRequest && !tx.binding && !["CANCELLED", "EXPIRED", "REJECTED"].includes(tx.state) && (
         <p className="text-sm text-gray-500 font-medium" data-testid="tx-empty">
           {role === "vendor" ? "No proposal yet. Send a quotation, or a final proposal the customer can confirm." : "Waiting for the vendor's quotation."}
         </p>
@@ -453,7 +469,7 @@ const TransactionBox = ({ role, requestId, onChanged, readOnlyTx = null }) => {
 
       {/* action buttons */}
       <div className="flex flex-wrap gap-2">
-        {a.submitProposal && <button data-testid="tx-open-proposal" onClick={openProposalForm} className="px-3 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-black">{p ? "Revise proposal" : "Send quotation / final proposal"}</button>}
+        {a.submitProposal && <button data-testid="tx-open-proposal" onClick={openProposalForm} className="px-3 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-black">{p || tx.previousProposal ? "Revise proposal" : "Send quotation / final proposal"}</button>}
         {a.requestChanges && <button data-testid="tx-request-changes" onClick={() => setPanel("changes")} className="px-3 py-2 rounded-xl bg-blue-50 text-blue-700 border border-blue-200 text-xs font-black">Request changes</button>}
         {a.withdraw && <button data-testid="tx-withdraw" onClick={() => setPanel("cancel")} className="px-3 py-2 rounded-xl bg-gray-50 text-gray-700 border border-gray-200 text-xs font-black">Withdraw request</button>}
         {a.requestCancellation && <button data-testid="tx-request-cancel" onClick={() => setPanel("cancel")} className="px-3 py-2 rounded-xl bg-orange-50 text-orange-700 border border-orange-200 text-xs font-black">Request cancellation</button>}

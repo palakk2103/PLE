@@ -634,7 +634,7 @@ const AllOrders = () => {
     },
     {
       key: "total",
-      label: "Total ($)",
+      label: "Total (₹)",
       sortable: true,
       render: (value) => (
         <span className="font-bold text-gray-800">{formatCurrency(value)}</span>
@@ -642,7 +642,7 @@ const AllOrders = () => {
     },
     {
       key: "finalTotal",
-      label: "Final Total ($)",
+      label: "Final Total (₹)",
       sortable: true,
       render: (value, row) => {
         const finalTotal = calculateFinalTotal(row);
@@ -899,11 +899,11 @@ const AllOrders = () => {
                   },
                 },
                 {
-                  label: "Total ($)",
+                  label: "Total (₹)",
                   accessor: (row) => formatCurrency(row.total || 0),
                 },
                 {
-                  label: "Final Total ($)",
+                  label: "Final Total (₹)",
                   accessor: (row) => formatCurrency(calculateFinalTotal(row)),
                 },
                 {
