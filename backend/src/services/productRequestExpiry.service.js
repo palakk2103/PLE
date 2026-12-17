@@ -9,6 +9,9 @@ import {
 // Confirmed (binding) or disputed SourceNow transactions are never auto-released or expired (§11.2).
 const PROTECTED_STATES = ['TRANSACTION_CONFIRMED', 'PO_GENERATED', 'PAYMENT_PENDING', 'PAYMENT_COMPLETED', 'FULFILMENT_IN_PROGRESS', 'COMPLETED', 'DISPUTED', 'CANCELLED', 'REFUNDED'];
 
+// Requests saved before procurementState existed have only the old status to say they are settled.
+const PROTECTED_LEGACY_STATUSES = ['Customer Approved', 'Accepted', 'Final Proposal', 'Transaction Confirmed', 'Confirmed', 'Completed', 'Product Added', 'Disputed', 'Cancelled', 'Rejected'];
+
 const CRON_INTERVAL_MS = 60 * 60 * 1000; // every 1 hour
 
 // Expire open vendor windows that passed their 14-day deadline with no vendor accepting.
@@ -46,13 +49,14 @@ const expireOpenWindows = async () => {
 };
 
 // Auto-release vendors whose 7-day fulfillment window has expired.
-const expireFulfillmentWindows = async () => {
+export const expireFulfillmentWindows = async () => {
     const now = new Date();
     const expiredFulfillments = await ProductRequest.find({
         windowStatus: 'VENDOR_LOCKED',
         vendorFulfillmentStatus: 'IN_PROGRESS',
         vendorFulfillmentExpiresAt: { $lt: now },
         procurementState: { $nin: PROTECTED_STATES },
+        $nor: [{ procurementState: { $exists: false }, status: { $in: PROTECTED_LEGACY_STATUSES } }],
         // Do NOT auto-release if customer is currently reviewing a pending extension
         $or: [
             { 'extensionRequest.status': { $exists: false } },
@@ -77,8 +81,6 @@ const expireFulfillmentWindows = async () => {
                 $set: {
                     windowStatus: newWindowStatus, status: newStatus, acceptedVendorId: null, vendorAcceptedAt: null, vendorFulfillmentExpiresAt: null, vendorFulfillmentStatus: 'RELEASED',
                     procurementState: windowStillValid ? 'VENDOR_ASSIGNED' : 'EXPIRED',
-                    // An unconfirmed proposal from the released vendor is withdrawn, with any customer confirmation of it.
-                    'transactionProposals.$[open].status': 'withdrawn',
                 },
                 $unset: { 'transaction.customerConfirmation': '', 'transaction.proposalVersion': '' },
                 $push: {
@@ -87,7 +89,13 @@ const expireFulfillmentWindows = async () => {
                     timeline: { status: newStatus, date: now, comment: timelineComment },
                     auditLog: { action: 'FULFILLMENT_WINDOW_EXPIRED_AUTO', performedBy: null, performerType: 'System', timestamp: now, reason: `Automated: Vendor fulfillment expired. ${windowStillValid ? 'Window reopened.' : 'Overall window also expired.'}` }
                 }
-            },
+            }
+        );
+        // An unconfirmed proposal from the released vendor is withdrawn. Separate update: older requests
+        // have no transactionProposals field, and an array update on a missing field throws.
+        await ProductRequest.updateOne(
+            { _id: req._id, 'transactionProposals.status': 'active' },
+            { $set: { 'transactionProposals.$[open].status': 'withdrawn' } },
             { arrayFilters: [{ 'open.status': 'active' }] }
         );
         // Flag the vendor for holding and failing to fulfill the request
