@@ -1,4 +1,6 @@
 import VendorBankAccountsPanel from '../../components/vendors/VendorBankAccountsPanel';
+import VendorKycPanel from '../../components/vendors/VendorKycPanel';
+import VendorDocumentReviewPanel from '../../components/vendors/VendorDocumentReviewPanel';
 import VendorMonitoringPanel from '../../components/vendors/VendorMonitoringPanel';
 import VendorProductsPanel from '../../components/vendors/VendorProductsPanel';
 import { useState, useEffect } from "react";
@@ -69,8 +71,8 @@ const VendorDetail = () => {
         status: 'approved'
       }));
       toast.success("Business verified and vendor approved!");
-    } catch {
-      toast.error("Failed to verify business.");
+    } catch (err) {
+      toast.error(err.response?.data?.message || "Failed to verify business.");
     }
   };
 
@@ -330,7 +332,7 @@ const VendorDetail = () => {
       setVendor({ ...vendor, status: newStatus });
       toast.success(`Vendor status updated to ${newStatus}`);
     } else {
-      toast.error("Failed to update vendor status");
+      toast.error(useVendorStore.getState().statusError || "Failed to update vendor status");
     }
   };
 
@@ -1121,6 +1123,10 @@ const VendorDetail = () => {
                     )}
                   </div>
                 </div>
+
+                <VendorDocumentReviewPanel key={vendor.status} vendorId={vendor._id || vendor.id} />
+
+                <VendorKycPanel vendorId={vendor._id || vendor.id} businessType={vendor.businessType} />
 
                 {/* Bank Details Section */}
                 <div className="mt-6">

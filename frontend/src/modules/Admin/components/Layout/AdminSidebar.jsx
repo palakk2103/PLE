@@ -149,6 +149,8 @@ const legacyRouteMap = {
   "/admin/vendors": {
     "All Sellers": "/admin/vendors/manage-vendors",
     "Seller Approvals": "/admin/vendors/pending-approvals",
+    "Vendor Agreement": "/admin/vendors/agreement",
+    "KYC Document Retention": "/admin/vendors/kyc-retention",
     "In-House Product Approval": "/admin/vendors/product-approvals",
     "In-House Product Approvals": "/admin/vendors/product-approvals",
     "Product Approvals": "/admin/vendors/product-approvals",

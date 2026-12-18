@@ -13,6 +13,10 @@ export const isCloudinaryUrl = (url) =>
 
 /** URL that downloads the file instead of displaying it. Non-Cloudinary URLs are returned unchanged. */
 export const getDownloadUrl = (url) => {
+  // Private KYC files are streamed by our backend
+  if (typeof url === 'string' && url.includes('/api/kyc-files/')) {
+    return url.includes('?') ? url : `${url}?download=1`;
+  }
   if (!isCloudinaryUrl(url)) return url || '';
   if (url.includes('/fl_attachment')) return url;
   return url.replace(CLOUDINARY_UPLOAD_SEGMENT, `${CLOUDINARY_UPLOAD_SEGMENT}fl_attachment/`);

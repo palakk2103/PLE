@@ -167,8 +167,8 @@ export function ShopChats() {
                     <View className="flex-row items-center gap-1"><Text className="font-bold text-sm text-gray-800 dark:text-white">{name(selected)}</Text>{selected.vendorId?.isVerified ? <CheckCircle size={12} color="#3B82F6" /> : null}</View>
                     <Text className="text-[10px] text-gray-400">{selected.productRequestId ? `Source Now · ${selected.productRequestId}` : 'Direct Chat'}</Text>
                   </View>
-                  <Pressable onPress={() => setShowTransaction(true)} className="flex-row items-center gap-1.5 px-2.5 py-1.5 bg-[#14161F] rounded-xl" accessibilityLabel="Transaction Box">
-                    <Shield size={12} color="#FBBF24" /><Text className="text-zinc-100 text-xs font-bold">Transaction Box</Text>
+                  <Pressable onPress={() => setShowTransaction(true)} className="flex-row items-center gap-1.5 px-2.5 py-1.5 bg-[#7B0A0A] rounded-xl" accessibilityLabel="Transaction Box">
+                    <Shield size={12} color="#FFFFFF" /><Text className="text-white text-xs font-bold">Transaction Box</Text>
                   </Pressable>
                 </View>
                 <ScrollView ref={scrollRef} style={{ flex: 1 }} onContentSizeChange={() => scrollRef.current?.scrollToEnd({ animated: true })} contentContainerStyle={{ padding: 16, gap: 12 }}>

@@ -109,7 +109,7 @@ test('profile shows the pending request and the new wording', async () => {
   const Profile = require('../src/user/account/Profile');
   const Screen = Profile.default || Profile.Profile;
   const { text } = await render(<Screen />);
-  expect(text()).toContain('You can still sign in and browse, but you cannot place new orders while it is under review.');
+  expect(text()).toContain('You cannot place new orders while it is under review.');
   expect(text()).toContain('Edit Profile');
 });
 

@@ -372,7 +372,7 @@ const ManageVendors = () => {
         vendorName: null,
       });
     } else {
-      toast.error("Failed to approve vendor");
+      toast.error(useVendorStore.getState().statusError || "Failed to approve vendor");
     }
   };
 

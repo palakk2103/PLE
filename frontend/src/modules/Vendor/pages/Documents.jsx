@@ -1,14 +1,12 @@
 import { useState, useEffect, useCallback, useRef } from "react";
-import { FiFile, FiUpload, FiDownload, FiTrash2, FiRefreshCw, FiEye } from "react-icons/fi";
+import { FiFile, FiUpload, FiDownload, FiRefreshCw, FiEye } from "react-icons/fi";
 import { motion } from "framer-motion";
 import DataTable from "../../Admin/components/DataTable";
-import ConfirmModal from "../../Admin/components/ConfirmModal";
 import Badge from "../../../shared/components/Badge";
 import { useVendorAuthStore } from "../store/vendorAuthStore";
 import {
   getVendorDocuments,
   uploadVendorDocument,
-  deleteVendorDocument,
   replaceVendorDocument,
 } from "../services/vendorService";
 import toast from "react-hot-toast";
@@ -16,7 +14,6 @@ import toast from "react-hot-toast";
 const Documents = () => {
   const { vendor } = useVendorAuthStore();
   const [documents, setDocuments] = useState([]);
-  const [deleteModal, setDeleteModal] = useState({ isOpen: false, id: null });
   const [showUpload, setShowUpload] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
@@ -78,18 +75,8 @@ const Documents = () => {
     }
   };
 
-  const handleDelete = async () => {
-    if (!deleteModal.id) return;
-    setIsSaving(true);
-    try {
-      await deleteVendorDocument(deleteModal.id);
-      setDeleteModal({ isOpen: false, id: null });
-      toast.success("Document deleted");
-      fetchDocuments();
-    } finally {
-      setIsSaving(false);
-    }
-  };
+  // Uploaded documents are never deleted. A file can be replaced only if it was rejected, has expired, or is the LOA.
+  const canReplace = (doc) => doc.category === "LOA" || doc.status === "rejected" || (doc.expiryDate && new Date(doc.expiryDate) < new Date());
 
   const columns = [
     {
@@ -156,22 +143,17 @@ const Documents = () => {
           >
             <FiDownload />
           </a>
-          <button
-            onClick={() => startReplace(row)}
-            disabled={isSaving}
-            className="p-2 text-amber-600 hover:bg-amber-50 rounded-lg disabled:opacity-50"
-            title="Replace file"
-            data-testid="doc-replace"
-          >
-            <FiRefreshCw />
-          </button>
-          <button
-            onClick={() => setDeleteModal({ isOpen: true, id: row._id })}
-            className="p-2 text-red-600 hover:bg-red-50 rounded-lg"
-            title="Delete"
-          >
-            <FiTrash2 />
-          </button>
+          {canReplace(row) && (
+            <button
+              onClick={() => startReplace(row)}
+              disabled={isSaving}
+              className="p-2 text-amber-600 hover:bg-amber-50 rounded-lg disabled:opacity-50"
+              title="Replace file"
+              data-testid="doc-replace"
+            >
+              <FiRefreshCw />
+            </button>
+          )}
         </div>
       ),
     },
@@ -254,16 +236,6 @@ const Documents = () => {
         />
       )}
 
-      <ConfirmModal
-        isOpen={deleteModal.isOpen}
-        onClose={() => setDeleteModal({ isOpen: false, id: null })}
-        onConfirm={handleDelete}
-        title="Delete Document"
-        message="Are you sure you want to delete this document?"
-        confirmText="Delete"
-        cancelText="Cancel"
-        type="danger"
-      />
     </motion.div>
   );
 };

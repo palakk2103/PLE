@@ -14,6 +14,7 @@ const VendorVerification = () => {
   const inputRefs = useRef([]);
 
   const email = location.state?.email || '';
+  const referenceNumber = location.state?.referenceNumber || '';
   const [resendCooldown, setResendCooldown] = useState(0);
 
   // Focus first input on mount
@@ -110,6 +111,12 @@ const VendorVerification = () => {
             We've sent a verification code to <br />
             <span className="font-semibold text-gray-800 break-all">{email}</span>
           </p>
+          {referenceNumber && (
+            <p className="mt-3 text-xs text-gray-600">
+              Your application reference number is{' '}
+              <span className="font-mono font-bold text-gray-800" data-testid="verification-reference">{referenceNumber}</span>
+            </p>
+          )}
         </div>
 
         {/* Verification Form */}

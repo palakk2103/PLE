@@ -1,18 +1,17 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Linking, Pressable, RefreshControl, View } from 'react-native';
-import { File, Upload, Eye, RefreshCw, Trash2, Globe, Check } from 'lucide-react-native';
+import { File, Upload, Eye, RefreshCw, Globe, Check } from 'lucide-react-native';
 import toast from 'react-hot-toast';
 import { Text } from '../../kit/Text';
 import { TextField, Select, filePart, pickDocument } from '../../kit/form';
 import { DateInput } from '../../kit/DateInput';
 import { Spinner } from '../../kit/Spinner';
 import { BottomSheet } from '../../kit/BottomSheet';
-import { ConfirmSheet } from '../../kit/VendorDialogs';
 import { VendorShell } from '../layout/VendorShell';
 import { Pill, Empty, Card, fmtDate } from '../components/ui';
 import { FilePick } from '../components/FilePick';
 import { useVendorAuthStore } from '../../modules/Vendor/store/vendorAuthStore';
-import { getVendorDocuments, uploadVendorDocument, deleteVendorDocument, replaceVendorDocument } from '../../modules/Vendor/services/vendorService';
+import { getVendorDocuments, uploadVendorDocument, replaceVendorDocument } from '../../modules/Vendor/services/vendorService';
 
 const tone = (s) => (s === 'approved' ? 'green' : s === 'rejected' ? 'red' : 'yellow');
 
@@ -52,7 +51,9 @@ export function VendorDocuments() {
   const [loading, setLoading] = useState(false);
   const [busy, setBusy] = useState(false);
   const [upload, setUpload] = useState(null); // category to start with
-  const [delId, setDelId] = useState(null);
+
+  // Uploaded documents are never deleted. A file can be replaced only if it was rejected, has expired, or is the LOA.
+  const canReplace = (d) => d.category === 'LOA' || d.status === 'rejected' || (d.expiryDate && new Date(d.expiryDate) < new Date());
 
   const load = useCallback(async () => {
     if (!vendorId) return;
@@ -129,22 +130,12 @@ export function VendorDocuments() {
           <Text className="text-xs text-gray-500">{d.category === 'LOA' ? 'LOA' : d.category} · Expiry {d.expiryDate ? fmtDate(d.expiryDate) : 'N/A'}</Text>
           <View className="flex-row gap-2 justify-end">
             <Pressable onPress={() => Linking.openURL(d.fileUrl)} className="flex-row items-center gap-1 px-3 h-8 rounded-lg border border-gray-300 dark:border-white/20"><Eye size={12} color="#374151" /><Text className="text-xs text-gray-700 dark:text-gray-200">View</Text></Pressable>
-            <Pressable onPress={() => replace(d)} disabled={busy} className="flex-row items-center gap-1 px-3 h-8 rounded-lg border border-gray-300 dark:border-white/20"><RefreshCw size={12} color="#374151" /><Text className="text-xs text-gray-700 dark:text-gray-200">Replace</Text></Pressable>
-            <Pressable onPress={() => setDelId(d._id)} className="flex-row items-center gap-1 px-3 h-8 rounded-lg border border-red-200"><Trash2 size={12} color="#DC2626" /><Text className="text-xs text-red-600">Delete</Text></Pressable>
+            {canReplace(d) ? <Pressable onPress={() => replace(d)} disabled={busy} className="flex-row items-center gap-1 px-3 h-8 rounded-lg border border-gray-300 dark:border-white/20"><RefreshCw size={12} color="#374151" /><Text className="text-xs text-gray-700 dark:text-gray-200">Replace</Text></Pressable> : null}
           </View>
         </View>
       )) : <Empty title="No documents yet" />}
 
       {upload ? <UploadSheet initialCategory={upload} hasLoa={!!loa} busy={busy} onSave={save} onClose={() => setUpload(null)} /> : null}
-      <ConfirmSheet
-        open={!!delId}
-        danger
-        title="Delete Document"
-        message="Are you sure you want to delete this document?"
-        confirmLabel="Delete"
-        onConfirm={async () => { const id = delId; setDelId(null); setBusy(true); try { await deleteVendorDocument(id); toast.success('Document deleted'); load(); } catch { /* api.js */ } finally { setBusy(false); } }}
-        onCancel={() => setDelId(null)}
-      />
     </VendorShell>
   );
 }

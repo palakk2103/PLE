@@ -110,6 +110,13 @@ export function Profile() {
   const [submittingDelete, setSubmittingDelete] = useState(false);
   const [cancellingDelete, setCancellingDelete] = useState(false);
   const [dismissRejection, setDismissRejection] = useState(false);
+  const [showWithdraw, setShowWithdraw] = useState(false);
+  const [withdrawReason, setWithdrawReason] = useState('');
+  // Retail accounts delete themselves after 30 days; business accounts wait for the Company's checks.
+  const isRetailAccount = user?.role === 'customer';
+  const deletionDate = deletion?.request?.scheduledFor
+    ? new Date(deletion.request.scheduledFor).toLocaleDateString('en-IN', { day: 'numeric', month: 'long', year: 'numeric' })
+    : null;
 
   useEffect(() => {
     if (user && (user.role === 'customer' || isB2BUser)) {
@@ -178,7 +185,7 @@ export function Profile() {
       setDeletePassword('');
       setDeleteNotes('');
       if (user?.role === 'customer') {
-        toast.success('You have been signed out. Sign in to check the status of your request or cancel it.');
+        toast.success('You have been signed out. Changed your mind? Sign in within 30 days to restore your account.');
         performUserLogout('/login');
         return;
       }
@@ -190,24 +197,28 @@ export function Profile() {
     }
   };
 
-  const cancelDelete = () => Alert.alert('Cancel request', 'Are you sure you want to cancel your account deletion request?', [
-    { text: 'No', style: 'cancel' },
-    {
-      text: 'Yes, cancel it',
-      onPress: async () => {
-        setCancellingDelete(true);
-        try {
-          const res = await api.post('/user/account-deletion-request/cancel');
-          toast.success(res?.message || 'Deletion request cancelled. Your account remains active.');
-          await fetchDeletion();
-        } catch (e) {
-          toast.error(e?.response?.data?.message || e?.message || 'Failed to cancel deletion request');
-        } finally {
-          setCancellingDelete(false);
-        }
-      },
-    },
-  ]);
+  const sendCancel = async (body) => {
+    setCancellingDelete(true);
+    try {
+      await api.post('/user/account-deletion-request/cancel', body);
+      toast.success(isRetailAccount ? 'Your account has been restored.' : 'Deletion request withdrawn. Your account is active again.');
+      setShowWithdraw(false);
+      setWithdrawReason('');
+      await fetchDeletion();
+    } catch (e) {
+      toast.error(e?.response?.data?.message || e?.message || 'Failed to cancel deletion request');
+    } finally {
+      setCancellingDelete(false);
+    }
+  };
+
+  const cancelDelete = () => {
+    if (!isRetailAccount) { setShowWithdraw(true); return; }
+    Alert.alert('Restore account', 'Restore your account and cancel the deletion?', [
+      { text: 'No', style: 'cancel' },
+      { text: 'Yes, restore it', onPress: () => sendCancel({}) },
+    ]);
+  };
 
   const pickAvatar = async () => {
     const res = await launchImageLibrary({ mediaType: 'photo', selectionLimit: 1, quality: 0.85, maxWidth: 1200, maxHeight: 1200 });
@@ -395,12 +406,17 @@ export function Profile() {
 
             <View className="mt-4 pt-6 border-t border-red-100 gap-3">
               <Text className="text-red-600 font-extrabold text-base">Account Lifecycle & Security</Text>
+              {deletion?.companyLocked ? (
+                <View className="border border-amber-300 bg-amber-50 rounded-2xl p-4">
+                  <Text className="text-xs text-amber-900">Your company has requested to delete its account, so new purchases and requests are paused. You can still see and finish existing orders. Please contact your company admin.</Text>
+                </View>
+              ) : null}
               {pendingDeletion ? (
                 <View className="border-2 border-amber-300 bg-amber-50/70 rounded-2xl p-5 gap-3">
                   <View className="flex-row items-center gap-2.5">
                     <View className="p-2 rounded-xl bg-amber-200/70"><Clock size={18} color="#92400E" /></View>
                     <View className="flex-1">
-                      <Text className="font-extrabold text-amber-900 text-sm">Account Deletion Request Under Company Review</Text>
+                      <Text className="font-extrabold text-amber-900 text-sm">{deletionDate ? `Your account will be deleted on ${deletionDate}` : 'Account Deletion Request Under Company Review'}</Text>
                       <Text className="text-xs text-amber-700">Submitted on: {deletion?.request?.createdAt ? new Date(deletion.request.createdAt).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' }) : '—'}</Text>
                     </View>
                   </View>
@@ -408,9 +424,13 @@ export function Profile() {
                     <Text className="text-xs text-gray-700"><Text className="font-bold text-gray-900 text-xs">Reason:</Text> {deletion?.request?.reason || 'Not specified'}</Text>
                     {deletion?.request?.additionalFeedback ? <Text className="text-xs text-gray-600"><Text className="font-bold text-gray-900 text-xs">Additional Notes:</Text> {deletion.request.additionalFeedback}</Text> : null}
                   </View>
-                  <Text className="text-xs text-amber-800 leading-relaxed">Your account deletion request has been sent to the Company for verification. Your account will be deleted only after the Company reviews it. You can still sign in and browse, but you cannot place new orders while it is under review.</Text>
+                  <Text className="text-xs text-amber-800 leading-relaxed">{deletionDate
+                    ? 'You can restore your account any time before this date. After that it cannot be restored. Your order and invoice records are kept.'
+                    : isRetailAccount
+                      ? 'Your account deletion request has been sent to the Company for verification. You cannot place new orders while it is under review.'
+                      : 'The Company is completing its checks. New orders, RFQs and purchases are paused. You can still finish existing orders, payments and invoices.'}</Text>
                   <Pressable onPress={cancelDelete} disabled={cancellingDelete} className={`self-start px-4 py-2 bg-white border border-amber-300 rounded-xl ${cancellingDelete ? 'opacity-50' : ''}`}>
-                    <Text className="text-amber-900 font-bold text-xs">{cancellingDelete ? 'Cancelling...' : 'Cancel Deletion Request'}</Text>
+                    <Text className="text-amber-900 font-bold text-xs">{cancellingDelete ? 'Please wait...' : isRetailAccount ? 'Restore my account' : 'Withdraw request'}</Text>
                   </Pressable>
                 </View>
               ) : (
@@ -428,7 +448,9 @@ export function Profile() {
                   <View className="border border-red-200 bg-red-50/20 rounded-2xl p-5 gap-4">
                     <View>
                       <Text className="font-bold text-gray-800 text-sm">Delete Account</Text>
-                      <Text className="text-xs text-gray-500 mt-1">Account deletion requires Company verification. A formal deletion request will be submitted to the Company for review and approval.</Text>
+                      <Text className="text-xs text-gray-500 mt-1">{isRetailAccount
+                        ? 'Your account is deleted 30 days after you ask. You can restore it any time within those 30 days.'
+                        : 'Business account deletion requires Company verification. Purchases are paused until the checks are complete, and you can withdraw the request before then.'}</Text>
                     </View>
                     <Pressable onPress={() => setShowDelete(true)} className="self-start py-2.5 px-4 bg-red-600 rounded-xl"><Text className="text-white font-bold text-xs">Request Account Deletion</Text></Pressable>
                   </View>
@@ -547,16 +569,43 @@ export function Profile() {
         ) : null}
       </KeyboardAwareScrollView>
 
-      {/* Delete Account Request (admin approval flow) */}
+      {showWithdraw ? (
+        <View className="absolute inset-0 bg-black/50 justify-center p-4">
+          <View className="bg-white rounded-3xl p-6 gap-4">
+            <View>
+              <Text className="text-lg font-extrabold text-gray-900">Withdraw deletion request</Text>
+              <Text className="text-xs text-gray-500 mt-1">Your account will work normally again, with all its data.</Text>
+            </View>
+            <View>
+              <Text className="text-xs font-bold text-gray-700 mb-1.5">Why are you withdrawing it? <Text className="text-red-500">*</Text></Text>
+              <TextField multiline maxLength={500} value={withdrawReason} onChangeText={setWithdrawReason} placeholder="e.g. We have decided to continue our business on PLE" />
+            </View>
+            <Pressable onPress={() => sendCancel({ reason: withdrawReason.trim() })} disabled={!withdrawReason.trim() || cancellingDelete} className={`py-3 rounded-xl bg-[#7B0A0A] items-center ${!withdrawReason.trim() || cancellingDelete ? 'opacity-50' : ''}`}>
+              <Text className="text-white font-bold text-sm">{cancellingDelete ? 'Withdrawing...' : 'Withdraw request'}</Text>
+            </Pressable>
+            <Pressable onPress={() => { setShowWithdraw(false); setWithdrawReason(''); }} disabled={cancellingDelete} className="py-3 rounded-xl bg-gray-100 items-center">
+              <Text className="text-gray-700 font-bold text-sm">Keep request</Text>
+            </Pressable>
+          </View>
+        </View>
+      ) : null}
+
+      {/* Delete Account Request */}
       {showDelete ? (
         <View className="absolute inset-0 bg-black/50 justify-center p-4">
           <View className="bg-white rounded-3xl p-6 gap-4">
             <View className="items-center gap-2">
               <View className="w-14 h-14 rounded-full bg-red-50 items-center justify-center"><Trash2 size={26} color="#DC2626" /></View>
               <Text className="text-lg font-extrabold text-gray-900">Request Account Deletion</Text>
-              <Text className="text-xs text-gray-600 text-center">Note: Your account will <Text className="font-bold text-xs">not be deleted immediately</Text>. A formal deletion request will be submitted to the Company for verification and approval.</Text>
+              {isRetailAccount ? (
+                <Text className="text-xs text-gray-600 text-center">Your account will be <Text className="font-bold text-xs">deleted after 30 days</Text>. Until then you can sign in and restore it.</Text>
+              ) : (
+                <Text className="text-xs text-gray-600 text-center">Your account will <Text className="font-bold text-xs">not be deleted immediately</Text>. It is closed only after the Company has checked your open orders, payments and dues.</Text>
+              )}
             </View>
-            <View className="flex-row items-center gap-2 bg-amber-50 p-3 rounded-xl"><Clock size={14} color="#B45309" /><Text className="text-[11px] text-amber-800 flex-1">Once submitted, you cannot place new orders while the Company reviews your request. Your account will be closed after approval.</Text></View>
+            <View className="flex-row items-center gap-2 bg-amber-50 p-3 rounded-xl"><Clock size={14} color="#B45309" /><Text className="text-[11px] text-amber-800 flex-1">{isRetailAccount
+              ? 'Your name, email, phone and addresses will be erased. Order and invoice records are kept, as the law requires. Finish any open orders or refunds first.'
+              : `New orders, RFQs and purchases are paused${user?.role === 'b2bAdmin' ? ' for your whole company' : ''} while the request is open. Invoices and transaction records are kept.`}</Text></View>
             <View>
               <Text className="text-xs font-bold text-gray-700 mb-1.5">Reason for leaving <Text className="text-red-500">*</Text></Text>
               <Select value={deleteReason} onChange={setDeleteReason} options={DELETE_REASONS} title="Reason for leaving" />

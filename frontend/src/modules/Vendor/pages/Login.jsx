@@ -191,6 +191,15 @@ const VendorLogin = () => {
                 Register as Vendor
               </Link>
             </p>
+            <p className="text-sm text-gray-600 mt-2">
+              Already applied?{' '}
+              <Link
+                to="/vendor/application-status"
+                className="text-primary-600 hover:text-primary-700 font-semibold"
+              >
+                Check application status
+              </Link>
+            </p>
           </div>
         </form>
       </motion.div>

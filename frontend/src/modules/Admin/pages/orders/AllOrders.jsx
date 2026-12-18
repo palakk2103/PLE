@@ -1,4 +1,5 @@
-import { useState, useMemo, useEffect, useRef, useCallback } from "react";
+import { useState, useMemo, useEffect, useLayoutEffect, useRef, useCallback } from "react";
+import { createPortal } from "react-dom";
 import { useNavigate } from "react-router-dom";
 import {
   FiSearch,
@@ -223,22 +224,46 @@ const OrderActionsDropdown = ({
   onToggle,
   onClose,
 }) => {
-  const [openUpward, setOpenUpward] = useState(false);
+  const [position, setPosition] = useState({ visible: false, openUpward: false, style: {} });
+  const { openUpward } = position;
+  // Each row is rendered twice (mobile card + desktop row); only the copy on screen shows the menu.
+  const showMenu = isOpen && position.visible;
   const dropdownRef = useRef(null);
   const buttonRef = useRef(null);
 
-  // Check available space and determine dropdown direction
-  useEffect(() => {
-    if (isOpen && buttonRef.current) {
-      const buttonRect = buttonRef.current.getBoundingClientRect();
-      const windowHeight = window.innerHeight;
-      const spaceBelow = windowHeight - buttonRect.bottom;
-      const spaceAbove = buttonRect.top;
+  // The menu is portalled to <body>, otherwise the table's scroll container clips it.
+  // It is placed next to the button and follows it while the page or table scrolls.
+  useLayoutEffect(() => {
+    if (!isOpen) return;
+    const place = () => {
+      if (!buttonRef.current) return;
+      const rect = buttonRef.current.getBoundingClientRect();
+      if (!rect.width) {
+        setPosition((p) => ({ ...p, visible: false }));
+        return;
+      }
+      const spaceBelow = window.innerHeight - rect.bottom;
       const dropdownHeight = 200; // Estimated dropdown height
-
-      // Open upward if not enough space below but enough space above
-      setOpenUpward(spaceBelow < dropdownHeight && spaceAbove > spaceBelow);
-    }
+      const up = spaceBelow < dropdownHeight && rect.top > spaceBelow;
+      setPosition({
+        visible: true,
+        openUpward: up,
+        style: {
+          // Right-aligned to the button, but never off either edge of the screen.
+          left: Math.max(8, Math.min(rect.right - 180, document.documentElement.clientWidth - 188)),
+          ...(up
+            ? { bottom: window.innerHeight - rect.top + 8 }
+            : { top: rect.bottom + 8 }),
+        },
+      });
+    };
+    place();
+    window.addEventListener("scroll", place, true);
+    window.addEventListener("resize", place);
+    return () => {
+      window.removeEventListener("scroll", place, true);
+      window.removeEventListener("resize", place);
+    };
   }, [isOpen]);
 
   // Click outside detection
@@ -322,10 +347,12 @@ const OrderActionsDropdown = ({
         <FiMoreVertical />
       </button>
 
+      {createPortal(
       <AnimatePresence>
-        {isOpen && (
+        {showMenu && (
           <motion.div
             ref={dropdownRef}
+            onClick={(e) => e.stopPropagation()}
             initial={{
               opacity: 0,
               y: openUpward ? 10 : -10,
@@ -342,9 +369,9 @@ const OrderActionsDropdown = ({
               scale: 0.95,
             }}
             transition={{ duration: 0.2 }}
-            className={`absolute right-0 z-50 bg-white rounded-lg shadow-xl border border-gray-200 min-w-[180px] overflow-hidden ${openUpward ? "bottom-full mb-2" : "top-full mt-2"
-              }`}
+            className="fixed z-50 bg-white rounded-lg shadow-xl border border-gray-200 min-w-[180px] overflow-hidden"
             style={{
+              ...position.style,
               transformOrigin: openUpward ? "bottom right" : "top right",
             }}>
             <div className="py-1">
@@ -366,7 +393,9 @@ const OrderActionsDropdown = ({
             </div>
           </motion.div>
         )}
-      </AnimatePresence>
+      </AnimatePresence>,
+      document.body
+      )}
     </div>
   );
 };

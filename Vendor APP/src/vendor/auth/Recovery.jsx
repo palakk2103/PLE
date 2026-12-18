@@ -1,3 +1,5 @@
+import { PasswordChecklist } from './PasswordChecklist';
+import { passwordProblem } from './vendorPasswordRules';
 import { useEffect, useRef, useState } from 'react';
 import { Pressable, View } from 'react-native';
 import { Mail, Lock, Check, RefreshCw, ArrowLeft } from 'lucide-react-native';
@@ -124,7 +126,8 @@ export function VendorResetPassword() {
       return;
     }
     if (!password || !confirm) return toast.error('Please fill both password fields.');
-    if (password.length < 6) return toast.error('Password must be at least 6 characters.');
+    const weakPassword = passwordProblem(password);
+    if (weakPassword) return toast.error(weakPassword);
     if (password !== confirm) return toast.error('Passwords do not match.');
     try {
       await resetPassword(email, password, confirm);
@@ -142,6 +145,7 @@ export function VendorResetPassword() {
         <View>
           <Text className="text-sm font-semibold text-gray-700 dark:text-zinc-300 mb-2">New Password</Text>
           <TextField icon={Lock} secure value={password} onChangeText={setPassword} placeholder="Enter new password" autoCapitalize="none" />
+          <PasswordChecklist value={password} />
         </View>
         <View>
           <Text className="text-sm font-semibold text-gray-700 dark:text-zinc-300 mb-2">Confirm Password</Text>
@@ -159,6 +163,7 @@ export function VendorVerification() {
   const navigate = useNavigate();
   const location = useLocation();
   const email = location.state?.email || '';
+  const referenceNumber = location.state?.referenceNumber || '';
   const [otp, setOtp] = useState('');
   const [busy, setBusy] = useState(false);
   const [cooldown, setCooldown] = useState(0);
@@ -198,6 +203,7 @@ export function VendorVerification() {
     <AuthLayout>
       <Header icon={Mail} title="Verify Your Email">
         We've sent a verification code to{'\n'}<Text className="font-bold">{email}</Text>
+        {referenceNumber ? <>{'\n\n'}Your application reference number is{'\n'}<Text className="font-bold">{referenceNumber}</Text></> : null}
       </Header>
       <View className="gap-4">
         <OtpInput value={otp} onChange={setOtp} length={OTP_LENGTH} />

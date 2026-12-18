@@ -215,8 +215,8 @@ export function CustomerVendorChat() {
           </View>
         </View>
         <View className="flex-row items-center gap-2">
-          <Pressable onPress={() => setShowDeal(true)} className="flex-row items-center gap-1.5 px-2.5 py-1.5 bg-[#14161F] rounded-xl border border-zinc-700">
-            <Shield size={12} color="#FBBF24" /><Text className="text-zinc-100 text-xs font-bold">{thread?.productRequestId ? 'Transaction Box' : 'Proposal'}</Text>
+          <Pressable onPress={() => setShowDeal(true)} className="flex-row items-center gap-1.5 px-2.5 py-1.5 bg-[#7B0A0A] rounded-xl border border-[#7B0A0A]">
+            <Shield size={12} color="#FFFFFF" /><Text className="text-white text-xs font-bold">{thread?.productRequestId ? 'Transaction Box' : 'Proposal'}</Text>
             {proposal?.status === 'pending_customer_confirmation' ? <View className="w-2 h-2 rounded-full bg-amber-400 absolute -top-0.5 -right-0.5" /> : null}
           </Pressable>
           <Pressable onPress={() => setShowMenu(true)} className="p-2 rounded-full" accessibilityLabel="Chat options"><MoreVertical size={18} color="#4B5563" /></Pressable>

@@ -36,6 +36,7 @@ const AccountDeletionRequestsDashboard = () => {
   const [actionType, setActionType] = useState(null); // 'approve' | 'reject'
   const [adminRemarks, setAdminRemarks] = useState("");
   const [isProcessingAction, setIsProcessingAction] = useState(false);
+  const [overrideChecks, setOverrideChecks] = useState(false);
 
   const fetchRequests = useCallback(async () => {
     setIsLoading(true);
@@ -72,6 +73,7 @@ const AccountDeletionRequestsDashboard = () => {
   const handleOpenActionModal = (request, type) => {
     setSelectedRequest(request);
     setActionType(type);
+    setOverrideChecks(false);
     setAdminRemarks(type === "approve" ? "Approved by Admin" : "");
   };
 
@@ -93,7 +95,7 @@ const AccountDeletionRequestsDashboard = () => {
     setIsProcessingAction(true);
     try {
       const endpoint = `/admin/account-deletion-requests/${selectedRequest._id}/${actionType}`;
-      const payload = { adminRemarks: adminRemarks.trim() };
+      const payload = { adminRemarks: adminRemarks.trim(), ...(overrideChecks ? { overrideChecks: true } : {}) };
 
       const res = await api.post(endpoint, payload);
       toast.success(
@@ -124,7 +126,7 @@ const AccountDeletionRequestsDashboard = () => {
             <div>
               <h1 className="text-2xl font-black text-gray-900 tracking-tight">Account Deletion Requests</h1>
               <p className="text-xs sm:text-sm text-gray-500 mt-0.5">
-                Review and approve/reject account deletion requests submitted by customers and sellers
+                Customer accounts delete themselves after 30 days. Business and seller accounts are closed only when you approve them.
               </p>
             </div>
           </div>
@@ -322,8 +324,11 @@ const AccountDeletionRequestsDashboard = () => {
             const isApproved = item.status === "APPROVED";
             const isRejected = item.status === "REJECTED";
             const isCancelled = item.status === "CANCELLED";
-            const activeOrders = item.metrics?.activeOrdersCount || 0;
             const totalProducts = item.metrics?.totalProductsCount || 0;
+            const blockers = item.blockers || [];
+            const scheduledFor = isPending && item.scheduledFor
+              ? new Date(item.scheduledFor).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" })
+              : null;
 
             return (
               <motion.div
@@ -358,7 +363,7 @@ const AccountDeletionRequestsDashboard = () => {
                               : "bg-blue-50 text-blue-700 border border-blue-200"
                           }`}
                         >
-                          {item.role === "vendor" ? "Vendor / Seller" : "Customer"}
+                          {item.accountType || (item.role === "vendor" ? "Vendor / Seller" : "Customer")}
                         </span>
                       </div>
                       <div className="flex flex-wrap items-center gap-3 text-xs text-gray-500 mt-1">
@@ -394,7 +399,7 @@ const AccountDeletionRequestsDashboard = () => {
                     {isPending && (
                       <span className="inline-flex items-center gap-1 px-3 py-1 rounded-full text-xs font-black uppercase tracking-wider bg-amber-50 text-amber-800 border border-amber-300 animate-pulse">
                         <FiClock />
-                        <span>Pending Admin Review</span>
+                        <span>{scheduledFor ? `Auto-deletes on ${scheduledFor}` : "Pending Admin Review"}</span>
                       </span>
                     )}
                     {isApproved && (
@@ -438,8 +443,15 @@ const AccountDeletionRequestsDashboard = () => {
                       </div>
                     )}
 
-                    {/* Admin remarks if already reviewed */}
-                    {(isApproved || isRejected) && item.adminRemarks && (
+                    {isCancelled && item.withdrawReason && (
+                      <div className="pt-2 border-t border-gray-200 text-xs">
+                        <span className="font-bold text-gray-700">Reason for withdrawing: </span>
+                        <span className="text-gray-700">{item.withdrawReason}</span>
+                      </div>
+                    )}
+
+                    {/* Admin remarks if already reviewed, or why the automatic deletion stopped */}
+                    {(isApproved || isRejected || isPending) && item.adminRemarks && (
                       <div className="pt-2 border-t border-gray-200 text-xs">
                         <span className="font-bold text-gray-700">Admin Remarks: </span>
                         <span className={isApproved ? "text-emerald-700 font-medium" : "text-rose-700 font-medium"}>
@@ -457,22 +469,25 @@ const AccountDeletionRequestsDashboard = () => {
                   {/* Right 1 col: Operational Warning Metrics */}
                   <div className="bg-white rounded-xl p-3.5 border border-gray-200 flex flex-col justify-between space-y-2">
                     <span className="text-[11px] font-bold text-gray-400 uppercase tracking-wider">
-                      Live Account Risk Check:
+                      Due diligence:
                     </span>
 
                     <div className="space-y-1.5 text-xs">
-                      <div className="flex items-center justify-between">
-                        <span className="text-gray-600">Active / Ongoing Orders:</span>
-                        <span
-                          className={`font-black px-2 py-0.5 rounded-full ${
-                            activeOrders > 0
-                              ? "bg-red-100 text-red-800 border border-red-200"
-                              : "bg-gray-100 text-gray-700"
-                          }`}
-                        >
-                          {activeOrders} Orders
-                        </span>
-                      </div>
+                      {!isPending ? (
+                        <p className="text-gray-500">This request is closed.</p>
+                      ) : blockers.length === 0 ? (
+                        <p className="flex items-center gap-1.5 font-bold text-emerald-700">
+                          <FiCheckCircle className="shrink-0" /> Nothing is open on this account
+                        </p>
+                      ) : (
+                        <ul className="space-y-1.5">
+                          {blockers.map((b) => (
+                            <li key={b} className="flex items-start gap-1.5 font-bold text-red-700">
+                              <FiAlertTriangle className="shrink-0 mt-0.5" /> <span>{b}</span>
+                            </li>
+                          ))}
+                        </ul>
+                      )}
 
                       {item.role === "vendor" && (
                         <div className="flex items-center justify-between">
@@ -482,17 +497,16 @@ const AccountDeletionRequestsDashboard = () => {
                       )}
                     </div>
 
-                    {activeOrders > 0 && isPending && (
-                      <div className="flex items-center gap-1.5 text-[11px] font-bold text-red-600 bg-red-50 p-1.5 rounded-lg border border-red-200">
-                        <FiAlertTriangle className="shrink-0" />
-                        <span>Warning: User has {activeOrders} active order(s). Verify fulfillment first!</span>
-                      </div>
-                    )}
                   </div>
                 </div>
 
                 {/* Bottom Row Actions for PENDING requests */}
-                {isPending && (
+                {scheduledFor && (
+                  <p className="text-xs text-gray-500 text-right pt-1">
+                    No action needed. The customer can restore the account until {scheduledFor}.
+                  </p>
+                )}
+                {isPending && !scheduledFor && (
                   <div className="flex items-center justify-end gap-3 pt-2">
                     <button
                       type="button"
@@ -584,7 +598,7 @@ const AccountDeletionRequestsDashboard = () => {
                 <div className="p-3 bg-red-50 border border-red-200 rounded-2xl text-xs text-red-800 space-y-1">
                   <p className="font-bold">⚠️ Warning: Irreversible Action</p>
                   <p className="leading-relaxed">
-                    Approving this request will immediately deactivate the user/vendor account, invalidate their login sessions, unlist their products (if seller), and send an account closure notification.
+                    Approving closes the account and erases its personal details (for a company, every employee login too). Orders, invoices and payment records are kept. A closure email is sent.
                   </p>
                 </div>
               ) : (
@@ -592,6 +606,19 @@ const AccountDeletionRequestsDashboard = () => {
                   <p>
                     The account will remain active. The reason entered below will be displayed to the user/vendor and sent via email/notification.
                   </p>
+                </div>
+              )}
+
+              {actionType === "approve" && selectedRequest.blockers?.length > 0 && (
+                <div className="p-3 bg-amber-50 border border-amber-300 rounded-2xl text-xs text-amber-900 space-y-2">
+                  <p className="font-bold">Due diligence is not complete:</p>
+                  <ul className="list-disc pl-5 space-y-0.5">
+                    {selectedRequest.blockers.map((b) => <li key={b}>{b}</li>)}
+                  </ul>
+                  <label className="flex items-start gap-2 font-bold cursor-pointer">
+                    <input type="checkbox" className="mt-0.5" checked={overrideChecks} onChange={(e) => setOverrideChecks(e.target.checked)} />
+                    <span>I have settled these outside the system and want to close the account anyway</span>
+                  </label>
                 </div>
               )}
 
@@ -617,7 +644,7 @@ const AccountDeletionRequestsDashboard = () => {
               <div className="flex gap-2 pt-2">
                 <button
                   type="button"
-                  disabled={isProcessingAction}
+                  disabled={isProcessingAction || (actionType === "approve" && selectedRequest.blockers?.length > 0 && !overrideChecks)}
                   onClick={handleConfirmAction}
                   className={`flex-1 py-3 rounded-2xl text-white font-bold text-xs sm:text-sm shadow-md transition-colors flex items-center justify-center gap-2 disabled:opacity-50 ${
                     actionType === "approve"

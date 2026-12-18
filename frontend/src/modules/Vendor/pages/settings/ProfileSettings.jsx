@@ -1,3 +1,5 @@
+import PasswordChecklist from '../../components/PasswordChecklist';
+import { passwordProblem } from '../../utils/vendorPasswordRules';
 import { useState, useEffect } from 'react';
 import { FiSave, FiUser, FiLock, FiShield, FiTrash2, FiAlertTriangle, FiClock } from 'react-icons/fi';
 import { motion, AnimatePresence } from 'framer-motion';
@@ -7,6 +9,7 @@ import OTPVerificationModal from '../../../../shared/components/OTPVerificationM
 import TwoFactorToggle from '../../../../shared/components/TwoFactorToggle';
 import { requestChangePasswordOTP, verifyChangePasswordOTP } from '../../services/vendorService';
 import api from '../../../../shared/utils/api';
+import WithdrawDeletionModal from '../../../../shared/components/WithdrawDeletionModal';
 
 const ProfileSettings = () => {
   const { vendor, updateProfile, verifyProfileOTP, resendProfileOTP, logout } = useVendorAuthStore();
@@ -104,8 +107,9 @@ const ProfileSettings = () => {
       return;
     }
 
-    if (formData.newPassword.length < 6) {
-      toast.error('New password must be at least 6 characters');
+    const weakPassword = passwordProblem(formData.newPassword);
+    if (weakPassword) {
+      toast.error(weakPassword);
       return;
     }
 
@@ -148,6 +152,8 @@ const ProfileSettings = () => {
     }
   }, [vendor]);
 
+  const [showWithdraw, setShowWithdraw] = useState(false);
+
   const handleSubmitDeleteRequest = async () => {
     if (!deletePassword.trim()) {
       toast.error('Please enter your vendor account password to confirm.');
@@ -176,12 +182,12 @@ const ProfileSettings = () => {
     }
   };
 
-  const handleCancelDeleteRequest = async () => {
-    if (!window.confirm('Are you sure you want to cancel your vendor account deletion request?')) return;
+  const handleCancelDeleteRequest = async (reason) => {
     setIsCancellingDeleteRequest(true);
     try {
-      const res = await api.post('/vendor/account-deletion-request/cancel');
-      toast.success(res?.message || 'Deletion request cancelled. Your vendor store remains active.');
+      await api.post('/vendor/account-deletion-request/cancel', { reason });
+      toast.success('Deletion request withdrawn. Your store is active again.');
+      setShowWithdraw(false);
       await fetchDeletionStatus();
     } catch (error) {
       toast.error(error?.response?.data?.message || error?.message || 'Failed to cancel deletion request');
@@ -359,6 +365,26 @@ const ProfileSettings = () => {
               </form>
 
               {/* Danger Zone: Delete Vendor Account */}
+              {(deletionData?.deletionStatus === 'PENDING' || deletionData?.request?.status === 'PENDING') ? (
+              <div className="pt-6 border-t border-amber-200">
+                <div role="status" className="border-2 border-amber-300 bg-amber-50 rounded-xl p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+                  <div>
+                    <h4 className="font-bold text-amber-900 text-sm flex items-center gap-2"><FiClock /> Store Account Deletion Request Under Admin Review</h4>
+                    <p className="text-xs text-amber-800 mt-1 max-w-xl">
+                      You can finish existing orders and withdraw your earnings, but you cannot add products or take new orders. Your account is closed only after the admin approves.
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    disabled={isCancellingDeleteRequest}
+                    onClick={() => setShowWithdraw(true)}
+                    className="px-4 py-2.5 bg-white hover:bg-gray-50 text-amber-900 border border-amber-300 font-bold rounded-xl text-xs transition-colors self-start sm:self-center shrink-0 disabled:opacity-50"
+                  >
+                    Withdraw request
+                  </button>
+                </div>
+              </div>
+              ) : (
               <div className="pt-6 border-t border-red-200">
                 <h3 className="text-red-700 font-bold text-base mb-2 flex items-center gap-2">
                   <FiAlertTriangle className="text-red-600" /> Danger Zone
@@ -367,7 +393,7 @@ const ProfileSettings = () => {
                   <div>
                     <h4 className="font-bold text-gray-900 text-sm">Delete Vendor Account</h4>
                     <p className="text-xs text-gray-500 mt-1 max-w-xl">
-                      Permanently delete your vendor store account, unpublish active product listings, and terminate seller access. This action cannot be reversed.
+                      Request to close your store. New business is paused until the admin has checked your orders, returns and payouts. You can withdraw the request before it is approved.
                     </p>
                   </div>
                   <button
@@ -380,6 +406,7 @@ const ProfileSettings = () => {
                   </button>
                 </div>
               </div>
+              )}
             </div>
           )}
 
@@ -413,10 +440,10 @@ const ProfileSettings = () => {
                     onChange={handleChange}
                     disabled={vendor?.role === 'managed_vendor'}
                     required
-                    minLength={6}
+                    minLength={8}
                     className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-purple-500 disabled:bg-gray-50 disabled:cursor-not-allowed"
                   />
-                  <p className="text-xs text-gray-500 mt-1">Must be at least 6 characters</p>
+                  <PasswordChecklist value={formData.newPassword} />
                 </div>
 
                 <div>
@@ -430,7 +457,7 @@ const ProfileSettings = () => {
                     onChange={handleChange}
                     disabled={vendor?.role === 'managed_vendor'}
                     required
-                    minLength={6}
+                    minLength={8}
                     className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-purple-500 disabled:bg-gray-50 disabled:cursor-not-allowed"
                   />
                 </div>
@@ -513,15 +540,15 @@ const ProfileSettings = () => {
 
                   <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 pt-1">
                     <p className="text-xs text-amber-800">
-                      Your request has been sent to the admin. Your account will be closed only after approval; until then your store stays active.
+                      Your request has been sent to the admin. You can finish existing orders and withdraw your earnings, but you cannot add products or take new orders. Your account is closed only after approval.
                     </p>
                     <button
                       type="button"
                       disabled={isCancellingDeleteRequest}
-                      onClick={handleCancelDeleteRequest}
+                      onClick={() => setShowWithdraw(true)}
                       className="px-4 py-1.5 bg-white hover:bg-gray-50 text-amber-900 border border-amber-300 font-bold rounded-lg text-xs transition-colors shrink-0 disabled:opacity-50"
                     >
-                      {isCancellingDeleteRequest ? 'Cancelling...' : 'Cancel Deletion Request'}
+                      {isCancellingDeleteRequest ? 'Withdrawing...' : 'Withdraw request'}
                     </button>
                   </div>
                 </div>
@@ -575,6 +602,13 @@ const ProfileSettings = () => {
           )}
         </div>
       </div>
+
+      <WithdrawDeletionModal
+        open={showWithdraw}
+        busy={isCancellingDeleteRequest}
+        onSubmit={handleCancelDeleteRequest}
+        onClose={() => setShowWithdraw(false)}
+      />
 
       {/* Delete Vendor Account Request Modal */}
       <AnimatePresence>

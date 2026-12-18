@@ -92,6 +92,14 @@
         "route": "/ple-ops-desk/vendors/pending-approvals"
       },
       {
+        "title": "Vendor Agreement",
+        "route": "/ple-ops-desk/vendors/agreement"
+      },
+      {
+        "title": "KYC Document Retention",
+        "route": "/ple-ops-desk/vendors/kyc-retention"
+      },
+      {
         "title": "In-House Product Approval",
         "route": "/ple-ops-desk/vendors/product-approvals"
       },

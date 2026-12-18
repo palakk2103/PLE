@@ -9,6 +9,7 @@ import AppSuspenseLoader from "../shared/components/AppSuspenseLoader";
 const VendorLogin = lazy(() => import("../modules/Vendor/pages/Login"));
 const VendorRegister = lazy(() => import("../modules/Vendor/pages/Register"));
 const VendorVerification = lazy(() => import("../modules/Vendor/pages/Verification"));
+const VendorApplicationStatus = lazy(() => import("../modules/Vendor/pages/ApplicationStatus"));
 const VendorForgotPassword = lazy(() => import("../modules/Vendor/pages/ForgotPassword"));
 const VendorResetPassword = lazy(() => import("../modules/Vendor/pages/ResetPassword"));
 const VendorDashboard = lazy(() => import("../modules/Vendor/pages/Dashboard"));
@@ -97,6 +98,7 @@ export default function VendorRoutes() {
       <Route path="/login" element={<VendorLogin />} />
       <Route path="/register" element={<VendorRegister />} />
       <Route path="/verification" element={<VendorVerification />} />
+      <Route path="/application-status" element={<VendorApplicationStatus />} />
       <Route path="/forgot-password" element={<VendorForgotPassword />} />
       <Route path="/reset-password" element={<VendorResetPassword />} />
       <Route path="/privacy-policy" element={<VendorPrivacyPolicy />} />

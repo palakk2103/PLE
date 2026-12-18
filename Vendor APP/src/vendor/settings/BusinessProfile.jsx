@@ -12,7 +12,9 @@ import {
   getVendorBusinessProfile, updateVendorBusinessProfile, uploadGstCertificate, uploadMsmeCertificate, uploadIdentityProof,
 } from '../../modules/Vendor/services/vendorService';
 
-const TYPES = ['Home Business', 'Small Business', 'MSME', 'Startup', 'Proprietorship', 'Partnership', 'LLP', 'Private Limited', 'Public Limited', 'Other'];
+const TYPES = ['Proprietorship', 'Partnership', 'LLP', 'Private Limited', 'Public Limited', 'Other'];
+// Retired types stay selectable only for vendors who already have one
+const RETIRED_TYPES = ['Home Business', 'Small Business', 'MSME', 'Startup'];
 const EMPTY = {
   businessType: 'Other', gstRegistered: false, businessName: '', tradeName: '', gstNumber: '', panNumber: '', gstCertificate: '', msmeCertificate: '',
   ownerName: '', businessAddress: '', city: '', state: '', pincode: '', identityProof: '', verificationStatus: 'Unsubmitted', verificationRemark: '',
@@ -36,7 +38,8 @@ function DocUpload({ title, hint, url, viewLabel, file, onPick, onUpload, disabl
       <Text className="text-sm font-bold text-gray-900 dark:text-white">{title}</Text>
       <Text className="text-[11px] text-gray-500">{hint}</Text>
       {url ? <Pressable onPress={() => Linking.openURL(url)} className="flex-row items-center gap-1"><ExternalLink size={12} color="#2563EB" /><Text className="text-xs font-semibold text-blue-600">{viewLabel}</Text></Pressable> : null}
-      {!disabled ? (
+      {url ? <Text className="text-[11px] text-gray-400">Submitted documents cannot be changed or deleted.</Text> : null}
+      {!disabled && !url ? (
         <>
           <FilePick file={file} onChange={onPick} hint="" />
           {file ? <Pressable onPress={onUpload} className="self-start flex-row items-center gap-1.5 px-4 h-9 rounded-lg bg-[#AE020B]"><UploadCloud size={13} color="#FFFFFF" /><Text className="text-xs font-bold text-white">Upload</Text></Pressable> : null}
@@ -129,7 +132,7 @@ export function BusinessProfile() {
       ) : null}
 
       <Text className="text-[15px] font-bold text-gray-900 dark:text-white">Business Information</Text>
-      <View><L>Business Type</L><Select value={p.businessType} onChange={set('businessType')} options={TYPES} title="Business Type" disabled={managed} /></View>
+      <View><L>Business Type</L><Select value={p.businessType} onChange={set('businessType')} options={RETIRED_TYPES.includes(p.businessType) ? [p.businessType, ...TYPES] : TYPES} title="Business Type" disabled={managed} /></View>
       <Pressable onPress={() => !managed && set('gstRegistered')(!p.gstRegistered)} className="flex-row items-center gap-2.5">
         <Checkbox checked={p.gstRegistered} onChange={(v) => !managed && set('gstRegistered')(v)} accessibilityLabel="GST registered" />
         <Text className="text-sm text-gray-800 dark:text-gray-200">Are you GST Registered?</Text>

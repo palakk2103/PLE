@@ -106,6 +106,7 @@ export const useVendorAuthStore = create(
           return {
             success: true,
             message: data?.message || "Registration successful! Please check your email for the OTP.",
+            referenceNumber: data?.referenceNumber || data?.data?.referenceNumber || "",
           };
         } catch (error) {
           set({ isLoading: false });

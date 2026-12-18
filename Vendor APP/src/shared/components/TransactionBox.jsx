@@ -8,14 +8,14 @@ import api from '../utils/api';
 
 const inr = (n) => Number(n || 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const STATUS = {
-  pending_customer_confirmation: ['Awaiting Confirmation', Clock, 'bg-amber-500/15 border-amber-500/30', 'text-amber-400', '#FBBF24'],
-  accepted: ['Confirmed & Agreed', CheckCircle, 'bg-emerald-500/15 border-emerald-500/30', 'text-emerald-400', '#34D399'],
-  rejected: ['Declined', XCircle, 'bg-rose-500/15 border-rose-500/30', 'text-rose-400', '#FB7185'],
-  cancelled: ['Cancelled', XCircle, 'bg-zinc-500/15 border-zinc-500/30', 'text-zinc-400', '#A1A1AA'],
-  superseded: ['Revised (Superseded)', Tag, 'bg-purple-500/15 border-purple-500/30', 'text-purple-400', '#C084FC'],
-  converted_to_order: ['Order Placed', ShoppingBag, 'bg-blue-500/15 border-blue-500/30', 'text-blue-400', '#60A5FA'],
+  pending_customer_confirmation: ['Awaiting Confirmation', Clock, 'bg-amber-50 border-amber-200', 'text-amber-700', '#B45309'],
+  accepted: ['Confirmed & Agreed', CheckCircle, 'bg-emerald-50 border-emerald-200', 'text-emerald-700', '#047857'],
+  rejected: ['Declined', XCircle, 'bg-rose-50 border-rose-200', 'text-rose-600', '#E11D48'],
+  cancelled: ['Cancelled', XCircle, 'bg-gray-50 border-gray-200', 'text-gray-500', '#6B7280'],
+  superseded: ['Revised (Superseded)', Tag, 'bg-purple-50 border-purple-200', 'text-purple-700', '#7E22CE'],
+  converted_to_order: ['Order Placed', ShoppingBag, 'bg-blue-50 border-blue-200', 'text-blue-700', '#1D4ED8'],
 };
-const Line = ({ label, value, valueClass = 'text-zinc-300', labelClass = 'text-zinc-400' }) => (
+const Line = ({ label, value, valueClass = 'text-gray-700', labelClass = 'text-gray-500' }) => (
   <View className="flex-row justify-between"><Text className={`text-xs ${labelClass}`}>{label}</Text><Text className={`text-xs ${valueClass}`}>{value}</Text></View>
 );
 
@@ -81,7 +81,7 @@ function ProposeSheet({ open, onClose, proposal, defaultVariant, onPropose, isSu
           <FieldLabel>Product from your catalogue *</FieldLabel>
           <Select value={f.productId || ''} onChange={pickProduct} title="Product from your catalogue" placeholder="Select the product this offer is for…"
             options={products.map((pr) => ({ value: String(pr._id || pr.id), label: pr.name }))} />
-          <Text className="text-[10px] text-gray-400 mt-1">The buyer pays through the platform at exactly the amount you agree here.</Text>
+          <Text className="text-[11px] text-gray-400 mt-1">The buyer pays through the platform at exactly the amount you agree here.</Text>
         </View>
         <View className="flex-row justify-between">
           <View style={half}><FieldLabel>Variant / SKU (Optional)</FieldLabel><TextField value={f.variant} onChangeText={set('variant')} placeholder="e.g. Size M, Navy" /></View>
@@ -95,7 +95,7 @@ function ProposeSheet({ open, onClose, proposal, defaultVariant, onPropose, isSu
           <View style={half}>
             <FieldLabel>GST ({gstRate}%)</FieldLabel>
             <View className="h-12 px-3 rounded-xl bg-gray-100 dark:bg-white/5 justify-center"><Text className="text-sm text-gray-700 dark:text-gray-300">₹{inr(tax)}</Text></View>
-            <Text className="text-[10px] text-gray-400 mt-1">Auto-calculated from the product's GST rate.</Text>
+            <Text className="text-[11px] text-gray-400 mt-1">Auto-calculated from the product's GST rate.</Text>
           </View>
           <View style={half}><FieldLabel>Delivery Charge (₹)</FieldLabel><TextField value={f.delivery} onChangeText={set('delivery')} keyboardType="decimal-pad" placeholder="0.00" /></View>
         </View>
@@ -133,101 +133,101 @@ export default function TransactionBox({ proposal, isVendor = false, defaultVari
   };
 
   return (
-    <View className="bg-[#14161F] border border-zinc-800 rounded-2xl overflow-hidden">
-      <View className="px-4 py-3 bg-[#1C1F2B] border-b border-zinc-800 flex-row items-center justify-between gap-2">
+    <View className="bg-white border border-gray-200 rounded-2xl overflow-hidden">
+      <View className="px-4 py-3 bg-white border-b border-gray-200 flex-row items-center justify-between gap-2">
         <View className="flex-row items-center gap-2">
-          <View className="w-8 h-8 rounded-lg bg-red-950/60 border border-red-800/40 items-center justify-center"><Shield size={14} color="#F87171" /></View>
+          <View className="w-8 h-8 rounded-lg bg-red-50 border border-red-100 items-center justify-center"><Shield size={14} color="#7B0A0A" /></View>
           <View>
-            <Text className="text-xs font-bold uppercase tracking-wider text-zinc-300">Transaction Box</Text>
-            <Text className="text-[10px] text-zinc-400">Official In-Chat Order Agreement</Text>
+            <Text className="text-sm font-bold text-gray-900">Transaction Box</Text>
+            <Text className="text-[11px] text-gray-500">Official In-Chat Order Agreement</Text>
           </View>
         </View>
-        {onCloseMobile ? <Pressable onPress={onCloseMobile} className="p-1.5 rounded-lg" accessibilityLabel="Close Panel"><X size={16} color="#A1A1AA" /></Pressable> : null}
+        {onCloseMobile ? <Pressable onPress={onCloseMobile} className="p-1.5 rounded-lg" accessibilityLabel="Close Panel"><X size={16} color="#6B7280" /></Pressable> : null}
       </View>
 
-      <ScrollView style={{ maxHeight: 420 }} contentContainerStyle={{ padding: 16, gap: 16 }}>
+      <ScrollView style={{ maxHeight: 420 }} className="bg-gray-50" contentContainerStyle={{ padding: 16, gap: 12 }}>
         {proposal ? (
           <>
-            <View className="bg-[#181B26] p-3 rounded-xl border border-zinc-800/80 gap-2">
+            <View className="bg-white p-3 rounded-xl border border-gray-200 gap-2">
               <View className="flex-row items-center justify-between gap-2">
-                <Text className="text-[11px] font-mono text-zinc-400">Ref: <Text className="text-[11px] font-bold text-zinc-200">{proposal.proposalReference}</Text></Text>
-                {proposal.version > 1 ? <View className="px-1.5 py-0.5 rounded bg-zinc-800"><Text className="text-[10px] text-zinc-300">v{proposal.version}</Text></View> : null}
+                <Text className="text-xs font-mono text-gray-500">Ref: <Text className="text-xs font-bold text-gray-900">{proposal.proposalReference}</Text></Text>
+                {proposal.version > 1 ? <View className="px-1.5 py-0.5 rounded bg-gray-100"><Text className="text-[11px] text-gray-700">v{proposal.version}</Text></View> : null}
               </View>
               {badge ? (
                 <View className={`self-start flex-row items-center gap-1 px-2.5 py-0.5 rounded-full border ${badge[2]}`}>
-                  <BadgeIcon size={11} color={badge[4]} /><Text className={`text-[11px] font-semibold ${badge[3]}`}>{badge[0]}</Text>
+                  <BadgeIcon size={11} color={badge[4]} /><Text className={`text-xs font-semibold ${badge[3]}`}>{badge[0]}</Text>
                 </View>
               ) : null}
             </View>
 
-            <View className="bg-[#181B26] p-3 rounded-xl border border-zinc-800/80 gap-2">
+            <View className="bg-white p-3 rounded-xl border border-gray-200 gap-2">
               <View className="flex-row items-start justify-between gap-2">
                 <View className="flex-1">
-                  <Text className="text-sm font-bold text-white" numberOfLines={1}>{proposal.productName}</Text>
-                  {proposal.productVariant ? <Text className="text-[11px] text-zinc-400 mt-0.5">Variant: <Text className="text-[11px] text-zinc-300">{proposal.productVariant}</Text></Text> : null}
+                  <Text className="text-sm font-bold text-gray-900" numberOfLines={1}>{proposal.productName}</Text>
+                  {proposal.productVariant ? <Text className="text-xs text-gray-500 mt-0.5">Variant: <Text className="text-xs text-gray-700">{proposal.productVariant}</Text></Text> : null}
                 </View>
                 <View className="items-end">
-                  <Text className="text-xs font-bold text-white">₹{inr(proposal.unitPrice)}</Text>
-                  <Text className="text-[10px] text-zinc-400">per unit</Text>
+                  <Text className="text-xs font-bold text-gray-900">₹{inr(proposal.unitPrice)}</Text>
+                  <Text className="text-[11px] text-gray-500">per unit</Text>
                 </View>
               </View>
-              <View className="pt-1 border-t border-zinc-800"><Line label="Quantity:" value={`${proposal.quantity} unit(s)`} valueClass="font-semibold text-zinc-200" /></View>
+              <View className="pt-1 border-t border-gray-200"><Line label="Quantity:" value={`${proposal.quantity} unit(s)`} valueClass="font-semibold text-gray-900" /></View>
             </View>
 
-            <View className="bg-[#181B26] p-3 rounded-xl border border-zinc-800/80 gap-1.5">
-              <Line label="Agreed Subtotal:" value={`₹${inr(proposal.agreedAmount)}`} valueClass="font-medium text-zinc-200" />
-              {proposal.discount > 0 ? <Line label="Special Discount:" value={`-₹${inr(proposal.discount)}`} labelClass="text-emerald-400" valueClass="text-emerald-400" /> : null}
+            <View className="bg-white p-3 rounded-xl border border-gray-200 gap-1.5">
+              <Line label="Agreed Subtotal:" value={`₹${inr(proposal.agreedAmount)}`} valueClass="font-medium text-gray-900" />
+              {proposal.discount > 0 ? <Line label="Special Discount:" value={`-₹${inr(proposal.discount)}`} labelClass="text-emerald-700" valueClass="text-emerald-700" /> : null}
               {proposal.tax > 0 ? <Line label={`GST${proposal.gstRate != null ? ` (${proposal.gstRate}%)` : ' / Taxes'}:`} value={`+₹${inr(proposal.tax)}`} /> : null}
               {proposal.deliveryCharge > 0 ? <Line label="Delivery Charges:" value={`+₹${inr(proposal.deliveryCharge)}`} /> : null}
-              <View className="pt-2 border-t border-zinc-800 flex-row justify-between items-center">
-                <Text className="font-bold text-white text-xs">Agreed Total:</Text>
-                <Text className="text-base font-extrabold text-amber-400">₹{inr(proposal.finalAmount)}</Text>
+              <View className="mt-1 px-3 py-2.5 rounded-lg bg-red-50 border border-red-100 flex-row justify-between items-center">
+                <Text className="font-bold text-gray-900 text-xs">Agreed Total:</Text>
+                <Text className="text-lg font-extrabold text-[#7B0A0A]">₹{inr(proposal.finalAmount)}</Text>
               </View>
             </View>
 
             {proposal.notes ? (
-              <View className="bg-[#181B26]/60 p-2.5 rounded-xl border border-zinc-800/50">
-                <Text className="font-semibold text-zinc-300 text-xs mb-0.5">Agreement Note:</Text>
-                <Text className="italic text-xs text-zinc-400 leading-relaxed">{proposal.notes}</Text>
+              <View className="bg-amber-50/60 p-2.5 rounded-xl border border-gray-100">
+                <Text className="font-semibold text-gray-700 text-xs mb-0.5">Agreement Note:</Text>
+                <Text className="italic text-xs text-gray-500 leading-relaxed">{proposal.notes}</Text>
               </View>
             ) : null}
             {proposal.status === 'rejected' && proposal.rejectionReason ? (
-              <View className="p-2.5 bg-rose-950/30 border border-rose-800/40 rounded-xl">
-                <Text className="font-bold text-[10px] uppercase tracking-wider text-rose-400">Declined Reason:</Text>
-                <Text className="mt-0.5 text-xs text-rose-300">{proposal.rejectionReason}</Text>
+              <View className="p-2.5 bg-rose-50 border border-rose-200 rounded-xl">
+                <Text className="font-bold text-[11px] uppercase tracking-wider text-rose-600">Declined Reason:</Text>
+                <Text className="mt-0.5 text-xs text-rose-700">{proposal.rejectionReason}</Text>
               </View>
             ) : null}
             <View className="px-1 gap-0.5">
-              <Text className="text-[10px] text-zinc-400">Proposed: {new Date(proposal.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</Text>
-              {proposal.status === 'accepted' ? <Text className="text-[10px] text-emerald-400/90 font-medium">Confirmed by buyer at {new Date(proposal.updatedAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</Text> : null}
+              <Text className="text-[11px] text-gray-500">Proposed: {new Date(proposal.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</Text>
+              {proposal.status === 'accepted' ? <Text className="text-[11px] text-emerald-700 font-medium">Confirmed by buyer at {new Date(proposal.updatedAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</Text> : null}
             </View>
           </>
         ) : (
           <View className="py-8 px-4 items-center gap-3">
-            <View className="w-12 h-12 rounded-2xl bg-zinc-800/70 border border-zinc-700/50 items-center justify-center"><ShoppingBag size={20} color="#A1A1AA" /></View>
-            <Text className="text-xs font-bold uppercase tracking-wider text-zinc-200">No Active Proposal</Text>
-            <Text className="text-[11px] text-zinc-400 text-center leading-relaxed">{isVendor ? 'Agree on custom pricing with the buyer and register an official proposal here.' : 'Discuss product requirements with the store. The seller will register an agreed proposal here.'}</Text>
+            <View className="w-12 h-12 rounded-2xl bg-red-50 border border-red-100 items-center justify-center"><ShoppingBag size={20} color="#7B0A0A" /></View>
+            <Text className="text-sm font-bold text-gray-900">No Active Proposal</Text>
+            <Text className="text-xs text-gray-500 text-center leading-relaxed">{isVendor ? 'Agree on custom pricing with the buyer and register an official proposal here.' : 'Discuss product requirements with the store. The seller will register an agreed proposal here.'}</Text>
           </View>
         )}
       </ScrollView>
 
-      <View className="p-3 bg-[#181B26] border-t border-zinc-800 gap-2">
+      <View className="p-3 bg-white border-t border-gray-200 gap-2">
         {isVendor ? (
           proposal?.status === 'pending_customer_confirmation' ? (
             <View className="flex-row gap-2">
-              <Pressable onPress={() => onCancel?.(proposal._id)} disabled={isSubmitting} className="flex-1 py-2.5 px-3 rounded-xl border border-rose-800/80 items-center"><Text className="text-xs font-semibold text-rose-400">Cancel Proposal</Text></Pressable>
-              <Pressable onPress={() => setShowPropose(true)} disabled={isSubmitting} className={`flex-1 py-2.5 px-3 rounded-xl bg-amber-500 items-center ${isSubmitting ? 'opacity-50' : ''}`}><Text className="text-xs font-bold text-zinc-900">Edit / Revise</Text></Pressable>
+              <Pressable onPress={() => onCancel?.(proposal._id)} disabled={isSubmitting} className="flex-1 py-2.5 px-3 rounded-xl border border-rose-200 items-center"><Text className="text-xs font-semibold text-rose-600">Cancel Proposal</Text></Pressable>
+              <Pressable onPress={() => setShowPropose(true)} disabled={isSubmitting} className={`flex-1 py-2.5 px-3 rounded-xl bg-[#7B0A0A] items-center ${isSubmitting ? 'opacity-50' : ''}`}><Text className="text-xs font-bold text-white">Edit / Revise</Text></Pressable>
             </View>
           ) : (
-            <Pressable onPress={() => setShowPropose(true)} disabled={isSubmitting} className={`py-2.5 px-4 rounded-xl bg-amber-500 flex-row items-center justify-center gap-1.5 ${isSubmitting ? 'opacity-50' : ''}`}>
-              <Plus size={14} color="#18181B" /><Text className="text-xs font-bold text-zinc-900">{proposal ? 'Propose New Revision' : 'Propose Price & Amount'}</Text>
+            <Pressable onPress={() => setShowPropose(true)} disabled={isSubmitting} className={`py-2.5 px-4 rounded-xl bg-[#7B0A0A] flex-row items-center justify-center gap-1.5 ${isSubmitting ? 'opacity-50' : ''}`}>
+              <Plus size={14} color="#FFFFFF" /><Text className="text-xs font-bold text-white">{proposal ? 'Propose New Revision' : 'Propose Price & Amount'}</Text>
             </Pressable>
           )
         ) : null}
         {!isVendor && proposal?.status === 'pending_customer_confirmation' ? (
           <View className="flex-row gap-2">
-            <Pressable onPress={() => setShowDecline(true)} disabled={isSubmitting} className="flex-1 py-2.5 px-3 rounded-xl border border-rose-800/80 flex-row items-center justify-center gap-1.5">
-              <XCircle size={14} color="#FB7185" /><Text className="text-xs font-semibold text-rose-400">Decline</Text>
+            <Pressable onPress={() => setShowDecline(true)} disabled={isSubmitting} className="flex-1 py-2.5 px-3 rounded-xl border border-rose-200 flex-row items-center justify-center gap-1.5">
+              <XCircle size={14} color="#E11D48" /><Text className="text-xs font-semibold text-rose-600">Decline</Text>
             </Pressable>
             <Pressable onPress={() => onAccept?.(proposal._id)} disabled={isSubmitting} className={`flex-1 py-2.5 px-3 rounded-xl bg-emerald-600 flex-row items-center justify-center gap-1.5 ${isSubmitting ? 'opacity-50' : ''}`}>
               <CheckCircle size={14} color="#FFFFFF" /><Text className="text-xs font-bold text-white">Accept Amount</Text>
@@ -239,11 +239,11 @@ export default function TransactionBox({ proposal, isVendor = false, defaultVari
             <Pressable onPress={() => onCheckout?.(proposal)} disabled={isSubmitting} className={`py-2.5 px-4 rounded-xl bg-emerald-600 flex-row items-center justify-center gap-2 ${isSubmitting ? 'opacity-50' : ''}`}>
               <ExternalLink size={14} color="#FFFFFF" /><Text className="text-xs font-bold text-white">Proceed to Official Checkout</Text>
             </Pressable>
-            <View className="flex-row items-center justify-center gap-1"><Lock size={10} color="#34D399" /><Text className="text-[10px] text-zinc-400">Platform Protected Payment Gateway</Text></View>
+            <View className="flex-row items-center justify-center gap-1"><Lock size={10} color="#047857" /><Text className="text-[11px] text-gray-500">Platform Protected Payment Gateway</Text></View>
           </View>
         ) : null}
         <View className="flex-row items-center justify-center gap-1 pt-1">
-          <Shield size={10} color="#A1A1AA" /><Text className="text-[10px] text-zinc-400">Official transaction recorded for buyer & seller safety.</Text>
+          <Shield size={10} color="#6B7280" /><Text className="text-[11px] text-gray-500">Official transaction recorded for buyer & seller safety.</Text>
         </View>
       </View>
 

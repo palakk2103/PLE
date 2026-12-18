@@ -671,6 +671,19 @@ export const uploadGstCertificate = (file) => {
     });
 };
 
+/** Everything submitted at registration, view only, plus what is still to upload */
+export const getRegistrationDocuments = () => api.get('/vendor/registration-documents');
+
+/** Fills an empty document slot or one PLE sent back. `extra` carries e.g. { aadhaarLast4 } */
+export const uploadRegistrationDocument = (key, file, extra = {}) => {
+    const formData = new FormData();
+    formData.append('file', file);
+    Object.entries(extra).forEach(([k, v]) => formData.append(k, v));
+    return api.post(`/vendor/registration-documents/${key}`, formData, {
+        headers: { 'Content-Type': 'multipart/form-data' }
+    });
+};
+
 /**
  * Upload MSME Certificate
  * @param {File} file

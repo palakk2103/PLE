@@ -1,3 +1,5 @@
+import PasswordChecklist from '../components/PasswordChecklist';
+import { passwordProblem } from '../utils/vendorPasswordRules';
 import { useState } from "react";
 import { Link, useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { motion } from "framer-motion";
@@ -28,6 +30,11 @@ const VendorResetPassword = () => {
     }
     if (!formData.password || !formData.confirmPassword) {
       toast.error("Please fill both password fields.");
+      return;
+    }
+    const weakPassword = passwordProblem(formData.password);
+    if (weakPassword) {
+      toast.error(weakPassword);
       return;
     }
     if (formData.password !== formData.confirmPassword) {
@@ -79,7 +86,7 @@ const VendorResetPassword = () => {
                 placeholder="Enter new password"
                 className="w-full pl-12 pr-12 py-3 bg-white border-2 border-gray-200 rounded-xl focus:outline-none focus:border-primary-500 text-gray-800 placeholder:text-gray-400"
                 required
-                minLength={6}
+                minLength={8}
               />
               <button
                 type="button"
@@ -90,6 +97,8 @@ const VendorResetPassword = () => {
               </button>
             </div>
           </div>
+
+          <PasswordChecklist value={formData.password} />
 
           <div>
             <label className="block text-sm font-semibold text-gray-700 mb-2">
@@ -106,7 +115,7 @@ const VendorResetPassword = () => {
                 placeholder="Confirm new password"
                 className="w-full pl-12 pr-12 py-3 bg-white border-2 border-gray-200 rounded-xl focus:outline-none focus:border-primary-500 text-gray-800 placeholder:text-gray-400"
                 required
-                minLength={6}
+                minLength={8}
               />
               <button
                 type="button"

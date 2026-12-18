@@ -12,6 +12,7 @@ export const SCREENS = {
   VendorLogin: () => require('../vendor/auth/Login').VendorLogin,
   VendorRegister: () => require('../vendor/auth/Register').VendorRegister,
   VendorVerification: () => require('../vendor/auth/Recovery').VendorVerification,
+  VendorApplicationStatus: () => require('../vendor/auth/ApplicationStatus').VendorApplicationStatus,
   VendorForgotPassword: () => require('../vendor/auth/Recovery').VendorForgotPassword,
   VendorResetPassword: () => require('../vendor/auth/Recovery').VendorResetPassword,
   VendorPrivacyPolicy: () => require('../vendor/legal/PrivacyPolicy').VendorPrivacyPolicy,

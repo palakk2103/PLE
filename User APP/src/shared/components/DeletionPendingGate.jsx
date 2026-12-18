@@ -9,7 +9,7 @@ import { navigationRef } from '../../router/AppNavigator';
 import { Text } from '../../kit/Text';
 
 // Port of the web's shared/components/DeletionPendingGate.jsx. Pages a customer may still use while
-// their deletion request is under review: past orders, returns, support and the policies.
+// their account is waiting to be deleted: past orders, returns, support and the policies.
 const ALLOWED = [
   /^\/(login|forgot-password|reset-password)$/,
   /^\/(orders|track-order|returns|help-support|support|support-tickets|support-chat)(\/|$)/,
@@ -50,33 +50,38 @@ export default function DeletionPendingGate() {
     try {
       await api.post('/user/account-deletion-request/cancel');
       setRequest(null);
-      toast.success('Deletion request cancelled. Your account is active again.');
+      toast.success('Your account has been restored.');
     } catch (e) {
-      toast.error(e?.response?.data?.message || e?.message || 'Failed to cancel the request');
+      toast.error(e?.response?.data?.message || e?.message || 'Failed to restore your account');
     } finally {
       setBusy(false);
     }
   };
 
-  const submitted = request.createdAt ? new Date(request.createdAt).toLocaleDateString('en-IN') : null;
+  const format = (d) => new Date(d).toLocaleDateString('en-IN', { day: 'numeric', month: 'long', year: 'numeric' });
+  const submitted = request.createdAt ? format(request.createdAt) : null;
+  // Requests made before the 30-day flow have no date and are still decided by the Company.
+  const deletionDate = request.scheduledFor ? format(request.scheduledFor) : null;
   const button = 'w-full py-3 rounded-xl items-center';
 
   return (
     <View className="absolute inset-0 bg-gray-50" style={{ zIndex: 50 }}>
       <ScrollView contentContainerStyle={{ flexGrow: 1, justifyContent: 'center', padding: 16 }}>
         <View className="bg-white rounded-2xl border border-gray-200 p-6">
-          <Text className="text-xl font-bold text-gray-900 text-center mb-2">Account deletion request under review</Text>
+          <Text className="text-xl font-bold text-gray-900 text-center mb-2">{deletionDate ? `Your account will be deleted on ${deletionDate}` : 'Account deletion request under review'}</Text>
           <Text className="text-sm text-gray-600 text-center mb-4">
-            The Company is reviewing your request and will email you the decision. Shopping is paused until then. If you want to keep your account, cancel the request.
+            {deletionDate
+              ? 'Changed your mind? Restore your account and your details, addresses and order history will all still be here. After this date it cannot be restored.'
+              : 'The Company is reviewing your request and will email you the decision. Shopping is paused until then. If you want to keep your account, cancel the request.'}
           </Text>
           <View className="bg-amber-50 border border-amber-200 rounded-xl p-3 mb-5 gap-1">
-            <Text className="text-sm text-amber-900">Status: Under review</Text>
+            <Text className="text-sm text-amber-900">Status: {deletionDate ? 'Scheduled for deletion' : 'Under review'}</Text>
             {submitted ? <Text className="text-sm text-amber-900">Submitted on: {submitted}</Text> : null}
             {request.reason ? <Text className="text-sm text-amber-900">Reason: {request.reason}</Text> : null}
           </View>
           <View className="gap-2">
             <Pressable onPress={cancel} disabled={busy} className={`${button} bg-[#7B0A0A] ${busy ? 'opacity-50' : ''}`}>
-              <Text className="font-semibold text-white">{busy ? 'Cancelling...' : 'Cancel deletion request'}</Text>
+              <Text className="font-semibold text-white">{busy ? 'Please wait...' : 'Restore my account'}</Text>
             </Pressable>
             <Pressable onPress={() => openUrl('/orders')} className={`${button} bg-gray-100`}>
               <Text className="font-semibold text-gray-800">My orders</Text>

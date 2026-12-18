@@ -88,8 +88,8 @@ const VendorDraftBar = ({ formData, onRestore }) => {
       setLastSaved(d.updatedAt);
       try { localStorage.setItem(SESSION_KEY, JSON.stringify({ email, token })); } catch { /* ignore */ }
       toast.success(d.resumeLinkSent
-        ? `Draft saved. We emailed a link to ${email} so you can continue later from any device. Passwords, bank account numbers and documents are not stored.`
-        : 'Draft saved. Passwords, bank account numbers and documents are not stored: re-enter them when you resume.', { duration: 6000 });
+        ? `Draft saved. We emailed a link to ${email} so you can continue later from any device. Passwords, bank account numbers, representative details and documents are not stored.`
+        : 'Draft saved. Passwords, bank account numbers, representative details and documents are not stored: re-enter them when you resume.', { duration: 6000 });
     } catch (err) {
       const msg = err?.response?.data?.message || err?.message || 'Could not save draft.';
       toast.error(msg);

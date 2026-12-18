@@ -6,7 +6,15 @@ import { useVendorAuthStore } from "../store/vendorAuthStore";
 import toast from 'react-hot-toast';
 import api from '../../../shared/utils/api';
 import { getDownloadUrl } from '../../../shared/utils/documentUrl';
+import SellingFields from '../components/registration/SellingFields';
+import PasswordChecklist from '../components/PasswordChecklist';
+import { passwordProblem } from '../utils/vendorPasswordRules';
 import VendorDraftBar, { clearVendorDraftSession } from '../components/VendorDraftBar';
+import { TaxAndCompanyDocuments, AddressVerification, Representatives, Declarations } from '../components/registration/KycFields';
+import {
+  BUSINESS_TYPES, initialKyc, validateKyc, appendKyc, registrationProofFor,
+  needsBusinessLetter, businessLetterLabel, needsPartnershipDocument, partnershipDocumentLabel,
+} from '../utils/vendorKycRules';
 
 const VendorRegister = () => {
   const navigate = useNavigate();
@@ -20,7 +28,11 @@ const VendorRegister = () => {
     confirmPassword: '',
     storeName: '',
     storeDescription: '',
-    businessType: 'Other',
+    businessType: '',
+    alternatePhone: '',
+    premisesType: '',
+    sellingCategories: '',
+    sellingBrands: '',
     businessName: '',
     tradeName: '',
     gstNumber: '',
@@ -44,22 +56,21 @@ const VendorRegister = () => {
       city: '',
       state: '',
       zipCode: '',
-      country: 'USA',
+      country: 'India',
     },
   });
 
-  const companyTypeProofs = {
-    'Private Limited': { label: 'Certificate of Incorporation (CIN)', mandatory: true },
-    'LLP': { label: 'LLP Incorporation Certificate (LLPIN)', mandatory: true },
-    'Proprietorship': { label: 'Business Registration Proof', mandatory: true },
-    'Partnership': { label: 'Partnership Registration Proof', mandatory: true },
-    'Home Business': { label: 'Business Registration Proof', mandatory: true },
-    'Small Business': { label: 'Business Registration Proof', mandatory: true },
-    'MSME': { label: 'Business Registration Proof', mandatory: true },
-    'Startup': { label: 'Business Registration Proof', mandatory: true },
-    'Public Limited': { label: 'Certificate of Incorporation (CIN)', mandatory: true },
-    'Other': { label: 'Business Registration Proof', mandatory: true }
-  };
+  const [kyc, setKyc] = useState(initialKyc);
+  const [categories, setCategories] = useState([]);
+
+  useEffect(() => {
+    api.get('/categories', { skipErrorToast: true })
+      .then((res) => {
+        const list = res?.data ?? res;
+        if (Array.isArray(list)) setCategories([...new Set(list.filter((c) => !c.parentId).map((c) => c.name))]);
+      })
+      .catch(() => {});
+  }, []);
 
   const [gstCertificateFile, setGstCertificateFile] = useState(null);
   const [msmeCertificateFile, setMsmeCertificateFile] = useState(null);
@@ -252,8 +263,9 @@ const VendorRegister = () => {
       return;
     }
 
-    if (formData.password.length < 6) {
-      toast.error('Password must be at least 6 characters');
+    const weakPassword = passwordProblem(formData.password);
+    if (weakPassword) {
+      toast.error(weakPassword);
       return;
     }
 
@@ -294,24 +306,19 @@ const VendorRegister = () => {
       return;
     }
 
-    // Dynamic Registration Proof validation
-    const proofConfig = companyTypeProofs[formData.businessType];
-    if (proofConfig && proofConfig.mandatory && !registrationProofFile) {
-      toast.error(`Please upload your ${proofConfig.label}`);
+    // Company documents, PAN, TAN, premises, representatives and declarations
+    const kycError = validateKyc({
+      form: formData,
+      kyc,
+      files: { registrationProof: registrationProofFile, businessLetter: businessLetterFile, partnershipAgreement: partnershipAgreementFile },
+      settings: generalSettings,
+    });
+    if (kycError) {
+      toast.error(kycError);
       return;
     }
-
-    // Signed Business Letter validation
-    const isLetterRequired = generalSettings?.businessLetterRequiredTypes?.includes(formData.businessType);
-    if (isLetterRequired && !businessLetterFile) {
-      toast.error('Please upload the signed Business Declaration Letter.');
-      return;
-    }
-
-    // Signed & Sealed Partnership Agreement validation
-    const isAgreementRequired = generalSettings?.partnershipAgreementRequiredTypes?.includes(formData.businessType);
-    if (isAgreementRequired && !partnershipAgreementFile) {
-      toast.error('Please upload the signed & sealed Partnership Agreement.');
+    if (categories.length && !formData.sellingCategories) {
+      toast.error('Select at least one product category that you sell.');
       return;
     }
 
@@ -329,7 +336,7 @@ const VendorRegister = () => {
       city: formData.city || formData.address.city,
       state: formData.state || formData.address.state,
       zipCode: formData.pincode || formData.address.zipCode,
-      country: 'USA'
+      country: 'India'
     }));
 
     data.append('gstRegistered', 'true');
@@ -362,19 +369,22 @@ const VendorRegister = () => {
       data.append('registrationProof', registrationProofFile);
     }
 
-    if (businessLetterFile) {
+    // Only send what applies to the selected business type
+    if (businessLetterFile && needsBusinessLetter(formData.businessType, generalSettings)) {
       data.append('businessLetter', businessLetterFile);
     }
 
-    if (partnershipAgreementFile) {
+    if (partnershipAgreementFile && needsPartnershipDocument(formData.businessType, generalSettings)) {
       data.append('partnershipAgreement', partnershipAgreementFile);
     }
+
+    appendKyc(data, { form: formData, kyc });
 
     try {
       const result = await registerVendor(data);
       toast.success(result.message || 'Registration successful!');
       clearVendorDraftSession();
-      navigate('/vendor/verification', { state: { email: formData.email } });
+      navigate('/vendor/verification', { state: { email: formData.email, referenceNumber: result.referenceNumber || result.data?.referenceNumber } });
     } catch (error) {
       const errorMsg = error.response?.data?.message || error.message || 'Registration failed. Please try again.';
       toast.error(errorMsg);
@@ -419,14 +429,15 @@ const VendorRegister = () => {
         />
 
         {/* Registration Form */}
-        <form onSubmit={handleSubmit} className="space-y-6">
+        {/* noValidate: handleSubmit reports what is missing, in the order of the form */}
+        <form onSubmit={handleSubmit} noValidate className="space-y-6">
           {/* Personal Information */}
           <div>
             <h3 className="text-lg font-semibold text-gray-800 mb-4">Personal Information</h3>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div>
                 <label className="block text-sm font-semibold text-gray-700 mb-2">
-                  Full Name <span className="text-red-500">*</span>
+                  Full Legal Name <span className="text-red-500">*</span>
                 </label>
                 <div className="relative">
                   <FiUser className="absolute left-4 top-1/2 transform -translate-y-1/2 text-gray-400" />
@@ -471,9 +482,26 @@ const VendorRegister = () => {
                     name="phone"
                     value={formData.phone}
                     onChange={handleChange}
-                    placeholder="+1234567890"
+                    placeholder="9876543210"
                     className="w-full pl-12 pr-4 py-3 bg-white border-2 border-gray-200 rounded-xl focus:outline-none focus:border-primary-500 text-gray-800 placeholder:text-gray-400"
                     required
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-sm font-semibold text-gray-700 mb-2">
+                  Alternate Contact Number (Optional)
+                </label>
+                <div className="relative">
+                  <FiPhone className="absolute left-4 top-1/2 transform -translate-y-1/2 text-gray-400" />
+                  <input
+                    type="tel"
+                    name="alternatePhone"
+                    value={formData.alternatePhone}
+                    onChange={handleChange}
+                    placeholder="9876543210"
+                    className="w-full pl-12 pr-4 py-3 bg-white border-2 border-gray-200 rounded-xl focus:outline-none focus:border-primary-500 text-gray-800 placeholder:text-gray-400"
                   />
                 </div>
               </div>
@@ -486,7 +514,7 @@ const VendorRegister = () => {
             <div className="space-y-4">
               <div>
                 <label className="block text-sm font-semibold text-gray-700 mb-2">
-                  Business Type <span className="text-red-500">*</span>
+                  Business Constitution <span className="text-red-500">*</span>
                 </label>
                 <select
                   name="businessType"
@@ -495,25 +523,17 @@ const VendorRegister = () => {
                   className="w-full px-4 py-3 bg-white border-2 border-gray-200 rounded-xl focus:outline-none focus:border-primary-500 text-gray-800"
                   required
                 >
-                  <option value="Home Business">Home Business</option>
-                  <option value="Small Business">Small Business</option>
-                  <option value="MSME">MSME</option>
-                  <option value="Startup">Startup</option>
-                  <option value="Proprietorship">Proprietorship</option>
-                  <option value="Partnership">Partnership</option>
-                  <option value="LLP">LLP</option>
-                  <option value="Private Limited">Private Limited</option>
-                  <option value="Public Limited">Public Limited</option>
-                  <option value="Other">Other</option>
+                  <option value="">Select business constitution</option>
+                  {BUSINESS_TYPES.map((t) => <option key={t} value={t}>{t}</option>)}
                 </select>
               </div>
 
               {/* Dynamic Registration Proof Upload Field */}
-              {companyTypeProofs[formData.businessType] && (
+              {formData.businessType && (
                 <div className="bg-gray-50/50 p-4 rounded-2xl border-2 border-dashed border-gray-200">
                   <label className="block text-sm font-semibold text-gray-700 mb-2">
-                    {companyTypeProofs[formData.businessType].label}{' '}
-                    {companyTypeProofs[formData.businessType].mandatory && <span className="text-red-500">*</span>}
+                    {registrationProofFor(formData.businessType).label}{' '}
+                    {registrationProofFor(formData.businessType).required && <span className="text-red-500">*</span>}
                   </label>
                   
                   {registrationProofFile ? (
@@ -561,7 +581,7 @@ const VendorRegister = () => {
                         accept="application/pdf,image/jpeg,image/png,image/jpg"
                         onChange={handleRegistrationProofChange}
                         className="w-full text-sm text-gray-500 file:mr-4 file:py-2 file:px-4 file:rounded-xl file:border-0 file:text-xs file:font-semibold file:bg-primary-50 file:text-primary-700 hover:file:bg-primary-100"
-                        required={companyTypeProofs[formData.businessType].mandatory}
+                        required={registrationProofFor(formData.businessType).required}
                       />
                       <p className="text-[11px] text-gray-500 mt-1">
                         Accepted formats: PDF, JPG, JPEG, PNG (Max size: 10MB)
@@ -572,18 +592,18 @@ const VendorRegister = () => {
               )}
 
               {/* Signed Business Declaration Letter Upload Field */}
-              {generalSettings?.businessLetterRequiredTypes?.includes(formData.businessType) && (
+              {needsBusinessLetter(formData.businessType, generalSettings) && (
                 <div className="bg-gray-50/50 p-4 rounded-2xl border-2 border-dashed border-gray-200 space-y-3">
                   <div className="flex flex-col gap-1">
                     <label className="block text-sm font-semibold text-gray-700">
-                      Signed Business Declaration Letter <span className="text-red-500">*</span>
+                      {businessLetterLabel(formData.businessType)} <span className="text-red-500">*</span>
                     </label>
                     <p className="text-[11px] text-gray-500">
                       As a {formData.businessType}, you must upload a signed & stamped declaration letter.
                     </p>
                   </div>
 
-                  {generalSettings.businessLetterTemplateUrl ? (
+                  {generalSettings?.businessLetterTemplateUrl ? (
                     <div className="bg-primary-50/50 p-3 rounded-xl border border-primary-100 flex items-center justify-between text-xs">
                       <span className="text-gray-700 font-medium">Declaration Template:</span>
                       <a
@@ -657,18 +677,18 @@ const VendorRegister = () => {
               )}
 
               {/* Signed & Sealed Partnership Agreement Upload Field */}
-              {generalSettings?.partnershipAgreementRequiredTypes?.includes(formData.businessType) && (
+              {needsPartnershipDocument(formData.businessType, generalSettings) && (
                 <div className="bg-gray-50/50 p-4 rounded-2xl border-2 border-dashed border-gray-200 space-y-3">
                   <div className="flex flex-col gap-1">
                     <label className="block text-sm font-semibold text-gray-700">
-                      Signed & Sealed Partnership Agreement <span className="text-red-500">*</span>
+                      {partnershipDocumentLabel(formData.businessType)} <span className="text-red-500">*</span>
                     </label>
                     <p className="text-[11px] text-gray-500">
                       As a {formData.businessType}, you must upload a signed & sealed/stamped copy of the partnership agreement.
                     </p>
                   </div>
 
-                  {generalSettings.partnershipAgreementTemplateUrl ? (
+                  {generalSettings?.partnershipAgreementTemplateUrl ? (
                     <div className="bg-primary-50/50 p-3 rounded-xl border border-primary-100 flex items-center justify-between text-xs">
                       <span className="text-gray-700 font-medium">Agreement Template:</span>
                       <a
@@ -821,10 +841,14 @@ const VendorRegister = () => {
                   </div>
                 </div>
 
+              {formData.businessType && (
+                <TaxAndCompanyDocuments businessType={formData.businessType} kyc={kyc} setKyc={setKyc} />
+              )}
+
               {/* Address details */}
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4 bg-gray-50/30 p-4 rounded-2xl border border-gray-150">
                 <div className="md:col-span-2">
-                  <label className="block text-sm font-semibold text-gray-700 mb-2">Business Address</label>
+                  <label className="block text-sm font-semibold text-gray-700 mb-2">Business / Registered Office Address <span className="text-red-500">*</span></label>
                   <input
                     type="text"
                     name="businessAddress"
@@ -835,7 +859,7 @@ const VendorRegister = () => {
                   />
                 </div>
                 <div>
-                  <label className="block text-sm font-semibold text-gray-700 mb-2">City</label>
+                  <label className="block text-sm font-semibold text-gray-700 mb-2">City <span className="text-red-500">*</span></label>
                   <input
                     type="text"
                     name="city"
@@ -846,7 +870,7 @@ const VendorRegister = () => {
                   />
                 </div>
                 <div>
-                  <label className="block text-sm font-semibold text-gray-700 mb-2">State</label>
+                  <label className="block text-sm font-semibold text-gray-700 mb-2">State <span className="text-red-500">*</span></label>
                   <input
                     type="text"
                     name="state"
@@ -857,7 +881,7 @@ const VendorRegister = () => {
                   />
                 </div>
                 <div className="md:col-span-2">
-                  <label className="block text-sm font-semibold text-gray-700 mb-2">Pincode</label>
+                  <label className="block text-sm font-semibold text-gray-700 mb-2">Pincode <span className="text-red-500">*</span></label>
                   <input
                     type="text"
                     name="pincode"
@@ -868,8 +892,16 @@ const VendorRegister = () => {
                   />
                 </div>
               </div>
+              <AddressVerification
+                premisesType={formData.premisesType}
+                onPremisesType={(v) => setFormData((prev) => ({ ...prev, premisesType: v }))}
+                kyc={kyc}
+                setKyc={setKyc}
+              />
             </div>
           </div>
+
+          <Representatives kyc={kyc} setKyc={setKyc} />
 
           {/* Bank Details */}
           <div>
@@ -998,6 +1030,14 @@ const VendorRegister = () => {
                   className="w-full px-4 py-3 bg-white border-2 border-gray-200 rounded-xl focus:outline-none focus:border-primary-500 text-gray-800 placeholder:text-gray-400"
                 />
               </div>
+
+              <SellingFields
+                categories={categories}
+                value={formData.sellingCategories}
+                onChange={(v) => setFormData((prev) => ({ ...prev, sellingCategories: v }))}
+                brands={formData.sellingBrands}
+                onBrands={(v) => setFormData((prev) => ({ ...prev, sellingBrands: v }))}
+              />
             </div>
           </div>
 
@@ -1016,7 +1056,7 @@ const VendorRegister = () => {
                     name="password"
                     value={formData.password}
                     onChange={handleChange}
-                    placeholder="Minimum 6 characters"
+                    placeholder="At least 8 characters"
                     className="w-full pl-12 pr-12 py-3 bg-white border-2 border-gray-200 rounded-xl focus:outline-none focus:border-primary-500 text-gray-800 placeholder:text-gray-400"
                     required
                   />
@@ -1028,6 +1068,7 @@ const VendorRegister = () => {
                     {showPassword ? <FiEyeOff /> : <FiEye />}
                   </button>
                 </div>
+                <PasswordChecklist value={formData.password} />
               </div>
 
               <div>
@@ -1056,6 +1097,8 @@ const VendorRegister = () => {
               </div>
             </div>
           </div>
+
+          <Declarations kyc={kyc} setKyc={setKyc} />
 
           {/* Info Message */}
           <div className="bg-blue-50 border border-blue-200 rounded-xl p-4">

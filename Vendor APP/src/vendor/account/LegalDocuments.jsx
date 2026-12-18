@@ -1,124 +1,127 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useCallback } from 'react';
 import { Linking, Pressable, View } from 'react-native';
-import { Shield, CheckCircle, Clock, XCircle, AlertCircle, Eye, UploadCloud } from 'lucide-react-native';
+import { Shield, Eye, UploadCloud, Lock, AlertCircle } from 'lucide-react-native';
 import toast from 'react-hot-toast';
 import { Text } from '../../kit/Text';
-import { pickDocument, filePart } from '../../kit/form';
+import { TextField, pickDocument, filePart } from '../../kit/form';
 import { Spinner } from '../../kit/Spinner';
 import { VendorShell } from '../layout/VendorShell';
-import { fmtDate } from '../components/ui';
-import api from '../../shared/utils/api';
 import { getDownloadUrl } from '../../shared/utils/documentUrl';
 import { useVendorAuthStore } from '../../modules/Vendor/store/vendorAuthStore';
-import {
-  uploadGstCertificate, uploadMsmeCertificate, uploadIdentityProof, uploadRegistrationProof, uploadPartnershipAgreement, uploadBusinessLetter, getVendorProfile,
-} from '../../modules/Vendor/services/vendorService';
+import { getRegistrationDocuments, uploadRegistrationDocument, getVendorProfile } from '../../modules/Vendor/services/vendorService';
 
-const STATUS = {
-  Approved: { icon: CheckCircle, label: 'Account Verified', box: 'bg-green-100', text: 'text-green-800', color: '#16A34A' },
-  Pending: { icon: Clock, label: 'Under Verification', box: 'bg-amber-100', text: 'text-amber-800', color: '#D97706' },
-  Rejected: { icon: XCircle, label: 'Verification Rejected', box: 'bg-red-100', text: 'text-red-800', color: '#DC2626' },
+const BADGE = {
+  verified: { label: 'Verified', box: 'bg-green-100', text: 'text-green-700' },
+  pending: { label: 'Under review', box: 'bg-amber-100', text: 'text-amber-700' },
+  rejected: { label: 'Re-upload needed', box: 'bg-red-100', text: 'text-red-700' },
+  resubmission_required: { label: 'Re-upload needed', box: 'bg-red-100', text: 'text-red-700' },
+  missing: { label: 'Missing', box: 'bg-gray-100', text: 'text-gray-600' },
 };
 
-/** Port of Vendor/pages/VendorLegalDocuments: the registration documents, viewable and replaceable. */
+/**
+ * Registration documents: view only. A vendor can add one that is missing, or upload again one that PLE
+ * sent back, but never change or delete a document that was submitted.
+ */
 export function VendorLegalDocuments() {
   const { vendor, setVendor } = useVendorAuthStore();
+  const [docs, setDocs] = useState(null);
   const [uploading, setUploading] = useState(null);
-  const [settings, setSettings] = useState(null);
+  const [aadhaar, setAadhaar] = useState({});
 
-  const refresh = async () => {
+  const load = useCallback(async () => {
     try {
-      const res = await getVendorProfile();
-      const fresh = res?.data?.data || res?.data || res;
-      if (fresh) setVendor(fresh);
-    } catch { /* keep what we have */ }
-  };
+      const res = await getRegistrationDocuments();
+      const list = res?.data?.data || res?.data || res;
+      setDocs(Array.isArray(list) ? list : []);
+    } catch { setDocs([]); }
+  }, []);
 
   useEffect(() => {
-    api.get('/settings/general').then((res) => { if (res?.data) setSettings(res.data); }).catch(() => {});
-    refresh();
-  }, []); // eslint-disable-line react-hooks/exhaustive-deps
-
-  const docs = [
-    { key: 'gstCertificate', name: 'GST Registration Certificate', description: 'Official GSTIN registration certificate showing Legal Name and GST Number', url: vendor?.gstCertificate || vendor?.documents?.gst, uploadFn: uploadGstCertificate, required: vendor?.gstRegistered, meta: vendor?.gstNumber ? `GSTIN: ${vendor.gstNumber}` : null },
-    { key: 'identityProof', name: 'Identity Proof of Owner / Director', description: 'Government issued official ID (Aadhaar Card, PAN Card, or Passport)', url: vendor?.identityProof || vendor?.documents?.pan || vendor?.documents?.aadhar, uploadFn: uploadIdentityProof, required: true, meta: vendor?.panNumber ? `PAN: ${vendor.panNumber}` : null },
-    { key: 'registrationProofUrl', name: 'Business Registration Proof', description: 'Certificate of Incorporation, Shop & Establishment Act license, or Trade License', url: vendor?.registrationProofUrl || vendor?.documents?.businessLicense, fileName: vendor?.registrationProofName, uploadedAt: vendor?.registrationProofUploadedAt, uploadFn: uploadRegistrationProof, required: true },
-    { key: 'businessLetterUrl', name: 'Authority / Business Letter', description: 'Official company letterhead authorization for platform operations and transactions', url: vendor?.businessLetterUrl, fileName: vendor?.businessLetterName, uploadedAt: vendor?.businessLetterUploadedAt, uploadFn: uploadBusinessLetter, required: false },
-    { key: 'msmeCertificate', name: 'MSME / Udyam Certificate', description: 'Micro, Small & Medium Enterprises registration certificate (if applicable)', url: vendor?.msmeCertificate, uploadFn: uploadMsmeCertificate, required: vendor?.businessType === 'MSME' },
-    { key: 'partnershipAgreementUrl', name: 'Partnership Deed / Agreement', description: 'Signed, notarized and stamped partnership agreement document', url: vendor?.partnershipAgreementUrl, fileName: vendor?.partnershipAgreementName, uploadedAt: vendor?.partnershipAgreementUploadedAt, uploadFn: uploadPartnershipAgreement, required: settings?.partnershipAgreementRequiredTypes?.includes(vendor?.businessType) || vendor?.businessType === 'Partnership' },
-    ...(vendor?.b2bSellingGstCertificate ? [{ key: 'b2bSellingGstCertificate', name: 'B2B Selling GST Certificate', description: 'Authorized wholesale/B2B selling GST verification certificate', url: vendor.b2bSellingGstCertificate, fileName: 'B2B_Selling_GST.pdf', readOnly: true }] : []),
-  ].filter((d) => !((d.key === 'gstCertificate' && !vendor?.gstRegistered && !d.url) || (['partnershipAgreementUrl', 'msmeCertificate'].includes(d.key) && !d.required && !d.url)));
+    load();
+    getVendorProfile().then((res) => { const fresh = res?.data?.data || res?.data || res; if (fresh) setVendor(fresh); }).catch(() => {});
+  }, [load]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const upload = async (doc) => {
+    const isAadhaar = /_aadhaar$/.test(doc.key);
+    if (isAadhaar && !/^\d{4}$/.test(aadhaar[doc.key] || '')) return toast.error('Enter the last 4 digits of the Aadhaar number first.');
     const file = await pickDocument(['application/pdf', 'image/jpeg', 'image/png']);
     if (!file) return;
     if (file.size > 10 * 1024 * 1024) return toast.error('File size exceeds the 10MB limit.');
     setUploading(doc.key);
-    const id = toast.loading(`Uploading ${doc.name}...`);
+    const id = toast.loading(`Uploading ${doc.label}...`);
     try {
-      const res = await doc.uploadFn(filePart(file));
-      const data = res?.data?.data || res?.data || res;
-      const next = { ...vendor };
-      if (['registrationProofUrl', 'businessLetterUrl', 'partnershipAgreementUrl'].includes(doc.key)) {
-        const base = doc.key.replace('Url', '');
-        next[doc.key] = data[doc.key];
-        next[`${base}Name`] = data[`${base}Name`];
-        next[`${base}UploadedAt`] = new Date();
-      } else next[doc.key] = data[doc.key];
-      if (data.verificationStatus) next.verificationStatus = data.verificationStatus;
-      setVendor(next);
-      toast.success(`${doc.name} updated successfully.`, { id });
-      refresh();
+      const res = await uploadRegistrationDocument(doc.key, filePart(file), isAadhaar ? { aadhaarLast4: aadhaar[doc.key] } : {});
+      const list = res?.data?.data || res?.data || res;
+      if (Array.isArray(list)) setDocs(list);
+      toast.success(`${doc.label} uploaded. We will review it.`, { id });
     } catch (err) {
-      toast.error(err?.response?.data?.message || `Failed to upload ${doc.name}.`, { id });
+      toast.error(err?.response?.data?.message || `Failed to upload ${doc.label}.`, { id });
     } finally {
       setUploading(null);
     }
     return null;
   };
 
-  const s = STATUS[vendor?.verificationStatus] || { icon: AlertCircle, label: 'Unsubmitted', box: 'bg-gray-100', text: 'text-gray-700', color: '#6B7280' };
+  const toDo = (docs || []).filter((d) => d.canUpload && (d.required || d.file));
+  const groups = [];
+  (docs || []).forEach((d) => {
+    if (!d.file && !d.required) return; // an optional document nobody uploaded stays out of the list
+    let g = groups.find((x) => x.name === d.group);
+    if (!g) { g = { name: d.group, items: [] }; groups.push(g); }
+    g.items.push(d);
+  });
 
   return (
     <VendorShell title="Legal Documents" back>
       <View className="p-4 rounded-2xl bg-[#1C1412] gap-2">
         <View className="flex-row items-center gap-2"><Shield size={18} color="#FCA5A5" /><Text className="text-lg font-bold text-white">Legal & Registration Documents</Text></View>
-        <Text className="text-xs text-gray-300">All official compliance documents and certificates submitted during registration. You can view, download, or replace your documents here.</Text>
-        <View className="flex-row items-center gap-2 mt-1">
-          <Text className="text-[11px] text-gray-400">Compliance Status</Text>
-          <View className={`flex-row items-center gap-1 px-2.5 py-1 rounded-full ${s.box}`}><s.icon size={12} color={s.color} /><Text className={`text-[11px] font-bold ${s.text}`}>{s.label}</Text></View>
-        </View>
+        <Text className="text-xs text-gray-300">The documents you submitted at registration. You can view them, but they cannot be changed or deleted. If a document is missing, or PLE asks for it again, upload it here.</Text>
       </View>
       {vendor?.verificationRemark && vendor?.verificationStatus === 'Rejected' ? (
         <View className="p-3 rounded-xl bg-red-50 border border-red-200">
           <Text className="text-xs text-red-800"><Text className="font-bold">Verification Reject Remark:</Text> {vendor.verificationRemark}</Text>
-          <Text className="text-xs text-red-700 mt-1">Please replace the necessary documents below for re-verification by the administrator.</Text>
         </View>
       ) : null}
-      {docs.map((d) => {
-        const busy = uploading === d.key;
-        return (
-          <View key={d.key} className="bg-white dark:bg-[#1A1A1A] rounded-xl p-4 border border-gray-200 dark:border-white/5 gap-2">
-            <View className="flex-row items-start gap-2">
-              <View className="flex-1">
-                <Text className="text-sm font-bold text-gray-900 dark:text-white">{d.name}{d.required ? <Text className="text-[10px] text-red-600">  Required</Text> : null}</Text>
-                <Text className="text-[11px] text-gray-500 mt-0.5">{d.description}</Text>
+      {toDo.length > 0 ? (
+        <View className="p-3 rounded-xl bg-amber-50 border border-amber-200 gap-1">
+          <View className="flex-row items-center gap-1.5"><AlertCircle size={14} color="#92400E" /><Text className="text-sm font-bold text-amber-900">{toDo.length} document{toDo.length > 1 ? 's' : ''} to upload</Text></View>
+          <Text className="text-xs text-amber-900">Upload these to keep using your account: {toDo.map((d) => d.label).join(', ')}.</Text>
+        </View>
+      ) : null}
+      {docs === null ? <Spinner /> : null}
+      {docs && groups.length === 0 ? <Text className="text-sm text-gray-500">No documents on file.</Text> : null}
+      {groups.map((g) => (
+        <View key={g.name} className="gap-2">
+          <Text className="text-[11px] font-bold uppercase text-gray-500">{g.name}</Text>
+          {g.items.map((d) => {
+            const b = BADGE[d.status] || BADGE.pending;
+            const busy = uploading === d.key;
+            return (
+              <View key={d.key} className="bg-white dark:bg-[#1A1A1A] rounded-xl p-4 border border-gray-200 dark:border-white/5 gap-2">
+                <View className="flex-row items-start gap-2">
+                  <Text className="flex-1 text-sm font-bold text-gray-900 dark:text-white">{d.label}{d.required && !d.file ? <Text className="text-[10px] text-red-600">  Required</Text> : null}</Text>
+                  <View className={`px-2 py-0.5 rounded-full ${b.box}`}><Text className={`text-[10px] font-bold ${b.text}`}>{b.label}</Text></View>
+                </View>
+                {d.reason ? <Text className="text-xs text-red-700">PLE note: {d.reason}</Text> : null}
+                {d.file?.name ? <Text className="text-[11px] text-gray-400">{d.file.name}</Text> : null}
+                {d.canUpload && /_aadhaar$/.test(d.key) ? (
+                  <TextField value={aadhaar[d.key] || ''} onChangeText={(v) => setAadhaar((a) => ({ ...a, [d.key]: v.replace(/\D/g, '') }))} placeholder="Aadhaar last 4 digits" keyboardType="number-pad" maxLength={4} />
+                ) : null}
+                <View className="flex-row gap-2 items-center">
+                  {d.file ? <Pressable onPress={() => Linking.openURL(getDownloadUrl(d.file.url))} className="flex-row items-center gap-1 px-3 h-9 rounded-lg border border-gray-300 dark:border-white/20"><Eye size={13} color="#374151" /><Text className="text-xs font-semibold text-gray-700 dark:text-gray-200">View / Download</Text></Pressable> : null}
+                  {d.canUpload ? (
+                    <Pressable onPress={() => upload(d)} disabled={busy} className="flex-row items-center gap-1 px-3 h-9 rounded-lg bg-[#AE020B]">
+                      {busy ? <Spinner size={13} /> : <UploadCloud size={13} color="#FFFFFF" />}<Text className="text-xs font-bold text-white">{d.file ? 'Upload again' : 'Upload'}</Text>
+                    </Pressable>
+                  ) : (
+                    <View className="flex-row items-center gap-1"><Lock size={11} color="#9CA3AF" /><Text className="text-[11px] text-gray-400">Cannot be changed or deleted</Text></View>
+                  )}
+                </View>
               </View>
-              <View className={`px-2 py-0.5 rounded-full ${d.url ? 'bg-green-100' : 'bg-red-100'}`}><Text className={`text-[10px] font-bold ${d.url ? 'text-green-700' : 'text-red-700'}`}>{d.url ? 'Uploaded' : 'Missing'}</Text></View>
-            </View>
-            {d.meta ? <Text className="text-xs font-semibold text-gray-700 dark:text-gray-300">{d.meta}</Text> : null}
-            {d.fileName || d.uploadedAt ? <Text className="text-[11px] text-gray-400">{d.fileName || ''}{d.uploadedAt ? ` · ${fmtDate(d.uploadedAt)}` : ''}</Text> : null}
-            <View className="flex-row gap-2">
-              {d.url ? <Pressable onPress={() => Linking.openURL(getDownloadUrl(d.url))} className="flex-row items-center gap-1 px-3 h-9 rounded-lg border border-gray-300 dark:border-white/20"><Eye size={13} color="#374151" /><Text className="text-xs font-semibold text-gray-700 dark:text-gray-200">View / Download</Text></Pressable> : null}
-              {!d.readOnly ? (
-                <Pressable onPress={() => upload(d)} disabled={busy} className="flex-row items-center gap-1 px-3 h-9 rounded-lg bg-[#AE020B]">
-                  {busy ? <Spinner size={13} /> : <UploadCloud size={13} color="#FFFFFF" />}<Text className="text-xs font-bold text-white">{d.url ? 'Replace' : 'Upload'}</Text>
-                </Pressable>
-              ) : null}
-            </View>
-          </View>
-        );
-      })}
+            );
+          })}
+        </View>
+      ))}
     </VendorShell>
   );
 }

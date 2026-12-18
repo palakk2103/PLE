@@ -515,8 +515,8 @@ const ChatDrawer = ({ employeeId, threadId, onClose }) => {
             <p className="text-xs text-gray-500">Read-only view. Opening this does not mark anything as read.</p>
           </div>
           <div className="flex items-center gap-2 flex-shrink-0 ml-3">
-            <button type="button" onClick={() => setShowTransaction((v) => !v)} data-testid="employee-chat-transaction-toggle" className="flex items-center gap-1.5 px-3 py-2 bg-[#14161F] text-zinc-100 rounded-xl text-xs font-bold">
-              <FiShield className="text-amber-400" />
+            <button type="button" onClick={() => setShowTransaction((v) => !v)} data-testid="employee-chat-transaction-toggle" className="flex items-center gap-1.5 px-3 py-2 bg-[#7B0A0A] text-white rounded-xl text-xs font-bold">
+              <FiShield className="text-white" />
               <span className={showTransaction ? 'lg:inline hidden' : ''}>Transaction Box</span>
               {showTransaction && <span className="lg:hidden">Chat</span>}
             </button>

@@ -61,6 +61,7 @@ import { B2BMyEnquiries } from "../components/B2B/B2BMyEnquiries";
 import MyCoupons from "../components/MyCoupons";
 import { MyProductEnquiries } from "../components/Enquiry/MyProductEnquiries";
 import { useB2BAdminStore } from "../../B2BAdmin/store/b2bAdminStore";
+import WithdrawDeletionModal from "../../../shared/components/WithdrawDeletionModal";
 
 
 
@@ -125,6 +126,25 @@ const MobileProfile = () => {
   const company = isB2BUser
     ? dbCompanyProfile
     : companies?.find(c => c.id === user?.companyId || c.companyName === user?.companyName || c.admin?.email?.toLowerCase() === user?.email?.toLowerCase());
+
+  // The GST certificate is a private file behind a link that expires, so the one saved at login
+  // goes stale. Ask for a current one whenever this page opens.
+  const storedGstCertificate = user?.gstCertificate || '';
+  const [freshGstCertificate, setFreshGstCertificate] = useState('');
+  useEffect(() => {
+    if (!storedGstCertificate) return undefined;
+    let cancelled = false;
+    api.get('/user/auth/profile')
+      .then((res) => {
+        const url = (res?.data?.data ?? res?.data ?? res)?.gstCertificate;
+        if (!cancelled && url) setFreshGstCertificate(url);
+      })
+      .catch(() => {});
+    return () => { cancelled = true; };
+  }, [storedGstCertificate]);
+  const companyGstCertificate = company?.gstCertificate?.url ?? company?.gstCertificate;
+  const gstCertificateUrl = (typeof companyGstCertificate === 'string' && companyGstCertificate)
+    || freshGstCertificate || storedGstCertificate;
 
 
 
@@ -369,6 +389,13 @@ const MobileProfile = () => {
     }
   }, [user]);
 
+  // Retail accounts delete themselves after 30 days; business accounts wait for the Company's checks.
+  const isRetailAccount = user?.role === "customer";
+  const [showWithdraw, setShowWithdraw] = useState(false);
+  const deletionDate = deletionData?.request?.scheduledFor
+    ? new Date(deletionData.request.scheduledFor).toLocaleDateString('en-IN', { day: 'numeric', month: 'long', year: 'numeric' })
+    : null;
+
   const handleSubmitDeleteRequest = async () => {
     if (!deletePassword.trim()) {
       toast.error("Please enter your account password to confirm.");
@@ -392,7 +419,7 @@ const MobileProfile = () => {
       if (user?.role === "customer") {
         sessionStorage.setItem("session-ended-notice", JSON.stringify({
           at: Date.now(),
-          message: "Your deletion request was sent to the Company and you have been signed out. Sign in to check its status or cancel it.",
+          message: "Your account is scheduled for deletion and you have been signed out. Changed your mind? Sign in within 30 days to restore it.",
         }));
         performUserLogout("/login");
         return;
@@ -405,12 +432,18 @@ const MobileProfile = () => {
     }
   };
 
-  const handleCancelDeleteRequest = async () => {
-    if (!window.confirm("Are you sure you want to cancel your account deletion request?")) return;
+  const handleCancelDeleteRequest = async (reason) => {
+    if (isRetailAccount) {
+      if (!window.confirm("Restore your account and cancel the deletion?")) return;
+    } else if (typeof reason !== "string") {
+      setShowWithdraw(true);
+      return;
+    }
     setIsCancellingDeleteRequest(true);
     try {
-      const res = await api.post('/user/account-deletion-request/cancel');
-      toast.success(res?.message || "Deletion request cancelled. Your account remains active.");
+      await api.post('/user/account-deletion-request/cancel', isRetailAccount ? {} : { reason });
+      toast.success(isRetailAccount ? "Your account has been restored." : "Deletion request withdrawn. Your account is active again.");
+      setShowWithdraw(false);
       await fetchDeletionStatus();
     } catch (e) {
       toast.error(e?.response?.data?.message || e?.message || "Failed to cancel deletion request");
@@ -1338,11 +1371,11 @@ const MobileProfile = () => {
                               : 'Not Set'}
                           </span>
                         </div>
-                        {(company?.gstCertificate || user?.gstCertificate) && (
+                        {gstCertificateUrl && (
                           <div className="md:col-span-2 mt-2 min-w-0">
                             <span className="text-gray-400 block font-medium text-xs mb-1.5">Submitted GST Certificate</span>
                             <a
-                              href={company?.gstCertificate || user?.gstCertificate}
+                              href={gstCertificateUrl}
                               target="_blank"
                               rel="noopener noreferrer"
                               className="inline-flex items-center gap-2 text-xs font-bold text-primary-600 hover:text-primary-700 bg-white border border-gray-200 px-3 py-2 rounded-xl transition-all shadow-sm hover:shadow max-w-full"
@@ -1359,6 +1392,12 @@ const MobileProfile = () => {
                   {/* Danger Zone / Account Deletion Status */}
                   <div className="mt-8 pt-8 border-t border-red-100">
                     <h3 className="text-red-650 font-extrabold text-base mb-3">Account Lifecycle & Security</h3>
+
+                    {deletionData?.companyLocked && (
+                      <div role="alert" className="mb-4 border border-amber-300 bg-amber-50 rounded-2xl p-4 text-xs text-amber-900">
+                        Your company has requested to delete its account, so new purchases and requests are paused. You can still see and finish existing orders. Please contact your company admin.
+                      </div>
+                    )}
                     
                     {/* Pending Deletion Request Card */}
                     {(deletionData?.deletionStatus === 'PENDING' || deletionData?.request?.status === 'PENDING') ? (
@@ -1369,14 +1408,14 @@ const MobileProfile = () => {
                               <FiClock className="animate-spin-slow" />
                             </span>
                             <div>
-                              <h4 className="font-extrabold text-amber-900 text-sm">Account Deletion Request Under Company Review</h4>
+                              <h4 className="font-extrabold text-amber-900 text-sm">{deletionDate ? `Your account will be deleted on ${deletionDate}` : "Account Deletion Request Under Company Review"}</h4>
                               <p className="text-xs text-amber-700">
                                 Submitted on: {deletionData?.request?.createdAt ? new Date(deletionData.request.createdAt).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : 'Recently'}
                               </p>
                             </div>
                           </div>
                           <span className="px-3 py-1 bg-amber-200 text-amber-900 font-bold text-[11px] rounded-full uppercase tracking-wider">
-                            Pending Company Approval
+                            {deletionDate ? "Scheduled for deletion" : "Pending Company Approval"}
                           </span>
                         </div>
 
@@ -1393,15 +1432,19 @@ const MobileProfile = () => {
 
                         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 pt-1">
                           <p className="text-xs text-amber-800 leading-relaxed">
-                            Your account deletion request has been sent to the Company for verification. Your account will be deleted only after the Company reviews it. You can still sign in and browse, but you cannot place new orders while it is under review.
+                            {deletionDate
+                              ? "You can restore your account any time before this date. After that it cannot be restored. Your order and invoice records are kept."
+                              : isRetailAccount
+                                ? "Your account deletion request has been sent to the Company for verification. You cannot place new orders while it is under review."
+                                : "The Company is completing its checks. New orders, RFQs and purchases are paused. You can still finish existing orders, payments and invoices."}
                           </p>
                           <button
                             type="button"
                             disabled={isCancellingDeleteRequest}
-                            onClick={handleCancelDeleteRequest}
+                            onClick={() => handleCancelDeleteRequest()}
                             className="px-4 py-2 bg-white hover:bg-gray-100 text-amber-900 border border-amber-300 font-bold rounded-xl text-xs transition-colors shadow-xs shrink-0 disabled:opacity-50"
                           >
-                            {isCancellingDeleteRequest ? "Cancelling..." : "Cancel Deletion Request"}
+                            {isCancellingDeleteRequest ? "Please wait..." : isRetailAccount ? "Restore my account" : "Withdraw request"}
                           </button>
                         </div>
                       </div>
@@ -1436,7 +1479,9 @@ const MobileProfile = () => {
                           <div>
                             <h4 className="font-bold text-gray-800 text-sm">Delete Account</h4>
                             <p className="text-xs text-gray-500 mt-1">
-                              Account deletion requires Company verification. A formal deletion request will be submitted to the Company for review and approval.
+                              {isRetailAccount
+                                ? "Your account is deleted 30 days after you ask. You can restore it any time within those 30 days."
+                                : "Business account deletion requires Company verification. Purchases are paused until the checks are complete, and you can withdraw the request before then."}
                             </p>
                           </div>
                           <button
@@ -2227,7 +2272,14 @@ const MobileProfile = () => {
           </div>
         </div>
 
-        {/* Delete Account Request Modal (Admin Approval Flow) */}
+        <WithdrawDeletionModal
+          open={showWithdraw}
+          busy={isCancellingDeleteRequest}
+          onSubmit={handleCancelDeleteRequest}
+          onClose={() => setShowWithdraw(false)}
+        />
+
+        {/* Delete Account Request Modal */}
         <AnimatePresence>
           {showDeleteConfirm && (
             <div className="fixed inset-0 bg-black/60 z-50 flex items-center justify-center p-4 backdrop-blur-sm">
@@ -2243,14 +2295,20 @@ const MobileProfile = () => {
                   </div>
                   <h3 className="text-lg font-bold text-gray-900">Request Account Deletion</h3>
                   <p className="text-xs text-gray-500 leading-relaxed">
-                    Note: Your account will <strong className="text-gray-700">not be deleted immediately</strong>. A formal deletion request will be submitted to the Company for verification and approval.
+                    {isRetailAccount ? (
+                      <>Your account will be <strong className="text-gray-700">deleted after 30 days</strong>. Until then you can sign in and restore it.</>
+                    ) : (
+                      <>Your account will <strong className="text-gray-700">not be deleted immediately</strong>. It is closed only after the Company has checked your open orders, payments and dues.</>
+                    )}
                   </p>
                 </div>
 
                 <div className="bg-amber-50 rounded-2xl p-3 border border-amber-200 text-xs text-amber-900 flex items-start gap-2">
                   <FiClock className="text-amber-700 text-base shrink-0 mt-0.5" />
                   <span>
-                    Once submitted, you cannot place new orders while the Company reviews your request. Your account will be closed after approval.
+                    {isRetailAccount
+                      ? "Your name, email, phone and addresses will be erased. Order and invoice records are kept, as the law requires. Finish any open orders or refunds first."
+                      : `New orders, RFQs and purchases are paused${user?.role === "b2bAdmin" ? " for your whole company" : ""} while the request is open. Invoices and transaction records are kept.`}
                   </span>
                 </div>
 

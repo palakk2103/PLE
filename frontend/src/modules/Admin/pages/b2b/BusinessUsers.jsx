@@ -642,9 +642,9 @@ const BusinessUsers = () => {
                     <FiDownload className="w-4 h-4" /> Documents Submitted
                   </h3>
                   <div className="grid grid-cols-1 gap-2">
-                    {selectedUser.gstCertificate && (
+                    {selectedUser.gstCertificate?.url && (
                       <a
-                        href={selectedUser.gstCertificate}
+                        href={selectedUser.gstCertificate.url}
                         target="_blank"
                         rel="noopener noreferrer"
                         className="flex items-center justify-between p-3 border border-gray-200 rounded-xl hover:bg-gray-50 transition-colors cursor-pointer bg-white"
@@ -670,7 +670,7 @@ const BusinessUsers = () => {
                         <FiDownload className="w-3.5 h-3.5 text-gray-400 flex-shrink-0 ml-1" />
                       </a>
                     )}
-                    {!selectedUser.gstCertificate && !selectedUser.cancelledCheque?.url && (
+                    {!selectedUser.gstCertificate?.url && !selectedUser.cancelledCheque?.url && (
                       <div className="text-xs text-gray-500 italic p-3 border border-dashed border-gray-200 rounded-xl">
                         No certificate or cancelled cheque document uploaded.
                       </div>

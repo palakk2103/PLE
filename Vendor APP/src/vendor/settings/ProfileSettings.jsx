@@ -1,3 +1,5 @@
+import { PasswordChecklist } from '../auth/PasswordChecklist';
+import { passwordProblem } from '../auth/vendorPasswordRules';
 import { useCallback, useEffect, useState } from 'react';
 import { Pressable, View } from 'react-native';
 import { Save, Shield, Trash2, AlertTriangle, Clock, X } from 'lucide-react-native';
@@ -6,7 +8,6 @@ import { Text } from '../../kit/Text';
 import { TextField, Select } from '../../kit/form';
 import { Spinner } from '../../kit/Spinner';
 import { BottomSheet } from '../../kit/BottomSheet';
-import { ConfirmSheet } from '../../kit/VendorDialogs';
 import { VendorShell } from '../layout/VendorShell';
 import { Chips, fmtDate } from '../components/ui';
 import { OtpSheet } from '../components/OtpSheet';
@@ -41,7 +42,9 @@ export function VendorProfile() {
   const [deletePassword, setDeletePassword] = useState('');
   const [deleteReason, setDeleteReason] = useState(REASONS[0]);
   const [feedback, setFeedback] = useState('');
-  const [cancelConfirm, setCancelConfirm] = useState(false);
+  const [withdrawOpen, setWithdrawOpen] = useState(false);
+  const [withdrawReason, setWithdrawReason] = useState('');
+  const [withdrawing, setWithdrawing] = useState(false);
   const [hideRejection, setHideRejection] = useState(false);
 
   useEffect(() => {
@@ -79,7 +82,8 @@ export function VendorProfile() {
 
   const changePassword = async () => {
     if (!form.currentPassword) return toast.error('Please enter your current password');
-    if (form.newPassword.length < 6) return toast.error('New password must be at least 6 characters');
+    const weakPassword = passwordProblem(form.newPassword);
+    if (weakPassword) return toast.error(weakPassword);
     if (form.newPassword !== form.confirmPassword) return toast.error('New passwords do not match');
     setBusy(true);
     try {
@@ -113,15 +117,21 @@ export function VendorProfile() {
     return null;
   };
 
-  const cancelDeletion = async () => {
-    setCancelConfirm(false);
+  const withdrawDeletion = async () => {
+    if (!withdrawReason.trim()) return toast.error('Please tell us why you are withdrawing the request.');
+    setWithdrawing(true);
     try {
-      const res = await api.post('/vendor/account-deletion-request/cancel');
-      toast.success(res?.message || 'Deletion request cancelled. Your vendor store remains active.');
+      await api.post('/vendor/account-deletion-request/cancel', { reason: withdrawReason.trim() });
+      toast.success('Deletion request withdrawn. Your store is active again.');
+      setWithdrawOpen(false);
+      setWithdrawReason('');
       loadDeletion();
     } catch (err) {
-      toast.error(err?.response?.data?.message || err?.message || 'Failed to cancel deletion request');
+      toast.error(err?.response?.data?.message || err?.message || 'Failed to withdraw the deletion request');
+    } finally {
+      setWithdrawing(false);
     }
+    return null;
   };
 
   if (!vendor) return <VendorShell title="Profile" back><Text className="text-center text-gray-500 py-10">Loading vendor information...</Text></VendorShell>;
@@ -162,7 +172,8 @@ export function VendorProfile() {
               <Text className="text-xs text-amber-800">Submitted on: {deletion?.request?.createdAt ? fmtDate(deletion.request.createdAt) : 'Recently'}</Text>
               <Text className="text-xs text-amber-800"><Text className="font-bold">Reason:</Text> {deletion?.request?.reason || 'Not specified'}</Text>
               {deletion?.request?.additionalFeedback ? <Text className="text-xs text-amber-800"><Text className="font-bold">Notes:</Text> {deletion.request.additionalFeedback}</Text> : null}
-              <Pressable onPress={() => setCancelConfirm(true)} className="self-start mt-1 px-3 h-9 rounded-lg border border-amber-400 justify-center"><Text className="text-xs font-bold text-amber-800">Cancel Deletion Request</Text></Pressable>
+              <Text className="text-xs text-amber-800">You can finish existing orders and withdraw your earnings, but you cannot add products or take new orders until the admin decides.</Text>
+              <Pressable onPress={() => setWithdrawOpen(true)} className="self-start mt-1 px-3 h-9 rounded-lg border border-amber-400 justify-center"><Text className="text-xs font-bold text-amber-800">Withdraw request</Text></Pressable>
             </View>
           ) : null}
           {deletion?.request?.status === 'REJECTED' && !hideRejection ? (
@@ -177,7 +188,7 @@ export function VendorProfile() {
             <View className="p-4 rounded-xl border border-red-200 bg-red-50/50 dark:bg-red-950/20 gap-2">
               <View className="flex-row items-center gap-1.5"><AlertTriangle size={15} color="#DC2626" /><Text className="text-sm font-bold text-red-700">Danger Zone</Text></View>
               <Text className="text-sm font-semibold text-gray-900 dark:text-white">Delete Vendor Account</Text>
-              <Text className="text-xs text-gray-600 dark:text-gray-300">Permanently delete your vendor store account, unpublish active product listings, and terminate seller access. This action cannot be reversed.</Text>
+              <Text className="text-xs text-gray-600 dark:text-gray-300">Request to close your store. New business is paused until the admin has checked your orders, returns and payouts. You can withdraw the request before it is approved.</Text>
               <Pressable onPress={() => setDeleteOpen(true)} className="self-start flex-row items-center gap-1.5 px-4 h-10 rounded-xl bg-red-600"><Trash2 size={14} color="#FFFFFF" /><Text className="text-xs font-bold text-white">Delete Account</Text></Pressable>
             </View>
           ) : null}
@@ -187,7 +198,7 @@ export function VendorProfile() {
       {section === 'password' ? (
         <View className="gap-3.5">
           <View><L>Current Password *</L><TextField secure value={form.currentPassword} onChangeText={set('currentPassword')} editable={!managed} autoCapitalize="none" /></View>
-          <View><L>New Password *</L><TextField secure value={form.newPassword} onChangeText={set('newPassword')} editable={!managed} autoCapitalize="none" /><Text className="text-[11px] text-gray-400 mt-1">Must be at least 6 characters</Text></View>
+          <View><L>New Password *</L><TextField secure value={form.newPassword} onChangeText={set('newPassword')} editable={!managed} autoCapitalize="none" /><PasswordChecklist value={form.newPassword} /></View>
           <View><L>Confirm New Password *</L><TextField secure value={form.confirmPassword} onChangeText={set('confirmPassword')} editable={!managed} autoCapitalize="none" /></View>
           {!managed ? (
             <Pressable onPress={changePassword} disabled={busy} className={`h-12 rounded-xl bg-[#AE020B] flex-row items-center justify-center gap-2 ${busy ? 'opacity-60' : ''}`}>
@@ -243,7 +254,14 @@ export function VendorProfile() {
           <View><L>Enter your password to confirm *</L><TextField secure value={deletePassword} onChangeText={setDeletePassword} placeholder="Account password" autoCapitalize="none" /></View>
         </View>
       </BottomSheet>
-      <ConfirmSheet open={cancelConfirm} title="Cancel deletion request?" message="Are you sure you want to cancel your vendor account deletion request?" confirmLabel="Yes, cancel it" onConfirm={cancelDeletion} onCancel={() => setCancelConfirm(false)} />
+      <BottomSheet open={withdrawOpen} onClose={() => setWithdrawOpen(false)} title="Withdraw deletion request" subtitle="Your store will work normally again, with all its data." footer={(
+        <View className="flex-row gap-2">
+          <Pressable onPress={() => setWithdrawOpen(false)} className="flex-1 h-12 rounded-xl bg-gray-100 dark:bg-white/10 items-center justify-center"><Text className="font-semibold text-gray-700 dark:text-gray-200">Keep request</Text></Pressable>
+          <Pressable onPress={withdrawDeletion} disabled={withdrawing} className={`flex-[2] h-12 rounded-xl bg-[#AE020B] flex-row items-center justify-center gap-2 ${withdrawing ? 'opacity-60' : ''}`}>{withdrawing ? <Spinner size={15} /> : null}<Text className="font-bold text-white">Withdraw request</Text></Pressable>
+        </View>
+      )}>
+        <View className="pb-2"><L>Why are you withdrawing it? *</L><TextField multiline maxLength={500} value={withdrawReason} onChangeText={setWithdrawReason} placeholder="e.g. We have decided to keep selling on PLE" /></View>
+      </BottomSheet>
     </VendorShell>
   );
 }

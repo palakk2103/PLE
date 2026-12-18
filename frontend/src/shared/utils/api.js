@@ -68,6 +68,12 @@ const EXCLUDED_AUTH_SUFFIXES = [
   '/auth/reset-password',
   '/auth/refresh',
   '/auth/logout',
+  '/auth/application/status',
+  '/auth/application/upload',
+  '/auth/application/agreement/code',
+  '/auth/application/agreement/sign',
+  '/auth/application/phone/code',
+  '/auth/application/phone/verify',
 ];
 
 const refreshInFlight = {
@@ -463,6 +469,15 @@ api.interceptors.response.use(
     const now = Date.now();
     const isRecentNetworkToast = isNetworkError && (now - (window._lastNetworkErrorToastTime || 0) < 10000);
     const shouldSkipToast = originalRequest?.skipErrorToast || originalRequest?.silent;
+
+    // Documents the vendor still has to upload: everything but the Documents page is closed until they do
+    if (status === 403 && error.response?.data?.data?.code === 'KYC_REQUIRED') {
+      if (!window.location.pathname.startsWith('/vendor/legal-documents')) {
+        toast.error(rawMessage || 'Upload your registration documents to keep using your account.', { id: 'kyc-required' });
+        redirectTo('/vendor/legal-documents');
+      }
+      return Promise.reject(error);
+    }
 
     // Handle 403 errors: account deleted/closed or role mismatch
     if (status === 403) {

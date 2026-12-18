@@ -45,6 +45,8 @@ const AssignDelivery = lazy(() => import("../modules/Admin/pages/delivery/Assign
 const Vendors = lazy(() => import("../modules/Admin/pages/Vendors"));
 const ManageVendors = lazy(() => import("../modules/Admin/pages/vendors/ManageVendors"));
 const PendingApprovals = lazy(() => import("../modules/Admin/pages/vendors/PendingApprovals"));
+const VendorAgreement = lazy(() => import("../modules/Admin/pages/vendors/VendorAgreement"));
+const VendorKycRetention = lazy(() => import("../modules/Admin/pages/vendors/VendorKycRetention"));
 const VendorDetail = lazy(() => import("../modules/Admin/pages/vendors/VendorDetail"));
 const CommissionRates = lazy(() => import("../modules/Admin/pages/vendors/CommissionRates"));
 const AdminVendorAnalytics = lazy(() => import("../modules/Admin/pages/vendors/VendorAnalytics"));
@@ -225,6 +227,8 @@ export default function AdminRoutes() {
         <Route path="vendors" element={<Vendors />} />
         <Route path="vendors/manage-vendors" element={<ManageVendors />} />
         <Route path="vendors/pending-approvals" element={<PendingApprovals />} />
+        <Route path="vendors/agreement" element={<VendorAgreement />} />
+        <Route path="vendors/kyc-retention" element={<VendorKycRetention />} />
         <Route path="vendors/commission-rates" element={<CommissionRates />} />
         <Route path="vendors/vendor-analytics" element={<AdminVendorAnalytics />} />
         <Route path="vendors/:id" element={<VendorDetail />} />

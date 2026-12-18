@@ -253,10 +253,10 @@ const BusinessProfile = () => {
                                 onChange={handleChange}
                                 className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-purple-500 text-gray-800 bg-white"
                             >
-                                <option value="Home Business">Home Business</option>
-                                <option value="Small Business">Small Business</option>
-                                <option value="MSME">MSME</option>
-                                <option value="Startup">Startup</option>
+                                {/* Retired types stay visible only for vendors who already have one */}
+                                {['Home Business', 'Small Business', 'MSME', 'Startup'].includes(profile.businessType) && (
+                                    <option value={profile.businessType}>{profile.businessType}</option>
+                                )}
                                 <option value="Proprietorship">Proprietorship</option>
                                 <option value="Partnership">Partnership</option>
                                 <option value="LLP">LLP</option>
@@ -432,7 +432,8 @@ const BusinessProfile = () => {
                                         </a>
                                     )}
                                 </div>
-                                <div className="mt-4 flex gap-2">
+                                {profile.gstCertificate && <p className="mt-4 text-[11px] text-gray-400">Submitted documents cannot be changed or deleted.</p>}
+                                <div className={`mt-4 flex gap-2 ${profile.gstCertificate ? 'hidden' : ''}`}>
                                     <input
                                         type="file"
                                         id="gst-file"
@@ -476,7 +477,8 @@ const BusinessProfile = () => {
                                         </a>
                                     )}
                                 </div>
-                                <div className="mt-4 flex gap-2">
+                                {profile.msmeCertificate && <p className="mt-4 text-[11px] text-gray-400">Submitted documents cannot be changed or deleted.</p>}
+                                <div className={`mt-4 flex gap-2 ${profile.msmeCertificate ? 'hidden' : ''}`}>
                                     <input
                                         type="file"
                                         id="msme-file"
@@ -521,7 +523,8 @@ const BusinessProfile = () => {
                                     </a>
                                 )}
                             </div>
-                            <div className="mt-4 flex gap-2">
+                            {profile.identityProof && <p className="mt-4 text-[11px] text-gray-400">Submitted documents cannot be changed or deleted.</p>}
+                                <div className={`mt-4 flex gap-2 ${profile.identityProof ? 'hidden' : ''}`}>
                                 <input
                                     type="file"
                                     id="identity-file"

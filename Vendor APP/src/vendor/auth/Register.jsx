@@ -9,27 +9,25 @@ import { Spinner } from '../../kit/Spinner';
 import { AuthLayout } from './AuthLayout';
 import { VendorDraftBar, clearVendorDraftSession } from './VendorDraftBar';
 import { FilePick } from '../components/FilePick';
+import { TaxAndCompanyDocuments, AddressVerification, Representatives, Declarations } from './KycFields';
+import {
+  BUSINESS_TYPES, initialKyc, validateKyc, appendKyc, registrationProofFor,
+  needsBusinessLetter, businessLetterLabel, needsPartnershipDocument, partnershipDocumentLabel,
+} from './vendorKycRules';
+import { SellingFields } from './SellingFields';
+import { PasswordChecklist } from './PasswordChecklist';
+import { passwordProblem } from './vendorPasswordRules';
 import api from '../../shared/utils/api';
 import { getDownloadUrl } from '../../shared/utils/documentUrl';
 import { useVendorAuthStore } from '../../modules/Vendor/store/vendorAuthStore';
 
-const BUSINESS_TYPES = ['Home Business', 'Small Business', 'MSME', 'Startup', 'Proprietorship', 'Partnership', 'LLP', 'Private Limited', 'Public Limited', 'Other'];
-
-const COMPANY_TYPE_PROOFS = {
-  'Private Limited': 'Certificate of Incorporation (CIN)',
-  LLP: 'LLP Incorporation Certificate (LLPIN)',
-  'Public Limited': 'Certificate of Incorporation (CIN)',
-  Partnership: 'Partnership Registration Proof',
-};
-const proofLabel = (type) => COMPANY_TYPE_PROOFS[type] || 'Business Registration Proof';
-
 const INITIAL = {
   name: '', email: '', phone: '', password: '', confirmPassword: '', storeName: '', storeDescription: '',
-  businessType: 'Other', businessName: '', tradeName: '', gstNumber: '', panNumber: '',
+  businessType: '', alternatePhone: '', premisesType: '', sellingCategories: '', sellingBrands: '', businessName: '', tradeName: '', gstNumber: '', panNumber: '',
   ownerName: '', businessAddress: '', city: '', state: '', pincode: '',
   bankAccountName: '', bankAccountNumber: '', confirmAccountNumber: '', bankName: '', bankIfscCode: '',
   bankBranchName: '', bankAccountType: 'Current', bankUpiId: '', bankProofType: 'cancelled_cheque',
-  address: { street: '', city: '', state: '', zipCode: '', country: 'USA' },
+  address: { street: '', city: '', state: '', zipCode: '', country: 'India' },
 };
 
 /** Label + input; at module level so typing never remounts the field. */
@@ -76,6 +74,16 @@ export function VendorRegister() {
     gstCertificate: null, msmeCertificate: null, registrationProof: null,
     businessLetter: null, partnershipAgreement: null, bankProof: null,
   });
+  const [kyc, setKyc] = useState(initialKyc);
+  const [categories, setCategories] = useState([]);
+  useEffect(() => {
+    api.get('/categories', { skipErrorToast: true })
+      .then((res) => {
+        const list = res?.data ?? res;
+        if (Array.isArray(list)) setCategories([...new Set(list.filter((c) => !c.parentId).map((c) => c.name))]);
+      })
+      .catch(() => {});
+  }, []);
   const set = (k) => (v) => setForm((f) => ({ ...f, [k]: v }));
   const setFile = (k) => (v) => setFiles((f) => ({ ...f, [k]: v }));
 
@@ -83,13 +91,15 @@ export function VendorRegister() {
     api.get('/settings/general').then((res) => { if (res?.data) setSettings(res.data); }).catch(() => {});
   }, []);
 
-  const letterRequired = settings?.businessLetterRequiredTypes?.includes(form.businessType);
-  const agreementRequired = settings?.partnershipAgreementRequiredTypes?.includes(form.businessType);
+  const letterRequired = needsBusinessLetter(form.businessType, settings);
+  const agreementRequired = needsPartnershipDocument(form.businessType, settings);
+  const registrationProof = registrationProofFor(form.businessType);
 
   const submit = async () => {
     if (!form.name || !form.email || !form.phone || !form.password || !form.storeName) return toast.error('Please fill in all required fields');
     if (form.password !== form.confirmPassword) return toast.error('Passwords do not match');
-    if (form.password.length < 6) return toast.error('Password must be at least 6 characters');
+    const weakPassword = passwordProblem(form.password);
+    if (weakPassword) return toast.error(weakPassword);
     // GST registration is mandatory for every vendor
     if (!form.businessName || !form.gstNumber || !form.panNumber) return toast.error('Business Legal Name, GSTIN, and PAN are mandatory.');
     if (!/^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z]{1}[1-9A-Z]{1}Z[0-9A-Z]{1}$/.test(form.gstNumber.trim().toUpperCase())) return toast.error('Invalid GST Number format.');
@@ -99,9 +109,9 @@ export function VendorRegister() {
     if (form.bankAccountNumber.trim() !== form.confirmAccountNumber.trim()) return toast.error('Account numbers do not match.');
     if (!/^[A-Z]{4}0[A-Z0-9]{6}$/.test(form.bankIfscCode.trim().toUpperCase())) return toast.error('Invalid IFSC code format.');
     if (!files.bankProof) return toast.error('Please upload a bank statement or cancelled cheque.');
-    if (!files.registrationProof) return toast.error(`Please upload your ${proofLabel(form.businessType)}`);
-    if (letterRequired && !files.businessLetter) return toast.error('Please upload the signed Business Declaration Letter.');
-    if (agreementRequired && !files.partnershipAgreement) return toast.error('Please upload the signed & sealed Partnership Agreement.');
+    const kycError = validateKyc({ form, kyc, files, settings });
+    if (kycError) return toast.error(kycError);
+    if (categories.length && !form.sellingCategories) return toast.error('Select at least one product category that you sell.');
 
     const data = new FormData();
     data.append('name', form.name.trim());
@@ -116,7 +126,7 @@ export function VendorRegister() {
       city: form.city || form.address.city,
       state: form.state || form.address.state,
       zipCode: form.pincode || form.address.zipCode,
-      country: 'USA',
+      country: 'India',
     }));
     data.append('gstRegistered', 'true');
     data.append('businessName', form.businessName.trim());
@@ -140,14 +150,15 @@ export function VendorRegister() {
     data.append('bankProofType', form.bankProofType);
     data.append('bankProof', filePart(files.bankProof));
     if (files.registrationProof) data.append('registrationProof', filePart(files.registrationProof));
-    if (files.businessLetter) data.append('businessLetter', filePart(files.businessLetter));
-    if (files.partnershipAgreement) data.append('partnershipAgreement', filePart(files.partnershipAgreement));
+    if (letterRequired && files.businessLetter) data.append('businessLetter', filePart(files.businessLetter));
+    if (agreementRequired && files.partnershipAgreement) data.append('partnershipAgreement', filePart(files.partnershipAgreement));
+    appendKyc(data, { form, kyc }, filePart);
 
     try {
       const result = await registerVendor(data);
       toast.success(result?.message || 'Registration successful!');
       clearVendorDraftSession();
-      navigate('/vendor/verification', { state: { email: form.email } });
+      navigate('/vendor/verification', { state: { email: form.email, referenceNumber: result?.referenceNumber || result?.data?.referenceNumber } });
     } catch (error) {
       toast.error(error.response?.data?.message || error.message || 'Registration failed. Please try again.');
     }
@@ -178,21 +189,24 @@ export function VendorRegister() {
 
       <View className="gap-6">
         <Section title="Personal Information">
-          <Field label="Full Name" required><TextField icon={User} value={form.name} onChangeText={set('name')} placeholder="John Doe" autoCapitalize="words" /></Field>
+          <Field label="Full Legal Name" required><TextField icon={User} value={form.name} onChangeText={set('name')} placeholder="John Doe" autoCapitalize="words" /></Field>
           <Field label="Email Address" required><TextField icon={Mail} value={form.email} onChangeText={set('email')} placeholder="vendor@example.com" keyboardType="email-address" autoCapitalize="none" autoCorrect={false} /></Field>
           <Field label="Phone Number" required><TextField icon={Phone} value={form.phone} onChangeText={set('phone')} placeholder="9876543210" keyboardType="phone-pad" /></Field>
+          <Field label="Alternate Contact Number (Optional)"><TextField icon={Phone} value={form.alternatePhone} onChangeText={set('alternatePhone')} placeholder="9876543210" keyboardType="phone-pad" /></Field>
         </Section>
 
         <Section title="Business Verification Details">
-          <Field label="Business Type" required>
-            <Select value={form.businessType} onChange={set('businessType')} options={BUSINESS_TYPES} title="Business Type" />
+          <Field label="Business Constitution" required>
+            <Select value={form.businessType} onChange={set('businessType')} options={BUSINESS_TYPES} placeholder="Select business constitution" title="Business Constitution" />
           </Field>
-          <FilePick label={proofLabel(form.businessType)} required file={files.registrationProof} onChange={setFile('registrationProof')} />
+          {form.businessType ? (
+            <FilePick label={registrationProof.label} required={registrationProof.required} file={files.registrationProof} onChange={setFile('registrationProof')} />
+          ) : null}
 
           {letterRequired ? (
             <View className="gap-2 p-3 rounded-xl bg-amber-50 dark:bg-amber-950/20 border border-amber-200 dark:border-amber-800/40">
               <FilePick
-                label="Signed Business Declaration Letter"
+                label={businessLetterLabel(form.businessType)}
                 required
                 note={`As a ${form.businessType}, you must upload a signed & stamped declaration letter.`}
                 file={files.businessLetter}
@@ -205,7 +219,7 @@ export function VendorRegister() {
           {agreementRequired ? (
             <View className="gap-2 p-3 rounded-xl bg-amber-50 dark:bg-amber-950/20 border border-amber-200 dark:border-amber-800/40">
               <FilePick
-                label="Signed & Sealed Partnership Agreement"
+                label={partnershipDocumentLabel(form.businessType)}
                 required
                 note={`As a ${form.businessType}, you must upload a signed & sealed/stamped copy of the partnership agreement.`}
                 file={files.partnershipAgreement}
@@ -223,12 +237,19 @@ export function VendorRegister() {
           <FilePick label="GST Certificate (PDF/Image)" required file={files.gstCertificate} onChange={setFile('gstCertificate')} />
           <FilePick label="MSME Certificate (Optional)" file={files.msmeCertificate} onChange={setFile('msmeCertificate')} />
 
-          <Field label="Business Address"><TextField value={form.businessAddress} onChangeText={set('businessAddress')} placeholder="Street, locality" /></Field>
+          {form.businessType ? <TaxAndCompanyDocuments businessType={form.businessType} kyc={kyc} setKyc={setKyc} /> : null}
+
+          <Field label="Business / Registered Office Address" required><TextField value={form.businessAddress} onChangeText={set('businessAddress')} placeholder="Street, locality" /></Field>
           <View className="flex-row gap-3">
-            <View className="flex-1"><Field label="City"><TextField value={form.city} onChangeText={set('city')} placeholder="City" /></Field></View>
-            <View className="flex-1"><Field label="State"><TextField value={form.state} onChangeText={set('state')} placeholder="State" /></Field></View>
+            <View className="flex-1"><Field label="City" required><TextField value={form.city} onChangeText={set('city')} placeholder="City" /></Field></View>
+            <View className="flex-1"><Field label="State" required><TextField value={form.state} onChangeText={set('state')} placeholder="State" /></Field></View>
           </View>
-          <Field label="Pincode"><TextField value={form.pincode} onChangeText={set('pincode')} placeholder="Pincode" keyboardType="number-pad" maxLength={6} /></Field>
+          <Field label="Pincode" required><TextField value={form.pincode} onChangeText={set('pincode')} placeholder="Pincode" keyboardType="number-pad" maxLength={6} /></Field>
+          <AddressVerification premisesType={form.premisesType} onPremisesType={set('premisesType')} kyc={kyc} setKyc={setKyc} />
+        </Section>
+
+        <Section title="Authorised Representative">
+          <Representatives kyc={kyc} setKyc={setKyc} />
         </Section>
 
         <Section title="Bank Details">
@@ -254,11 +275,16 @@ export function VendorRegister() {
         <Section title="Store Information">
           <Field label="Store Name" required><TextField icon={ShoppingBag} value={form.storeName} onChangeText={set('storeName')} placeholder="My Awesome Store" /></Field>
           <Field label="Store Description"><TextField multiline value={form.storeDescription} onChangeText={set('storeDescription')} placeholder="Describe your store and products..." /></Field>
+          <SellingFields categories={categories} value={form.sellingCategories} onChange={set('sellingCategories')} brands={form.sellingBrands} onBrands={set('sellingBrands')} />
         </Section>
 
         <Section title="Account Security">
-          <Field label="Password" required><TextField icon={Lock} secure value={form.password} onChangeText={set('password')} placeholder="Minimum 6 characters" autoCapitalize="none" /></Field>
+          <Field label="Password" required><TextField icon={Lock} secure value={form.password} onChangeText={set('password')} placeholder="At least 8 characters" autoCapitalize="none" /><PasswordChecklist value={form.password} /></Field>
           <Field label="Confirm Password" required><TextField icon={Lock} secure value={form.confirmPassword} onChangeText={set('confirmPassword')} placeholder="Re-enter password" autoCapitalize="none" /></Field>
+        </Section>
+
+        <Section title="Declarations">
+          <Declarations kyc={kyc} setKyc={setKyc} />
         </Section>
 
         <View className="p-3 rounded-xl bg-blue-50 dark:bg-blue-950/30 border border-blue-200 dark:border-blue-800/40">

@@ -300,7 +300,7 @@ function ChatSheet({ employeeId, threadId, onClose }) {
     <BottomSheet open={!!threadId} onClose={onClose} title={data?.thread?.vendorId?.storeName || 'Shop chat'} subtitle="Read-only view. Opening this does not mark anything as read.">
       <View className="flex-row gap-2 mb-3">
         {[['chat', 'Chat'], ['transaction', 'Transaction Box']].map(([key, label]) => (
-          <Pressable key={key} onPress={() => setView(key)} className={`flex-1 py-2 rounded-xl items-center ${view === key ? 'bg-[#14161F]' : 'bg-gray-100'}`}>
+          <Pressable key={key} onPress={() => setView(key)} className={`flex-1 py-2 rounded-xl items-center ${view === key ? 'bg-[#7B0A0A]' : 'bg-gray-100'}`}>
             <Text className={`text-xs font-bold ${view === key ? 'text-white' : 'text-gray-600'}`}>{label}</Text>
           </Pressable>
         ))}

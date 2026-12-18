@@ -197,8 +197,8 @@ function Conversation({ chat, onBack, onPatch }) {
         <View className={`px-2 py-0.5 rounded-full ${chat.status === 'active' ? 'bg-green-100' : 'bg-blue-100'}`}>
           <Text className={`text-[10px] font-bold ${chat.status === 'active' ? 'text-green-700' : 'text-blue-700'}`}>{chat.status === 'active' ? 'Active' : 'Resolved'}</Text>
         </View>
-        <Pressable onPress={() => setShowDeal(true)} className="flex-row items-center gap-1 px-2.5 py-1.5 bg-[#14161F] rounded-xl">
-          <Shield size={12} color="#FBBF24" /><Text className="text-zinc-100 text-xs font-bold">Deal</Text>
+        <Pressable onPress={() => setShowDeal(true)} className="flex-row items-center gap-1 px-2.5 py-1.5 bg-[#7B0A0A] rounded-xl">
+          <Shield size={12} color="#FFFFFF" /><Text className="text-white text-xs font-bold">Deal</Text>
           {proposal?.status === 'pending_customer_confirmation' ? <View className="w-2 h-2 rounded-full bg-amber-400 absolute -top-0.5 -right-0.5" /> : null}
         </Pressable>
         <Pressable onPress={() => setShowMenu(true)} hitSlop={8} className="p-1.5" accessibilityLabel="Chat options"><MoreVertical size={18} color="#4B5563" /></Pressable>

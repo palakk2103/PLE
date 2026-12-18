@@ -239,9 +239,9 @@ const ShopChats = () => {
                   type="button"
                   onClick={() => setShowTransaction((v) => !v)}
                   data-testid="shop-chat-transaction-toggle"
-                  className="flex items-center gap-1.5 px-3 py-2 bg-[#14161F] text-zinc-100 rounded-xl text-xs font-bold shrink-0"
+                  className="flex items-center gap-1.5 px-3 py-2 bg-[#7B0A0A] text-white rounded-xl text-xs font-bold shrink-0"
                 >
-                  <FiShield className="text-amber-400" /> Transaction Box
+                  <FiShield className="text-white" /> Transaction Box
                 </button>
               </div>
 

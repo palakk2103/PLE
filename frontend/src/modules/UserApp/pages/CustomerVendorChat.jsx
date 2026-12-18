@@ -411,10 +411,10 @@ const CustomerVendorChat = () => {
                   <button
                     type="button"
                     onClick={() => setShowMobileTransaction(true)}
-                    className="md:hidden relative flex items-center gap-1.5 px-2.5 py-1.5 bg-[#14161F] text-zinc-100 rounded-xl text-xs font-bold border border-zinc-700 shadow-sm active:scale-95 transition-transform"
+                    className="md:hidden relative flex items-center gap-1.5 px-2.5 py-1.5 bg-[#7B0A0A] text-white rounded-xl text-xs font-bold border border-[#7B0A0A] shadow-sm active:scale-95 transition-transform"
                     title="View Transaction Box"
                   >
-                    <FiShield className="text-amber-400 text-xs" />
+                    <FiShield className="text-white text-xs" />
                     <span>Proposal</span>
                     {proposal?.status === "pending_customer_confirmation" && (
                       <span className="w-2 h-2 rounded-full bg-amber-400 animate-ping absolute -top-0.5 -right-0.5" />
@@ -745,7 +745,7 @@ const CustomerVendorChat = () => {
             </div>
 
             {/* Right Column: Desktop Transaction Box */}
-            <div className="hidden md:flex md:w-80 lg:w-96 h-full flex-col flex-shrink-0 bg-[#14161F]">
+            <div className="hidden md:flex md:w-80 lg:w-96 h-full flex-col flex-shrink-0 bg-white">
               {thread?.productRequestId ? (
                 <div className="h-full w-full overflow-y-auto bg-gray-50 dark:bg-zinc-900"><div className="p-3"><SourceNowTransactionBox role="customer" requestId={thread.productRequestId} /></div></div>
               ) : (
@@ -772,7 +772,7 @@ const CustomerVendorChat = () => {
                 animate={{ y: 0 }}
                 exit={{ y: "100%" }}
                 transition={{ type: "spring", damping: 25, stiffness: 200 }}
-                className="w-full max-h-[85vh] h-[85vh] flex flex-col rounded-t-3xl overflow-hidden bg-[#14161F] shadow-2xl"
+                className="w-full max-h-[85vh] h-[85vh] flex flex-col rounded-t-3xl overflow-hidden bg-white shadow-2xl"
               >
                 {thread?.productRequestId ? (
                   <div className="h-full w-full overflow-y-auto bg-gray-50 dark:bg-zinc-900"><div className="flex justify-end p-2 border-b border-gray-100 dark:border-zinc-800"><button type="button" onClick={() => setShowMobileTransaction(false)} className="px-3 py-1 text-xs font-bold text-gray-600 dark:text-gray-300 rounded-lg hover:bg-gray-100 dark:hover:bg-zinc-800">Close</button></div><div className="p-3"><SourceNowTransactionBox role="customer" requestId={thread.productRequestId} /></div></div>

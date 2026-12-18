@@ -22,6 +22,8 @@ export const useVendorStore = create((set, get) => ({
   vendors: [],
   selectedVendor: null,
   isLoading: false,
+  // why the last status change was refused, as the server worded it
+  statusError: "",
 
   initialize: async () => {
     set({ isLoading: true });
@@ -90,8 +92,9 @@ export const useVendorStore = create((set, get) => ({
       
       await get().initialize();
       return true;
-    } catch {
+    } catch (error) {
       console.warn("updateVendorStatus API failed.");
+      set({ statusError: error?.response?.data?.message || "" });
       return false;
     }
   },

@@ -37,6 +37,7 @@ export const ROUTES = [
   { name: 'VendorLogin', path: '/vendor/login', web: 'Vendor/pages/Login' },
   { name: 'VendorRegister', path: '/vendor/register', web: 'Vendor/pages/Register' },
   { name: 'VendorVerification', path: '/vendor/verification', web: 'Vendor/pages/Verification' },
+  { name: 'VendorApplicationStatus', path: '/vendor/application-status', web: 'Vendor/pages/ApplicationStatus' },
   { name: 'VendorForgotPassword', path: '/vendor/forgot-password', web: 'Vendor/pages/ForgotPassword' },
   { name: 'VendorResetPassword', path: '/vendor/reset-password', web: 'Vendor/pages/ResetPassword' },
   { name: 'VendorPrivacyPolicy', path: '/vendor/privacy-policy', web: 'Vendor/pages/PrivacyPolicy' },

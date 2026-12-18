@@ -133,6 +133,9 @@ export function VendorLogin() {
             <Text className="text-sm font-bold text-[#AE020B]">Register as Vendor</Text>
           </Pressable>
         </View>
+        <Pressable onPress={() => navigate('/vendor/application-status')} className="items-center" hitSlop={6}>
+          <Text className="text-sm text-gray-600 dark:text-zinc-400">Already applied? <Text className="font-bold text-[#AE020B]">Check application status</Text></Text>
+        </Pressable>
       </View>
     </AuthLayout>
   );
