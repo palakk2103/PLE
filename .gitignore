@@ -31,3 +31,10 @@ google-services.json
 # Client testing documents: kept locally, not in the repo
 docs/testing/
 PLE_Customer_Website_QA_Detailed_Part_A_Modules_1-17.docx
+
+# Uploaded files are only passed through the server (temp copies) or are legacy delivery documents:
+# never commit them. The folders are kept by a .gitkeep file.
+backend/uploads/tmp/*
+backend/uploads/delivery-docs/*
+!backend/uploads/tmp/.gitkeep
+!backend/uploads/delivery-docs/.gitkeep
