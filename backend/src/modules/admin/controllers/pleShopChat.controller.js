@@ -182,6 +182,6 @@ export const markPLEShopRead = asyncHandler(async (req, res) => {
 
 // GET /api/admin/ple-shop/my-shops
 export const getAdminShops = asyncHandler(async (req, res) => {
-    const shops = await Vendor.find({ status: 'approved' }).sort({ storeName: 1 });
+    const shops = await Vendor.find({ status: 'approved' }).select('-bankDetails -bankAccounts').sort({ storeName: 1 });
     res.status(200).json(new ApiResponse(200, shops, 'Approved vendor shops fetched successfully.'));
 });

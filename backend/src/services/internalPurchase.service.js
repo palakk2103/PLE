@@ -5,6 +5,7 @@ import Vendor from '../models/Vendor.model.js';
 import InternalPurchaseRequest from '../models/InternalPurchaseRequest.model.js';
 import { createNotification } from './notification.service.js';
 import { sendEmail } from './email.service.js';
+import { adminKycValueFromClient } from './kycFiles.service.js';
 
 /**
  * Internal Purchase Requests and Internal POs (Procurement Requirements §13).
@@ -150,7 +151,8 @@ export const createRequest = async (actorUser, body) => {
     }
     const attachments = (Array.isArray(body?.attachments) ? body.attachments : [])
         .map((a) => (typeof a === 'string' ? { url: a } : a))
-        .filter((a) => a?.url && /^https?:\/\//.test(a.url))
+        .map((a) => (a?.url ? { ...a, url: adminKycValueFromClient(a.url) } : a))
+        .filter((a) => a?.url && (/^https?:\/\//.test(a.url) || String(a.url).startsWith('kyc-private:')))
         .slice(0, 10)
         .map((a) => ({ url: a.url, name: str(a.name, 200) }));
 

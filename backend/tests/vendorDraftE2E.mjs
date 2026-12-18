@@ -180,9 +180,14 @@ let ownerToken2;
 // 7. Submitting the real registration clears the draft
 {
     const pdf = () => new Blob([Buffer.from('%PDF-1.4\n%%EOF')], { type: 'application/pdf' });
-    const form = (over = {}, files = ['gstCertificate', 'bankProof', 'registrationProof']) => {
+    const form = (over = {}, files = ['gstCertificate', 'bankProof', 'registrationProof', 'moa', 'aoa', 'llpAgreement', 'partnershipAgreement', 'businessLetter', 'panCard', 'addressProof', 'rep0_pan', 'rep0_id', 'rep0_aadhaar', 'rep0_association']) => {
         const f = new FormData();
-        const fields = { ...formFields(), password: 'Passw0rd!', phone: '9876501234', bankAccountNumber: '123456789012', gstRegistered: 'true', gstNumber: '27AAPCG9838F1Z1', panNumber: 'AAPCG9838F', address: JSON.stringify(formFields().address), ...over };
+        const kyc = {
+            kycVersion: '2', businessAddress: '12 MG Road', city: 'Pune', state: 'Maharashtra', pincode: '411001', premisesType: 'rented',
+            representatives: JSON.stringify([{ name: 'Draft Owner', designation: 'Director', email: 'owner@example.com', phone: '9876543210', panNumber: 'ABCPD1234L', idProofType: 'Passport', aadhaarLast4: '1234' }]),
+            declareAccurate: 'true', declareAuthentic: 'true', acceptPolicies: 'true',
+        };
+        const fields = { ...formFields(), ...kyc, password: 'Passw0rd!', phone: '9876501234', bankAccountNumber: '123456789012', gstRegistered: 'true', gstNumber: '27AAPCG9838F1Z1', panNumber: 'AAPCG9838F', address: JSON.stringify(formFields().address), ...over };
         for (const [k, v] of Object.entries(fields)) f.append(k, String(v));
         for (const k of files) f.append(k, pdf(), `${k}.pdf`);
         return f;

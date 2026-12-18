@@ -74,12 +74,13 @@ export const sendVendorRegistrationReceivedEmail = async ({ vendor }) => {
         badgeColor: 'blue',
         message: 'Thank you for submitting your merchant application to sell on Peoples League of Electronics. Our onboarding compliance team is reviewing your profile and business details.',
         details: [
+            ...(vendor?.applicationRef ? [{ label: 'Reference Number', value: vendor.applicationRef }] : []),
             { label: 'Store Name', value: storeName || name },
             { label: 'Application Date', value: new Date().toLocaleDateString('en-IN') },
             { label: 'Review SLA', value: '24–48 Business Hours' },
         ],
-        actionUrl: `${CLIENT_URL}/vendor/login`,
-        actionText: 'Access Vendor Dashboard',
+        actionUrl: `${CLIENT_URL}/vendor/application-status`,
+        actionText: 'Check Application Status',
     });
 
     return await sendEmail({
@@ -213,6 +214,45 @@ export const sendVendorKycStatusEmail = async ({ vendor, documentName, status, r
         recipientType: 'vendor',
         template: `vendor_kyc_${normalized}`,
         metadata: { vendorId: vendor?._id, documentName, status: normalized },
+    });
+};
+
+const escapeHtml = (value) => String(value ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+/**
+ * An admin sent back one document of a vendor application. The vendor cannot sign in yet,
+ * so the link goes to the application status page.
+ */
+export const sendVendorDocumentActionEmail = async ({ vendor, documentName, status, reason, referenceNumber }) => {
+    const { email, name, storeName } = await resolveVendorRecipient(vendor);
+    if (!email) return;
+
+    const rejected = status === 'rejected';
+    const what = rejected ? 'was not accepted' : 'needs to be uploaded again';
+    const html = getVendorOnboardingTemplate({
+        vendorName: escapeHtml(name),
+        storeName: escapeHtml(storeName),
+        title: 'A document in your application needs your attention',
+        badgeText: rejected ? 'Document Rejected' : 'Resubmission Required',
+        badgeColor: rejected ? 'red' : 'amber',
+        message: `We checked your vendor application and "${escapeHtml(documentName)}" ${what}. Please upload a new copy from the application status page. You will need the email and password you registered with.`,
+        details: [
+            { label: 'Reference Number', value: referenceNumber },
+            { label: 'Document', value: escapeHtml(documentName) },
+            { label: 'Reason', value: escapeHtml(reason) },
+        ],
+        actionUrl: `${CLIENT_URL}/vendor/application-status`,
+        actionText: 'Upload New Document',
+    });
+
+    return await sendEmail({
+        to: email,
+        subject: `Action required on your PLE vendor application (${referenceNumber})`,
+        html,
+        text: `Your document "${documentName}" ${what}. Reason: ${reason}\nUpload a new copy: ${CLIENT_URL}/vendor/application-status\nReference number: ${referenceNumber}`,
+        recipientType: 'vendor',
+        template: `vendor_kyc_${status}`,
+        metadata: { vendorId: vendor?._id, documentName, status },
     });
 };
 

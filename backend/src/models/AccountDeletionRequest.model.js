@@ -42,6 +42,22 @@ const accountDeletionRequestSchema = new mongoose.Schema(
             default: 'PENDING',
             index: true
         },
+        // Retail (B2C) requests delete themselves on this date. Null = the Admin decides (B2B, vendors,
+        // and requests made before the 30-day flow existed).
+        scheduledFor: {
+            type: Date,
+            default: null,
+            index: true
+        },
+        withdrawReason: {
+            type: String,
+            trim: true,
+            default: ''
+        },
+        withdrawnAt: {
+            type: Date,
+            default: null
+        },
         adminRemarks: {
             type: String,
             trim: true,

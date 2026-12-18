@@ -20,7 +20,12 @@ import {
     rotateRefreshSession,
 } from '../../../services/refreshToken.service.js';
 
-import { uploadLocalFileToCloudinaryAndCleanupWithType } from '../../../services/upload.service.js';
+import mongoose from 'mongoose';
+import { vendorPasswordProblem } from '../../../utils/vendorPassword.js';
+import { uploadKycFile } from '../../../services/kycFiles.service.js';
+import { parseRegistrationKyc, parseSellingInfo, uploadRegistrationKyc } from '../../../services/vendorKyc.service.js';
+import { newApplicationReference } from '../../../services/vendorDocumentReview.service.js';
+import { cleanupLocalFiles } from '../../../services/upload.service.js';
 import { checkLoginLockout, clearLoginLockout, handleFailedLogin, handleSuccessfulLogin } from '../../../services/loginAttempt.service.js';
 import {
     sendVendorRegistrationReceivedEmail,
@@ -30,9 +35,13 @@ import {
 export const register = asyncHandler(async (req, res) => {
     const { name, email, password, phone, storeName, storeDescription, address } = req.body;
 
+    const tempFiles = Object.values(req.files || {}).flat().map((f) => f.path);
     const normalizedEmail = String(email || '').trim().toLowerCase();
     const existing = await Vendor.findOne({ email: normalizedEmail });
-    if (existing) throw new ApiError(409, 'Email already registered.');
+    if (existing) {
+        await cleanupLocalFiles(tempFiles);
+        throw new ApiError(409, 'Email already registered.');
+    }
 
     let parsedAddress = address;
     if (typeof address === 'string') {
@@ -43,13 +52,17 @@ export const register = asyncHandler(async (req, res) => {
         }
     }
 
-    // Only GST-registered sellers can register as vendors.
-    if (!req.files?.gstCertificate?.[0]) {
-        throw new ApiError(400, 'Please upload your GST Certificate.');
-    }
-
-    if (!req.files?.bankProof?.[0]) {
-        throw new ApiError(400, 'Please upload a bank statement or cancelled cheque.');
+    // Everything is checked before the first file is uploaded to storage
+    let parsedKyc;
+    try {
+        parsedKyc = parseRegistrationKyc(req.body, req.files);
+        parsedKyc.selling = await parseSellingInfo(req.body);
+        // Only GST-registered sellers can register as vendors.
+        if (!req.files?.gstCertificate?.[0]) throw new ApiError(400, 'Please upload your GST Certificate.');
+        if (!req.files?.bankProof?.[0]) throw new ApiError(400, 'Please upload a bank statement or cancelled cheque.');
+    } catch (err) {
+        await cleanupLocalFiles(tempFiles);
+        throw err;
     }
 
     // Upload files to Cloudinary
@@ -70,38 +83,35 @@ export const register = asyncHandler(async (req, res) => {
     let bankProofName = '';
     let bankProofUploadedAt = null;
 
-    if (req.files) {
-        const getResourceType = (file) => (file?.mimetype === 'application/pdf' ? 'raw' : 'auto');
+    // Known before the files are uploaded: each vendor's KYC files live in a folder under their id
+    const vendorId = new mongoose.Types.ObjectId();
 
+    if (req.files) {
         if (req.files.gstCertificate?.[0]) {
-            const uploaded = await uploadLocalFileToCloudinaryAndCleanupWithType(
+            const uploaded = await uploadKycFile(
                 req.files.gstCertificate[0].path,
-                'vendors/verification/gst',
-                getResourceType(req.files.gstCertificate[0])
+                vendorId, 'gst'
             );
             gstCertificate = uploaded.url;
         }
         if (req.files.msmeCertificate?.[0]) {
-            const uploaded = await uploadLocalFileToCloudinaryAndCleanupWithType(
+            const uploaded = await uploadKycFile(
                 req.files.msmeCertificate[0].path,
-                'vendors/verification/msme',
-                getResourceType(req.files.msmeCertificate[0])
+                vendorId, 'msme'
             );
             msmeCertificate = uploaded.url;
         }
         if (req.files.identityProof?.[0]) {
-            const uploaded = await uploadLocalFileToCloudinaryAndCleanupWithType(
+            const uploaded = await uploadKycFile(
                 req.files.identityProof[0].path,
-                'vendors/verification/identity',
-                getResourceType(req.files.identityProof[0])
+                vendorId, 'identity'
             );
             identityProof = uploaded.url;
         }
         if (req.files.registrationProof?.[0]) {
-            const uploaded = await uploadLocalFileToCloudinaryAndCleanupWithType(
+            const uploaded = await uploadKycFile(
                 req.files.registrationProof[0].path,
-                'vendors/verification/registration_proof',
-                getResourceType(req.files.registrationProof[0])
+                vendorId, 'registration_proof'
             );
             registrationProofUrl = uploaded.url;
             registrationProofName = req.files.registrationProof[0].originalname;
@@ -109,30 +119,27 @@ export const register = asyncHandler(async (req, res) => {
             registrationProofCreatedBy = 'Vendor';
         }
         if (req.files.businessLetter?.[0]) {
-            const uploaded = await uploadLocalFileToCloudinaryAndCleanupWithType(
+            const uploaded = await uploadKycFile(
                 req.files.businessLetter[0].path,
-                'vendors/verification/business_letters',
-                getResourceType(req.files.businessLetter[0])
+                vendorId, 'business_letters'
             );
             businessLetterUrl = uploaded.url;
             businessLetterName = req.files.businessLetter[0].originalname;
             businessLetterUploadedAt = new Date();
         }
         if (req.files.partnershipAgreement?.[0]) {
-            const uploaded = await uploadLocalFileToCloudinaryAndCleanupWithType(
+            const uploaded = await uploadKycFile(
                 req.files.partnershipAgreement[0].path,
-                'vendors/verification/partnership_agreements',
-                getResourceType(req.files.partnershipAgreement[0])
+                vendorId, 'partnership_agreements'
             );
             partnershipAgreementUrl = uploaded.url;
             partnershipAgreementName = req.files.partnershipAgreement[0].originalname;
             partnershipAgreementUploadedAt = new Date();
         }
         if (req.files.bankProof?.[0]) {
-            const uploaded = await uploadLocalFileToCloudinaryAndCleanupWithType(
+            const uploaded = await uploadKycFile(
                 req.files.bankProof[0].path,
-                'vendors/verification/bank_proof',
-                getResourceType(req.files.bankProof[0])
+                vendorId, 'bank_proof'
             );
             bankProofUrl = uploaded.url;
             bankProofName = req.files.bankProof[0].originalname;
@@ -140,7 +147,17 @@ export const register = asyncHandler(async (req, res) => {
         }
     }
 
+    let kyc;
+    try {
+        kyc = await uploadRegistrationKyc(parsedKyc, req.files, vendorId, req.body.businessType);
+    } finally {
+        await cleanupLocalFiles(tempFiles); // also removes files that did not apply to this business type
+    }
+
     const vendor = await Vendor.create({
+        _id: vendorId,
+        kyc,
+        applicationRef: newApplicationReference(),
         name: String(name || '').trim(),
         email: normalizedEmail,
         password,
@@ -220,7 +237,7 @@ export const register = asyncHandler(async (req, res) => {
 
     await clearVendorDraft(vendor.email);
 
-    res.status(201).json(new ApiResponse(201, { email: vendor.email }, 'Registration submitted. Please verify your email and await admin approval.'));
+    res.status(201).json(new ApiResponse(201, { email: vendor.email, referenceNumber: vendor.applicationRef }, 'Registration submitted. Please verify your email and await admin approval.'));
 });
 
 // POST /api/vendor/auth/verify-otp
@@ -661,9 +678,8 @@ export const requestChangePasswordOTP = asyncHandler(async (req, res) => {
     if (!currentPassword || !newPassword) {
         throw new ApiError(400, 'Current password and new password are required.');
     }
-    if (newPassword.length < 6) {
-        throw new ApiError(400, 'New password must be at least 6 characters.');
-    }
+    const passwordProblem = vendorPasswordProblem(newPassword);
+    if (passwordProblem) throw new ApiError(400, passwordProblem);
 
     let user;
     if (req.user.role === 'managed_vendor') {

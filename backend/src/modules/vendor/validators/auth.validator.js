@@ -1,13 +1,19 @@
 import Joi from 'joi';
+import { vendorPasswordProblem } from '../../../utils/vendorPassword.js';
+
+const newPassword = Joi.string().required().custom((value, helpers) => {
+    const problem = vendorPasswordProblem(value);
+    return problem ? helpers.message({ custom: problem }) : value;
+});
 
 export const registerSchema = Joi.object({
     name: Joi.string().trim().min(2).max(50).required(),
     email: Joi.string().email().lowercase().required(),
-    password: Joi.string().min(6).required(),
+    password: newPassword,
     phone: Joi.string().trim().required(),
     storeName: Joi.string().trim().min(2).max(100).required(),
     storeDescription: Joi.string().trim().max(500).allow('').optional(),
-    businessType: Joi.string().valid('Home Business', 'Small Business', 'MSME', 'Startup', 'Proprietorship', 'Partnership', 'LLP', 'Private Limited', 'Public Limited', 'Other').optional(),
+    businessType: Joi.string().valid('Proprietorship', 'Partnership', 'LLP', 'Private Limited', 'Public Limited', 'Other').optional(),
     gstRegistered: Joi.any().optional(),
     businessName: Joi.string().trim().required()
         .messages({ 'any.required': 'Business Legal Name is required.', 'string.empty': 'Business Legal Name is required.' }),
@@ -22,6 +28,11 @@ export const registerSchema = Joi.object({
     state: Joi.string().trim().allow('').optional(),
     pincode: Joi.string().trim().allow('').optional(),
     address: Joi.any().optional(),
+    // KYC fields; checked together with their files in services/vendorKyc.service.js
+    ...Object.fromEntries([
+        'kycVersion', 'alternatePhone', 'tanApplicable', 'tanNumber', 'premisesType',
+        'otherAddresses', 'representatives', 'sellingCategories', 'sellingBrands', 'declareAccurate', 'declareAuthentic', 'acceptPolicies',
+    ].map((key) => [key, Joi.string().allow('').max(10000).optional()])),
     bankAccountName: Joi.string().trim().max(100).required(),
     bankAccountNumber: Joi.string().trim().pattern(/^\d{9,18}$/).required()
         .messages({ 'string.pattern.base': 'Account number must be 9 to 18 digits.' }),
@@ -74,7 +85,7 @@ export const verifyResetOtpSchema = Joi.object({
 
 export const resetPasswordSchema = Joi.object({
     email: Joi.string().email().lowercase().required(),
-    password: Joi.string().min(6).required(),
+    password: newPassword,
     confirmPassword: Joi.string().valid(Joi.ref('password')).required().messages({
         'any.only': 'Confirm password must match password.',
     }),

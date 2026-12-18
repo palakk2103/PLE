@@ -182,8 +182,25 @@ export const uploadVendorRegistrationDocs = () =>
         { name: 'registrationProof', maxCount: 1 },
         { name: 'businessLetter', maxCount: 1 },
         { name: 'partnershipAgreement', maxCount: 1 },
-        { name: 'bankProof', maxCount: 1 }
+        { name: 'bankProof', maxCount: 1 },
+        ...[
+            'panCard', 'tanCertificate', 'moa', 'aoa', 'llpAgreement', 'addressProof', 'premisesRightToUse',
+            'addressProof_operating', 'addressProof_warehouse', 'addressProof_dispatch',
+            ...[0, 1, 2, 3, 4].flatMap((i) => [`rep${i}_pan`, `rep${i}_id`, `rep${i}_aadhaar`, `rep${i}_association`, `rep${i}_authority`]),
+        ].map((name) => ({ name, maxCount: 1 }))
     ]);
+
+// One replacement for a registration document: same files and size as registration accepts
+export const uploadVendorReplacementDoc = (fieldName) =>
+    multer({
+        storage: imageDiskStorage,
+        fileFilter: (req, file, cb) => {
+            const extension = path.extname(file.originalname || '').slice(1).toLowerCase();
+            if (['pdf', 'jpg', 'jpeg', 'png'].includes(extension)) return cb(null, true);
+            cb(new ApiError(400, 'Invalid file type. Only PDF, JPG, JPEG, and PNG are allowed.'), false);
+        },
+        limits: { fileSize: MAX_DOCUMENT_FILE_SIZE, files: 1 },
+    }).single(fieldName);
 
 // CSV upload for bulk operations
 export const uploadCSV = multer({

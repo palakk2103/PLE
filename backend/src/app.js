@@ -20,6 +20,7 @@ import walletRoutes from './routes/wallet.routes.js';
 
 // Middleware imports
 import { apiLimiter } from './middlewares/rateLimiter.js';
+import { kycLinks, serveKycFile } from './services/kycFiles.service.js';
 import errorHandler from './middlewares/errorHandler.js';
 import notFound from './middlewares/notFound.js';
 import { getRobotsTxt, getSitemapXml } from './controllers/seo.controller.js';
@@ -125,22 +126,33 @@ app.use(
     express.static(deliveryDocsRoot, { fallthrough: false })
 );
 
+// Everything else under /uploads is public, except the folders that hold people's documents.
+// express.static decodes and normalises the path, so the check has to look at the same result:
+// comparing the raw URL lets "%64elivery-docs" or "x/../delivery-docs" straight through.
+const privateUploadRoots = [deliveryDocsRoot, path.resolve(uploadsRoot, 'tmp')].map((dir) => dir.toLowerCase());
+const isPrivateUploadPath = (requestPath) => {
+    let decoded;
+    try { decoded = decodeURIComponent(requestPath); } catch { return true; }
+    const target = path.resolve(uploadsRoot, `.${path.posix.normalize(`/${decoded.replace(/\\/g, '/')}`)}`).toLowerCase();
+    return privateUploadRoots.some((root) => target === root || target.startsWith(root + path.sep));
+};
 app.use(
     '/uploads',
     (req, res, next) => {
-        if (req.path.startsWith('/delivery-docs/')) {
+        if (isPrivateUploadPath(req.path)) {
             return res.status(403).json({ success: false, message: 'Access denied.' });
         }
         next();
     },
     express.static(uploadsRoot)
 );
+app.get('/api/kyc-files/:token/:name', serveKycFile); // Private KYC files, short-lived signed links
 app.use('/api', publicRoutes);            // Public: products, categories, brands, coupons, banners
-app.use('/api/user', userRoutes);         // Customer: auth, addresses, wishlist, reviews, orders
-app.use('/api/admin', adminRoutes);       // Admin: auth, vendors, orders, catalog, analytics
-app.use('/api/vendor', vendorRoutes);     // Vendor: auth, products, orders, earnings
-app.use('/api/delivery', deliveryRoutes); // Delivery: auth, orders
-app.use('/api/b2b-user', b2bUserRoutes);  // B2B User: auth, employee management
+app.use('/api/user', kycLinks, userRoutes);         // Customer: auth, addresses, wishlist, reviews, orders
+app.use('/api/admin', kycLinks, adminRoutes);     // Admin: auth, vendors, orders, catalog, analytics
+app.use('/api/vendor', kycLinks, vendorRoutes);     // Vendor: auth, products, orders, earnings
+app.use('/api/delivery', kycLinks, deliveryRoutes); // Delivery: auth, orders
+app.use('/api/b2b-user', kycLinks, b2bUserRoutes);  // B2B User: auth, employee management
 app.use('/api/wallet', walletRoutes);      // Wallet System: B2B wallet, recharge, admin operations
 app.use('/api/fcm-tokens', fcmTokenRoutes); // FCM Tokens
 

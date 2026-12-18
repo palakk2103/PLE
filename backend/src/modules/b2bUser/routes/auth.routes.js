@@ -1,3 +1,4 @@
+import { draftKycLinks } from '../../../services/kycFiles.service.js';
 import express from 'express';
 import { registerB2BUser, loginB2BUser, logoutB2BUser, refreshB2BSession, uploadB2BAgreement, uploadB2BRegistrationDocument, uploadB2BRegistrationDoc } from '../controllers/auth.controller.js';
 import { saveDraft, requestDraftOtp, verifyDraftOtp, loadDraft, discardDraft, sendDraftResumeLink, resumeDraftFromLink } from '../controllers/registrationDraft.controller.js';
@@ -19,13 +20,13 @@ router.post('/upload-document', registrationUploadLimiter, uploadDocumentSingle(
 router.post('/upload-registration-doc', registrationUploadLimiter, uploadRegistrationDocSingle('file'), uploadB2BRegistrationDoc);
 
 // Registration drafts (email-verified resume)
-router.post('/draft/save', saveDraft);
+router.post('/draft/save', draftKycLinks, saveDraft);
 router.post('/draft/request-otp', otpLimiter, requestDraftOtp);
-router.post('/draft/verify-otp', verifyDraftOtp);
-router.post('/draft/load', loadDraft);
+router.post('/draft/verify-otp', draftKycLinks, verifyDraftOtp);
+router.post('/draft/load', draftKycLinks, loadDraft);
 router.post('/draft/discard', discardDraft);
 router.post('/draft/send-link', otpLimiter, sendDraftResumeLink);
-router.post('/draft/resume-link', otpLimiter, resumeDraftFromLink);
+router.post('/draft/resume-link', otpLimiter, draftKycLinks, resumeDraftFromLink);
 
 // Application status for a company that cannot sign in yet (uses the short-lived application token)
 router.get('/application', requireApplicationToken, getApplication);

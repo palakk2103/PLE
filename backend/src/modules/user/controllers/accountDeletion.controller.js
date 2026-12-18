@@ -6,6 +6,7 @@ import { AccountDeletionRequest } from '../../../models/AccountDeletionRequest.m
 import Notification from '../../../models/Notification.model.js';
 import Admin from '../../../models/Admin.model.js';
 import { sendEmail } from '../../../services/email.service.js';
+import { GRACE_DAYS, buyerLockFor, formatDate, getBlockers, scheduledDateFrom } from '../../../services/accountDeletion.service.js';
 
 // GET /api/user/account-deletion-request/status
 export const getCustomerDeletionStatus = asyncHandler(async (req, res) => {
@@ -24,6 +25,8 @@ export const getCustomerDeletionStatus = asyncHandler(async (req, res) => {
             200,
             {
                 deletionStatus: user?.deletionStatus || 'NONE',
+                companyLocked: (await buyerLockFor(userId)) === 'company',
+                graceDays: GRACE_DAYS,
                 request: latestRequest || null
             },
             'Deletion status retrieved successfully'
@@ -63,8 +66,18 @@ export const submitCustomerDeletionRequest = asyncHandler(async (req, res) => {
     });
 
     if (existingPending) {
-        throw new ApiError(400, 'You already have a pending account deletion request under review by the Company.');
+        throw new ApiError(400, 'You already have a pending account deletion request.');
     }
+
+    // Retail accounts delete themselves after the restore period; business accounts wait for the Admin.
+    const isRetail = user.role === 'customer';
+    if (isRetail) {
+        const blockers = await getBlockers({ requesterModel: 'User', requesterId: user._id });
+        if (blockers.length) {
+            throw new ApiError(409, `You cannot delete your account yet. Please clear this first: ${blockers.join('; ')}.`);
+        }
+    }
+    const scheduledFor = isRetail ? scheduledDateFrom() : null;
 
     const newRequest = await AccountDeletionRequest.create({
         requesterId: user._id,
@@ -77,7 +90,8 @@ export const submitCustomerDeletionRequest = asyncHandler(async (req, res) => {
         },
         reason: reason.trim(),
         additionalFeedback: additionalFeedback ? additionalFeedback.trim() : '',
-        status: 'PENDING'
+        status: 'PENDING',
+        scheduledFor
     });
 
     user.deletionStatus = 'PENDING';
@@ -93,7 +107,9 @@ export const submitCustomerDeletionRequest = asyncHandler(async (req, res) => {
         recipientId: user._id,
         recipientType: 'user',
         title: 'Account Deletion Request Submitted',
-        message: 'Your account deletion request has been submitted to the Company. It is currently under review.',
+        message: isRetail
+            ? `Your account will be deleted on ${formatDate(scheduledFor)}. You can restore it any time before then.`
+            : 'Your account deletion request has been submitted. New purchases are paused while the Company completes its checks.',
         type: 'system',
         data: {
             requestId: String(newRequest._id),
@@ -102,11 +118,16 @@ export const submitCustomerDeletionRequest = asyncHandler(async (req, res) => {
     }).catch(() => {});
 
     // Confirmation email; the decision email is sent when the request is approved or rejected.
+    const emailLines = isRetail
+        ? [`We received your request to delete your account. It will be deleted on ${formatDate(scheduledFor)}.`,
+           `You have been signed out. Changed your mind? Sign in within ${GRACE_DAYS} days and choose "Restore my account". After that date it cannot be restored.`]
+        : ['We received your request to delete your business account. The Company will complete its checks and email you the decision.',
+           'Until then new purchases are paused. You can still finish existing orders, and you can withdraw the request from your profile.'];
     sendEmail({
         to: user.email,
         subject: 'We received your account deletion request',
-        text: `Hello ${user.name},\n\nWe received your request to delete your account. The Company will review it and email you the decision. You have been signed out, and shopping is paused while the request is under review. Sign in any time to check its status or cancel the request.\n\nRegards,\nTeam PLE`,
-        html: `<p>Hello <strong>${user.name}</strong>,</p><p>We received your request to delete your account. The Company will review it and email you the decision.</p><p>You have been signed out, and shopping is paused while the request is under review. Sign in any time to check its status or cancel the request.</p><p>Regards,<br/><strong>Team PLE</strong></p>`,
+        text: `Hello ${user.name},\n\n${emailLines.join('\n\n')}\n\nRegards,\nTeam PLE`,
+        html: `<p>Hello <strong>${user.name}</strong>,</p>${emailLines.map((l) => `<p>${l}</p>`).join('')}<p>Regards,<br/><strong>Team PLE</strong></p>`,
     }).catch((err) => console.warn(`[Account Deletion] Confirmation email failed: ${err.message}`));
 
     // Notify admins
@@ -134,7 +155,9 @@ export const submitCustomerDeletionRequest = asyncHandler(async (req, res) => {
         new ApiResponse(
             201,
             { request: newRequest },
-            'Your account deletion request has been sent to the Company for approval.'
+            isRetail
+                ? `Your account will be deleted on ${formatDate(scheduledFor)}. Sign in before then to restore it.`
+                : 'Your account deletion request has been sent to the Company for approval.'
         )
     );
 });
@@ -153,14 +176,30 @@ export const cancelCustomerDeletionRequest = asyncHandler(async (req, res) => {
         throw new ApiError(404, 'No pending account deletion request found to cancel.');
     }
 
-    pendingRequest.status = 'CANCELLED';
-    await pendingRequest.save();
-
-    const user = await User.findById(userId);
-    if (user) {
-        user.deletionStatus = 'NONE';
-        await user.save();
+    if (pendingRequest.scheduledFor && pendingRequest.scheduledFor <= new Date()) {
+        throw new ApiError(410, `The ${GRACE_DAYS}-day restore period is over, so this account can no longer be restored.`);
     }
+
+    const withdrawReason = String(req.body?.reason || '').trim();
+    if (pendingRequest.role === 'customer' && req.user.role === 'customer') {
+        // Restoring a retail account needs no explanation.
+    } else if (!withdrawReason) {
+        throw new ApiError(400, 'Please tell us why you are withdrawing the deletion request.');
+    } else if (withdrawReason.length > 500) {
+        throw new ApiError(400, 'Please keep the reason under 500 characters.');
+    }
+
+    // Conditional update: the Admin or the 30-day job may be closing this request at the same moment.
+    const cancelled = await AccountDeletionRequest.findOneAndUpdate(
+        { _id: pendingRequest._id, status: 'PENDING' },
+        { $set: { status: 'CANCELLED', withdrawReason, withdrawnAt: new Date() } },
+        { new: true }
+    );
+    if (!cancelled) {
+        throw new ApiError(409, 'This deletion request has already been processed.');
+    }
+
+    await User.updateOne({ _id: userId, deletionStatus: 'PENDING' }, { $set: { deletionStatus: 'NONE' } });
 
     await Notification.create({
         recipientId: userId,
@@ -171,6 +210,6 @@ export const cancelCustomerDeletionRequest = asyncHandler(async (req, res) => {
     }).catch(() => {});
 
     res.status(200).json(
-        new ApiResponse(200, { request: pendingRequest }, 'Your account deletion request has been cancelled successfully.')
+        new ApiResponse(200, { request: cancelled }, 'Your account deletion request has been cancelled successfully.')
     );
 });

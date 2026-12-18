@@ -1,6 +1,7 @@
 import { verifyAccessToken } from '../config/jwt.js';
 import ApiError from '../utils/ApiError.js';
 import asyncHandler from '../utils/asyncHandler.js';
+import { assertNotLockedForDeletion } from './deletionLock.js';
 
 /**
  * Verifies JWT and attaches req.user
@@ -23,11 +24,12 @@ export const authenticate = asyncHandler(async (req, res, next) => {
             throw new ApiError(401, 'Complete 2FA verification to access this resource.');
         }
         req.user = decoded; // { id, role, email }
-        next();
     } catch (err) {
         if (err instanceof ApiError) throw err;
         throw new ApiError(401, 'Invalid or expired token.');
     }
+    await assertNotLockedForDeletion(req);
+    next();
 });
 
 /**

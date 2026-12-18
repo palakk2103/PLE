@@ -5,7 +5,8 @@ import ApiResponse from '../utils/ApiResponse.js';
 import InternalPurchaseRequest from '../models/InternalPurchaseRequest.model.js';
 import Vendor from '../models/Vendor.model.js';
 import * as svc from '../services/internalPurchase.service.js';
-import { uploadLocalFileToCloudinaryAndCleanup, cleanupLocalFiles } from '../services/upload.service.js';
+import { cleanupLocalFiles } from '../services/upload.service.js';
+import { uploadAdminKycFile } from '../services/kycFiles.service.js';
 
 /** Internal Purchase Requests / Internal POs (§13), admin panel only. */
 
@@ -82,7 +83,8 @@ export const cancel = action(svc.cancelRequest, 'Request cancelled');
 export const uploadAttachment = asyncHandler(async (req, res) => {
     if (!req.file) throw new ApiError(400, 'Choose a file to upload.');
     try {
-        const out = await uploadLocalFileToCloudinaryAndCleanup(req.file.path, 'internal-purchases');
+        // Private storage: the stored value is a reference; the admin panel receives a short-lived link for it
+        const out = await uploadAdminKycFile(req.file.path, 'internal-purchases');
         res.status(201).json(new ApiResponse(201, { url: out.url || out.secure_url, name: req.file.originalname }, 'Uploaded'));
     } catch (err) {
         await cleanupLocalFiles([req.file.path]);

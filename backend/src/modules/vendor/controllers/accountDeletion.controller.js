@@ -138,14 +138,25 @@ export const cancelVendorDeletionRequest = asyncHandler(async (req, res) => {
         throw new ApiError(404, 'No pending account deletion request found to cancel.');
     }
 
-    pendingRequest.status = 'CANCELLED';
-    await pendingRequest.save();
-
-    const vendor = await Vendor.findById(vendorId);
-    if (vendor) {
-        vendor.deletionStatus = 'NONE';
-        await vendor.save();
+    const withdrawReason = String(req.body?.reason || '').trim();
+    if (!withdrawReason) {
+        throw new ApiError(400, 'Please tell us why you are withdrawing the deletion request.');
     }
+    if (withdrawReason.length > 500) {
+        throw new ApiError(400, 'Please keep the reason under 500 characters.');
+    }
+
+    // Conditional update: the Admin may be deciding this request at the same moment.
+    const cancelled = await AccountDeletionRequest.findOneAndUpdate(
+        { _id: pendingRequest._id, status: 'PENDING' },
+        { $set: { status: 'CANCELLED', withdrawReason, withdrawnAt: new Date() } },
+        { new: true }
+    );
+    if (!cancelled) {
+        throw new ApiError(409, 'This deletion request has already been processed.');
+    }
+
+    await Vendor.updateOne({ _id: vendorId, deletionStatus: 'PENDING' }, { $set: { deletionStatus: 'NONE' } });
 
     await Notification.create({
         recipientId: vendorId,
@@ -156,6 +167,6 @@ export const cancelVendorDeletionRequest = asyncHandler(async (req, res) => {
     }).catch(() => {});
 
     res.status(200).json(
-        new ApiResponse(200, { request: pendingRequest }, 'Your account deletion request has been cancelled successfully.')
+        new ApiResponse(200, { request: cancelled }, 'Your account deletion request has been cancelled successfully.')
     );
 });

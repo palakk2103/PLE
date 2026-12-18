@@ -8,7 +8,9 @@ import { signPreAuthToken, send2FAOtp } from '../../../services/twoFactor.servic
 import { createNotification } from '../../../services/notification.service.js';
 import { sendEmail } from '../../../services/email.service.js';
 import { initiateProfileUpdateOTP, verifyProfileUpdateOTP, resendProfileUpdateOTP } from '../../../services/profileOtp.service.js';
-import { cleanupLocalFiles, uploadToCloudinary } from '../../../services/upload.service.js';
+import mongoose from 'mongoose';
+import { cleanupLocalFiles } from '../../../services/upload.service.js';
+import { discardKycFile, uploadDeliveryKycFile } from '../../../services/kycFiles.service.js';
 import {
     clearRefreshSession,
     decodeRefreshTokenOrThrow,
@@ -16,9 +18,9 @@ import {
     rotateRefreshSession,
 } from '../../../services/refreshToken.service.js';
 
-// Local disk is ephemeral on most hosts, so registration documents go to Cloudinary.
-const uploadDeliveryDoc = async (file, folder) => {
-    const uploaded = await uploadToCloudinary(file.path, folder);
+// Aadhaar card and driving licence: stored privately, the database keeps a reference to the file.
+const uploadDeliveryDoc = async (file, deliveryBoyId, folder) => {
+    const uploaded = await uploadDeliveryKycFile(file.path, deliveryBoyId, folder);
     return uploaded.url;
 };
 
@@ -35,17 +37,25 @@ export const register = asyncHandler(async (req, res) => {
 
     const normalizedEmail = String(email || '').trim().toLowerCase();
     let deliveryBoy = null;
+    const deliveryBoyId = new mongoose.Types.ObjectId();
+    const stored = [];
 
     try {
         const existing = await DeliveryBoy.findOne({ email: normalizedEmail });
         if (existing) throw new ApiError(409, 'Email already registered.');
 
-        const [drivingLicenseUrl, aadharCardUrl] = await Promise.all([
-            uploadDeliveryDoc(drivingLicenseFile, 'delivery/driving_license'),
-            uploadDeliveryDoc(aadharCardFile, 'delivery/aadhar_card'),
+        // both are waited for, so a file that did upload can be removed if the other one fails
+        const uploads = await Promise.allSettled([
+            uploadDeliveryDoc(drivingLicenseFile, deliveryBoyId, 'driving-license'),
+            uploadDeliveryDoc(aadharCardFile, deliveryBoyId, 'aadhar-card'),
         ]);
+        stored.push(...uploads.filter((u) => u.status === 'fulfilled').map((u) => u.value));
+        const failed = uploads.find((u) => u.status === 'rejected');
+        if (failed) throw failed.reason;
+        const [drivingLicenseUrl, aadharCardUrl] = stored;
 
         deliveryBoy = await DeliveryBoy.create({
+            _id: deliveryBoyId,
             name: String(name || '').trim(),
             email: normalizedEmail,
             password,
@@ -85,6 +95,7 @@ export const register = asyncHandler(async (req, res) => {
             new ApiResponse(201, { email: deliveryBoy.email }, 'Registration submitted. Awaiting admin approval.')
         );
     } catch (error) {
+        if (!deliveryBoy) await Promise.all(stored.map(discardKycFile));
         throw error;
     } finally {
         // Temp copies are no longer needed once uploaded (or if registration failed).

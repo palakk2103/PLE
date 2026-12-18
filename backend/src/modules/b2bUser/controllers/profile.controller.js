@@ -4,11 +4,11 @@ import ApiError from '../../../utils/ApiError.js';
 import B2BCompany from '../../../models/B2BCompany.model.js';
 import User from '../../../models/User.model.js';
 import {
-    uploadLocalFileToCloudinaryAndCleanupWithType,
     uploadLocalFileToCloudinaryAndCleanup,
     deleteFromCloudinary,
     cleanupLocalFiles,
 } from '../../../services/upload.service.js';
+import { uploadCompanyKycFile } from '../../../services/kycFiles.service.js';
 import { initiateProfileUpdateOTP, verifyProfileUpdateOTP, resendProfileUpdateOTP } from '../../../services/profileOtp.service.js';
 import PendingProfileUpdate from '../../../models/PendingProfileUpdate.model.js';
 import { logActivity } from '../../../services/auditLog.service.js';
@@ -527,11 +527,7 @@ export const uploadLegalDocument = asyncHandler(async (req, res) => {
 
     let uploaded = null;
     try {
-        uploaded = await uploadLocalFileToCloudinaryAndCleanupWithType(
-            req.file.path,
-            `b2b/documents/${targetDocField}`,
-            'auto'
-        );
+        uploaded = await uploadCompanyKycFile(req.file.path, `documents/${targetDocField}`);
 
         company[targetDocField] = {
             url: uploaded.url,

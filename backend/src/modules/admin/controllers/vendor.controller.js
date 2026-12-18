@@ -11,13 +11,16 @@ import {
     sendVendorKycStatusEmail,
 } from '../../../services/vendorNotification.service.js';
 import { sendAdminVendorAlert } from '../../../services/adminNotification.service.js';
+import { maskVendorBankNumbers } from '../../../services/vendorBankAccounts.service.js';
+import { missingRegistrationDocuments } from '../../../services/vendorKyc.service.js';
+import { documentReviewProblems, REVIEW_SELECT } from '../../../services/vendorDocumentReview.service.js';
 
 const escapeRegex = (value = '') => String(value).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
-const toApiVendor = (vendorDoc) => {
-    const vendor = typeof vendorDoc?.toObject === 'function'
+const toApiVendor = (vendorDoc, role) => {
+    const vendor = maskVendorBankNumbers(typeof vendorDoc?.toObject === 'function'
         ? vendorDoc.toObject()
-        : (vendorDoc || {});
+        : (vendorDoc || {}), role);
 
     const normalizedId = vendor?._id ? String(vendor._id) : String(vendor?.id || '');
     const normalizedCommissionRate = Number(vendor.commissionRate);
@@ -28,6 +31,19 @@ const toApiVendor = (vendorDoc) => {
             ? normalizedCommissionRate / 100
             : 0
     };
+};
+
+// A new or previously rejected application can only be approved once the email is verified,
+// the documents that registration requires are on file, and an admin has verified each of them.
+const assertReadyForApproval = async (vendor) => {
+    if (!['pending', 'rejected'].includes(vendor.status)) return; // e.g. lifting a suspension
+    const missing = missingRegistrationDocuments(vendor);
+
+    const problems = [];
+    if (!vendor.isVerified) problems.push('the vendor has not verified their email');
+    if (missing.length) problems.push(`these documents are missing: ${missing.join(', ')}`);
+    problems.push(...await documentReviewProblems(vendor));
+    if (problems.length) throw new ApiError(400, `This vendor cannot be approved yet: ${problems.join('; ')}.`);
 };
 
 // GET /api/admin/vendors
@@ -92,7 +108,7 @@ export const getAllVendors = asyncHandler(async (req, res) => {
     const total = await Vendor.countDocuments(filter);
     res.status(200).json(
         new ApiResponse(200, {
-            vendors: vendors.map(toApiVendor),
+            vendors: vendors.map((v) => toApiVendor(v, req.user.role)),
             total,
             page: numericPage,
             pages: Math.ceil(total / numericLimit)
@@ -102,9 +118,9 @@ export const getAllVendors = asyncHandler(async (req, res) => {
 
 // GET /api/admin/vendors/:id
 export const getVendorDetail = asyncHandler(async (req, res) => {
-    const vendor = await Vendor.findById(req.params.id).select('-password -otp -otpExpiry');
+    const vendor = await Vendor.findById(req.params.id).select('-password -otp -otpExpiry +kyc');
     if (!vendor) throw new ApiError(404, 'Vendor not found.');
-    res.status(200).json(new ApiResponse(200, toApiVendor(vendor), 'Vendor detail fetched.'));
+    res.status(200).json(new ApiResponse(200, toApiVendor(vendor, req.user.role), 'Vendor detail fetched.'));
 });
 
 // PATCH /api/admin/vendors/:id/status
@@ -113,8 +129,20 @@ export const updateVendorStatus = asyncHandler(async (req, res) => {
     const allowed = ['approved', 'suspended', 'rejected'];
     if (!allowed.includes(status)) throw new ApiError(400, `Status must be one of: ${allowed.join(', ')}`);
 
-    const vendor = await Vendor.findByIdAndUpdate(req.params.id, { status, suspensionReason: reason || '' }, { new: true });
+    const previous = status === 'rejected' ? await Vendor.findById(req.params.id).select('status').lean() : null;
+
+    if (status === 'approved') {
+        const current = await Vendor.findById(req.params.id).select(REVIEW_SELECT);
+        if (!current) throw new ApiError(404, 'Vendor not found.');
+        await assertReadyForApproval(current);
+    }
+
+    const vendor = await Vendor.findByIdAndUpdate(req.params.id, { status, suspensionReason: reason || '', ...(status === 'rejected' ? {} : { applicationRejectedAt: null }) }, { new: true });
     if (!vendor) throw new ApiError(404, 'Vendor not found.');
+    // Only an application that was still pending starts the retention clock
+    if (status === 'rejected' && previous?.status === 'pending') {
+        await Vendor.updateOne({ _id: vendor._id, status: 'rejected' }, { $set: { applicationRejectedAt: new Date() } });
+    }
 
     const statusMessageMap = {
         approved: `Your vendor account for ${vendor.storeName || vendor.name} has been approved.`,
@@ -148,7 +176,7 @@ export const updateVendorStatus = asyncHandler(async (req, res) => {
         }).catch((err) => console.warn(`[AdminNotification] Vendor suspended alert failed: ${err.message}`));
     }
 
-    res.status(200).json(new ApiResponse(200, toApiVendor(vendor), `Vendor ${status} successfully.`));
+    res.status(200).json(new ApiResponse(200, toApiVendor(vendor, req.user.role), `Vendor ${status} successfully.`));
 });
 
 // PATCH /api/admin/vendors/:id/unflag
@@ -203,7 +231,7 @@ export const unflagVendor = asyncHandler(async (req, res) => {
         console.warn(`Vendor unflag email failed for ${vendor.email}: ${err.message}`);
     }
 
-    res.status(200).json(new ApiResponse(200, toApiVendor(vendor), 'Vendor unflagged successfully.'));
+    res.status(200).json(new ApiResponse(200, toApiVendor(vendor, req.user.role), 'Vendor unflagged successfully.'));
 });
 
 // PATCH /api/admin/vendors/:id/reject-unflag-appeal
@@ -260,7 +288,7 @@ export const rejectUnflagAppeal = asyncHandler(async (req, res) => {
         console.warn(`Vendor appeal rejection email failed for ${vendor.email}: ${err.message}`);
     }
 
-    res.status(200).json(new ApiResponse(200, toApiVendor(vendor), 'Unflag appeal rejected successfully.'));
+    res.status(200).json(new ApiResponse(200, toApiVendor(vendor, req.user.role), 'Unflag appeal rejected successfully.'));
 });
 
 
@@ -320,7 +348,7 @@ export const flagVendor = asyncHandler(async (req, res) => {
         ]
     }).catch(err => console.warn(`[AdminNotification] Vendor compliance alert failed: ${err.message}`));
 
-    res.status(200).json(new ApiResponse(200, toApiVendor(vendor), 'Vendor flagged successfully.'));
+    res.status(200).json(new ApiResponse(200, toApiVendor(vendor, req.user.role), 'Vendor flagged successfully.'));
 });
 
 // PATCH /api/admin/vendors/:id/commission
@@ -335,7 +363,7 @@ export const updateCommissionRate = asyncHandler(async (req, res) => {
 
     const vendor = await Vendor.findByIdAndUpdate(req.params.id, { commissionRate: dbCommissionRate }, { new: true });
     if (!vendor) throw new ApiError(404, 'Vendor not found.');
-    res.status(200).json(new ApiResponse(200, toApiVendor(vendor), 'Commission rate updated.'));
+    res.status(200).json(new ApiResponse(200, toApiVendor(vendor, req.user.role), 'Commission rate updated.'));
 });
 
 // GET /api/admin/vendors/:id/commissions
@@ -434,11 +462,13 @@ export const updateDocumentStatus = asyncHandler(async (req, res) => {
 
 // PATCH /api/admin/vendors/:id/verify-business
 export const verifyVendorBusiness = asyncHandler(async (req, res) => {
-    const vendor = await Vendor.findById(req.params.id);
+    const vendor = await Vendor.findById(req.params.id).select(REVIEW_SELECT);
     if (!vendor) throw new ApiError(404, 'Vendor not found.');
+    await assertReadyForApproval(vendor);
 
     vendor.verificationStatus = 'Approved';
     vendor.status = 'approved';
+    vendor.applicationRejectedAt = null;
     vendor.verifiedBy = req.user.id;
     vendor.verifiedAt = new Date();
     vendor.verificationRemark = '';
@@ -458,7 +488,7 @@ export const verifyVendorBusiness = asyncHandler(async (req, res) => {
     sendVendorApplicationStatusEmail({ vendor, status: 'approved' })
         .catch((err) => console.warn(`Vendor verification email failed: ${err.message}`));
 
-    res.status(200).json(new ApiResponse(200, toApiVendor(vendor), 'Business verification approved.'));
+    res.status(200).json(new ApiResponse(200, toApiVendor(vendor, req.user.role), 'Business verification approved.'));
 });
 
 // PATCH /api/admin/vendors/:id/reject-business
@@ -470,6 +500,7 @@ export const rejectVendorBusiness = asyncHandler(async (req, res) => {
     if (!vendor) throw new ApiError(404, 'Vendor not found.');
 
     vendor.verificationStatus = 'Rejected';
+    if (vendor.status === 'pending') vendor.applicationRejectedAt = new Date();
     vendor.status = 'rejected';
     vendor.verifiedBy = req.user.id;
     vendor.verifiedAt = new Date();
@@ -490,7 +521,7 @@ export const rejectVendorBusiness = asyncHandler(async (req, res) => {
     sendVendorApplicationStatusEmail({ vendor, status: 'rejected', reason: remark })
         .catch((err) => console.warn(`Vendor rejection email failed for ${vendor.email}: ${err.message}`));
 
-    res.status(200).json(new ApiResponse(200, toApiVendor(vendor), 'Business verification rejected.'));
+    res.status(200).json(new ApiResponse(200, toApiVendor(vendor, req.user.role), 'Business verification rejected.'));
 });
 
 // GET /api/admin/vendors/b2b-applications
@@ -544,7 +575,7 @@ export const getB2BApplications = asyncHandler(async (req, res) => {
 
     res.status(200).json(
         new ApiResponse(200, {
-            applications: applications.map(toApiVendor),
+            applications: applications.map((v) => toApiVendor(v, req.user.role)),
             total,
             page: numericPage,
             pages: Math.ceil(total / numericLimit),
@@ -565,7 +596,7 @@ export const getB2BApplicationDetail = asyncHandler(async (req, res) => {
         .populate('b2bSellingApprovedBy', 'name email');
 
     if (!vendor) throw new ApiError(404, 'Vendor application not found.');
-    res.status(200).json(new ApiResponse(200, toApiVendor(vendor), 'B2B application detail fetched.'));
+    res.status(200).json(new ApiResponse(200, toApiVendor(vendor, req.user.role), 'B2B application detail fetched.'));
 });
 
 // PATCH /api/admin/vendors/b2b-applications/:id/approve
@@ -622,7 +653,7 @@ export const approveB2BApplication = asyncHandler(async (req, res) => {
         console.warn(`Vendor B2B approval email failed: ${err.message}`);
     }
 
-    res.status(200).json(new ApiResponse(200, toApiVendor(vendor), 'B2B selling application approved successfully.'));
+    res.status(200).json(new ApiResponse(200, toApiVendor(vendor, req.user.role), 'B2B selling application approved successfully.'));
 });
 
 // PATCH /api/admin/vendors/b2b-applications/:id/reject
@@ -669,6 +700,6 @@ export const rejectB2BApplication = asyncHandler(async (req, res) => {
         console.warn(`Vendor B2B rejection email failed: ${err.message}`);
     }
 
-    res.status(200).json(new ApiResponse(200, toApiVendor(vendor), 'B2B selling application rejected.'));
+    res.status(200).json(new ApiResponse(200, toApiVendor(vendor, req.user.role), 'B2B selling application rejected.'));
 });
 

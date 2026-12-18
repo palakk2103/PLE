@@ -21,7 +21,14 @@ import {
     summarizeGST,
     groupGstChargedOnTop,
 } from '../utils/gstUtils.js';
-import { normalizeState } from '../utils/gstStates.js';
+import { normalizeState } from '../utils/gstStates.js';
+
+// `documents.gst` holds a GSTIN on some old vendors and the GST certificate file on others.
+const sellerGstin = (vendor) => {
+    if (vendor?.gstNumber) return vendor.gstNumber;
+    const legacy = String(vendor?.documents?.gst || '').trim();
+    return /^[0-9]{2}[A-Z0-9]{13}$/i.test(legacy) ? legacy : '';
+};
 
 /**
  * What the buyer paid for one seller's part of the order. GST of tax-inclusive lines is already
@@ -401,7 +408,7 @@ export const generateInvoiceForOrder = async (orderId, session = null) => {
                     zipCode: vendorDoc?.address?.zipCode || '',
                     country: vendorDoc?.address?.country || 'India',
                 },
-                sellerGst: vendorDoc?.gstNumber || vendorDoc?.documents?.gst || '',
+                sellerGst: sellerGstin(vendorDoc),
                 subtotal,
                 shipping,
                 tax,
@@ -444,7 +451,7 @@ export const generateInvoiceForOrder = async (orderId, session = null) => {
                     zipCode: vendorDoc?.address?.zipCode || '',
                     country: vendorDoc?.address?.country || 'India',
                 },
-                sellerGst: vendorDoc?.gstNumber || vendorDoc?.documents?.gst || '',
+                sellerGst: sellerGstin(vendorDoc),
                 subtotal,
                 shipping,
                 tax,

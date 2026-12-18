@@ -35,7 +35,7 @@ import * as companyPO from '../controllers/companyPO.controller.js';
 import * as poSignatory from '../controllers/poSignatory.controller.js';
 import * as notificationController from '../../user/controllers/notification.controller.js';
 import { authenticate } from '../../../middlewares/authenticate.js';
-import { authorize } from '../../../middlewares/authorize.js';
+import { authorize, rejectDeletedAccount } from '../../../middlewares/authorize.js';
 import * as rfqPayment from '../controllers/rfqPayment.controller.js';
 import { uploadDocumentSingle, uploadSingle } from '../../../middlewares/upload.js';
 import { blockPendingDeletion } from '../../../middlewares/blockPendingDeletion.js';
@@ -43,7 +43,7 @@ import { blockPendingDeletion } from '../../../middlewares/blockPendingDeletion.
 const router = express.Router();
 
 // Apply authentication and authorization for B2B Admin and Employee
-router.use(authenticate, authorize('b2bAdmin', 'b2bEmployee'));
+router.use(authenticate, authorize('b2bAdmin', 'b2bEmployee'), rejectDeletedAccount);
 
 const requireAdmin = authorize('b2bAdmin');
 

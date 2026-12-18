@@ -19,6 +19,8 @@ const imp = (p) => import(pathToFileURL(`${SRC}/${p}`).href);
 const { MongoMemoryReplSet } = reqB('mongodb-memory-server');
 const mem = await MongoMemoryReplSet.create({ replSet: { count: 1 } });
 process.env.MONGO_URI = mem.getUri('ple_sourcenow_tx');
+// These tests are not about KYC: let their bare vendors through the document gate
+process.env.VENDOR_KYC_GATE = 'off';
 Object.assign(process.env, { SMTP_HOST: '127.0.0.1', SMTP_PORT: '1', SMTP_USER: 'x', SMTP_PASS: 'x', FIREBASE_SERVICE_ACCOUNT: '', SHIPROCKET_EMAIL: '', SHIPROCKET_PASSWORD: '', NODE_ENV: 'development', RAZORPAY_KEY_ID: 'rzp_test_dummy', RAZORPAY_KEY_SECRET: 'test_secret_123' });
 
 const mongoose = (await import(pathToFileURL(reqB.resolve('mongoose')).href)).default;

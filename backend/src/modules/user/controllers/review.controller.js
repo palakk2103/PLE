@@ -52,10 +52,20 @@ export const getProductReviews = asyncHandler(async (req, res) => {
     };
 
     const reviews = await Review.find({ productId: req.params.productId, isApproved: true })
-        .populate('userId', 'name avatar')
+        .populate('userId', 'name avatar role deletionStatus')
         .sort(sortMap[sort] || { createdAt: -1 })
         .skip(skip)
-        .limit(Number(limit));
+        .limit(Number(limit))
+        .lean();
+    // A retail customer who asked to delete their account is no longer named on their reviews.
+    for (const review of reviews) {
+        const author = review.userId;
+        if (!author) continue;
+        const leaving = author.role === 'customer' && ['PENDING', 'APPROVED'].includes(author.deletionStatus);
+        review.userId = leaving
+            ? { _id: author._id, name: 'PLE Customer' }
+            : { _id: author._id, name: author.name, avatar: author.avatar };
+    }
 
     const total = await Review.countDocuments({ productId: req.params.productId, isApproved: true });
     res.status(200).json(new ApiResponse(200, { reviews, total, page: Number(page), pages: Math.ceil(total / limit) }, 'Reviews fetched.'));

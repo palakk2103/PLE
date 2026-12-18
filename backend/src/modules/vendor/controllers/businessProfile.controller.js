@@ -3,11 +3,9 @@ import ApiResponse from '../../../utils/ApiResponse.js';
 import ApiError from '../../../utils/ApiError.js';
 import Vendor from '../../../models/Vendor.model.js';
 import ManagedVendorUser from '../../../models/ManagedVendorUser.model.js';
-import {
-    uploadLocalFileToCloudinaryAndCleanupWithType,
-    deleteFromCloudinary,
-    cleanupLocalFiles,
-} from '../../../services/upload.service.js';
+import { cleanupLocalFiles } from '../../../services/upload.service.js';
+import { createNotification } from '../../../services/notification.service.js';
+import { REVIEW_SELECT, submitDocument, vendorDocumentsView } from '../../../services/vendorDocumentReview.service.js';
 
 const GST_REGEX = /^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z]{1}[1-9A-Z]{1}Z[0-9A-Z]{1}$/;
 
@@ -94,14 +92,14 @@ export const updateBusinessProfile = asyncHandler(async (req, res) => {
         vendor.tradeName = undefined;
         vendor.gstNumber = undefined;
         vendor.panNumber = undefined;
-        vendor.gstCertificate = undefined;
-        vendor.msmeCertificate = undefined;
+        // Uploaded documents are never wiped from here
     }
 
     // Common fields
     if (businessType) {
-        const allowedTypes = ['Home Business', 'Small Business', 'MSME', 'Startup', 'Proprietorship', 'Partnership', 'LLP', 'Private Limited', 'Public Limited', 'Other'];
-        if (!allowedTypes.includes(businessType)) {
+        // Home Business, Small Business, MSME and Startup are no longer offered, but a vendor who already has one keeps it
+        const allowedTypes = ['Proprietorship', 'Partnership', 'LLP', 'Private Limited', 'Public Limited', 'Other'];
+        if (!allowedTypes.includes(businessType) && businessType !== vendor.businessType) {
             throw new ApiError(400, 'Invalid Business Type.');
         }
         vendor.businessType = businessType;
@@ -123,201 +121,93 @@ export const updateBusinessProfile = asyncHandler(async (req, res) => {
     res.status(200).json(new ApiResponse(200, vendor, 'Business profile updated successfully.'));
 });
 
-// Helper file uploader
-const handleDocumentUpload = async (req, folderName, docField) => {
-    if (req.user.role === 'managed_vendor') {
-        throw new ApiError(403, 'Managed vendor accounts cannot upload business verification documents directly. Please contact Administrator.');
-    }
-    if (!req.file?.path) {
-        throw new ApiError(400, 'Document file is required.');
-    }
+// Adds a registration document: only into an empty slot, or one that PLE sent back for a new upload
+const DOCUMENT_RESPONSE = 'verificationStatus gstCertificate msmeCertificate identityProof registrationProofUrl registrationProofName partnershipAgreementUrl partnershipAgreementName businessLetterUrl businessLetterName';
 
-    const vendor = await Vendor.findById(req.user.id);
-    if (!vendor) throw new ApiError(404, 'Vendor not found.');
-
-    let uploaded = null;
+const handleDocumentUpload = async (req, res, key, message) => {
     try {
-        uploaded = await uploadLocalFileToCloudinaryAndCleanupWithType(
-            req.file.path,
-            `vendors/verification/${folderName}`,
-            'auto'
-        );
+        if (req.user.role === 'managed_vendor') {
+            throw new ApiError(403, 'Managed vendor accounts cannot upload business verification documents directly. Please contact Administrator.');
+        }
+        if (!req.file?.path) throw new ApiError(400, 'Document file is required.');
 
-        // Cleanup old document from Cloudinary if it exists
-        if (vendor[docField] && vendor[docField].includes('cloudinary')) {
-            const publicIdMatch = vendor[docField].match(/\/v\d+\/([^/.]+)\.[a-z0-9]+$/i);
-            if (publicIdMatch && publicIdMatch[1]) {
-                await deleteFromCloudinary(publicIdMatch[1]).catch(() => null);
-            }
-        }
+        const vendor = await Vendor.findById(req.user.id).select(REVIEW_SELECT).lean();
+        if (!vendor) throw new ApiError(404, 'Vendor not found.');
 
-        vendor[docField] = uploaded.url;
-        
-        // Submission moves verification status back to Pending if it was rejected
-        if (vendor.verificationStatus === 'Rejected') {
-            vendor.verificationStatus = 'Pending';
-        }
-        
-        await vendor.save();
-        return vendor;
-    } catch (error) {
-        if (!uploaded) {
-            await cleanupLocalFiles([req.file?.path]);
-        }
-        throw error;
+        const slot = await submitDocument(vendor, key, req.file);
+
+        // A rejected profile goes back to review once a document arrives
+        await Vendor.updateOne({ _id: vendor._id, verificationStatus: 'Rejected' }, { $set: { verificationStatus: 'Pending' } });
+
+        createNotification({
+            recipientType: 'admin',
+            title: 'Vendor uploaded a document',
+            message: `${vendor.storeName || vendor.name} uploaded "${slot.label}". It is waiting for review.`,
+            type: 'system',
+            data: { vendorId: String(vendor._id), document: key },
+        }).catch(() => null);
+
+        const fresh = await Vendor.findById(vendor._id).select(DOCUMENT_RESPONSE).lean();
+        res.status(200).json(new ApiResponse(200, fresh, message));
+    } finally {
+        await cleanupLocalFiles([req.file?.path]);
     }
 };
 
 // POST /api/vendor/business-profile/upload-gst
-export const uploadGSTCertificate = asyncHandler(async (req, res) => {
-    const vendor = await handleDocumentUpload(req, 'gst', 'gstCertificate');
-    res.status(200).json(new ApiResponse(200, { gstCertificate: vendor.gstCertificate, verificationStatus: vendor.verificationStatus }, 'GST Certificate uploaded successfully.'));
-});
+export const uploadGSTCertificate = asyncHandler((req, res) => handleDocumentUpload(req, res, 'gstCertificate', 'GST Certificate uploaded successfully.'));
 
 // POST /api/vendor/business-profile/upload-msme
-export const uploadMSMECertificate = asyncHandler(async (req, res) => {
-    const vendor = await handleDocumentUpload(req, 'msme', 'msmeCertificate');
-    res.status(200).json(new ApiResponse(200, { msmeCertificate: vendor.msmeCertificate, verificationStatus: vendor.verificationStatus }, 'MSME Certificate uploaded successfully.'));
-});
+export const uploadMSMECertificate = asyncHandler((req, res) => handleDocumentUpload(req, res, 'msmeCertificate', 'MSME Certificate uploaded successfully.'));
 
 // POST /api/vendor/business-profile/upload-identity
-export const uploadIdentityProof = asyncHandler(async (req, res) => {
-    const vendor = await handleDocumentUpload(req, 'identity', 'identityProof');
-    res.status(200).json(new ApiResponse(200, { identityProof: vendor.identityProof, verificationStatus: vendor.verificationStatus }, 'Identity Proof uploaded successfully.'));
-});
+export const uploadIdentityProof = asyncHandler((req, res) => handleDocumentUpload(req, res, 'identityProof', 'Identity Proof uploaded successfully.'));
 
 // POST /api/vendor/business-profile/upload-registration
-export const uploadRegistrationProof = asyncHandler(async (req, res) => {
-    if (!req.file?.path) {
-        throw new ApiError(400, 'Document file is required.');
-    }
-
-    const vendor = await Vendor.findById(req.user.id);
-    if (!vendor) throw new ApiError(404, 'Vendor not found.');
-
-    let uploaded = null;
-    try {
-        uploaded = await uploadLocalFileToCloudinaryAndCleanupWithType(
-            req.file.path,
-            'vendors/verification/registration',
-            'auto'
-        );
-
-        if (vendor.registrationProofUrl && vendor.registrationProofUrl.includes('cloudinary')) {
-            const publicIdMatch = vendor.registrationProofUrl.match(/\/v\d+\/([^/.]+)\.[a-z0-9]+$/i);
-            if (publicIdMatch && publicIdMatch[1]) {
-                await deleteFromCloudinary(publicIdMatch[1]).catch(() => null);
-            }
-        }
-
-        vendor.registrationProofUrl = uploaded.url;
-        vendor.registrationProofName = req.file.originalname;
-        vendor.registrationProofUploadedAt = new Date();
-        vendor.registrationProofCreatedBy = vendor.name;
-
-        if (vendor.verificationStatus === 'Rejected') {
-            vendor.verificationStatus = 'Pending';
-        }
-
-        await vendor.save();
-
-        res.status(200).json(new ApiResponse(200, {
-            registrationProofUrl: vendor.registrationProofUrl,
-            registrationProofName: vendor.registrationProofName,
-            verificationStatus: vendor.verificationStatus
-        }, 'Registration Proof uploaded successfully.'));
-    } catch (error) {
-        if (!uploaded) {
-            await cleanupLocalFiles([req.file?.path]);
-        }
-        throw error;
-    }
-});
+export const uploadRegistrationProof = asyncHandler((req, res) => handleDocumentUpload(req, res, 'registrationProof', 'Registration Proof uploaded successfully.'));
 
 // POST /api/vendor/business-profile/upload-partnership
-export const uploadPartnershipAgreement = asyncHandler(async (req, res) => {
-    if (!req.file?.path) {
-        throw new ApiError(400, 'Document file is required.');
-    }
-
-    const vendor = await Vendor.findById(req.user.id);
-    if (!vendor) throw new ApiError(404, 'Vendor not found.');
-
-    let uploaded = null;
-    try {
-        uploaded = await uploadLocalFileToCloudinaryAndCleanupWithType(
-            req.file.path,
-            'vendors/verification/partnership_agreements',
-            req.file.mimetype === 'application/pdf' ? 'raw' : 'auto'
-        );
-
-        vendor.partnershipAgreementUrl = uploaded.url;
-        vendor.partnershipAgreementName = req.file.originalname;
-        vendor.partnershipAgreementUploadedAt = new Date();
-
-        if (vendor.verificationStatus === 'Rejected') {
-            vendor.verificationStatus = 'Pending';
-        }
-
-        await vendor.save();
-
-        res.status(200).json(new ApiResponse(200, {
-            partnershipAgreementUrl: vendor.partnershipAgreementUrl,
-            partnershipAgreementName: vendor.partnershipAgreementName,
-            verificationStatus: vendor.verificationStatus
-        }, 'Partnership Agreement uploaded successfully.'));
-    } catch (error) {
-        if (!uploaded) {
-            await cleanupLocalFiles([req.file?.path]);
-        }
-        throw error;
-    }
-});
+export const uploadPartnershipAgreement = asyncHandler((req, res) => handleDocumentUpload(req, res, 'partnershipAgreement', 'Partnership Agreement uploaded successfully.'));
 
 // POST /api/vendor/business-profile/upload-business-letter
-export const uploadBusinessLetter = asyncHandler(async (req, res) => {
-    if (!req.file?.path) {
-        throw new ApiError(400, 'Document file is required.');
-    }
+export const uploadBusinessLetter = asyncHandler((req, res) => handleDocumentUpload(req, res, 'businessLetter', 'Business Letter uploaded successfully.'));
 
-    const vendor = await Vendor.findById(req.user.id);
+// GET /api/vendor/registration-documents: everything submitted at registration, view only
+export const getRegistrationDocuments = asyncHandler(async (req, res) => {
+    if (req.user.role === 'managed_vendor') return res.status(200).json(new ApiResponse(200, [], 'Registration documents fetched.'));
+    const vendor = await Vendor.findById(req.user.id).select(REVIEW_SELECT).lean();
     if (!vendor) throw new ApiError(404, 'Vendor not found.');
-
-    let uploaded = null;
-    try {
-        uploaded = await uploadLocalFileToCloudinaryAndCleanupWithType(
-            req.file.path,
-            'vendors/verification/business_letters',
-            req.file.mimetype === 'application/pdf' ? 'raw' : 'auto'
-        );
-
-        if (vendor.businessLetterUrl && vendor.businessLetterUrl.includes('cloudinary')) {
-            const publicIdMatch = vendor.businessLetterUrl.match(/\/v\d+\/([^/.]+)\.[a-z0-9]+$/i);
-            if (publicIdMatch && publicIdMatch[1]) {
-                await deleteFromCloudinary(publicIdMatch[1]).catch(() => null);
-            }
-        }
-
-        vendor.businessLetterUrl = uploaded.url;
-        vendor.businessLetterName = req.file.originalname;
-        vendor.businessLetterUploadedAt = new Date();
-
-        if (vendor.verificationStatus === 'Rejected') {
-            vendor.verificationStatus = 'Pending';
-        }
-
-        await vendor.save();
-
-        res.status(200).json(new ApiResponse(200, {
-            businessLetterUrl: vendor.businessLetterUrl,
-            businessLetterName: vendor.businessLetterName,
-            verificationStatus: vendor.verificationStatus
-        }, 'Business Letter uploaded successfully.'));
-    } catch (error) {
-        if (!uploaded) {
-            await cleanupLocalFiles([req.file?.path]);
-        }
-        throw error;
-    }
+    res.status(200).json(new ApiResponse(200, await vendorDocumentsView(vendor), 'Registration documents fetched.'));
 });
 
+// POST /api/vendor/registration-documents/:key (multipart: file): fills an empty slot or one PLE sent back
+export const uploadRegistrationDocument = asyncHandler(async (req, res) => {
+    try {
+        if (req.user.role === 'managed_vendor') throw new ApiError(403, 'Managed vendor accounts cannot upload business verification documents directly. Please contact Administrator.');
+        if (!req.file?.path) throw new ApiError(400, 'Document file is required.');
+        const vendor = await Vendor.findById(req.user.id).select(REVIEW_SELECT).lean();
+        if (!vendor) throw new ApiError(404, 'Vendor not found.');
+        const key = String(req.params.key);
+        // An Aadhaar card comes with the last four digits of the number (the full number is never stored)
+        const aadhaar = key.match(/^rep(\d)_aadhaar$/);
+        const extra = {};
+        if (aadhaar) {
+            const last4 = String(req.body?.aadhaarLast4 || '').trim();
+            if (!/^\d{4}$/.test(last4)) throw new ApiError(400, 'Enter the last 4 digits of the Aadhaar number.');
+            extra[`kyc.representatives.${aadhaar[1]}.aadhaarLast4`] = last4;
+        }
+        const slot = await submitDocument(vendor, key, req.file, extra);
+        await Vendor.updateOne({ _id: vendor._id, verificationStatus: 'Rejected' }, { $set: { verificationStatus: 'Pending' } });
+        createNotification({
+            recipientType: 'admin',
+            title: 'Vendor uploaded a document',
+            message: `${vendor.storeName || vendor.name} uploaded "${slot.label}". It is waiting for review.`,
+            type: 'system',
+            data: { vendorId: String(vendor._id), document: slot.key },
+        }).catch(() => null);
+        const fresh = await Vendor.findById(vendor._id).select(REVIEW_SELECT).lean();
+        res.status(200).json(new ApiResponse(200, await vendorDocumentsView(fresh), 'Document uploaded. We will review it.'));
+    } finally {
+        await cleanupLocalFiles([req.file?.path]);
+    }
+});

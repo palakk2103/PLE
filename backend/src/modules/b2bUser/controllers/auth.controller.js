@@ -11,7 +11,7 @@ import { decodeRefreshTokenOrThrow, persistRefreshSession, rotateRefreshSession 
 import { signPreAuthToken, send2FAOtp } from '../../../services/twoFactor.service.js';
 import crypto from 'crypto';
 import { sendEmail } from '../../../services/email.service.js';
-import { uploadLocalFileToCloudinaryAndCleanupWithType } from '../../../services/upload.service.js';
+import { claimCompanyDocuments, kycLinkFor, uploadCompanyKycFile } from '../../../services/kycFiles.service.js';
 import { signApplicationToken } from '../../../services/b2bApplication.service.js';
 import B2BRegistrationDraft from '../../../models/B2BRegistrationDraft.model.js';
 import {
@@ -71,6 +71,12 @@ export const registerB2BUser = asyncHandler(async (req, res) => {
     if (!companyData || !adminData) {
         throw new ApiError(400, 'Company and Admin data must be provided.');
     }
+
+    await claimCompanyDocuments([
+        companyData.acceptanceExecutionDocument, companyData.companyRegistrationProof,
+        companyData.gstCertificate, companyData.addressProof, companyData.bankDocument,
+        signatoryData?.identityDocument, signatoryData?.authorisationDocument,
+    ]);
 
     if (isV2) {
         if (!signatoryData) throw new ApiError(400, 'Authorised signatory details must be provided.');
@@ -452,11 +458,10 @@ export const uploadB2BAgreement = asyncHandler(async (req, res) => {
     if (!req.file) {
         throw new ApiError(400, 'No file uploaded.');
     }
-    const folder = 'b2b/agreements';
-    const result = await uploadLocalFileToCloudinaryAndCleanupWithType(req.file.path, folder, 'raw');
+    const result = await uploadCompanyKycFile(req.file.path, 'agreements');
     res.status(200).json(
         new ApiResponse(200, {
-            url: result.url,
+            url: kycLinkFor(req, result.url),
             fileName: req.file.originalname,
             mimeType: req.file.mimetype,
             size: req.file.size,
@@ -470,11 +475,10 @@ export const uploadB2BRegistrationDocument = asyncHandler(async (req, res) => {
     if (!req.file) {
         throw new ApiError(400, 'No file uploaded.');
     }
-    const folder = 'b2b/registration_proofs';
-    const result = await uploadLocalFileToCloudinaryAndCleanupWithType(req.file.path, folder, 'auto');
+    const result = await uploadCompanyKycFile(req.file.path, 'registration-proofs');
     res.status(200).json(
         new ApiResponse(200, {
-            url: result.url,
+            url: kycLinkFor(req, result.url),
             fileName: req.file.originalname,
             mimeType: req.file.mimetype,
             size: req.file.size,
@@ -499,10 +503,10 @@ export const uploadB2BRegistrationDoc = asyncHandler(async (req, res) => {
         await fs.unlink(req.file.path).catch(() => {});
         throw new ApiError(400, 'File content does not match its extension.');
     }
-    const result = await uploadLocalFileToCloudinaryAndCleanupWithType(req.file.path, 'b2b/registration_docs', 'auto');
+    const result = await uploadCompanyKycFile(req.file.path, 'registration-docs');
     res.status(200).json(
         new ApiResponse(200, {
-            url: result.url,
+            url: kycLinkFor(req, result.url),
             fileName: req.file.originalname,
             mimeType: req.file.mimetype,
             size: req.file.size,

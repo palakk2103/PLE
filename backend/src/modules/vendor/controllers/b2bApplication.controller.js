@@ -3,10 +3,7 @@ import ApiResponse from '../../../utils/ApiResponse.js';
 import ApiError from '../../../utils/ApiError.js';
 import Vendor from '../../../models/Vendor.model.js';
 import ManagedVendorUser from '../../../models/ManagedVendorUser.model.js';
-import {
-    uploadLocalFileToCloudinaryAndCleanupWithType,
-    deleteFromCloudinary
-} from '../../../services/upload.service.js';
+import { uploadKycFile, kycValueFromClient } from '../../../services/kycFiles.service.js';
 import { createNotification } from '../../../services/notification.service.js';
 
 const GST_REGEX = /^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z]{1}[1-9A-Z]{1}Z[0-9A-Z]{1}$/;
@@ -67,7 +64,7 @@ export const submitB2BApplication = asyncHandler(async (req, res) => {
     const {
         gstStatus, // 'gst_registered' or 'non_gst'
         gstNumber,
-        gstCertificate,
+        gstCertificate: submittedCertificate,
         legalName,
         tradeName,
         panNumber,
@@ -77,6 +74,7 @@ export const submitB2BApplication = asyncHandler(async (req, res) => {
         pincode,
         declaration
     } = req.body;
+    const gstCertificate = kycValueFromClient(submittedCertificate, req.user.id);
 
     const vendor = await Vendor.findById(req.user.id);
     if (!vendor) throw new ApiError(404, 'Vendor not found.');
@@ -160,11 +158,7 @@ export const uploadB2BGstCertificate = asyncHandler(async (req, res) => {
 
     let uploaded = null;
     try {
-        uploaded = await uploadLocalFileToCloudinaryAndCleanupWithType(
-            req.file.path,
-            'vendors/b2b-gst-certificates',
-            'auto'
-        );
+        uploaded = await uploadKycFile(req.file.path, req.user.id, 'b2b-gst-certificates');
 
         res.status(200).json(
             new ApiResponse(200, {

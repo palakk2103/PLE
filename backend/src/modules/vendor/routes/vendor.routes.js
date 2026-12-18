@@ -42,7 +42,8 @@ import {
     updateProductSchema,
     productIdParamSchema,
 } from '../validators/product.validator.js';
-import { uploadSingle, uploadMultiple, uploadDocumentSingle, uploadVendorRegistrationDocs } from '../../../middlewares/upload.js';
+import { uploadSingle, uploadMultiple, uploadDocumentSingle, uploadVendorRegistrationDocs, uploadVendorReplacementDoc } from '../../../middlewares/upload.js';
+import * as applicationController from '../controllers/applicationStatus.controller.js';
 
 const router = Router();
 const vendorAuth = [authenticate, authorize('vendor', 'managed_vendor'), enforceAccountStatus];
@@ -59,6 +60,13 @@ router.post('/auth/draft/send-link', otpLimiter, draftController.sendDraftResume
 router.post('/auth/draft/resume-link', otpLimiter, draftController.resumeDraftFromLink);
 router.post('/auth/register', authLimiter, uploadVendorRegistrationDocs(), validate(registerSchema), authController.register);
 router.post('/auth/verify-otp', validate(verifyOtpSchema), authController.verifyOTP);
+// For applicants who cannot sign in yet: see the review, replace documents that were sent back
+router.post('/auth/application/status', authLimiter, applicationController.getStatus);
+router.post('/auth/application/upload', authLimiter, applicationController.requireApplicant, uploadVendorReplacementDoc('file'), applicationController.uploadReplacement);
+router.post('/auth/application/phone/code', otpLimiter, applicationController.requireApplicant, applicationController.requestPhoneCode);
+router.post('/auth/application/phone/verify', authLimiter, applicationController.requireApplicant, applicationController.verifyPhoneCode);
+router.post('/auth/application/agreement/code', otpLimiter, applicationController.requireApplicant, applicationController.requestSigningCode);
+router.post('/auth/application/agreement/sign', authLimiter, applicationController.requireApplicant, applicationController.signAgreement);
 router.post('/auth/resend-otp', validate(resendOtpSchema), authController.resendOTP);
 router.post('/auth/forgot-password', authLimiter, validate(forgotPasswordSchema), authController.forgotPassword);
 router.post('/auth/verify-reset-otp', authLimiter, validate(verifyResetOtpSchema), authController.verifyResetOTP);
@@ -103,6 +111,8 @@ router.get('/business-profile', ...strictVendorAuth, businessProfileController.g
 router.post('/business-profile', ...strictVendorAuth, businessProfileController.updateBusinessProfile);
 router.put('/business-profile', ...strictVendorAuth, businessProfileController.updateBusinessProfile);
 router.post('/business-profile/upload-gst', ...strictVendorAuth, uploadDocumentSingle('file'), businessProfileController.uploadGSTCertificate);
+router.get('/registration-documents', ...strictVendorAuth, businessProfileController.getRegistrationDocuments);
+router.post('/registration-documents/:key', ...strictVendorAuth, uploadVendorReplacementDoc('file'), businessProfileController.uploadRegistrationDocument);
 router.post('/business-profile/upload-msme', ...strictVendorAuth, uploadDocumentSingle('file'), businessProfileController.uploadMSMECertificate);
 router.post('/business-profile/upload-identity', ...strictVendorAuth, uploadDocumentSingle('file'), businessProfileController.uploadIdentityProof);
 router.post('/business-profile/upload-registration', ...strictVendorAuth, uploadDocumentSingle('file'), businessProfileController.uploadRegistrationProof);

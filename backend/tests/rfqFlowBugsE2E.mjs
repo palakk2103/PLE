@@ -17,6 +17,8 @@ const { MongoMemoryReplSet } = reqB('mongodb-memory-server');
 const { io: ioClient } = reqF('socket.io-client');
 const mem = await MongoMemoryReplSet.create({ replSet: { count: 1 } });
 process.env.MONGO_URI = mem.getUri('ple_rfq_flow_bugs');
+// These tests are not about KYC: let their bare vendors through the document gate
+process.env.VENDOR_KYC_GATE = 'off';
 Object.assign(process.env, { SMTP_HOST: '127.0.0.1', SMTP_PORT: '1', SMTP_USER: 'x', SMTP_PASS: 'x', FIREBASE_SERVICE_ACCOUNT: '', NODE_ENV: 'development' });
 
 const mongoose = (await import(pathToFileURL(reqB.resolve('mongoose')).href)).default;

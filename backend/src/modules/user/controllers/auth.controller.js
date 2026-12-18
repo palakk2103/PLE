@@ -1,3 +1,5 @@
+import mongoose from 'mongoose';
+import { discardKycFile, kycLinkFor, uploadUserKycFile } from '../../../services/kycFiles.service.js';
 import { isDevOtpAllowed } from '../../../utils/devOtp.js';
 import asyncHandler from '../../../utils/asyncHandler.js';
 import ApiResponse from '../../../utils/ApiResponse.js';
@@ -102,7 +104,7 @@ export const verifyOTP = asyncHandler(async (req, res) => {
             companyName: user.companyName,
             businessType: user.businessType,
             gstNumber: user.gstNumber,
-            gstCertificate: user.gstCertificate,
+            gstCertificate: kycLinkFor(req, user.gstCertificate),
             businessAddress: user.businessAddress,
             city: user.city,
             state: user.state,
@@ -176,7 +178,7 @@ export const login = asyncHandler(async (req, res) => {
             companyName: user.companyName,
             businessType: user.businessType,
             gstNumber: user.gstNumber,
-            gstCertificate: user.gstCertificate,
+            gstCertificate: kycLinkFor(req, user.gstCertificate),
             businessAddress: user.businessAddress,
             city: user.city,
             state: user.state,
@@ -583,13 +585,12 @@ export const registerB2B = asyncHandler(async (req, res) => {
     }
 
     let uploaded = null;
+    const userId = new mongoose.Types.ObjectId();
     try {
-        uploaded = await uploadLocalFileToCloudinaryAndCleanup(
-            req.file.path,
-            'users/gst_certificates'
-        );
+        uploaded = await uploadUserKycFile(req.file.path, userId, 'gst-certificate');
 
         const user = await User.create({
+            _id: userId,
             name: String(name || '').trim(),
             email: normalizedEmail,
             password,
@@ -611,8 +612,8 @@ export const registerB2B = asyncHandler(async (req, res) => {
 
         res.status(201).json(new ApiResponse(201, { email: user.email }, 'B2B Registration successful. Please verify your email.'));
     } catch (error) {
-        if (uploaded?.publicId) {
-            await deleteFromCloudinary(uploaded.publicId).catch(() => null);
+        if (uploaded?.url) {
+            await discardKycFile(uploaded.url);
         } else if (req.file?.path) {
             await cleanupLocalFiles([req.file.path]).catch(() => null);
         }

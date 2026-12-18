@@ -263,6 +263,17 @@ const pickMostUsedId = (usage) => {
 export const FULL_BANK_ACCESS_ROLES = ['superadmin', 'account_team'];
 export const canSeeFullBankNumber = (role) => FULL_BANK_ACCESS_ROLES.includes(role);
 
+/** A plain vendor object as it may be shown to an admin with this role. */
+export const maskVendorBankNumbers = (vendor, role) => {
+    if (!vendor || canSeeFullBankNumber(role)) return vendor;
+    const mask = (a) => (a?.accountNumber ? { ...a, accountNumber: maskAccountNumber(a.accountNumber) } : a);
+    return {
+        ...vendor,
+        ...(vendor.bankDetails ? { bankDetails: mask(vendor.bankDetails) } : {}),
+        ...(Array.isArray(vendor.bankAccounts) ? { bankAccounts: vendor.bankAccounts.map(mask) } : {}),
+    };
+};
+
 export const buildAccountsView = async (vendor, { reveal = false } = {}) => {
     const accounts = (vendor.bankAccounts || []).map((a) => (a.toObject ? a.toObject() : a));
     const usage = await getAccountUsage(vendor._id, accounts);

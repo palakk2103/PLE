@@ -23,6 +23,8 @@ const buildDocToken = (relativePath) => {
 const buildDocUrl = (req, relativePath = '') => {
     if (!relativePath) return '';
     if (relativePath.startsWith('http://') || relativePath.startsWith('https://')) return relativePath;
+    // A private file's reference: kycLinks turns it into a short-lived link as the response goes out
+    if (relativePath.startsWith('kyc-private:')) return relativePath;
     // Behind a reverse proxy req.protocol is "http"; use the forwarded protocol so the
     // link is not blocked as mixed content on an https admin panel.
     const protocol = String(req.get('x-forwarded-proto') || req.protocol).split(',')[0].trim();

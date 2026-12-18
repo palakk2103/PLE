@@ -16,7 +16,7 @@ const imp = (p) => import(pathToFileURL(`${SRC}/${p}`).href);
 const { MongoMemoryReplSet } = reqB('mongodb-memory-server');
 const mem = await MongoMemoryReplSet.create({ replSet: { count: 1 } });
 process.env.MONGO_URI = mem.getUri('ple_vendor_loa');
-Object.assign(process.env, { SMTP_HOST: '127.0.0.1', SMTP_PORT: '1', SMTP_USER: 'x', SMTP_PASS: 'x', FIREBASE_SERVICE_ACCOUNT: '', SHIPROCKET_EMAIL: '', SHIPROCKET_PASSWORD: '', NODE_ENV: 'development' });
+Object.assign(process.env, { SMTP_HOST: '127.0.0.1', SMTP_PORT: '1', SMTP_USER: 'x', SMTP_PASS: 'x', FIREBASE_SERVICE_ACCOUNT: '', SHIPROCKET_EMAIL: '', SHIPROCKET_PASSWORD: '', NODE_ENV: 'development', VENDOR_KYC_GATE: 'off' });
 
 const mongoose = (await import(pathToFileURL(reqB.resolve('mongoose')).href)).default;
 const { default: cloudinary } = await imp('config/cloudinary.js');
@@ -87,7 +87,7 @@ let loaId;
     const r = await call(TV1, 'POST', '/vendor/documents', { form: form({ category: 'LOA' }, { bytes: PDF, type: 'application/pdf', name: 'loa.pdf' }) });
     loaId = r.data?._id;
     check('Upload LOA without a name -> 201, default name', r.status === 201 && r.data?.category === 'LOA' && /Letter of Authorization/.test(r.data?.name), `${r.status} ${r.data?.name || r.body?.message}`);
-    check('Upload: stored under vendors/documents, pending, version 1', uploads.at(-1)?.folder === 'vendors/documents' && r.data?.status === 'pending' && r.data?.version === 1, r.data?.status);
+    check('Upload: stored under vendors/documents, pending, version 1', uploads.at(-1)?.folder === `vendors/kyc/${V1}/documents` && r.data?.status === 'pending' && r.data?.version === 1, r.data?.status);
     check('Upload: temp file cleaned up', tmpCount() === before, `${before} -> ${tmpCount()}`);
     await waitFor(async () => (await M.Notification.countDocuments({ recipientType: 'admin', title: /LOA/ })) >= 1);
     const admins = await M.Notification.countDocuments({ recipientType: 'admin', title: /LOA/ });
@@ -122,7 +122,7 @@ let loaId;
     const steal = await call(TV2, 'PUT', `/vendor/documents/${loaId}`, { form: form({}, { bytes: PDF, type: 'application/pdf', name: 'x.pdf' }) });
     check("Cannot replace another vendor's LOA (404)", steal.status === 404, steal.status);
     const del = await call(TV2, 'DELETE', `/vendor/documents/${loaId}`);
-    check("Cannot delete another vendor's LOA (404)", del.status === 404, del.status);
+    check("Cannot delete another vendor's LOA (403, deleting is closed)", del.status === 403, del.status);
 }
 
 // 3. Admin reviews it, then the vendor replaces it
@@ -149,13 +149,13 @@ let loaId;
     const none = await call(TV1, 'PUT', `/vendor/documents/${loaId}`, { form: form({}) });
     check('Replace without a file rejected (400)', none.status === 400, `${none.status}`);
     const after = await M.VendorDocument.findById(loaId).lean();
-    check('Failed replaces change nothing', after.version === 2 && after.fileUrl === r.data.fileUrl, after.version);
+    check('Failed replaces change nothing', after.version === 2 && after.filePublicId === r.data.filePublicId, after.version);
 
     failUploads = true;
     const outage = await call(TV1, 'PUT', `/vendor/documents/${loaId}`, { form: form({}, { bytes: PDF, type: 'application/pdf', name: 'z.pdf' }) });
     failUploads = false;
     const still = await M.VendorDocument.findById(loaId).lean();
-    check('Cloud outage: replace fails, old file and record untouched', outage.status >= 400 && still.fileUrl === r.data.fileUrl && still.version === 2 && !destroyed.includes(r.data.filePublicId), `${outage.status}`);
+    check('Cloud outage: replace fails, old file and record untouched', outage.status >= 400 && still.filePublicId === r.data.filePublicId && still.version === 2 && !destroyed.includes(r.data.filePublicId), `${outage.status}`);
     check('Cloud outage: no leftover temp files', tmpCount() === before, tmpCount());
 
     const rej = await call(TA, 'PATCH', `/admin/vendors/documents/${loaId}/status`, { json: { status: 'rejected' } });
@@ -167,21 +167,23 @@ let loaId;
     check('Replace with an invalid date rejected (400)', badDate.status === 400, badDate.status);
 }
 
-// 4. Delete, then upload again
+// 4. Uploaded documents are never deleted
 {
     const cur = await M.VendorDocument.findById(loaId).lean();
     const d = await call(TV1, 'DELETE', `/vendor/documents/${loaId}`);
-    check('Delete LOA -> 200', d.status === 200, `${d.status} ${d.body?.message}`);
-    check('Delete: record gone and cloud file removed', !(await M.VendorDocument.findById(loaId)) && destroyed.includes(cur.filePublicId), destroyed.at(-1));
-    const gone = await call(TV1, 'PUT', `/vendor/documents/${loaId}`, { form: form({}, { bytes: PDF, type: 'application/pdf', name: 'x.pdf' }) });
-    check('Replace of a deleted LOA -> 404', gone.status === 404, gone.status);
-    const fresh = await call(TV1, 'POST', '/vendor/documents', { form: form({ category: 'LOA' }, { bytes: PDF, type: 'application/pdf', name: 'new.pdf' }) });
-    check('After deleting, a new LOA can be uploaded', fresh.status === 201 && fresh.data?.version === 1, `${fresh.status}`);
+    check('Delete LOA -> 403, uploaded documents stay', d.status === 403, `${d.status} ${d.body?.message}`);
+    check('Delete: record and cloud file are kept', Boolean(await M.VendorDocument.findById(loaId)) && !destroyed.includes(cur.filePublicId), destroyed.at(-1));
 
-    // A regular document can be replaced too (any type allowed)
+    // A regular document can be replaced only when it was rejected or has expired
     const cert = (await call(TV1, 'GET', '/vendor/documents')).data.find((x) => x.category === 'Certificate');
+    const noReplace = await call(TV1, 'PUT', `/vendor/documents/${cert._id}`, { form: form({ name: 'GST certificate 2026' }, { bytes: Buffer.from('y'), type: 'application/msword', name: 'gst2.doc' }) });
+    check('A pending regular document cannot be replaced (409)', noReplace.status === 409, `${noReplace.status} ${noReplace.body?.message}`);
+    await M.VendorDocument.updateOne({ _id: cert._id }, { $set: { status: 'rejected' } });
     const rc = await call(TV1, 'PUT', `/vendor/documents/${cert._id}`, { form: form({ name: 'GST certificate 2026' }, { bytes: Buffer.from('y'), type: 'application/msword', name: 'gst2.doc' }) });
-    check('Regular documents can be replaced and renamed', rc.status === 200 && rc.data?.name === 'GST certificate 2026' && rc.data?.status === 'pending', `${rc.status} ${rc.body?.message}`);
+    check('A rejected regular document can be replaced and renamed', rc.status === 200 && rc.data?.name === 'GST certificate 2026' && rc.data?.status === 'pending', `${rc.status} ${rc.body?.message}`);
+    await M.VendorDocument.updateOne({ _id: cert._id }, { $set: { status: 'approved', expiryDate: new Date(Date.now() - 86400000) } });
+    const expired = await call(TV1, 'PUT', `/vendor/documents/${cert._id}`, { form: form({}, { bytes: PDF, type: 'application/pdf', name: 'gst3.pdf' }) });
+    check('An expired document can be replaced', expired.status === 200, `${expired.status} ${expired.body?.message}`);
 }
 
 // 5. Data integrity: the unique index backs the one-LOA rule even under a race

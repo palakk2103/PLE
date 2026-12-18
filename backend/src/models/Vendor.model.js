@@ -10,6 +10,9 @@ const vendorSchema = new mongoose.Schema(
         changePasswordOtpExpiry: { type: Date, select: false },
         pendingNewPassword: { type: String, select: false },
         phone: { type: String },
+        // The mobile number proven by SMS. It counts as verified only while it still equals `phone`.
+        verifiedPhone: { type: String },
+        phoneOtp: { type: mongoose.Schema.Types.Mixed, select: false },
         storeName: { type: String, required: true },
         storeLogo: { type: String },
         storeDescription: { type: String },
@@ -219,6 +222,24 @@ const vendorSchema = new mongoose.Schema(
         partnershipAgreementUrl: { type: String },
         partnershipAgreementName: { type: String },
         partnershipAgreementUploadedAt: { type: Date },
+        // Registration KYC (PAN card, company documents, premises, representatives, declarations).
+        // Holds other people's PANs and ID proofs, so it is only loaded where asked for with '+kyc'.
+        // Shape: services/vendorKyc.service.js
+        kyc: { type: mongoose.Schema.Types.Mixed, select: false },
+        // Admin's review of each application document, and the files the vendor has replaced.
+        // Shape: services/vendorDocumentReview.service.js
+        kycReview: { type: mongoose.Schema.Types.Mixed, select: false },
+        // The applicant's signed PLE Vendor Agreement: { file, method, version, signer, signedAt, ip }
+        vendorAgreement: { type: mongoose.Schema.Types.Mixed, select: false },
+        // One-time code for signing it online
+        agreementOtp: { type: mongoose.Schema.Types.Mixed, select: false },
+        // Quoted to the vendor for this application, e.g. PLE-VR-2026-1A2B3C4D5E
+        applicationRef: { type: String },
+        // Set when a pending application is rejected; the KYC retention period counts from here
+        applicationRejectedAt: { type: Date, default: null },
+        kycDocumentsDeletedAt: { type: Date, default: null },
+        // Files whose references are already cleared and that still have to be removed from storage
+        kycFilesToDelete: { type: [String], default: undefined, select: false },
 
         // B2B Selling Authorization & Application Fields
         b2bSellingStatus: {

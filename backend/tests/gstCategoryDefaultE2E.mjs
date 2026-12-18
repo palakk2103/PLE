@@ -15,6 +15,8 @@ const imp = (p) => import(pathToFileURL(`${SRC}/${p}`).href);
 const { MongoMemoryReplSet } = reqB('mongodb-memory-server');
 const mem = await MongoMemoryReplSet.create({ replSet: { count: 1 } });
 process.env.MONGO_URI = mem.getUri('ple_gst_category_e2e');
+// These tests are not about KYC: let their bare vendors through the document gate
+process.env.VENDOR_KYC_GATE = 'off';
 process.env.SMTP_HOST = '127.0.0.1';
 process.env.SMTP_PORT = '1';
 process.env.SMTP_USER = 'nobody';

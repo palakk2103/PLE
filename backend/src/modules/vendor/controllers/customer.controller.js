@@ -2,7 +2,18 @@ import asyncHandler from '../../../utils/asyncHandler.js';
 import ApiResponse from '../../../utils/ApiResponse.js';
 import ApiError from '../../../utils/ApiError.js';
 import Order from '../../../models/Order.model.js';
+import User from '../../../models/User.model.js';
 import { groupGstChargedOnTop } from '../../../utils/gstUtils.js';
+
+/** Drops the orders of retail customers who asked to delete their account: sellers no longer list them. */
+const withoutLeavingCustomers = async (orders) => {
+    const ids = [...new Set(orders.map((o) => o.userId).filter(Boolean).map(String))];
+    if (!ids.length) return orders;
+    const hidden = new Set((await User.distinct('_id', {
+        _id: { $in: ids }, role: 'customer', deletionStatus: { $in: ['PENDING', 'APPROVED'] },
+    })).map(String));
+    return hidden.size ? orders.filter((o) => !hidden.has(String(o.userId))) : orders;
+};
 
 const toPositiveNumber = (value) => {
     const parsed = Number(value);
@@ -81,10 +92,10 @@ export const getVendorCustomers = asyncHandler(async (req, res) => {
         ? [req.user.shopId, req.user.id].filter(Boolean)
         : [req.user.id];
 
-    const orders = await Order.find({ 'vendorItems.vendorId': { $in: vendorIdsToMatch } })
+    const orders = await withoutLeavingCustomers(await Order.find({ 'vendorItems.vendorId': { $in: vendorIdsToMatch } })
         .sort({ createdAt: -1 })
         .select('userId guestInfo shippingAddress vendorItems status createdAt date orderId isDeleted')
-        .lean();
+        .lean());
 
     const customerMap = {};
     for (const order of orders) {
@@ -179,10 +190,10 @@ export const getVendorCustomerById = asyncHandler(async (req, res) => {
         ? [req.user.shopId, req.user.id].filter(Boolean)
         : [req.user.id];
 
-    const orders = await Order.find({ 'vendorItems.vendorId': { $in: vendorIdsToMatch } })
+    const orders = await withoutLeavingCustomers(await Order.find({ 'vendorItems.vendorId': { $in: vendorIdsToMatch } })
         .sort({ createdAt: -1 })
         .select('userId guestInfo shippingAddress vendorItems status createdAt date orderId isDeleted')
-        .lean();
+        .lean());
 
     const customerOrders = orders
         .filter((order) => getCustomerIdFromOrder(order) === customerId)

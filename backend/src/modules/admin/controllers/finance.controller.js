@@ -1,4 +1,4 @@
-import { buildAccountsView, RECENT_CHANGE_MS, canSeeFullBankNumber, maskAccountNumber } from '../../../services/vendorBankAccounts.service.js';
+import { maskVendorBankNumbers, buildAccountsView, RECENT_CHANGE_MS, canSeeFullBankNumber, maskAccountNumber } from '../../../services/vendorBankAccounts.service.js';
 import asyncHandler from '../../../utils/asyncHandler.js';
 import ApiResponse from '../../../utils/ApiResponse.js';
 import ApiError from '../../../utils/ApiError.js';
@@ -476,7 +476,7 @@ export const getVendorWalletAdmin = asyncHandler(async (req, res) => {
             200,
             {
                 ...summary,
-                vendor,
+                vendor: maskVendorBankNumbers(vendor, req.user.role),
             },
             'Vendor wallet retrieved successfully.'
         )

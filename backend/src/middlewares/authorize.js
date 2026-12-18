@@ -5,6 +5,10 @@ import ManagedVendorUser from '../models/ManagedVendorUser.model.js';
 import DeliveryBoy from '../models/DeliveryBoy.model.js';
 import Admin from '../models/Admin.model.js';
 import B2BCompany from '../models/B2BCompany.model.js';
+import { KYC_GATE_SELECT, kycGateProblems } from '../services/vendorDocumentReview.service.js';
+
+// A vendor with documents still to upload can reach only these (their profile, to know who they are, and the Documents page)
+const KYC_GATE_OPEN = [/^\/api\/vendor\/auth\/profile$/, /^\/api\/vendor\/registration-documents(\/[\w]+)?$/];
 
 /**
  * Role-based authorization middleware
@@ -27,6 +31,22 @@ export const authorize = (...roles) =>
         }
         next();
     };
+
+/**
+ * Rejects a buyer whose account has been deleted, for routers that do not run the full
+ * `enforceAccountStatus`. Without it an access token issued before the deletion keeps working.
+ */
+export const rejectDeletedAccount = async (req, res, next) => {
+    try {
+        const user = await User.findById(req.user?.id).select('isDeleted deletionStatus').lean();
+        if (user && (user.isDeleted || user.deletionStatus === 'APPROVED')) {
+            return next(new ApiError(403, 'Your account deletion request has been approved. This account is permanently closed.'));
+        }
+        return next();
+    } catch (err) {
+        return next(err);
+    }
+};
 
 /**
  * Enforce latest account state on every protected request.
@@ -55,7 +75,7 @@ export const enforceAccountStatus = async (req, res, next) => {
         }
 
         if (role === 'vendor') {
-            const vendor = await Vendor.findById(req.user.id).select('status isVerified isDeleted deletionStatus').lean();
+            const vendor = await Vendor.findById(req.user.id).select(`status isVerified isDeleted deletionStatus +kyc +kycReview ${KYC_GATE_SELECT}`).lean();
             if (!vendor) return next(new ApiError(401, 'Account not found.'));
             if (vendor.isDeleted || vendor.status === 'deleted' || vendor.deletionStatus === 'APPROVED') {
                 return next(new ApiError(403, 'Your store deletion request has been approved. This vendor account is permanently closed.'));
@@ -63,6 +83,17 @@ export const enforceAccountStatus = async (req, res, next) => {
             if (!vendor.isVerified) return next(new ApiError(403, 'Please verify your email first.'));
             if (vendor.status !== 'approved') {
                 return next(new ApiError(403, `Vendor account is ${vendor.status}.`));
+            }
+            if (process.env.VENDOR_KYC_GATE !== 'off') {
+                const path = String(req.originalUrl || '').split('?')[0].replace(/\/+$/, '');
+                if (!KYC_GATE_OPEN.some((re) => re.test(path))) {
+                    const missing = kycGateProblems(vendor);
+                    if (missing.length) {
+                        const err = new ApiError(403, 'Upload your registration documents to keep using your account.');
+                        err.data = { code: 'KYC_REQUIRED', missing };
+                        return next(err);
+                    }
+                }
             }
             return next();
         }

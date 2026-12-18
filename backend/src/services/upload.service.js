@@ -163,11 +163,13 @@ export const privateDocumentLink = (doc) => {
  * Delete a file from Cloudinary by public ID
  */
 export const deleteFromCloudinary = async (publicId, resourceType) => {
-    if (resourceType) return cloudinary.uploader.destroy(publicId, { resource_type: resourceType });
-    const result = await cloudinary.uploader.destroy(publicId);
+    // KYC files are private assets; Cloudinary only finds them when told so
+    const delivery = /^(vendors|delivery|users|b2b|admin)\/kyc\//.test(String(publicId)) ? { type: 'authenticated' } : {};
+    if (resourceType) return cloudinary.uploader.destroy(publicId, { ...delivery, resource_type: resourceType });
+    const result = await cloudinary.uploader.destroy(publicId, delivery);
     // Documents are stored as raw files; fall back so they are removed too.
     if (result?.result === 'not found') {
-        return cloudinary.uploader.destroy(publicId, { resource_type: 'raw' });
+        return cloudinary.uploader.destroy(publicId, { ...delivery, resource_type: 'raw' });
     }
     return result;
 };

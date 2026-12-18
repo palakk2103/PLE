@@ -52,6 +52,14 @@ const startServer = async () => {
     const { startPoReservationAlertService } = await import('./services/poReservationAlert.service.js');
     startPoReservationAlertService();
     
+    // Delete retail accounts whose 30-day restore period is over (every hour)
+    const { startAccountDeletionService } = await import('./services/accountDeletion.service.js');
+    startAccountDeletionService();
+
+    // Delete KYC files of rejected vendor applications once their retention period is over (off by default)
+    const { startVendorKycRetentionService } = await import('./services/vendorKycRetention.service.js');
+    startVendorKycRetentionService();
+
     // Remove temp uploads that were abandoned for over an hour (production; see the service for the settings)
     const { startTmpUploadCleanupService } = await import('./services/tmpUploadCleanup.service.js');
     startTmpUploadCleanupService();

@@ -9,6 +9,7 @@ import { createRegistrationDraftHandlers } from '../../../services/registrationD
 const FIELDS = [
     'name', 'email', 'phone', 'storeName', 'storeDescription', 'businessType', 'gstRegistered',
     'businessName', 'tradeName', 'gstNumber', 'panNumber', 'ownerName', 'businessAddress', 'city', 'state', 'pincode',
+    'alternatePhone', 'premisesType', 'sellingCategories', 'sellingBrands',
     'bankAccountName', 'bankName', 'bankIfscCode', 'bankBranchName', 'bankAccountType', 'bankUpiId', 'bankProofType',
 ];
 const ADDRESS_FIELDS = ['street', 'city', 'state', 'zipCode', 'country'];
@@ -49,7 +50,7 @@ export const {
     assertEmailFree,
     scrub,
     saveEmailError: 'Enter a valid email before saving a draft.',
-    notSaved: 'passwords, bank account numbers and uploaded documents',
+    notSaved: 'passwords, bank account numbers, representative details and uploaded documents',
     brandColor: '#7B0A0A',
 });
 

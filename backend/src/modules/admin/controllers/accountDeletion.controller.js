@@ -8,6 +8,7 @@ import { Product } from '../../../models/Product.model.js';
 import { Order } from '../../../models/Order.model.js';
 import Notification from '../../../models/Notification.model.js';
 import { sendEmail } from '../../../services/email.service.js';
+import { eraseAccount, formatDate, getBlockers } from '../../../services/accountDeletion.service.js';
 
 // GET /api/admin/account-deletion-requests
 export const getAllDeletionRequests = asyncHandler(async (req, res) => {
@@ -76,8 +77,23 @@ export const getAllDeletionRequests = asyncHandler(async (req, res) => {
                 // Non-blocking fallback
             }
 
+            // Due-diligence checklist, only for requests that are still open.
+            const blockers = reqItem.status === 'PENDING'
+                ? await getBlockers(reqItem).catch(() => [])
+                : [];
+
+            // A company owner and an employee file under role "customer"; the Admin must see which it is.
+            let accountType = reqItem.role === 'vendor' ? 'Vendor / Seller' : 'Customer';
+            if (reqItem.requesterModel === 'User') {
+                const owner = await User.findById(reqItem.requesterId).select('role').lean().catch(() => null);
+                if (owner?.role === 'b2bAdmin') accountType = 'B2B company';
+                else if (owner?.role === 'b2bEmployee') accountType = 'B2B employee';
+            }
+
             return {
                 ...reqItem,
+                accountType,
+                blockers,
                 metrics: {
                     activeOrdersCount,
                     totalProductsCount
@@ -110,101 +126,56 @@ export const getAllDeletionRequests = asyncHandler(async (req, res) => {
 });
 
 // POST /api/admin/account-deletion-requests/:id/approve
+// For business accounts and vendors (and retail requests the 30-day job handed over). If anything is
+// still open the Admin is told what, and must send `overrideChecks` to close the account anyway.
 export const approveDeletionRequest = asyncHandler(async (req, res) => {
     const { id } = req.params;
-    const { adminRemarks } = req.body;
+    const { adminRemarks, overrideChecks } = req.body;
     const adminId = req.user?._id || req.user?.id;
 
-    const request = await AccountDeletionRequest.findById(id);
-    if (!request) {
+    const existing = await AccountDeletionRequest.findById(id);
+    if (!existing) {
         throw new ApiError(404, 'Account deletion request not found.');
     }
 
-    if (request.status !== 'PENDING') {
-        throw new ApiError(400, `Cannot approve request with status "${request.status}". Only PENDING requests can be approved.`);
+    if (existing.status !== 'PENDING') {
+        throw new ApiError(400, `Cannot approve request with status "${existing.status}". Only PENDING requests can be approved.`);
     }
 
-    request.status = 'APPROVED';
-    request.adminRemarks = adminRemarks ? adminRemarks.trim() : 'Approved by Admin';
-    request.reviewedBy = adminId;
-    request.reviewedAt = new Date();
-    await request.save();
+    if (existing.scheduledFor) {
+        throw new ApiError(400, `This customer account deletes itself on ${formatDate(existing.scheduledFor)}. No approval is needed.`);
+    }
 
-    if (request.role === 'customer') {
-        const user = await User.findById(request.requesterId);
-        if (user) {
-            user.isActive = false;
-            user.isDeleted = true;
-            user.deletedAt = new Date();
-            user.deletionStatus = 'APPROVED';
-            user.refreshTokenHash = undefined;
-            user.refreshTokenExpiresAt = undefined;
-            await user.save();
+    const blockers = await getBlockers(existing);
+    if (blockers.length && overrideChecks !== true) {
+        throw new ApiError(409, `Due diligence is not complete: ${blockers.join('; ')}.`);
+    }
 
-            // Notification
-            await Notification.create({
-                recipientId: user._id,
-                recipientType: 'user',
-                title: 'Account Deletion Approved',
-                message: 'Your account deletion request has been approved by the Company. Your account is now closed.',
-                type: 'system',
-                data: {
-                    requestId: String(request._id),
-                    status: 'APPROVED'
-                }
-            }).catch(() => {});
+    // Conditional update: the account holder may be withdrawing the request at the same moment.
+    const request = await AccountDeletionRequest.findOneAndUpdate(
+        { _id: id, status: 'PENDING' },
+        { $set: { status: 'APPROVED', adminRemarks: adminRemarks?.trim() || 'Approved by Admin', reviewedBy: adminId, reviewedAt: new Date() } },
+        { new: true }
+    );
+    if (!request) {
+        throw new ApiError(409, 'This request was just withdrawn or decided by someone else. Refresh the page.');
+    }
 
-            // Optional email
-            try {
-                await sendEmail({
-                    to: user.email,
-                    subject: 'Your PLE Account Has Been Deleted',
-                    text: `Hello ${user.name},\n\nYour request to delete your PLE account has been approved and processed. Your account is now closed.\n\nThank you,\nTeam PLE`,
-                    html: `<p>Hello <strong>${user.name}</strong>,</p><p>Your request to delete your PLE account has been approved and processed by the Company. Your account is now closed.</p><p>Regards,<br/><strong>Team PLE</strong></p>`
-                });
-            } catch (mailErr) {
-                console.warn(`[Account Deletion] Email to customer failed: ${mailErr.message}`);
-            }
-        }
-    } else if (request.role === 'vendor') {
-        const vendor = await Vendor.findById(request.requesterId);
-        if (vendor) {
-            vendor.status = 'deleted';
-            vendor.isDeleted = true;
-            vendor.deletedAt = new Date();
-            vendor.deletionStatus = 'APPROVED';
-            vendor.refreshTokenHash = undefined;
-            vendor.refreshTokenExpiresAt = undefined;
-            await vendor.save();
+    // Read the address before it is erased.
+    const { email, name, storeName } = request.requesterInfo || {};
+    try {
+        await eraseAccount(request);
+    } catch (err) {
+        await AccountDeletionRequest.updateOne({ _id: id }, { $set: { status: 'PENDING', reviewedBy: null, reviewedAt: null } });
+        throw err;
+    }
 
-            // Deactivate vendor catalog products
-            await Product.updateMany({ vendorId: vendor._id }, { isActive: false }).catch(() => {});
-
-            // Notification
-            await Notification.create({
-                recipientId: vendor._id,
-                recipientType: 'vendor',
-                title: 'Vendor Account Deletion Approved',
-                message: 'Your store account deletion request has been approved by Admin. Your vendor account has been closed.',
-                type: 'system',
-                data: {
-                    requestId: String(request._id),
-                    status: 'APPROVED'
-                }
-            }).catch(() => {});
-
-            // Optional email
-            try {
-                await sendEmail({
-                    to: vendor.email,
-                    subject: 'Your PLE Vendor Account Has Been Closed',
-                    text: `Hello ${vendor.storeName || vendor.name},\n\nYour vendor account deletion request has been approved by the Admin team. Your store and account are now closed.\n\nThank you,\nTeam PLE`,
-                    html: `<p>Hello <strong>${vendor.storeName || vendor.name}</strong>,</p><p>Your vendor account deletion request has been approved by our admin team. Your store and account are now closed.</p><p>Regards,<br/><strong>Team PLE</strong></p>`
-                });
-            } catch (mailErr) {
-                console.warn(`[Account Deletion] Email to vendor failed: ${mailErr.message}`);
-            }
-        }
+    if (email) {
+        sendEmail({
+            to: email,
+            subject: request.role === 'vendor' ? 'Your PLE Vendor Account Has Been Closed' : 'Your PLE Account Has Been Deleted',
+            text: `Hello ${storeName || name || ''},\n\nYour account deletion request has been approved. Your account is now closed and your personal details have been removed. We keep order, invoice and payment records, as the law requires.\n\nRegards,\nTeam PLE`,
+        }).catch((mailErr) => console.warn(`[Account Deletion] Email failed: ${mailErr.message}`));
     }
 
     res.status(200).json(
@@ -229,6 +200,10 @@ export const rejectDeletionRequest = asyncHandler(async (req, res) => {
 
     if (request.status !== 'PENDING') {
         throw new ApiError(400, `Cannot reject request with status "${request.status}". Only PENDING requests can be rejected.`);
+    }
+
+    if (request.scheduledFor) {
+        throw new ApiError(400, `This customer account deletes itself on ${formatDate(request.scheduledFor)}. Only the customer can cancel it.`);
     }
 
     request.status = 'REJECTED';

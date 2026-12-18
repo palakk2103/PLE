@@ -2,8 +2,8 @@ import asyncHandler from '../../../utils/asyncHandler.js';
 import ApiResponse from '../../../utils/ApiResponse.js';
 import ApiError from '../../../utils/ApiError.js';
 import VendorDocument from '../../../models/VendorDocument.model.js';
+import { uploadKycFile } from '../../../services/kycFiles.service.js';
 import {
-    uploadLocalFileToCloudinaryAndCleanupWithType,
     deleteFromCloudinary,
     cleanupLocalFiles,
 } from '../../../services/upload.service.js';
@@ -94,11 +94,7 @@ export const createVendorDocument = asyncHandler(async (req, res) => {
 
     let uploaded = null;
     try {
-        uploaded = await uploadLocalFileToCloudinaryAndCleanupWithType(
-            req.file.path,
-            'vendors/documents',
-            'auto'
-        );
+        uploaded = await uploadKycFile(req.file.path, req.user.id, 'documents');
 
         const document = await VendorDocument.create({
             vendorId: req.user.id,
@@ -143,18 +139,9 @@ export const createVendorDocument = asyncHandler(async (req, res) => {
     }
 });
 
-export const deleteVendorDocument = asyncHandler(async (req, res) => {
-    const document = await VendorDocument.findOneAndDelete({
-        _id: req.params.id,
-        vendorId: req.user.id,
-    });
-    if (!document) throw new ApiError(404, 'Document not found.');
-
-    if (document.filePublicId) {
-        await deleteFromCloudinary(document.filePublicId).catch(() => null);
-    }
-
-    res.status(200).json(new ApiResponse(200, null, 'Document deleted.'));
+// Uploaded documents are kept: a vendor can add documents and replace one that was rejected or has expired
+export const deleteVendorDocument = asyncHandler(async () => {
+    throw new ApiError(403, 'Uploaded documents cannot be deleted. Upload a new document instead.');
 });
 
 // PUT /api/vendor/documents/:id  (multipart: file [+ name, expiryDate])
@@ -167,6 +154,11 @@ export const replaceVendorDocument = asyncHandler(async (req, res) => {
         throw new ApiError(404, 'Document not found.');
     }
     if (!tmp) throw new ApiError(400, 'Choose the new file to upload.');
+    const expired = document.expiryDate && new Date(document.expiryDate) < new Date();
+    if (document.category !== LOA_CATEGORY && document.status !== 'rejected' && !expired) {
+        await cleanupLocalFiles([tmp]);
+        throw new ApiError(409, 'This document cannot be changed. You can replace it only if it was rejected or has expired; otherwise upload a new document.');
+    }
     let name = document.name;
     if (req.body?.name !== undefined) {
         name = String(req.body.name).trim();
@@ -184,7 +176,7 @@ export const replaceVendorDocument = asyncHandler(async (req, res) => {
     let uploaded = null;
     const oldPublicId = document.filePublicId;
     try {
-        uploaded = await uploadLocalFileToCloudinaryAndCleanupWithType(tmp, 'vendors/documents', 'auto');
+        uploaded = await uploadKycFile(tmp, req.user.id, 'documents');
         document.name = name;
         if (expiryDate !== undefined) document.expiryDate = expiryDate;
         document.fileUrl = uploaded.url;

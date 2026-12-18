@@ -5,7 +5,7 @@ import { uploadDocumentSingle } from '../../../middlewares/upload.js';
 import * as walletRequest from '../controllers/walletRequest.controller.js';
 import * as directRfqController from '../controllers/directRfq.controller.js';
 import { authenticate } from '../../../middlewares/authenticate.js';
-import { authorize } from '../../../middlewares/authorize.js';
+import { authorize, rejectDeletedAccount } from '../../../middlewares/authorize.js';
 import { requireEmployeePermission, normalizePermissions, B2B_PERMISSIONS } from '../../../services/b2bPermissions.service.js';
 import User from '../../../models/User.model.js';
 import asyncHandler from '../../../utils/asyncHandler.js';
@@ -13,7 +13,7 @@ import ApiResponse from '../../../utils/ApiResponse.js';
 
 const router = express.Router();
 
-router.use(authenticate, authorize('b2bEmployee', 'b2bAdmin'));
+router.use(authenticate, authorize('b2bEmployee', 'b2bAdmin'), rejectDeletedAccount);
 
 // What the signed-in employee may access (admins have everything). Used to build the menu.
 router.get('/me/permissions', asyncHandler(async (req, res) => {
