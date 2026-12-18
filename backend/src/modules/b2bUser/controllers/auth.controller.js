@@ -17,6 +17,8 @@ import B2BRegistrationDraft from '../../../models/B2BRegistrationDraft.model.js'
 import {
     validateV2Registration, sanitizeDoc, normalizeMobile, matchesMagicBytes
 } from '../../../services/b2bRegistration.service.js';
+import { resolveTemplateForSigning, templateStamp } from '../../../services/b2bAgreementTemplate.service.js';
+import AgreementTemplate from '../../../models/AgreementTemplate.model.js';
 import fs from 'fs/promises';
 import path from 'path';
 
@@ -63,6 +65,15 @@ const buildV2CompanyFields = ({ companyData, signatoryData, adminData, draft }) 
 };
 
 // POST /api/b2b-user/auth/register
+/** Keeps only the known fields of the signed agreement and takes the template version from our own records. */
+const stampedAgreementDoc = async (doc) => {
+    const clean = sanitizeDoc(doc);
+    const template = doc?.templateId && /^[a-f\d]{24}$/i.test(String(doc.templateId))
+        ? await AgreementTemplate.findById(doc.templateId).lean()
+        : null;
+    return { ...clean, ...templateStamp(template) };
+};
+
 export const registerB2BUser = asyncHandler(async (req, res) => {
     const { companyData, adminData, employees, signatoryData, draftToken } = req.body;
     // version 2 = the 4-step registration (address/bank/GST/signatory). Legacy payloads keep working unchanged.
@@ -163,7 +174,7 @@ export const registerB2BUser = asyncHandler(async (req, res) => {
         website,
         ownerSecretKey: secretKey,
         verificationStatus,
-        acceptanceExecutionDocument,
+        acceptanceExecutionDocument: await stampedAgreementDoc(acceptanceExecutionDocument),
         ...(companyRegistrationProof ? { companyRegistrationProof } : {}),
         ...(isV2 ? buildV2CompanyFields({ companyData, signatoryData, adminData, draft }) : {})
     });
@@ -458,6 +469,13 @@ export const uploadB2BAgreement = asyncHandler(async (req, res) => {
     if (!req.file) {
         throw new ApiError(400, 'No file uploaded.');
     }
+    let template;
+    try {
+        template = await resolveTemplateForSigning(req.body?.templateId);
+    } catch (err) {
+        await fs.unlink(req.file.path).catch(() => {});
+        throw err;
+    }
     const result = await uploadCompanyKycFile(req.file.path, 'agreements');
     res.status(200).json(
         new ApiResponse(200, {
@@ -465,7 +483,8 @@ export const uploadB2BAgreement = asyncHandler(async (req, res) => {
             fileName: req.file.originalname,
             mimeType: req.file.mimetype,
             size: req.file.size,
-            uploadedAt: new Date()
+            uploadedAt: new Date(),
+            ...templateStamp(template)
         }, 'Agreement uploaded successfully.')
     );
 });

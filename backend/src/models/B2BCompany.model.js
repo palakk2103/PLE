@@ -141,7 +141,11 @@ const b2bCompanySchema = new mongoose.Schema(
             fileName: { type: String },
             mimeType: { type: String },
             size: { type: Number },
-            uploadedAt: { type: Date }
+            uploadedAt: { type: Date },
+            // the template version this signed copy was made from
+            templateId: { type: mongoose.Schema.Types.ObjectId },
+            templateVersion: { type: Number },
+            templateUrl: { type: String }
         },
         gstCertificate: {
             url: { type: String },

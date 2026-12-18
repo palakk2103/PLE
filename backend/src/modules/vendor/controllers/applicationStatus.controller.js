@@ -7,17 +7,10 @@ import Admin from '../../../models/Admin.model.js';
 import { createNotification } from '../../../services/notification.service.js';
 import { cleanupLocalFile } from '../../../services/upload.service.js';
 import { kycLinkFor } from '../../../services/kycFiles.service.js';
-import {
-    assertCurrentAgreement,
-    buildSignatureRecord,
-    consumeSigningCode,
-    getActiveAgreement,
-    parseSigner,
-    sendSigningCode,
-} from '../../../services/vendorAgreement.service.js';
+import { assertCurrentAgreement, getActiveAgreement } from '../../../services/vendorAgreement.service.js';
 import { checkLoginLockout, handleFailedLogin, handleSuccessfulLogin } from '../../../services/loginAttempt.service.js';
 import { sendVendorPhoneCode, verifyVendorPhoneCode } from '../../../services/vendorPhoneVerification.service.js';
-import { AGREEMENT_KEY, applicantView, ensureApplicationReference, replaceDocument, REVIEW_SELECT } from '../../../services/vendorDocumentReview.service.js';
+import { AGREEMENT_KEY, applicantView, replaceDocument, REVIEW_SELECT } from '../../../services/vendorDocumentReview.service.js';
 
 const viewFor = (req, vendor) => applicantView(vendor, (ref) => kycLinkFor(req, ref));
 
@@ -148,48 +141,4 @@ export const requestPhoneCode = asyncHandler(async (req, res) => {
 export const verifyPhoneCode = asyncHandler(async (req, res) => {
     await verifyVendorPhoneCode(req.applicantId, req.body?.otp);
     res.status(200).json(new ApiResponse(200, await viewFor(req, await loadApplicant(req)), 'Mobile number verified.'));
-});
-
-const assertCanSign = async (req, vendor) => {
-    const view = await viewFor(req, vendor);
-    if (vendor.status !== 'pending' || (view.agreement && !view.agreement.canSign)) {
-        throw new ApiError(409, 'The Vendor Agreement is not waiting for your signature. Refresh the page to see its status.');
-    }
-};
-
-// POST /api/vendor/auth/application/agreement/code   { agreementId }
-export const requestSigningCode = asyncHandler(async (req, res) => {
-    const vendor = await loadApplicant(req);
-    const agreement = await getActiveAgreement();
-    assertCurrentAgreement(agreement, req.body?.agreementId);
-    await assertCanSign(req, vendor);
-    await sendSigningCode(vendor, agreement);
-    res.status(200).json(new ApiResponse(200, null, 'We have emailed you a 6-digit code.'));
-});
-
-// POST /api/vendor/auth/application/agreement/sign   { agreementId, signerName, designation, signature, agree, otp }
-export const signAgreement = asyncHandler(async (req, res) => {
-    const vendor = await loadApplicant(req);
-    const agreement = await getActiveAgreement();
-    assertCurrentAgreement(agreement, req.body?.agreementId);
-    await assertCanSign(req, vendor);
-    const signer = parseSigner(vendor, req.body || {});
-    await consumeSigningCode(vendor._id, agreement, req.body.otp);
-
-    const details = agreementDetails(agreement, { method: 'online', signer, ip: req.ip });
-    const file = await buildSignatureRecord(vendor, agreement, signer, {
-        ip: req.ip,
-        signedAt: details.signedAt,
-        referenceNumber: await ensureApplicationReference(vendor),
-    });
-    try {
-        await replaceDocument(vendor, AGREEMENT_KEY, file, details);
-    } finally {
-        await cleanupLocalFile(file.path);
-    }
-    notifyAdmins(vendor, 'Vendor signed the Vendor Agreement',
-        `${vendor.storeName || vendor.name} signed the PLE Vendor Agreement. It is waiting for review.`, AGREEMENT_KEY);
-
-    const fresh = await Vendor.findById(req.applicantId).select(REVIEW_SELECT).lean();
-    res.status(200).json(new ApiResponse(200, await viewFor(req, fresh), 'Agreement signed. We will review it.'));
 });

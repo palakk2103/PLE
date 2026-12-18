@@ -9,6 +9,7 @@ import {
     cleanupLocalFiles,
 } from '../../../services/upload.service.js';
 import { uploadCompanyKycFile } from '../../../services/kycFiles.service.js';
+import { getActiveB2BTemplate, templateStamp } from '../../../services/b2bAgreementTemplate.service.js';
 import { initiateProfileUpdateOTP, verifyProfileUpdateOTP, resendProfileUpdateOTP } from '../../../services/profileOtp.service.js';
 import PendingProfileUpdate from '../../../models/PendingProfileUpdate.model.js';
 import { logActivity } from '../../../services/auditLog.service.js';
@@ -534,7 +535,8 @@ export const uploadLegalDocument = asyncHandler(async (req, res) => {
             fileName: req.file.originalname,
             mimeType: req.file.mimetype,
             size: req.file.size,
-            uploadedAt: new Date()
+            uploadedAt: new Date(),
+            ...(targetDocField === 'acceptanceExecutionDocument' ? templateStamp(await getActiveB2BTemplate()) : {})
         };
 
         await company.save();

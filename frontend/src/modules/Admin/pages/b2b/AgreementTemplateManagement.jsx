@@ -194,6 +194,9 @@ const AgreementTemplateManagement = () => {
         <p className="text-xs text-gray-500 dark:text-zinc-400">
           Upload and manage agreement templates for different modules. These mappings are configuration-driven.
         </p>
+        <p className="text-xs text-gray-500 dark:text-zinc-400 mt-1">
+          The Vendor Agreement is managed separately under Vendors &gt; Vendor Agreement.
+        </p>
       </div>
 
       {/* Tabs */}

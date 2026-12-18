@@ -563,6 +563,22 @@ const PendingB2BApprovals = () => {
                       </div>
                     </>
                   )}
+                  {selectedUserForDetails.acceptanceExecutionDocument?.templateVersion && (
+                    <div className="border-t border-gray-200 pt-3">
+                      <p className="text-xs text-gray-500 font-medium mb-1.5">
+                        Signed on template version {selectedUserForDetails.acceptanceExecutionDocument.templateVersion}
+                        {platformTemplate?.version && platformTemplate.version !== selectedUserForDetails.acceptanceExecutionDocument.templateVersion && (
+                          <span className="text-amber-700 font-semibold"> (current version is {platformTemplate.version})</span>
+                        )}
+                      </p>
+                      {selectedUserForDetails.acceptanceExecutionDocument.templateUrl && (
+                        <a href={selectedUserForDetails.acceptanceExecutionDocument.templateUrl} target="_blank" rel="noopener noreferrer"
+                          className="inline-flex items-center gap-1 text-xs font-bold text-purple-700 bg-purple-50 hover:bg-purple-100 px-3 py-1.5 rounded-lg border border-purple-100 transition-colors">
+                          <FiDownload /> View the template they signed
+                        </a>
+                      )}
+                    </div>
+                  )}
                   {platformTemplate && (
                     <div className="border-t border-gray-200 pt-3">
                       <p className="text-xs text-gray-500 font-medium mb-1.5">Comparison Template</p>

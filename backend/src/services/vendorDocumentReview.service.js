@@ -4,7 +4,7 @@ import Vendor from '../models/Vendor.model.js';
 import { uploadKycFile } from './kycFiles.service.js';
 import { deleteFromCloudinary } from './upload.service.js';
 import { KYC_VERSION } from './vendorKyc.service.js';
-import { getActiveAgreement, signersFor } from './vendorAgreement.service.js';
+import { getActiveAgreement } from './vendorAgreement.service.js';
 import { mobileView } from './vendorPhoneVerification.service.js';
 
 export const AGREEMENT_KEY = 'vendorAgreement';
@@ -188,7 +188,6 @@ export const applicantView = async (vendor, linkFor = () => '') => {
             status: signing.url || NEEDS_UPLOAD.includes(signing.status) ? signing.status : 'not_signed',
             reason: NEEDS_UPLOAD.includes(signing.status) ? signing.reason : '',
             canSign: !signing.url || NEEDS_UPLOAD.includes(signing.status),
-            signers: signersFor(vendor),
         } : null,
         referenceNumber: await ensureApplicationReference(vendor),
         applicationStatus: vendor.status,

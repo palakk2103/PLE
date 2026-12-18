@@ -1053,10 +1053,9 @@ router.get('/portfolio-page', getPortfolioPage);
 router.get('/agreement-template/active', asyncHandler(async (req, res) => {
     const { default: AgreementTemplate } = await import('../models/AgreementTemplate.model.js');
     const templateKey = req.query.templateKey || 'B2B_ACCEPTANCE_EXECUTION';
-    let template = await AgreementTemplate.findOne({ templateKey, status: 'Active' }).sort({ createdAt: -1 });
-    if (!template && templateKey === 'B2B_ACCEPTANCE_EXECUTION') {
-        template = await AgreementTemplate.findOne({ status: 'Active' }).sort({ createdAt: -1 });
-    }
+    // Only the template of the asked key: never hand out another module's agreement as a stand-in.
+    const template = await AgreementTemplate.findOne({ templateKey, status: 'Active' }).sort({ createdAt: -1 });
+    res.set('Cache-Control', 'no-cache');
     res.status(200).json(new ApiResponse(200, template, 'Active agreement template fetched.'));
 }));
 

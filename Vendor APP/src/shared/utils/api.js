@@ -61,8 +61,6 @@ const EXCLUDED_AUTH_SUFFIXES = [
   '/auth/logout',
   '/auth/application/status',
   '/auth/application/upload',
-  '/auth/application/agreement/code',
-  '/auth/application/agreement/sign',
   '/auth/application/phone/code',
   '/auth/application/phone/verify',
 ];

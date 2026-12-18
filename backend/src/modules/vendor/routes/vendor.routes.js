@@ -65,8 +65,6 @@ router.post('/auth/application/status', authLimiter, applicationController.getSt
 router.post('/auth/application/upload', authLimiter, applicationController.requireApplicant, uploadVendorReplacementDoc('file'), applicationController.uploadReplacement);
 router.post('/auth/application/phone/code', otpLimiter, applicationController.requireApplicant, applicationController.requestPhoneCode);
 router.post('/auth/application/phone/verify', authLimiter, applicationController.requireApplicant, applicationController.verifyPhoneCode);
-router.post('/auth/application/agreement/code', otpLimiter, applicationController.requireApplicant, applicationController.requestSigningCode);
-router.post('/auth/application/agreement/sign', authLimiter, applicationController.requireApplicant, applicationController.signAgreement);
 router.post('/auth/resend-otp', validate(resendOtpSchema), authController.resendOTP);
 router.post('/auth/forgot-password', authLimiter, validate(forgotPasswordSchema), authController.forgotPassword);
 router.post('/auth/verify-reset-otp', authLimiter, validate(verifyResetOtpSchema), authController.verifyResetOTP);

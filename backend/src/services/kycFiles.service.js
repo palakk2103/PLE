@@ -183,12 +183,25 @@ const refFromLink = (text) => readToken(text.split(LINK_PATH)[1]?.split('/')[0])
  * posts it with the registration. This swaps those links for the stored references, in place.
  * Only a link we signed is accepted, and only for a file no company holds yet.
  */
+const isMediaHostUrl = (value) => {
+    try {
+        const u = new URL(value);
+        return u.protocol === 'https:' && u.hostname === 'res.cloudinary.com';
+    } catch {
+        return false;
+    }
+};
+
 export const claimCompanyDocuments = async (docs) => {
     for (const doc of docs) {
         if (!doc || typeof doc !== 'object' || !doc.url) continue;
         const invalid = new ApiError(400, 'One of the documents could not be verified. Please upload it again.');
         if (typeof doc.url !== 'string' || doc.url.startsWith(REF_PREFIX)) throw invalid;
-        if (!doc.url.includes(LINK_PATH)) continue; // uploaded before private storage
+        if (!doc.url.includes(LINK_PATH)) {
+            // Uploaded before private storage: only a file on our own media host is accepted, never an outside link.
+            if (!isMediaHostUrl(doc.url)) throw invalid;
+            continue;
+        }
         const ref = refFromLink(doc.url);
         if (!isCompanyRef(ref) || await isAttachedToACompany(ref)) throw invalid;
         doc.url = ref;

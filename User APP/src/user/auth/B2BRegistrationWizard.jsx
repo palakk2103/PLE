@@ -375,6 +375,7 @@ export function B2BRegistrationWizard() {
     setAgreementUploading(true);
     const fd = new FormData();
     fd.append('file', filePart(file));
+    if (activeTemplate?._id) fd.append('templateId', activeTemplate._id);
     try {
       const res = await api.post('/b2b-user/auth/upload-agreement', fd);
       const data = res?.data || res;
@@ -382,6 +383,9 @@ export function B2BRegistrationWizard() {
       setDoc('acceptanceExecutionDocument')(data);
     } catch (err) {
       toast.error(err?.response?.data?.message || err?.message || 'Failed to upload signed agreement.');
+      if (err?.response?.status === 409) {
+        api.get('/agreement-template/active').then((r) => { const t = r?.data || r; if (t && (t.url || t._id)) setActiveTemplate(t); }).catch(() => {});
+      }
     } finally {
       setAgreementUploading(false);
     }
