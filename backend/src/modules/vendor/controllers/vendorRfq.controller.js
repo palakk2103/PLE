@@ -1,6 +1,7 @@
 import asyncHandler from '../../../utils/asyncHandler.js';
 import ApiResponse from '../../../utils/ApiResponse.js';
 import ApiError from '../../../utils/ApiError.js';
+import { uploadRfqKycFile, wantsPrivateRfqUpload, rfqKycValuesFromClient } from '../../../services/kycFiles.service.js';
 import RFQ from '../../../models/RFQ.model.js';
 import Vendor from '../../../models/Vendor.model.js';
 import { createNotification } from '../../../services/notification.service.js';
@@ -129,7 +130,7 @@ export const vendorSendQuote = asyncHandler(async (req, res) => {
         shippingTerms,
         validUntil: validUntil || undefined,
         additionalNotes,
-        attachments: attachments || [],
+        attachments: rfqKycValuesFromClient(attachments) || [],
         status: 'Submitted'
     };
 
@@ -296,6 +297,11 @@ export const uploadAttachment = asyncHandler(async (req, res) => {
 
     let uploaded = null;
     try {
+        // Private storage when the client asks for it; the stored value is a reference and the response carries a short-lived link
+        if (wantsPrivateRfqUpload(req)) {
+            const stored = await uploadRfqKycFile(req.file.path);
+            return res.status(200).json(new ApiResponse(200, { url: stored.url }, 'Attachment uploaded successfully.'));
+        }
         uploaded = await uploadLocalFileToCloudinaryAndCleanup(
             req.file.path,
             'rfq/attachments'

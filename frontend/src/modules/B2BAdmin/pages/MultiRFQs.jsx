@@ -165,7 +165,7 @@ export const B2BMultiRFQCart = () => {
     try {
       const fd = new FormData();
       fd.append('file', file);
-      const r = await api.post('/b2b-user/admin/rfq/upload', fd, { headers: { 'Content-Type': 'multipart/form-data' } });
+      const r = await api.post('/b2b-user/admin/rfq/upload?private=1', fd, { headers: { 'Content-Type': 'multipart/form-data' } });
       const url = r.data?.url;
       if (url) setForm((f) => ({ ...f, attachments: [...f.attachments, { url, name: file.name }] }));
     } catch (e) {

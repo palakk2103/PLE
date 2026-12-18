@@ -67,7 +67,7 @@ export function VendorB2BCreateQuote() {
       setUploading(true);
       const form = new FormData();
       form.append('file', filePart(file));
-      const res = await api.post('/vendor/rfq/upload', form, { headers: { 'Content-Type': 'multipart/form-data' } });
+      const res = await api.post('/vendor/rfq/upload?private=1', form, { headers: { 'Content-Type': 'multipart/form-data' } });
       const url = res?.data?.url || res?.url || '';
       if (url) {
         setAttachments((prev) => [...prev, url]);

@@ -8,7 +8,7 @@
 //
 // Every command except "check" only says what it would run against, until you add --confirm.
 // "move" also needs --api=https://<your live API>, to make sure the server there can show private files.
-// Add --only=delivery, --only=b2b, --only=customers or --only=vendors to work on one kind of file
+// Add --only=delivery, --only=b2b, --only=customers, --only=vendors or --only=rfq (RFQ documents; only runs when asked for by name) to work on one kind of file
 // (delivery = Aadhaar cards and driving licences), or --vendor=someone@example.com for one vendor.
 import '../src/loadEnv.js';
 import dns from 'dns';

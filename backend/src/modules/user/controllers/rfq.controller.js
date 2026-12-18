@@ -2,6 +2,7 @@ import asyncHandler from '../../../utils/asyncHandler.js';
 import { assertWithinSpendingLimits } from '../../../services/b2bSpendingLimit.service.js';
 import ApiResponse from '../../../utils/ApiResponse.js';
 import ApiError from '../../../utils/ApiError.js';
+import { uploadRfqKycFile, wantsPrivateRfqUpload, rfqKycValueFromClient } from '../../../services/kycFiles.service.js';
 import RFQ from '../../../models/RFQ.model.js';
 import Product from '../../../models/Product.model.js';
 import User from '../../../models/User.model.js';
@@ -52,6 +53,11 @@ export const uploadAttachment = asyncHandler(async (req, res) => {
 
     let uploaded = null;
     try {
+        // Private storage when the client asks for it; the stored value is a reference and the response carries a short-lived link
+        if (wantsPrivateRfqUpload(req)) {
+            const stored = await uploadRfqKycFile(req.file.path);
+            return res.status(200).json(new ApiResponse(200, { url: stored.url }, 'Attachment uploaded successfully.'));
+        }
         uploaded = await uploadLocalFileToCloudinaryAndCleanup(
             req.file.path,
             'rfq/attachments'
@@ -90,7 +96,7 @@ export const createRFQ = asyncHandler(async (req, res) => {
         targetPrice,
         requirementDetails,
         expectedDeliveryDate,
-        attachment,
+        attachment: rfqKycValueFromClient(attachment),
         status: 'Pending',
         timeline: [{
             senderType: 'buyer',

@@ -1,6 +1,7 @@
 import { isProductBlocked, assertNoBlockedProducts } from '../utils/productVisibility.js';
 import mongoose from 'mongoose';
 import ApiError from '../utils/ApiError.js';
+import { rfqKycValuesFromClient } from './kycFiles.service.js';
 import MultiItemRFQ from '../models/MultiItemRFQ.model.js';
 import RfqCart from '../models/RfqCart.model.js';
 import Product from '../models/Product.model.js';
@@ -243,7 +244,7 @@ export const submitFromCart = async (actor, body) => {
             delivery,
             paymentPreference: str(body?.paymentPreference, 300),
             commonInstructions: str(body?.commonInstructions, 3000),
-            attachments: (Array.isArray(body?.attachments) ? body.attachments : []).filter((a) => typeof a === 'string' && /^https?:\/\//.test(a)).slice(0, 10),
+            attachments: rfqKycValuesFromClient(Array.isArray(body?.attachments) ? body.attachments : []).filter((a) => typeof a === 'string' && (/^https?:\/\//.test(a) || a.startsWith('kyc-private:'))).slice(0, 10),
             packageVendorIds,
             submissionKey,
             lines,

@@ -136,7 +136,7 @@ export function B2BMultiRFQCart() {
     fd.append('file', filePart(file));
     try {
       setUploading(true);
-      const res = await api.post('/b2b-user/admin/rfq/upload', fd);
+      const res = await api.post('/b2b-user/admin/rfq/upload?private=1', fd);
       if (res?.data?.url) setForm((f) => ({ ...f, attachments: [...f.attachments, { url: res.data.url, name: file.name || 'Document' }] }));
     } catch { /* the API client shows the server's reason */ } finally { setUploading(false); }
   };

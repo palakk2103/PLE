@@ -25,7 +25,8 @@ const DELIVERY_ROOT = 'delivery/kyc';
 const USER_ROOT = 'users/kyc';
 const COMPANY_ROOT = 'b2b/kyc';
 const ADMIN_ROOT = 'admin/kyc'; // admin-only documents, e.g. internal-purchase attachments
-const ROOTS = [FOLDER_ROOT, DELIVERY_ROOT, USER_ROOT, COMPANY_ROOT, ADMIN_ROOT];
+const RFQ_ROOT = 'rfq/kyc'; // RFQ attachments and vendor quote attachments
+const ROOTS = [FOLDER_ROOT, DELIVERY_ROOT, USER_ROOT, COMPANY_ROOT, ADMIN_ROOT, RFQ_ROOT];
 const LINK_SECONDS = 60 * 60;
 const LINK_PATH = '/api/kyc-files/';
 
@@ -71,6 +72,8 @@ export const uploadUserKycFile = (localFilePath, userId, folder) =>
 // Who owns one is decided by which company record points at it.
 export const uploadAdminKycFile = (localFilePath, folder) =>
     uploadPrivate(localFilePath, `${ADMIN_ROOT}/${folder}`);
+export const uploadRfqKycFile = (localFilePath) =>
+    uploadPrivate(localFilePath, `${RFQ_ROOT}/attachments`);
 export const uploadCompanyKycFile = (localFilePath, folder) =>
     uploadPrivate(localFilePath, `${COMPANY_ROOT}/${folder}`);
 
@@ -113,12 +116,15 @@ const readToken = (token) => {
 
 const ADMIN_ROLES = new Set(['admin', 'superadmin', 'account_team']);
 const USER_ROLES = new Set(['customer', 'b2bAdmin', 'b2bEmployee']);
+const RFQ_ROLES = new Set(['customer', 'b2bAdmin', 'b2bEmployee', 'vendor', 'managed_vendor']);
 
 /** `companyRefs`: the references held by the caller's own company record, when they are its admin. */
 const mayOpen = (user, value, companyRefs) => {
     const ref = parseRef(value);
     if (!user || !ref) return false;
     if (ADMIN_ROLES.has(user.role)) return true;
+    // RFQ attachments are only ever inside RFQ responses the caller was already allowed to receive
+    if (ref.publicId.startsWith(`${RFQ_ROOT}/`)) return RFQ_ROLES.has(user.role);
     const ownFolder = (root) => ref.publicId.startsWith(`${root}/${user.id}/`);
     if (['vendor', 'managed_vendor'].includes(user.role)) return ownFolder(FOLDER_ROOT);
     if (user.role === 'delivery') return ownFolder(DELIVERY_ROOT);
@@ -283,3 +289,25 @@ export const adminKycValueFromClient = (value) => {
     if (!ref || !ref.publicId.startsWith(`${ADMIN_ROOT}/`)) throw new ApiError(400, 'Invalid attachment. Please upload the file again.');
     return candidate;
 };
+
+/**
+ * An RFQ attachment value sent back by a client (the file it just uploaded, when it creates the RFQ or
+ * sends its quote). Our own link, or the reference itself, becomes the stored reference again, and only
+ * for RFQ files. Anything else (an older public URL) is left alone.
+ */
+export const rfqKycValueFromClient = (value) => {
+    if (typeof value !== 'string') return value;
+    let candidate;
+    if (value.startsWith(REF_PREFIX)) candidate = value;
+    else if (value.includes(LINK_PATH)) candidate = readToken(value.split(LINK_PATH)[1].split('/')[0])?.ref || '';
+    else return value;
+    const ref = parseRef(candidate);
+    if (!ref || !ref.publicId.startsWith(`${RFQ_ROOT}/`)) throw new ApiError(400, 'Invalid attachment. Please upload the file again.');
+    return candidate;
+};
+export const rfqKycValuesFromClient = (list) => (Array.isArray(list) ? list.map(rfqKycValueFromClient) : list);
+
+/** Private upload for RFQ routes, only when the client asks for it with ?private=1 (HEIC photos stay public: private files cannot be converted for display). */
+export const wantsPrivateRfqUpload = (req) =>
+    ['1', 'true'].includes(String(req.query?.private || '').toLowerCase())
+    && !['heic', 'heif'].includes(path.extname(req.file?.originalname || '').slice(1).toLowerCase());

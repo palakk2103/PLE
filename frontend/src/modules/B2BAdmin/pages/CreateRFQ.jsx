@@ -113,7 +113,7 @@ const CreateRFQ = () => {
 
     try {
       setUploading(true);
-      const res = await api.post('/b2b-user/admin/rfq/upload', formData, {
+      const res = await api.post('/b2b-user/admin/rfq/upload?private=1', formData, {
         headers: { 'Content-Type': 'multipart/form-data' }
       });
       if (res && res.data && res.data.url) {

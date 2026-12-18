@@ -45,7 +45,7 @@ const B2BCreateQuote = () => {
       const uploadForm = new FormData();
       uploadForm.append('file', file);
       
-      const res = await api.post('/vendor/rfq/upload', uploadForm, {
+      const res = await api.post('/vendor/rfq/upload?private=1', uploadForm, {
         headers: { 'Content-Type': 'multipart/form-data' }
       });
       

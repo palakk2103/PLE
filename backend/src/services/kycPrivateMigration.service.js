@@ -6,7 +6,7 @@ import mongoose from 'mongoose';
 import cloudinary from '../config/cloudinary.js';
 import {
     COMPANY_DOCUMENT_FIELDS, privateKycFile,
-    uploadCompanyKycFile, uploadDeliveryKycFile, uploadKycFile, uploadUserKycFile,
+    uploadCompanyKycFile, uploadDeliveryKycFile, uploadKycFile, uploadRfqKycFile, uploadUserKycFile,
 } from './kycFiles.service.js';
 import { deleteFromCloudinary } from './upload.service.js';
 
@@ -135,12 +135,28 @@ export const SCOPES = {
         upload: (file, owner) => uploadKycFile(file, owner, 'migrated'),
     },
 };
+// RFQ documents (buyer specs and vendor quote documents) uploaded before they were stored privately.
+// Opt-in: it only runs with --only=rfq, never as part of a run for "everything".
+// No folders: rfq/attachments/ also holds files that must stay public (Source Now product images),
+// so only the files an RFQ record actually points at are moved, and the old public copies of those are locked.
+SCOPES.rfq = {
+    label: 'RFQ documents (buyer specs, quote documents, chat files)',
+    optIn: true,
+    folders: [],
+    graceMs: HOUR,
+    places: [
+        { coll: 'rfqs', fields: ['attachment', 'quotations.*.attachments.*', 'negotiationMessages.*.attachments.*'] },
+        { coll: 'multiitemrfqs', fields: ['attachments.*'] },
+        { coll: 'directrfqs', fields: ['attachment', 'attachments.*', 'messages.*.attachments.*'] },
+    ],
+    upload: (file) => uploadRfqKycFile(file),
+};
 export const OLD_KYC_FOLDERS = SCOPES.vendors.folders;
 
 /** The scopes a run works on. One vendor's id means that vendor's files and nothing else. */
 const scopesFor = ({ only, vendorId }) => {
     if (vendorId) return ['vendors'];
-    if (!only) return Object.keys(SCOPES);
+    if (!only) return Object.keys(SCOPES).filter((name) => !SCOPES[name].optIn);
     if (!SCOPES[only]) throw new Error(`Unknown kind of file: ${only}`);
     return [only];
 };

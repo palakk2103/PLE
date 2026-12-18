@@ -8,6 +8,7 @@ import mongoose from 'mongoose';
 import asyncHandler from '../../../utils/asyncHandler.js';
 import ApiResponse from '../../../utils/ApiResponse.js';
 import ApiError from '../../../utils/ApiError.js';
+import { uploadRfqKycFile, wantsPrivateRfqUpload, rfqKycValueFromClient } from '../../../services/kycFiles.service.js';
 import RFQ from '../../../models/RFQ.model.js';
 import B2BCompany from '../../../models/B2BCompany.model.js';
 import User from '../../../models/User.model.js';
@@ -216,7 +217,7 @@ export const createRFQ = asyncHandler(async (req, res) => {
         qualityStandards,
         termsConditions,
         expectedDeliveryDate,
-        attachment,
+        attachment: rfqKycValueFromClient(attachment),
         priority: priority || 'Medium',
         category: category || 'General',
         status: initialStatus,
@@ -326,7 +327,7 @@ export const updateRFQ = asyncHandler(async (req, res) => {
     rfq.qualityStandards = qualityStandards !== undefined ? qualityStandards : rfq.qualityStandards;
     rfq.termsConditions = termsConditions !== undefined ? termsConditions : rfq.termsConditions;
     rfq.expectedDeliveryDate = expectedDeliveryDate || rfq.expectedDeliveryDate;
-    rfq.attachment = attachment !== undefined ? attachment : rfq.attachment;
+    rfq.attachment = attachment !== undefined ? rfqKycValueFromClient(attachment) : rfq.attachment;
     rfq.priority = priority || rfq.priority;
     if (title !== undefined) rfq.title = String(title || '').trim().slice(0, 200) || rfq.title;
     rfq.category = category || rfq.category;
@@ -977,6 +978,11 @@ export const uploadAttachment = asyncHandler(async (req, res) => {
 
     let uploaded = null;
     try {
+        // Private storage when the client asks for it; the stored value is a reference and the response carries a short-lived link
+        if (wantsPrivateRfqUpload(req)) {
+            const stored = await uploadRfqKycFile(req.file.path);
+            return res.status(200).json(new ApiResponse(200, { url: stored.url }, 'Attachment uploaded successfully.'));
+        }
         uploaded = await uploadLocalFileToCloudinaryAndCleanup(
             req.file.path,
             'rfq/attachments'

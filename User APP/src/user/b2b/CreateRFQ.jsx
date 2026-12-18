@@ -78,7 +78,7 @@ export function CreateRFQ() {
     fd.append('file', filePart(file));
     try {
       setUploading(true);
-      const res = await api.post('/b2b-user/admin/rfq/upload', fd);
+      const res = await api.post('/b2b-user/admin/rfq/upload?private=1', fd);
       if (res?.data?.url) { set('attachment')(res.data.url); toast.success('File uploaded successfully!'); }
       else toast.error('The file could not be uploaded. Please try again.');
     } catch { /* the API client shows the server's reason */ } finally { setUploading(false); }

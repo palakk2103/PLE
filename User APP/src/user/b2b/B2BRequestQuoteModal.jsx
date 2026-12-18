@@ -62,7 +62,7 @@ export function B2BRequestQuoteModal({ isOpen, onClose, product }) {
       if (attachment) {
         const form = new FormData();
         form.append('file', filePart(attachment));
-        const up = await api.post('/user/rfq/upload', form);
+        const up = await api.post('/user/rfq/upload?private=1', form);
         attachmentUrl = up.data?.url || up.url || '';
       }
       const common = {
