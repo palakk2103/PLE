@@ -3,7 +3,7 @@ import { registerB2BUser, loginB2BUser, logoutB2BUser, refreshB2BSession, upload
 import { saveDraft, requestDraftOtp, verifyDraftOtp, loadDraft, discardDraft, sendDraftResumeLink, resumeDraftFromLink } from '../controllers/registrationDraft.controller.js';
 import * as twoFactorController from '../../../controllers/twoFactor.controller.js';
 import { authenticate } from '../../../middlewares/authenticate.js';
-import { otpLimiter } from '../../../middlewares/rateLimiter.js';
+import { otpLimiter, registrationUploadLimiter } from '../../../middlewares/rateLimiter.js';
 import { uploadPDFSingle, uploadDocumentSingle, uploadRegistrationDocSingle } from '../../../middlewares/upload.js';
 
 import { requireApplicationToken, getApplication, postApplicantMessage } from '../controllers/application.controller.js';
@@ -14,9 +14,9 @@ router.post('/register', registerB2BUser);
 router.post('/login', loginB2BUser);
 router.post('/refresh', refreshB2BSession);
 router.post('/logout', authenticate, logoutB2BUser);
-router.post('/upload-agreement', uploadPDFSingle('file'), uploadB2BAgreement);
-router.post('/upload-document', uploadDocumentSingle('file'), uploadB2BRegistrationDocument);
-router.post('/upload-registration-doc', uploadRegistrationDocSingle('file'), uploadB2BRegistrationDoc);
+router.post('/upload-agreement', registrationUploadLimiter, uploadPDFSingle('file'), uploadB2BAgreement);
+router.post('/upload-document', registrationUploadLimiter, uploadDocumentSingle('file'), uploadB2BRegistrationDocument);
+router.post('/upload-registration-doc', registrationUploadLimiter, uploadRegistrationDocSingle('file'), uploadB2BRegistrationDoc);
 
 // Registration drafts (email-verified resume)
 router.post('/draft/save', saveDraft);

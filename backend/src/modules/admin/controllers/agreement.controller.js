@@ -2,7 +2,7 @@ import asyncHandler from '../../../utils/asyncHandler.js';
 import ApiResponse from '../../../utils/ApiResponse.js';
 import ApiError from '../../../utils/ApiError.js';
 import AgreementTemplate from '../../../models/AgreementTemplate.model.js';
-import { uploadLocalFileToCloudinaryAndCleanupWithType } from '../../../services/upload.service.js';
+import { uploadLocalFileToCloudinaryAndCleanupWithType, cleanupLocalFile } from '../../../services/upload.service.js';
 import { AGREEMENT_TEMPLATES } from '../../../config/agreementTemplates.js';
 
 // GET /api/admin/b2b-users/agreement-templates/configs
@@ -17,7 +17,7 @@ export const getTemplates = asyncHandler(async (req, res) => {
 });
 
 // POST /api/admin/b2b-users/agreement-templates
-export const uploadTemplate = asyncHandler(async (req, res) => {
+const handleTemplateUpload = async (req, res) => {
     const { templateKey } = req.body;
     if (!templateKey || !AGREEMENT_TEMPLATES[templateKey]) {
         throw new ApiError(400, 'Invalid or missing templateKey.');
@@ -53,6 +53,16 @@ export const uploadTemplate = asyncHandler(async (req, res) => {
     });
 
     res.status(201).json(new ApiResponse(201, template, 'Agreement template uploaded successfully.'));
+};
+
+// POST /api/admin/b2b-users/agreement-templates
+// Whatever happens, the temp copy multer saved is removed (a bad templateKey is refused before any upload).
+export const uploadTemplate = asyncHandler(async (req, res) => {
+    try {
+        await handleTemplateUpload(req, res);
+    } finally {
+        await cleanupLocalFile(req.file?.path);
+    }
 });
 
 // PATCH /api/admin/b2b-users/agreement-templates/:id/status

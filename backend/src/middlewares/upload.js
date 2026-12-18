@@ -34,10 +34,24 @@ const MAX_DOCUMENT_FILE_SIZE = 10 * 1024 * 1024; // 10MB
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
-const TMP_UPLOAD_DIR = path.resolve(__dirname, '../../uploads/tmp');
+export const TMP_UPLOAD_DIR = path.resolve(__dirname, '../../uploads/tmp');
 const DELIVERY_DOCS_DIR = path.resolve(__dirname, '../../uploads/delivery-docs');
 fs.mkdirSync(TMP_UPLOAD_DIR, { recursive: true });
 fs.mkdirSync(DELIVERY_DOCS_DIR, { recursive: true });
+
+// Removes the files multer saved for a request that ended in an error (login failure after multer,
+// a controller refusing the request before it uploaded, ...). Files already sent to Cloudinary were
+// removed by their own upload step, so a missing file is normal. Only files inside the two upload
+// folders are ever touched, whatever the request object says.
+const insideUploadDirs = (filePath) => {
+    const target = path.resolve(String(filePath || ''));
+    return [TMP_UPLOAD_DIR, DELIVERY_DOCS_DIR].some((dir) => target.startsWith(dir + path.sep));
+};
+export const cleanupRequestUploads = async (req) => {
+    const files = [req?.file, ...(Array.isArray(req?.files) ? req.files : Object.values(req?.files || {}).flat())];
+    const paths = [...new Set(files.map((f) => f?.path).filter((p) => p && insideUploadDirs(p)))];
+    await Promise.allSettled(paths.map((p) => fs.promises.unlink(p)));
+};
 
 const imageDiskStorage = multer.diskStorage({
     destination: (req, file, cb) => {

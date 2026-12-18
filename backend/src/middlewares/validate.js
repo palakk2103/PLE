@@ -1,4 +1,5 @@
 import ApiError from '../utils/ApiError.js';
+import { cleanupLocalFiles } from '../services/upload.service.js';
 
 /**
  * Validates request body/params/query using a Joi schema
@@ -12,7 +13,9 @@ export const validate = (schema, source = 'body') =>
                 field: d.path.join('.'),
                 message: d.message,
             }));
-            return next(new ApiError(400, 'Validation failed', errors));
+            // A refused request must not leave its uploaded files behind
+            const files = [req.file, ...(Array.isArray(req.files) ? req.files : Object.values(req.files || {}).flat())].filter(Boolean);
+            return cleanupLocalFiles(files.map((f) => f.path)).catch(() => {}).then(() => next(new ApiError(400, 'Validation failed', errors)));
         }
         req[source] = value; // replace with sanitized value
         next();

@@ -38,3 +38,14 @@ export const chatLimiter = rateLimit({
     },
     message: { success: false, message: 'You are sending messages too quickly. Please wait a moment.' },
 });
+
+// Document uploads on the B2B sign-up form, which has to work before anyone has an account.
+// A registration sends one request per document (about a dozen at most, more when a file is retried),
+// so the limit is well above that but stops someone filling the private storage from one address.
+export const registrationUploadLimiter = rateLimit({
+    windowMs: 15 * 60 * 1000,
+    max: process.env.NODE_ENV === 'production' ? 100 : 100000,
+    standardHeaders: true,
+    legacyHeaders: false,
+    message: { success: false, message: 'Too many uploads, please try again in a few minutes.' },
+});

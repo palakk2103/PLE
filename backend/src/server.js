@@ -52,6 +52,10 @@ const startServer = async () => {
     const { startPoReservationAlertService } = await import('./services/poReservationAlert.service.js');
     startPoReservationAlertService();
     
+    // Remove temp uploads that were abandoned for over an hour (production; see the service for the settings)
+    const { startTmpUploadCleanupService } = await import('./services/tmpUploadCleanup.service.js');
+    startTmpUploadCleanupService();
+
     const server = http.createServer(app);
     initSocket(server);
 

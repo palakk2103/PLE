@@ -1,7 +1,11 @@
 import ApiError from '../utils/ApiError.js';
+import { cleanupRequestUploads } from './upload.js';
 
 // Global error handler — must be last middleware in Express
-const errorHandler = (err, req, res, next) => {
+const errorHandler = async (err, req, res, next) => {
+    // A request that failed must not leave its uploaded temp files on the server
+    await cleanupRequestUploads(req).catch(() => {});
+
     let error = err;
 
     // Multer upload errors (file too large, unexpected field, ...) are client errors
