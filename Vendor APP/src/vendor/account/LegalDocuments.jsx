@@ -26,7 +26,6 @@ export function VendorLegalDocuments() {
   const { vendor, setVendor } = useVendorAuthStore();
   const [docs, setDocs] = useState(null);
   const [uploading, setUploading] = useState(null);
-  const [aadhaar, setAadhaar] = useState({});
 
   const load = useCallback(async () => {
     try {
@@ -42,15 +41,13 @@ export function VendorLegalDocuments() {
   }, [load]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const upload = async (doc) => {
-    const isAadhaar = /_aadhaar$/.test(doc.key);
-    if (isAadhaar && !/^\d{4}$/.test(aadhaar[doc.key] || '')) return toast.error('Enter the last 4 digits of the Aadhaar number first.');
     const file = await pickDocument(['application/pdf', 'image/jpeg', 'image/png']);
     if (!file) return;
     if (file.size > 10 * 1024 * 1024) return toast.error('File size exceeds the 10MB limit.');
     setUploading(doc.key);
     const id = toast.loading(`Uploading ${doc.label}...`);
     try {
-      const res = await uploadRegistrationDocument(doc.key, filePart(file), isAadhaar ? { aadhaarLast4: aadhaar[doc.key] } : {});
+      const res = await uploadRegistrationDocument(doc.key, filePart(file), {});
       const list = res?.data?.data || res?.data || res;
       if (Array.isArray(list)) setDocs(list);
       toast.success(`${doc.label} uploaded. We will review it.`, { id });
@@ -104,9 +101,6 @@ export function VendorLegalDocuments() {
                 </View>
                 {d.reason ? <Text className="text-xs text-red-700">PLE note: {d.reason}</Text> : null}
                 {d.file?.name ? <Text className="text-[11px] text-gray-400">{d.file.name}</Text> : null}
-                {d.canUpload && /_aadhaar$/.test(d.key) ? (
-                  <TextField value={aadhaar[d.key] || ''} onChangeText={(v) => setAadhaar((a) => ({ ...a, [d.key]: v.replace(/\D/g, '') }))} placeholder="Aadhaar last 4 digits" keyboardType="number-pad" maxLength={4} />
-                ) : null}
                 <View className="flex-row gap-2 items-center">
                   {d.file ? <Pressable onPress={() => Linking.openURL(getDownloadUrl(d.file.url))} className="flex-row items-center gap-1 px-3 h-9 rounded-lg border border-gray-300 dark:border-white/20"><Eye size={13} color="#374151" /><Text className="text-xs font-semibold text-gray-700 dark:text-gray-200">View / Download</Text></Pressable> : null}
                   {d.canUpload ? (

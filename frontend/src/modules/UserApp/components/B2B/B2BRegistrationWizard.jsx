@@ -138,7 +138,7 @@ const DocUpload = ({ id, label, hint, doc, onChange, error, required = true }) =
       {progress !== null && (
         <div>
           <div className="h-1.5 bg-gray-200 rounded-full overflow-hidden"><div className="h-full bg-[#AE020B]" style={{ width: `${progress}%` }} /></div>
-          <p className="text-[11px] text-blue-500 font-semibold mt-1">Uploading... {progress}%</p>
+          <p className="text-[11px] text-[#AE020B] font-semibold mt-1">Uploading... {progress}%</p>
         </div>
       )}
       {doc && (
@@ -149,7 +149,7 @@ const DocUpload = ({ id, label, hint, doc, onChange, error, required = true }) =
               : <FiFileText className="text-lg text-[#AE020B] shrink-0" />}
             <div className="min-w-0">
               <p className="text-xs font-bold text-gray-800 dark:text-zinc-200 truncate" data-testid={`${id}-name`}>{doc.fileName}</p>
-              <a href={doc.url} target="_blank" rel="noopener noreferrer" className="text-[10px] text-blue-600 hover:underline">Preview</a>
+              <a href={doc.url} target="_blank" rel="noopener noreferrer" className="text-[10px] text-[#AE020B] hover:underline">Preview</a>
               <span className="text-[10px] text-emerald-600 font-semibold ml-2"><FiCheck className="inline" /> Uploaded</span>
             </div>
           </div>
@@ -600,7 +600,7 @@ const B2BRegistrationWizard = () => {
     <span className="inline-flex items-center gap-2 min-w-0">
       <FiFileText className="text-[#AE020B] shrink-0" />
       <span className="truncate">{d.fileName || 'Uploaded document'}</span>
-      {d.url && <a href={d.url} target="_blank" rel="noopener noreferrer" className="text-blue-500 hover:underline shrink-0">Preview</a>}
+      {d.url && <a href={d.url} target="_blank" rel="noopener noreferrer" className="text-[#AE020B] hover:underline shrink-0">Preview</a>}
     </span>
   ) : null);
   const mask = (v) => (v ? `${'•'.repeat(Math.max(String(v).length - 4, 0))}${String(v).slice(-4)}` : '');
@@ -1069,62 +1069,85 @@ const B2BRegistrationWizard = () => {
           </div>
         </header>
 
-        <div className="relative z-10 max-w-[1400px] mx-auto px-3 sm:px-6 lg:px-8 py-4 sm:py-6 lg:py-8 lg:grid lg:grid-cols-[320px_minmax(0,1fr)] lg:gap-8 items-start">
-          {/* Sidebar (desktop) */}
-          <aside className="hidden lg:flex flex-col lg:sticky lg:top-6 rounded-2xl text-white bg-gradient-to-br from-[#AE020B] via-[#8d0208] to-[#4a0105] shadow-xl overflow-hidden relative">
-            <div className="absolute -top-20 -right-20 w-64 h-64 rounded-full bg-white/10" aria-hidden="true" />
-            <div className="absolute -bottom-24 -left-16 w-72 h-72 rounded-full bg-black/10" aria-hidden="true" />
-            <div className="p-6 relative">
-              <span className="inline-block text-[10px] font-bold tracking-widest text-white bg-white/15 border border-white/30 rounded px-2 py-1">B2B ONBOARDING</span>
-              <h2 className="mt-4 text-2xl font-bold leading-tight text-white">Create Your Business Account</h2>
-              <p className="mt-3 text-sm text-white/80 leading-relaxed">Get access to enterprise pricing, procurement tools and a dedicated business experience on PLE eStore.</p>
+        <div className="relative z-10 max-w-5xl mx-auto px-3 sm:px-6 lg:px-8 py-5 sm:py-8 space-y-6">
+          {/* Top Horizontal B2B Stepper Banner (Distinct from Vendor's Left Vertical Sidebar) */}
+          <div className="rounded-2xl bg-gradient-to-r from-[#7B0A0A] via-[#960B0F] to-[#AE020B] text-white p-5 sm:p-6 shadow-xl">
+            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 mb-5">
+              <div>
+                <span className="inline-block text-[10px] font-bold tracking-widest uppercase bg-white/15 border border-white/25 rounded-full px-2.5 py-0.5">
+                  B2B Onboarding
+                </span>
+                <h2 className="mt-2 text-xl sm:text-2xl font-extrabold text-white">Create Your Business Account</h2>
+                <p className="text-xs sm:text-sm text-red-100 mt-0.5">Enterprise pricing, procurement tools and dedicated B2B access.</p>
+              </div>
+              <div className="text-left sm:text-right shrink-0">
+                <span className="text-xs text-red-200 block">Overall Progress</span>
+                <span className="text-lg font-extrabold text-white">{page + 1} / {PAGES.length}</span>
+              </div>
+            </div>
 
-              <ol className="mt-6 space-y-1">
-                {GROUPS.map((g) => {
-                  const { idx, active, done, reachable } = groupState(g);
-                  return (
-                    <li key={g.step}>
-                      <button type="button" disabled={!reachable} onClick={() => goTo(idx[0])}
-                        className={`w-full flex items-start gap-3 text-left rounded-xl px-3 py-2.5 transition-colors ${active ? 'bg-white/15' : reachable ? 'hover:bg-white/10' : 'opacity-60 cursor-default'}`}>
-                        <span className={`mt-0.5 flex items-center justify-center w-7 h-7 rounded-full text-xs font-bold shrink-0 ${active ? 'bg-white text-[#AE020B]' : done ? 'bg-emerald-500 text-white' : 'bg-white/15 text-white/80'}`}>
+            {/* Horizontal 5-Step Bar (Desktop) */}
+            <ol className="hidden md:grid grid-cols-5 gap-2.5">
+              {GROUPS.map((g) => {
+                const { idx, active, done, reachable } = groupState(g);
+                return (
+                  <li key={g.step}>
+                    <button
+                      type="button"
+                      disabled={!reachable}
+                      onClick={() => goTo(idx[0])}
+                      className={`w-full flex flex-col items-start p-3 rounded-xl border text-left transition-all ${
+                        active
+                          ? 'bg-white text-[#7B0A0A] border-white shadow-md'
+                          : done
+                            ? 'bg-white/15 text-white border-white/25 hover:bg-white/25 cursor-pointer'
+                            : 'bg-white/5 text-white/55 border-white/10 cursor-default'
+                      }`}
+                    >
+                      <div className="flex items-center justify-between w-full mb-1.5">
+                        <span className={`w-6 h-6 rounded-full flex items-center justify-center text-xs font-bold ${
+                          active ? 'bg-[#AE020B] text-white' : done ? 'bg-emerald-400 text-[#064E3B]' : 'bg-white/15 text-white/75'
+                        }`}>
                           {done && !active ? <FiCheck /> : g.step}
                         </span>
-                        <span className="min-w-0">
-                          <span className={`block text-sm font-semibold text-white`}>{g.title}</span>
-                          <span className="block text-xs text-white/70">{g.desc}</span>
-                          {active && idx.length > 1 && (
-                            <span className="mt-2 block space-y-1">
-                              {idx.map((i) => (
-                                <span key={i} className={`flex items-center gap-2 text-xs ${i === page ? 'text-white font-semibold' : donePages.includes(i) ? 'text-emerald-300' : 'text-white/60'}`}>
-                                  <span className={`w-1.5 h-1.5 rounded-full ${i === page ? 'bg-white' : donePages.includes(i) ? 'bg-emerald-300' : 'bg-white/40'}`} />
-                                  {PAGES[i].title}
-                                </span>
-                              ))}
-                            </span>
-                          )}
-                        </span>
-                      </button>
-                    </li>
-                  );
-                })}
-              </ol>
-            </div>
-            <div className="relative h-24 flex items-end p-5">
-              <span className="text-xs text-white/70">Your progress is saved when you choose &ldquo;Save &amp; Continue Later&rdquo;.</span>
-            </div>
-          </aside>
+                        {active && idx.length > 1 && (
+                          <span className="text-[10px] font-bold text-[#AE020B]">
+                            Part {page + 1}/{idx.length}
+                          </span>
+                        )}
+                      </div>
+                      <span className={`text-xs font-bold truncate w-full ${active ? 'text-[#7B0A0A]' : 'text-white'}`}>{g.title}</span>
+                      <span className={`text-[10px] truncate w-full ${active ? 'text-gray-600' : 'text-red-100/75'}`}>{g.desc}</span>
+                    </button>
+                  </li>
+                );
+              })}
+            </ol>
 
-          {/* Content */}
-          <section className="min-w-0">
-            {/* Compact progress (mobile / tablet) */}
-            <div className="lg:hidden mb-4 rounded-xl border border-gray-200 dark:border-white/10 bg-white dark:bg-zinc-900/60 p-3">
-              <div className="flex items-center justify-between text-xs text-gray-500 dark:text-zinc-400 mb-2">
-                <span className="font-semibold text-[#AE020B] dark:text-red-400">Step {Math.min(step, 4)} of 4{step === 5 ? ' · Final review' : ''}</span>
+            {/* Compact 5-segment progress (mobile / tablet) */}
+            <div className="md:hidden mt-2">
+              <div className="flex items-center justify-between text-xs text-red-100 mb-1.5">
+                <span className="font-semibold">Step {Math.min(step, 5)} of 5 · {GROUPS[Math.min(step - 1, 4)]?.title}</span>
                 <span>{page + 1} / {PAGES.length}</span>
               </div>
-              <div className="h-1.5 rounded-full bg-gray-200 dark:bg-zinc-800 overflow-hidden"><div className="h-full bg-[#AE020B] transition-all" style={{ width: `${((page + 1) / PAGES.length) * 100}%` }} /></div>
+              <div className="grid grid-cols-5 gap-1.5">
+                {GROUPS.map((g) => {
+                  const { active, done } = groupState(g);
+                  return (
+                    <div
+                      key={g.step}
+                      className={`h-2 rounded-full transition-all ${
+                        active ? 'bg-white' : done ? 'bg-emerald-400' : 'bg-white/25'
+                      }`}
+                    />
+                  );
+                })}
+              </div>
             </div>
+          </div>
 
+          {/* Centered Form Card */}
+          <section className="min-w-0">
             <div className="rounded-2xl border border-gray-200 dark:border-white/10 bg-white dark:bg-zinc-900/70 p-4 sm:p-6 lg:p-8 shadow-xl dark:shadow-2xl">
               <p className="text-xs font-bold text-[#AE020B] dark:text-red-400" data-testid="step-label">
                 {step === 5 ? 'Final step' : `Step ${step} of 4`}

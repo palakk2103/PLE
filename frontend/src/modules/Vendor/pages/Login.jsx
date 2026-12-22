@@ -81,127 +81,144 @@ const VendorLogin = () => {
   }
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-primary-900 via-primary-800 to-primary-900 flex items-center justify-center p-4">
+    <div className="min-h-screen bg-white flex items-center justify-center p-3 sm:p-6">
       <motion.div
-        initial={{ opacity: 0, y: 20 }}
+        initial={{ opacity: 0, y: 16 }}
         animate={{ opacity: 1, y: 0 }}
-        className="glass-card rounded-3xl p-8 w-full max-w-md shadow-2xl relative"
+        className="w-full max-w-4xl bg-white border border-gray-200 rounded-2xl sm:rounded-3xl shadow-2xl overflow-hidden flex flex-col md:flex-row"
       >
-        {/* Back Button */}
-        <button
-          onClick={() => navigate(-1)}
-          className="absolute left-6 top-6 text-gray-500 hover:text-gray-900 transition-colors p-1 hover:bg-black/5 rounded-full"
-          title="Go Back"
-        >
-          <FiArrowLeft className="text-xl" />
-        </button>
-
-        {/* Logo/Header */}
-        <div className="text-center mb-8">
-          <div className="w-16 h-16 gradient-green rounded-2xl flex items-center justify-center mx-auto mb-4 shadow-glow-green">
-            <FiLock className="text-white text-2xl" />
+        {/* Left PLE Seller Branding Panel (Matches PLE Vendor Registration Form) */}
+        <div className="md:w-5/12 bg-gradient-to-b from-[#D49253] via-[#C07A3D] to-[#A4612B] text-white p-6 sm:p-8 flex flex-col justify-between">
+          <div>
+            <button
+              type="button"
+              onClick={() => navigate(-1)}
+              className="inline-flex items-center gap-1.5 text-xs font-semibold text-white/85 hover:text-white bg-white/10 hover:bg-white/20 px-3 py-1.5 rounded-full transition-colors mb-4 md:mb-8"
+              title="Go Back"
+            >
+              <FiArrowLeft /> Back
+            </button>
+            <div className="flex items-center gap-3 md:block">
+              <span className="inline-block text-[10px] md:text-[11px] font-bold uppercase tracking-wider bg-white/20 text-white px-2.5 md:px-3 py-1 rounded-full md:mb-4 shrink-0">
+                PLE Seller Central
+              </span>
+              <h2 className="text-xl sm:text-3xl font-extrabold leading-tight md:mb-3">
+                PLE Vendor Portal
+              </h2>
+            </div>
+            <p className="hidden md:block text-xs sm:text-sm text-white/80 leading-relaxed">
+              Sign in to manage your storefront, inventory, orders, settlements, and KYC documents on PLE eStore.
+            </p>
           </div>
-          <h1 className="text-3xl font-extrabold text-gray-800 mb-2">Vendor Login</h1>
-          <p className="text-gray-600">Enter your credentials to access your vendor dashboard</p>
+          <div className="hidden md:block pt-6 border-t border-white/15 text-xs text-white/75">
+            Peoples League of Electronics Private Limited
+          </div>
         </div>
 
-        {/* Login Form */}
-        <form onSubmit={handleSubmit} className="space-y-6">
-          {/* Email Field */}
-          <div>
-            <label className="block text-sm font-semibold text-gray-700 mb-2">
-              Email or Username
-            </label>
-            <div className="relative">
-              <FiMail className="absolute left-4 top-1/2 transform -translate-y-1/2 text-gray-400" />
-              <input
-                type="text"
-                name="email"
-                value={formData.email}
-                onChange={handleChange}
-                placeholder="vendor@example.com or username"
-                className="w-full pl-12 pr-4 py-3 bg-white border-2 border-gray-200 rounded-xl focus:outline-none focus:border-primary-500 text-gray-800 placeholder:text-gray-400"
-                required
-              />
-            </div>
+        {/* Right Login Form */}
+        <div className="flex-1 p-6 sm:p-8 md:p-10">
+          <div className="mb-6">
+            <h1 className="text-2xl sm:text-3xl font-extrabold text-gray-900 mb-1">Vendor Login</h1>
+            <p className="text-xs sm:text-sm text-gray-500">Enter your credentials to access your vendor dashboard</p>
           </div>
 
-          {/* Password Field */}
-          <div>
-            <label className="block text-sm font-semibold text-gray-700 mb-2">
-              Password
-            </label>
-            <div className="relative">
-              <FiLock className="absolute left-4 top-1/2 transform -translate-y-1/2 text-gray-400" />
-              <input
-                type={showPassword ? 'text' : 'password'}
-                name="password"
-                value={formData.password}
-                onChange={handleChange}
-                placeholder="Enter your password"
-                className="w-full pl-12 pr-12 py-3 bg-white border-2 border-gray-200 rounded-xl focus:outline-none focus:border-primary-500 text-gray-800 placeholder:text-gray-400"
-                required
-              />
-              <button
-                type="button"
-                onClick={() => setShowPassword(!showPassword)}
-                className="absolute right-4 top-1/2 transform -translate-y-1/2 text-gray-400 hover:text-gray-600"
+          <form onSubmit={handleSubmit} className="space-y-5">
+            {/* Email Field */}
+            <div>
+              <label className="block text-sm font-semibold text-gray-700 mb-2">
+                Email or Username
+              </label>
+              <div className="relative">
+                <FiMail className="absolute left-4 top-1/2 transform -translate-y-1/2 text-gray-400" />
+                <input
+                  type="text"
+                  name="email"
+                  value={formData.email}
+                  onChange={handleChange}
+                  placeholder="vendor@example.com or username"
+                  className="w-full pl-12 pr-4 py-3 bg-white border-2 border-gray-200 rounded-xl focus:outline-none focus:border-[#C07A3D] text-gray-800 placeholder:text-gray-400"
+                  required
+                />
+              </div>
+            </div>
+
+            {/* Password Field */}
+            <div>
+              <label className="block text-sm font-semibold text-gray-700 mb-2">
+                Password
+              </label>
+              <div className="relative">
+                <FiLock className="absolute left-4 top-1/2 transform -translate-y-1/2 text-gray-400" />
+                <input
+                  type={showPassword ? 'text' : 'password'}
+                  name="password"
+                  value={formData.password}
+                  onChange={handleChange}
+                  placeholder="Enter your password"
+                  className="w-full pl-12 pr-12 py-3 bg-white border-2 border-gray-200 rounded-xl focus:outline-none focus:border-[#C07A3D] text-gray-800 placeholder:text-gray-400"
+                  required
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowPassword(!showPassword)}
+                  className="absolute right-4 top-1/2 transform -translate-y-1/2 text-gray-400 hover:text-gray-600"
+                >
+                  {showPassword ? <FiEyeOff /> : <FiEye />}
+                </button>
+              </div>
+            </div>
+
+            {/* Remember Me & Forgot Password */}
+            <div className="flex items-center justify-between">
+              <label className="flex items-center cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={rememberMe}
+                  onChange={(e) => setRememberMe(e.target.checked)}
+                  className="w-4 h-4 accent-[#C07A3D] rounded"
+                />
+                <span className="ml-2 text-sm text-gray-700">Remember me</span>
+              </label>
+              <Link
+                to="/vendor/forgot-password"
+                className="text-sm text-[#C07A3D] hover:underline font-medium"
               >
-                {showPassword ? <FiEyeOff /> : <FiEye />}
-              </button>
+                Forgot password?
+              </Link>
             </div>
-          </div>
 
-          {/* Remember Me & Forgot Password */}
-          <div className="flex items-center justify-between">
-            <label className="flex items-center cursor-pointer">
-              <input
-                type="checkbox"
-                checked={rememberMe}
-                onChange={(e) => setRememberMe(e.target.checked)}
-                className="w-4 h-4 text-primary-600 rounded focus:ring-primary-500"
-              />
-              <span className="ml-2 text-sm text-gray-700">Remember me</span>
-            </label>
-            <Link
-              to="/vendor/forgot-password"
-              className="text-sm text-primary-600 hover:text-primary-700 font-medium"
+            {/* Submit Button */}
+            <button
+              type="submit"
+              disabled={isLoading}
+              className="w-full bg-[#C07A3D] hover:bg-[#A6652E] text-white py-3 rounded-xl font-semibold shadow-sm transition-all duration-200 disabled:opacity-50 disabled:cursor-not-allowed"
             >
-              Forgot password?
-            </Link>
-          </div>
+              {isLoading ? 'Logging in...' : 'Login'}
+            </button>
 
-          {/* Submit Button */}
-          <button
-            type="submit"
-            disabled={isLoading}
-            className="w-full gradient-green text-white py-3 rounded-xl font-semibold hover:shadow-glow-green transition-all duration-200 disabled:opacity-50 disabled:cursor-not-allowed"
-          >
-            {isLoading ? 'Logging in...' : 'Login'}
-          </button>
-
-          {/* Register Link */}
-          <div className="text-center pt-4">
-            <p className="text-sm text-gray-600">
-              Don't have an account?{' '}
-              <Link
-                to="/vendor/register"
-                className="text-primary-600 hover:text-primary-700 font-semibold"
-              >
-                Register as Vendor
-              </Link>
-            </p>
-            <p className="text-sm text-gray-600 mt-2">
-              Already applied?{' '}
-              <Link
-                to="/vendor/application-status"
-                className="text-primary-600 hover:text-primary-700 font-semibold"
-              >
-                Check application status
-              </Link>
-            </p>
-          </div>
-        </form>
+            {/* Register Link */}
+            <div className="text-center pt-3 border-t border-gray-100">
+              <p className="text-sm text-gray-600">
+                Don&apos;t have an account?{' '}
+                <Link
+                  to="/vendor/register"
+                  className="text-[#C07A3D] hover:underline font-semibold"
+                >
+                  Register as Vendor
+                </Link>
+              </p>
+              <p className="text-sm text-gray-600 mt-2">
+                Already applied?{' '}
+                <Link
+                  to="/vendor/application-status"
+                  className="text-[#C07A3D] hover:underline font-semibold"
+                >
+                  Check application status
+                </Link>
+              </p>
+            </div>
+          </form>
+        </div>
       </motion.div>
     </div>
   );

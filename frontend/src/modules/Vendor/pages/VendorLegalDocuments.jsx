@@ -28,7 +28,6 @@ const VendorLegalDocuments = () => {
   const [docs, setDocs] = useState(null);
   const [uploadingKey, setUploadingKey] = useState(null);
   const [previewDoc, setPreviewDoc] = useState(null);
-  const [aadhaar, setAadhaar] = useState({});
 
   const load = useCallback(async () => {
     try {
@@ -54,13 +53,11 @@ const VendorLegalDocuments = () => {
     e.target.value = '';
     if (!file) return;
     if (file.size > 10 * 1024 * 1024) return toast.error('File size exceeds the 10MB limit.');
-    const isAadhaar = /_aadhaar$/.test(doc.key);
-    if (isAadhaar && !/^\d{4}$/.test(aadhaar[doc.key] || '')) return toast.error('Enter the last 4 digits of the Aadhaar number first.');
 
     setUploadingKey(doc.key);
     const loadingToast = toast.loading(`Uploading ${doc.label}...`);
     try {
-      const res = await uploadRegistrationDocument(doc.key, file, isAadhaar ? { aadhaarLast4: aadhaar[doc.key] } : {});
+      const res = await uploadRegistrationDocument(doc.key, file, {});
       const list = res?.data?.data || res?.data || res;
       if (Array.isArray(list)) setDocs(list);
       toast.success(`${doc.label} uploaded. We will review it.`, { id: loadingToast });
@@ -118,7 +115,6 @@ const VendorLegalDocuments = () => {
             {g.items.map((doc) => {
               const badge = STATUS_BADGE[doc.status] || STATUS_BADGE.pending;
               const busy = uploadingKey === doc.key;
-              const needsAadhaar = doc.canUpload && /_aadhaar$/.test(doc.key);
               return (
                 <div key={doc.key} className="bg-white rounded-2xl shadow-sm border border-gray-200/80 p-5 flex flex-col gap-3" data-testid={`doc-${doc.key}`}>
                   <div className="flex items-start justify-between gap-3">
@@ -144,14 +140,6 @@ const VendorLegalDocuments = () => {
                     </div>
                   ) : (
                     <div className="border border-dashed border-gray-300 rounded-xl p-4 text-center bg-gray-50/50"><p className="text-xs text-gray-500">No document uploaded yet</p></div>
-                  )}
-
-                  {needsAadhaar && (
-                    <input
-                      type="text" inputMode="numeric" maxLength={4} placeholder="Aadhaar last 4 digits"
-                      value={aadhaar[doc.key] || ''} onChange={(e) => setAadhaar((a) => ({ ...a, [doc.key]: e.target.value.replace(/\D/g, '') }))}
-                      className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm font-mono" data-testid={`aadhaar-${doc.key}`}
-                    />
                   )}
 
                   {doc.canUpload ? (

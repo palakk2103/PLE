@@ -319,19 +319,33 @@ const MobileLogin = ({ isB2BRoute }) => {
     );
   }
 
-  return (
-    <PageTransition>
-      <MobileLayout showBottomNav={false} showCartBar={false}>
-        <AuthSplitLayout mode={isBusinessMode ? 'business' : 'customer'}>
-            <div className="bg-white dark:bg-zinc-900 rounded-2xl p-4 sm:p-6 lg:p-10 shadow-sm lg:shadow-xl relative border dark:border-zinc-800 transition-colors duration-500">
-              {/* Back Button */}
-              <button
-                onClick={() => navigate(-1)}
-                className="absolute left-4 top-4 md:left-6 md:top-6 text-gray-500 dark:text-zinc-400 hover:text-gray-900 dark:hover:text-white transition-colors p-1 hover:bg-gray-100 dark:hover:bg-zinc-800 rounded-full"
-                title="Go Back"
-              >
-                <FiArrowLeft className="text-lg md:text-xl" />
-              </button>
+  const loginCard = (
+    <div className="bg-white dark:bg-zinc-900 rounded-2xl p-4 sm:p-6 lg:p-10 shadow-sm lg:shadow-xl relative border dark:border-zinc-800 transition-colors duration-500">
+      {isBusinessMode && (
+        <div className="-mx-4 -mt-4 sm:-mx-6 sm:-mt-6 lg:-mx-10 lg:-mt-10 mb-6 px-6 py-5 rounded-t-2xl bg-gradient-to-r from-[#7B0A0A] via-[#960B0F] to-[#AE020B] text-white flex items-center justify-between">
+          <div>
+            <span className="text-[10px] font-bold uppercase tracking-widest text-red-100">PLE Business Portal</span>
+            <p className="text-base font-extrabold">Enterprise &amp; Wholesale Login</p>
+          </div>
+          <button
+            type="button"
+            onClick={() => navigate(-1)}
+            className="text-white/80 hover:text-white p-1.5 hover:bg-white/15 rounded-full transition-colors"
+            title="Go Back"
+          >
+            <FiArrowLeft className="text-lg" />
+          </button>
+        </div>
+      )}
+      {!isBusinessMode && (
+        <button
+          onClick={() => navigate(-1)}
+          className="absolute left-4 top-4 md:left-6 md:top-6 text-gray-500 dark:text-zinc-400 hover:text-gray-900 dark:hover:text-white transition-colors p-1 hover:bg-gray-100 dark:hover:bg-zinc-800 rounded-full"
+          title="Go Back"
+        >
+          <FiArrowLeft className="text-lg md:text-xl" />
+        </button>
+      )}
 
               {/* Header */}
               <div className="text-center mb-5 md:mb-8 pt-1">
@@ -365,7 +379,9 @@ const MobileLogin = ({ isB2BRoute }) => {
                       })}
                       className={`w-full pl-10 md:pl-12 pr-3 md:pr-4 py-2.5 md:py-3 rounded-xl border-2 bg-white dark:bg-zinc-950 text-gray-900 dark:text-white ${errors.email
                           ? 'border-red-300 focus:border-red-500'
-                          : 'border-gray-200 dark:border-zinc-800 focus:border-[#AE020B] dark:focus:border-[#AE020B]'
+                          : isBusinessMode
+                            ? 'border-gray-200 dark:border-zinc-800 focus:border-[#AE020B] dark:focus:border-[#AE020B]'
+                            : 'border-gray-200 dark:border-zinc-800 focus:border-[#AE020B] dark:focus:border-[#AE020B]'
                         } focus:outline-none transition-colors text-xs md:text-base`}
                       placeholder="your.email@example.com"
                     />
@@ -393,7 +409,9 @@ const MobileLogin = ({ isB2BRoute }) => {
                       })}
                       className={`w-full pl-10 md:pl-12 pr-10 md:pr-12 py-2.5 md:py-3 rounded-xl border-2 bg-white dark:bg-zinc-950 text-gray-900 dark:text-white ${errors.password
                           ? 'border-red-300 focus:border-red-500'
-                          : 'border-gray-200 dark:border-zinc-800 focus:border-[#AE020B] dark:focus:border-[#AE020B]'
+                          : isBusinessMode
+                            ? 'border-gray-200 dark:border-zinc-800 focus:border-[#AE020B] dark:focus:border-[#AE020B]'
+                            : 'border-gray-200 dark:border-zinc-800 focus:border-[#AE020B] dark:focus:border-[#AE020B]'
                         } focus:outline-none transition-colors text-xs md:text-base`}
                       placeholder="Enter your password"
                     />
@@ -417,13 +435,13 @@ const MobileLogin = ({ isB2BRoute }) => {
                       type="checkbox"
                       checked={rememberMe}
                       onChange={(e) => setRememberMe(e.target.checked)}
-                      className="w-3.5 h-3.5 md:w-4 md:h-4 text-[#AE020B] dark:text-[#AE020B] bg-white dark:bg-zinc-950 border-gray-300 dark:border-zinc-800 rounded focus:ring-[#AE020B] dark:focus:ring-offset-zinc-900 accent-[#AE020B]"
+                      className={`w-3.5 h-3.5 md:w-4 md:h-4 bg-white dark:bg-zinc-950 border-gray-300 dark:border-zinc-800 rounded ${isBusinessMode ? 'text-[#AE020B] accent-[#AE020B]' : 'text-[#AE020B] accent-[#AE020B]'}`}
                     />
                     <span className="ml-2 text-xs md:text-sm text-gray-700 dark:text-zinc-300">Remember me</span>
                   </label>
                   <Link
                     to="/forgot-password"
-                    className="text-xs md:text-sm text-[#AE020B] dark:text-red-400 hover:text-[#8d0208] font-medium"
+                    className={`text-xs md:text-sm font-medium ${isBusinessMode ? 'text-[#AE020B] dark:text-red-400 hover:text-[#8d0208]' : 'text-[#AE020B] dark:text-red-400 hover:text-[#8d0208]'}`}
                   >
                     Forgot password?
                   </Link>
@@ -433,7 +451,7 @@ const MobileLogin = ({ isB2BRoute }) => {
                 <button
                   type="submit"
                   disabled={isBusinessMode ? isB2BLoading : isLoading}
-                  className="w-full bg-[#AE020B] hover:bg-[#8d0208] text-white py-2.5 md:py-3.5 rounded-xl font-bold text-xs md:text-base transition-all duration-300 hover:shadow-md disabled:opacity-50 disabled:cursor-not-allowed uppercase tracking-wider active:scale-[0.99]"
+                  className={`w-full text-white py-2.5 md:py-3.5 rounded-xl font-bold text-xs md:text-base transition-all duration-300 hover:shadow-md disabled:opacity-50 disabled:cursor-not-allowed uppercase tracking-wider active:scale-[0.99] ${isBusinessMode ? 'bg-[#AE020B] hover:bg-[#8d0208]' : 'bg-[#AE020B] hover:bg-[#8d0208]'}`}
                 >
                   {isBusinessMode ? (isB2BLoading ? 'Logging in...' : 'Log In') : (isLoading ? 'Logging in...' : 'Log In')}
                 </button>
@@ -445,7 +463,7 @@ const MobileLogin = ({ isB2BRoute }) => {
                   Don't have an account?{' '}
                   <Link
                     to={isBusinessMode ? "/b2b/register" : "/register"}
-                    className="text-[#AE020B] dark:text-red-400 hover:text-[#8d0208] font-bold"
+                    className={`font-bold ${isBusinessMode ? 'text-[#AE020B] dark:text-red-400 hover:text-[#8d0208]' : 'text-[#AE020B] dark:text-red-400 hover:text-[#8d0208]'}`}
                   >
                     Sign Up
                   </Link>
@@ -457,22 +475,32 @@ const MobileLogin = ({ isB2BRoute }) => {
                 By continuing, you agree to our{' '}
                 <Link
                   to="/terms-and-conditions"
-                  className="text-[#7B0A0A] dark:text-red-400 hover:text-[#AE020B] font-bold underline transition-colors"
+                  className={`font-bold underline transition-colors ${isBusinessMode ? 'text-[#AE020B] dark:text-red-400 hover:text-[#8d0208]' : 'text-[#7B0A0A] dark:text-red-400 hover:text-[#AE020B]'}`}
                 >
                   Terms & Conditions
                 </Link>{' '}
                 and{' '}
                 <Link
                   to="/privacy-policy"
-                  className="text-[#7B0A0A] dark:text-red-400 hover:text-[#AE020B] font-bold underline transition-colors"
+                  className={`font-bold underline transition-colors ${isBusinessMode ? 'text-[#AE020B] dark:text-red-400 hover:text-[#8d0208]' : 'text-[#7B0A0A] dark:text-red-400 hover:text-[#AE020B]'}`}
                 >
                   Privacy Policy
                 </Link>
                 .
               </div>
             </div>
-        </AuthSplitLayout>
+  );
 
+  return (
+    <PageTransition>
+      <MobileLayout showBottomNav={false} showCartBar={false}>
+        {isBusinessMode ? (
+          <div className="min-h-screen bg-slate-100 dark:bg-zinc-950 flex items-center justify-center p-4 py-10">
+            <div className="w-full max-w-md">{loginCard}</div>
+          </div>
+        ) : (
+          <AuthSplitLayout mode="customer">{loginCard}</AuthSplitLayout>
+        )}
       </MobileLayout>
     </PageTransition>
   );

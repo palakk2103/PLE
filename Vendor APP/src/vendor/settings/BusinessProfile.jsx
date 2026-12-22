@@ -168,7 +168,7 @@ export function BusinessProfile() {
           <DocUpload title="MSME Certificate (Optional)" hint="Upload MSME registration certificate if available." url={p.msmeCertificate} viewLabel="View Uploaded Certificate" file={files.msme} onPick={(f) => setFiles((x) => ({ ...x, msme: f }))} onUpload={() => upload('msme')} disabled={managed} />
         </>
       ) : (
-        <DocUpload title="Identity Proof Upload *" hint="Upload Aadhaar, Passport, or PAN card copy (PDF, JPG, PNG)." url={p.identityProof} viewLabel="View Uploaded Identity Proof" file={files.identity} onPick={(f) => setFiles((x) => ({ ...x, identity: f }))} onUpload={() => upload('identity')} disabled={managed} />
+        <DocUpload title="Identity Proof Upload *" hint="Upload PAN Card, Driving Licence, Voter ID Card, or Passport copy (PDF, JPG, PNG)." url={p.identityProof} viewLabel="View Uploaded Identity Proof" file={files.identity} onPick={(f) => setFiles((x) => ({ ...x, identity: f }))} onUpload={() => upload('identity')} disabled={managed} />
       )}
     </View>
   );

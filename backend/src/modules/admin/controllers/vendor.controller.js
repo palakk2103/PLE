@@ -14,6 +14,7 @@ import { sendAdminVendorAlert } from '../../../services/adminNotification.servic
 import { maskVendorBankNumbers } from '../../../services/vendorBankAccounts.service.js';
 import { missingRegistrationDocuments } from '../../../services/vendorKyc.service.js';
 import { documentReviewProblems, REVIEW_SELECT } from '../../../services/vendorDocumentReview.service.js';
+import { logVendorAudit } from '../../../services/vendorAudit.service.js';
 
 const escapeRegex = (value = '') => String(value).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
@@ -137,8 +138,29 @@ export const updateVendorStatus = asyncHandler(async (req, res) => {
         await assertReadyForApproval(current);
     }
 
-    const vendor = await Vendor.findByIdAndUpdate(req.params.id, { status, suspensionReason: reason || '', ...(status === 'rejected' ? {} : { applicationRejectedAt: null }) }, { new: true });
+    const appStatusMap = { approved: 'Approved', rejected: 'Rejected', suspended: 'Suspended' };
+    const vendor = await Vendor.findByIdAndUpdate(
+        req.params.id,
+        {
+            status,
+            applicationStatus: appStatusMap[status] || 'Under Review',
+            suspensionReason: reason || '',
+            ...(status === 'rejected' ? {} : { applicationRejectedAt: null }),
+        },
+        { new: true },
+    );
     if (!vendor) throw new ApiError(404, 'Vendor not found.');
+    logVendorAudit({
+        action: 'VENDOR_STATUS_CHANGED',
+        vendorId: vendor._id,
+        actorUserId: req.user?._id || req.user?.id,
+        actorName: req.user?.name,
+        actorRole: req.user?.role,
+        actorUserType: 'admin',
+        description: `Vendor status changed to ${status}${reason ? `: ${reason}` : ''}`,
+        metadata: { status, applicationStatus: vendor.applicationStatus, reason: reason || '' },
+        req,
+    });
     // Only an application that was still pending starts the retention clock
     if (status === 'rejected' && previous?.status === 'pending') {
         await Vendor.updateOne({ _id: vendor._id, status: 'rejected' }, { $set: { applicationRejectedAt: new Date() } });

@@ -124,7 +124,7 @@ export const legacyFromAccount = (a) => ({
  */
 export const buildMigrationEntry = (vendor) => {
     const when = vendor.createdAt || new Date(0);
-    return { _id: new mongoose.Types.ObjectId(), ...accountFromLegacy(vendor.bankDetails || {}), createdAt: when, updatedAt: when, changedAt: when };
+    return { _id: new mongoose.Types.ObjectId(), ...accountFromLegacy(vendor.bankDetails || {}), verificationStatus: 'approved', createdAt: when, updatedAt: when, changedAt: when };
 };
 
 /**
@@ -296,6 +296,9 @@ export const buildAccountsView = async (vendor, { reveal = false } = {}) => {
             proofName: a.proofName || '',
             ...(a.proofUrl ? { proofUrl: a.proofUrl } : {}),
             isPreferred: Boolean(a.isPreferred),
+            verificationStatus: a.verificationStatus || 'approved',
+            verificationRemark: a.verificationRemark || '',
+            verifiedAt: a.verifiedAt || null,
             isMostUsed: mostUsedId === String(a._id),
             paymentsReceived: u.count,
             amountReceived: u.amount,
@@ -319,7 +322,7 @@ export const addAccount = (vendorId, input) => withRetry(vendorId, async (vendor
     if (accounts.some((a) => sameAccount(a, data))) throw new ApiError(409, 'This account is already saved.');
     const makePreferred = input.isPreferred === true || accounts.length === 0;
     if (makePreferred) accounts.forEach((a) => { a.isPreferred = false; });
-    vendor.bankAccounts.push({ ...data, isPreferred: makePreferred });
+    vendor.bankAccounts.push({ ...data, isPreferred: makePreferred, verificationStatus: 'pending' });
     await persist(vendor, vendor.bankAccounts.map((a) => a));
     const created = vendor.bankAccounts[vendor.bankAccounts.length - 1];
     return { vendor, account: created };
@@ -335,7 +338,17 @@ export const updateAccount = (vendorId, accountId, input) => withRetry(vendorId,
     }
     const payoutChanged = ['accountNumber', 'ifscCode', 'upiId', 'accountName'].some((k) => data[k] !== undefined && data[k] !== account[k]);
     Object.assign(account, data);
-    if (payoutChanged) { account.changedAt = new Date(); account.proofType = ''; account.proofUrl = ''; account.proofName = ''; account.proofUploadedAt = undefined; }
+    if (payoutChanged) {
+        account.changedAt = new Date();
+        account.proofType = '';
+        account.proofUrl = '';
+        account.proofName = '';
+        account.proofUploadedAt = undefined;
+        account.verificationStatus = 'pending';
+        account.verificationRemark = '';
+        account.verifiedBy = null;
+        account.verifiedAt = null;
+    }
     if (input.isPreferred === true) {
         if (!account.isPreferred) account.changedAt = new Date();
         vendor.bankAccounts.forEach((a) => { a.isPreferred = String(a._id) === String(accountId); });
@@ -367,6 +380,27 @@ export const removeAccount = (vendorId, accountId) => withRetry(vendorId, async 
     const removed = account.toObject();
     await persist(vendor, remaining);
     return { vendor, removed, newPreferred: wasPreferred ? getPreferredAccount(vendor) : null };
+});
+
+export const verifyBankAccount = (vendorId, accountId, { status, reason = '' }, adminId) => withRetry(vendorId, async (vendor) => {
+    if (!['approved', 'rejected'].includes(status)) {
+        throw new ApiError(400, 'Status must be approved or rejected.');
+    }
+    const account = vendor.bankAccounts.id(accountId);
+    if (!account) throw new ApiError(404, 'Payout account not found.');
+    if (status === 'approved' && !account.proofUrl && !account.upiId) {
+        throw new ApiError(400, 'A fresh bank proof document is required before approving this bank account.');
+    }
+    const note = String(reason || '').trim();
+    if (status === 'rejected' && !note) {
+        throw new ApiError(400, 'Provide a reason when rejecting a payout account.');
+    }
+    account.verificationStatus = status;
+    account.verificationRemark = status === 'rejected' ? note : '';
+    account.verifiedBy = adminId || null;
+    account.verifiedAt = new Date();
+    await persist(vendor, vendor.bankAccounts.map((a) => a));
+    return { vendor, account };
 });
 
 /**

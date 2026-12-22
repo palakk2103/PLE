@@ -24,8 +24,11 @@ export const NEEDS_UPLOAD = ['rejected', 'resubmission_required'];
 export const REVIEW_SELECT = '+kyc +kycReview +vendorAgreement';
 
 const COMPANY_LABELS = {
+    Proprietorship: { proprietorshipDeclaration: 'Proprietorship Declaration' },
     'Private Limited': { registrationProof: 'Certificate of Incorporation', moa: 'Memorandum of Association (MOA)', aoa: 'Articles of Association (AOA)' },
     'Public Limited': { registrationProof: 'Certificate of Incorporation', moa: 'Memorandum of Association (MOA)', aoa: 'Articles of Association (AOA)' },
+    'One Person Company (OPC)': { registrationProof: 'Certificate of Incorporation', moa: 'Memorandum of Association (MOA)', aoa: 'Articles of Association (AOA)' },
+    'Hindu Undivided Family (HUF)': { hufDeclaration: 'HUF Declaration / Deed' },
     LLP: { registrationProof: 'LLP Certificate of Incorporation', llpAgreement: 'LLP Agreement' },
     Partnership: { partnershipAgreement: 'Partnership Deed' },
     Other: { registrationProof: 'Business Registration Certificate', businessLetter: 'Letter of Intent / Business Declaration' },
@@ -68,8 +71,20 @@ const documentSlots = (vendor, agreement) => {
 
     if (isV2) {
         add('panCard', 'Business', 'Business PAN card', nested('kyc.panCard', kyc.panCard));
+        if (company.proprietorshipDeclaration) {
+            add('proprietorshipDeclaration', 'Business', company.proprietorshipDeclaration, nested('kyc.proprietorshipDeclaration', kyc.proprietorshipDeclaration));
+        }
+        if (company.hufDeclaration) {
+            add('hufDeclaration', 'Business', company.hufDeclaration, nested('kyc.hufDeclaration', kyc.hufDeclaration));
+        }
+        if (kyc.kartaAffidavit?.url) {
+            add('kartaAffidavit', 'Business', 'Karta Affidavit / Supporting Statement', nested('kyc.kartaAffidavit', kyc.kartaAffidavit), { optional: true });
+        }
         if (company.moa) add('moa', 'Business', company.moa, nested('kyc.moa', kyc.moa));
         if (company.aoa) add('aoa', 'Business', company.aoa, nested('kyc.aoa', kyc.aoa));
+        if (['Private Limited', 'Public Limited', 'One Person Company (OPC)'].includes(vendor.businessType)) {
+            add('boardResolution', 'Business', 'Board Resolution / Company Authorisation', nested('kyc.boardResolution', kyc.boardResolution), { optional: true });
+        }
         if (company.llpAgreement) add('llpAgreement', 'Business', company.llpAgreement, nested('kyc.llpAgreement', kyc.llpAgreement));
         if (kyc.tan) add('tanCertificate', 'Business', 'TAN certificate', nested('kyc.tan.certificate', kyc.tan.certificate));
     }
@@ -87,15 +102,68 @@ const documentSlots = (vendor, agreement) => {
         (kyc.otherAddresses || []).forEach((a, i) => {
             add(`addressProof_${a.type}`, 'Addresses', `${ADDRESS_LABELS[a.type] || a.type} address proof`, nested(`kyc.otherAddresses.${i}.proof`, a.proof));
         });
+        (kyc.partners || []).forEach((p, i) => {
+            const roleLabel = vendor.businessType === 'LLP' ? 'Designated Partner' : 'Partner';
+            const group = `${roleLabel}: ${p.name}`;
+            add(`partner${i}_pan`, group, 'Personal PAN card', nested(`kyc.partners.${i}.panCard`, p.panCard));
+            if (p.idProofType !== 'PAN Card') {
+                add(`partner${i}_id`, group, `Identity proof (${p.idProofType})`, nested(`kyc.partners.${i}.idProof`, p.idProof));
+            }
+            if (p.consentDoc?.url) {
+                add(`partner${i}_consent`, group, 'Consent to Act', nested(`kyc.partners.${i}.consentDoc`, p.consentDoc), { optional: true });
+            }
+        });
+        if (kyc.soleMember) {
+            const group = `Sole Member: ${kyc.soleMember.name}`;
+            add('soleMember_pan', group, 'Personal PAN card', nested('kyc.soleMember.panCard', kyc.soleMember.panCard));
+            if (kyc.soleMember.idProofType !== 'PAN Card') {
+                add('soleMember_id', group, `Identity proof (${kyc.soleMember.idProofType})`, nested('kyc.soleMember.idProof', kyc.soleMember.idProof));
+            }
+        }
+        if (kyc.nominee) {
+            const group = `Nominee: ${kyc.nominee.name}`;
+            add('nominee_pan', group, 'Personal PAN card', nested('kyc.nominee.panCard', kyc.nominee.panCard));
+            if (kyc.nominee.idProofType !== 'PAN Card') {
+                add('nominee_id', group, `Identity proof (${kyc.nominee.idProofType})`, nested('kyc.nominee.idProof', kyc.nominee.idProof));
+            }
+            add('nominee_consent', group, 'Nominee Prior Written Consent', nested('kyc.nominee.consentDoc', kyc.nominee.consentDoc));
+        }
+        if (kyc.karta) {
+            const group = `Karta: ${kyc.karta.name}`;
+            add('karta_pan', group, 'Personal PAN card', nested('kyc.karta.panCard', kyc.karta.panCard));
+            if (kyc.karta.idProofType !== 'PAN Card') {
+                add('karta_id', group, `Identity proof (${kyc.karta.idProofType})`, nested('kyc.karta.idProof', kyc.karta.idProof));
+            }
+        }
+        (kyc.directors || []).forEach((d, i) => {
+            if (d.sameAsSoleMember) return;
+            const group = `Director: ${d.name}`;
+            add(`director${i}_pan`, group, 'Personal PAN card', nested(`kyc.directors.${i}.panCard`, d.panCard));
+            if (d.idProofType !== 'PAN Card') {
+                add(`director${i}_id`, group, `Identity proof (${d.idProofType})`, nested(`kyc.directors.${i}.idProof`, d.idProof));
+            }
+        });
         (kyc.representatives || []).forEach((r, i) => {
             const group = `Representative: ${r.name}`;
-            add(`rep${i}_pan`, group, 'Personal PAN card', nested(`kyc.representatives.${i}.panCard`, r.panCard));
-            add(`rep${i}_id`, group, `Identity proof (${r.idProofType})`, nested(`kyc.representatives.${i}.idProof`, r.idProof));
-            add(`rep${i}_aadhaar`, group, 'Aadhaar card', nested(`kyc.representatives.${i}.aadhaarCard`, r.aadhaarCard));
+            const isLinked = Boolean(r.isExistingPartner || r.isExistingDirector || r.isExistingSoleMember || r.isExistingKarta);
+            if (!isLinked) {
+                add(`rep${i}_pan`, group, 'Personal PAN card', nested(`kyc.representatives.${i}.panCard`, r.panCard));
+                if (r.idProofType !== 'PAN Card') {
+                    add(`rep${i}_id`, group, `Identity proof (${r.idProofType})`, nested(`kyc.representatives.${i}.idProof`, r.idProof));
+                }
+            }
+            const isProprietor = (r.relationship || r.designation) === 'Proprietor';
+            const needsAuth = !isLinked && (
+                ['Employee', 'Authorised Representative'].includes(r.designation)
+                || ['Employee', 'Authorised Representative', 'Other'].includes(r.relationship)
+            );
             add(`rep${i}_association`, group, 'Proof of association', nested(`kyc.representatives.${i}.associationProof`, r.associationProof),
-                { optional: r.designation === 'Proprietor' });
+                { optional: isProprietor || isLinked });
+            if (r.poaaProof?.url) {
+                add(`rep${i}_poaa`, group, 'Proof of Authority to Act (POAA)', nested(`kyc.representatives.${i}.poaaProof`, r.poaaProof), { optional: true });
+            }
             add(`rep${i}_authority`, group, 'Proof of authority', nested(`kyc.representatives.${i}.authorityProof`, r.authorityProof),
-                { optional: !['Employee', 'Authorised Representative'].includes(r.designation) });
+                { optional: !needsAuth });
         });
     }
 

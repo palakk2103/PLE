@@ -160,6 +160,7 @@ router.get('/vendors/:id/documents', ...adminAuth, validate(vendorIdParamSchema,
 router.get('/vendors/:id/monitoring', ...adminAuth, validate(vendorIdParamSchema, 'params'), getVendorMonitoringSummary);
 router.get('/vendors/:id/conversations', ...adminAuth, validate(vendorIdParamSchema, 'params'), getVendorConversations);
 router.get('/vendors/:id/bank-accounts', ...adminAuth, validate(vendorIdParamSchema, 'params'), vendorBankAccounts.getVendorBankAccounts);
+router.patch('/vendors/:id/bank-accounts/:accountId/verify', ...adminAuth, vendorBankAccounts.verifyVendorBankAccount);
 router.patch('/vendors/documents/:docId/status', ...adminAuth, vendorController.updateDocumentStatus);
 router.patch('/vendors/:id/status', ...adminAuth, validate(vendorIdParamSchema, 'params'), validate(vendorStatusUpdateSchema), vendorController.updateVendorStatus);
 router.patch('/vendors/:id/commission', ...adminAuth, validate(vendorIdParamSchema, 'params'), validate(vendorCommissionUpdateSchema), vendorController.updateCommissionRate);

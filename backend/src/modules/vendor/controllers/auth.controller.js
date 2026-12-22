@@ -31,16 +31,28 @@ import {
     sendVendorRegistrationReceivedEmail,
     sendVendorBankDetailsEmail,
 } from '../../../services/vendorNotification.service.js';
+import { getActiveAgreement } from '../../../services/vendorAgreement.service.js';
+import { logVendorAudit } from '../../../services/vendorAudit.service.js';
 
 export const register = asyncHandler(async (req, res) => {
     const { name, email, password, phone, storeName, storeDescription, address } = req.body;
 
     const tempFiles = Object.values(req.files || {}).flat().map((f) => f.path);
     const normalizedEmail = String(email || '').trim().toLowerCase();
-    const existing = await Vendor.findOne({ email: normalizedEmail });
+    const normalizedPhone = String(phone || '').trim().replace(/[\s-]/g, '').replace(/^(\+?91|0)(?=\d{10}$)/, '');
+    const existing = await Vendor.findOne({
+        isDeleted: { $ne: true },
+        $or: [
+            { email: normalizedEmail },
+            ...(normalizedPhone ? [{ phone: normalizedPhone }, { phone: `+91${normalizedPhone}` }, { phone: String(phone || '').trim() }] : []),
+        ],
+    }).select('email phone');
     if (existing) {
         await cleanupLocalFiles(tempFiles);
-        throw new ApiError(409, 'Email already registered.');
+        const msg = existing.email === normalizedEmail
+            ? 'Email already registered.'
+            : 'Mobile number already registered.';
+        throw new ApiError(409, msg);
     }
 
     let parsedAddress = address;
@@ -154,9 +166,22 @@ export const register = asyncHandler(async (req, res) => {
         await cleanupLocalFiles(tempFiles); // also removes files that did not apply to this business type
     }
 
+    const activeAgreement = await getActiveAgreement().catch(() => null);
+    const vendorAgreement = activeAgreement ? {
+        agreementId: String(activeAgreement._id),
+        version: activeAgreement.version,
+        sha256: activeAgreement.sha256,
+        agreementFileRef: activeAgreement.fileRef,
+        method: 'electronic_acceptance',
+        signer: String(name || '').trim(),
+        signedAt: new Date(),
+        ip: req.ip,
+    } : undefined;
+
     const vendor = await Vendor.create({
         _id: vendorId,
         kyc,
+        ...(vendorAgreement ? { vendorAgreement } : {}),
         applicationRef: newApplicationReference(),
         name: String(name || '').trim(),
         email: normalizedEmail,
@@ -203,7 +228,19 @@ export const register = asyncHandler(async (req, res) => {
             bankProofUploadedAt,
         },
         verificationStatus: 'Pending',
-        status: 'pending'
+        status: 'pending',
+        applicationStatus: 'Email Verification Pending',
+    });
+    logVendorAudit({
+        action: 'VENDOR_REGISTRATION_SUBMITTED',
+        vendorId: vendor._id,
+        actorUserId: vendor._id,
+        actorName: vendor.name,
+        actorRole: 'vendor',
+        actorUserType: 'vendor',
+        description: `Vendor registration submitted (${vendor.businessType}, ref: ${vendor.applicationRef})`,
+        metadata: { businessType: vendor.businessType, applicationRef: vendor.applicationRef },
+        req,
     });
     // Send OTP and notifications asynchronously in the background so registration returns instantly
     sendOTP(vendor, 'vendor_verification').catch((err) => {
@@ -261,7 +298,20 @@ export const verifyOTP = asyncHandler(async (req, res) => {
     vendor.isVerified = true;
     vendor.otp = undefined;
     vendor.otpExpiry = undefined;
+    if (vendor.status === 'pending' && vendor.applicationStatus === 'Email Verification Pending') {
+        vendor.applicationStatus = 'Submitted';
+    }
     await vendor.save();
+    logVendorAudit({
+        action: 'VENDOR_EMAIL_VERIFIED',
+        vendorId: vendor._id,
+        actorUserId: vendor._id,
+        actorName: vendor.name,
+        actorRole: 'vendor',
+        actorUserType: 'vendor',
+        description: 'Vendor email address verified via OTP',
+        req,
+    });
 
     res.status(200).json(new ApiResponse(200, null, 'Email verified. Awaiting admin approval.'));
 });

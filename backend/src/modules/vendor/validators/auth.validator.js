@@ -13,7 +13,7 @@ export const registerSchema = Joi.object({
     phone: Joi.string().trim().required(),
     storeName: Joi.string().trim().min(2).max(100).required(),
     storeDescription: Joi.string().trim().max(500).allow('').optional(),
-    businessType: Joi.string().valid('Proprietorship', 'Partnership', 'LLP', 'Private Limited', 'Public Limited', 'Other').optional(),
+    businessType: Joi.string().valid('Proprietorship', 'Partnership', 'LLP', 'Private Limited', 'Public Limited', 'One Person Company (OPC)', 'Hindu Undivided Family (HUF)', 'Other').optional(),
     gstRegistered: Joi.any().optional(),
     businessName: Joi.string().trim().required()
         .messages({ 'any.required': 'Business Legal Name is required.', 'string.empty': 'Business Legal Name is required.' }),
@@ -31,8 +31,14 @@ export const registerSchema = Joi.object({
     // KYC fields; checked together with their files in services/vendorKyc.service.js
     ...Object.fromEntries([
         'kycVersion', 'alternatePhone', 'tanApplicable', 'tanNumber', 'premisesType',
-        'otherAddresses', 'representatives', 'sellingCategories', 'sellingBrands', 'declareAccurate', 'declareAuthentic', 'acceptPolicies',
-    ].map((key) => [key, Joi.string().allow('').max(10000).optional()])),
+        'llpin', 'cin', 'dateOfIncorporation', 'listingStatus', 'stockExchange', 'scripCode',
+        'hufFormationDate', 'soleMember', 'nominee', 'karta', 'hufMembers',
+        'partners', 'directors', 'residencyPartnerIndex', 'residencyFinancialYear',
+        'otherAddresses', 'representatives', 'sellingCategories', 'sellingBrands',
+        'declareAccurate', 'declareAuthentic', 'acceptPolicies', 'acceptAgreement',
+        'declareAuthority', 'declareLlpActive', 'declareCompanyActive', 'declareVerificationConsent',
+        'declareKartaCapacity', 'declareMembersList',
+    ].map((key) => [key, Joi.string().allow('').max(20000).optional()])),
     bankAccountName: Joi.string().trim().max(100).required(),
     bankAccountNumber: Joi.string().trim().pattern(/^\d{9,18}$/).required()
         .messages({ 'string.pattern.base': 'Account number must be 9 to 18 digits.' }),

@@ -33,6 +33,22 @@ const vendorSchema = new mongoose.Schema(
             default: 'pending',
             index: true,
         },
+        applicationStatus: {
+            type: String,
+            enum: [
+                'Draft',
+                'Email Verification Pending',
+                'Submitted',
+                'Under Review',
+                'Verification Pending',
+                'Resubmission Required',
+                'Approved',
+                'Rejected',
+                'Suspended',
+            ],
+            default: 'Email Verification Pending',
+            index: true,
+        },
         deletionStatus: {
             type: String,
             enum: ['NONE', 'PENDING', 'APPROVED', 'REJECTED'],
@@ -120,6 +136,10 @@ const vendorSchema = new mongoose.Schema(
                         proofName: { type: String, default: '' },
                         proofUploadedAt: { type: Date },
                         isPreferred: { type: Boolean, default: false },
+                        verificationStatus: { type: String, enum: ['pending', 'approved', 'rejected'], default: 'pending' },
+                        verificationRemark: { type: String, default: '' },
+                        verifiedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'Admin', default: null },
+                        verifiedAt: { type: Date, default: null },
                         // When money could last have been redirected here: created, payout details
                         // edited, or made preferred. (Being demoted does not count.)
                         changedAt: { type: Date, default: Date.now },
@@ -179,7 +199,7 @@ const vendorSchema = new mongoose.Schema(
         // Business Verification & Type Management fields
         businessType: {
             type: String,
-            enum: ['Home Business', 'Small Business', 'MSME', 'Startup', 'Proprietorship', 'Partnership', 'LLP', 'Private Limited', 'Public Limited', 'Other'],
+            enum: ['Home Business', 'Small Business', 'MSME', 'Startup', 'Proprietorship', 'Partnership', 'LLP', 'Private Limited', 'Public Limited', 'One Person Company (OPC)', 'Hindu Undivided Family (HUF)', 'Other'],
             default: 'Other'
         },
         gstRegistered: { type: Boolean, default: false },

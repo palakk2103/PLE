@@ -418,9 +418,13 @@ export const requestWithdrawal = async (vendorId, amountInput, vendorNotes = '')
     if (!vendor) throw new ApiError(404, 'Vendor not found.');
 
     await ensureBankAccounts(vendor);
+    const preferredAccount = getPreferredAccount(vendor);
     const payoutSnapshot = snapshotForPayout(vendor);
     if (!payoutSnapshot) {
         throw new ApiError(400, 'Please add a bank account or UPI ID (and mark it preferred) before requesting a withdrawal.');
+    }
+    if (preferredAccount?.verificationStatus && preferredAccount.verificationStatus !== 'approved') {
+        throw new ApiError(400, 'Your preferred payout bank account requires fresh proof reverification and admin approval before payouts can be processed.');
     }
 
     // Atomically reserve amount from available to reserved

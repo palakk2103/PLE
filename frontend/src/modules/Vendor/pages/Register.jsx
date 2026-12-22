@@ -1,6 +1,6 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
-import { FiMail, FiLock, FiEye, FiEyeOff, FiUser, FiPhone, FiShoppingBag, FiMapPin, FiArrowLeft } from 'react-icons/fi';
+import { FiMail, FiLock, FiEye, FiEyeOff, FiUser, FiPhone, FiShoppingBag, FiMapPin, FiArrowLeft, FiArrowRight, FiCheck, FiFileText, FiUsers, FiCreditCard, FiShield } from 'react-icons/fi';
 import { motion } from 'framer-motion';
 import { useVendorAuthStore } from "../store/vendorAuthStore";
 import toast from 'react-hot-toast';
@@ -10,15 +10,26 @@ import SellingFields from '../components/registration/SellingFields';
 import PasswordChecklist from '../components/PasswordChecklist';
 import { passwordProblem } from '../utils/vendorPasswordRules';
 import VendorDraftBar, { clearVendorDraftSession } from '../components/VendorDraftBar';
-import { TaxAndCompanyDocuments, AddressVerification, Representatives, Declarations } from '../components/registration/KycFields';
+import { TaxAndCompanyDocuments, AddressVerification, PartnersSection, OpcMemberAndNomineeSection, HufKartaAndMembersSection, DirectorsSection, Representatives, Declarations } from '../components/registration/KycFields';
 import {
   BUSINESS_TYPES, initialKyc, validateKyc, appendKyc, registrationProofFor,
   needsBusinessLetter, businessLetterLabel, needsPartnershipDocument, partnershipDocumentLabel,
 } from '../utils/vendorKycRules';
 
+const WIZARD_STEPS = [
+  { id: 1, title: 'Personal & Type', subtitle: 'Your contact info and business constitution', icon: FiUser },
+  { id: 2, title: 'Business & Tax', subtitle: 'Legal identity, GST, PAN and company documents', icon: FiFileText },
+  { id: 3, title: 'Addresses', subtitle: 'Registered office and additional premises', icon: FiMapPin },
+  { id: 4, title: 'People & KYC', subtitle: 'Owners, directors, partners and representatives', icon: FiUsers },
+  { id: 5, title: 'Bank & Store', subtitle: 'Settlement account and store information', icon: FiCreditCard },
+  { id: 6, title: 'Security & Submit', subtitle: 'Account password, declarations and submission', icon: FiShield },
+];
+
 const VendorRegister = () => {
   const navigate = useNavigate();
   const { register: registerVendor, isLoading } = useVendorAuthStore();
+  const [step, setStep] = useState(1);
+  const cardRef = useRef(null);
 
   const [formData, setFormData] = useState({
     name: '',
@@ -249,6 +260,79 @@ const VendorRegister = () => {
     }
   };
 
+  const goToStep = (next) => {
+    setStep(next);
+    if (cardRef.current) cardRef.current.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const handleNext = () => {
+    if (step === 1) {
+      if (!formData.name.trim() || !formData.email.trim() || !formData.phone.trim()) {
+        return toast.error('Please fill in your name, email, and phone number.');
+      }
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(formData.email.trim())) {
+        return toast.error('Please enter a valid email address.');
+      }
+      if (!/^\d{10}$/.test(formData.phone.trim().replace(/[\s-]/g, '').replace(/^(\+?91|0)(?=\d{10}$)/, ''))) {
+        return toast.error('Please enter a valid 10-digit phone number.');
+      }
+      if (!formData.businessType) {
+        return toast.error('Select your business constitution.');
+      }
+    }
+    if (step === 2) {
+      if (!formData.businessName.trim() || !formData.gstNumber.trim() || !formData.panNumber.trim()) {
+        return toast.error('Business Legal Name, GSTIN, and PAN are mandatory.');
+      }
+      if (!/^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z]{1}[1-9A-Z]{1}Z[0-9A-Z]{1}$/.test(formData.gstNumber.trim().toUpperCase())) {
+        return toast.error('Invalid GST Number format.');
+      }
+      if (!/^[A-Z]{5}[0-9]{4}[A-Z]$/.test(formData.panNumber.trim().toUpperCase())) {
+        return toast.error('Enter a valid PAN, for example ABCDE1234F.');
+      }
+      if (!gstCertificateFile) return toast.error('Please upload your GST Certificate.');
+      if (!kyc.files.panCard) return toast.error('Please upload the business PAN card.');
+      const proof = registrationProofFor(formData.businessType);
+      if (proof.required && !registrationProofFile) return toast.error(`Please upload the ${proof.label}.`);
+      if (needsPartnershipDocument(formData.businessType, generalSettings) && !partnershipAgreementFile) {
+        return toast.error(`Please upload the ${partnershipDocumentLabel(formData.businessType)}.`);
+      }
+      if (needsBusinessLetter(formData.businessType, generalSettings) && !businessLetterFile) {
+        return toast.error(`Please upload the ${businessLetterLabel(formData.businessType)}.`);
+      }
+    }
+    if (step === 3) {
+      if (!formData.businessAddress.trim() || !formData.city.trim() || !formData.state.trim()) {
+        return toast.error('Enter the business address, city and state.');
+      }
+      if (!/^[1-9]\d{5}$/.test(formData.pincode.trim())) {
+        return toast.error('Enter a valid 6-digit PIN code for the business address.');
+      }
+      if (!formData.premisesType) return toast.error('Select the type of business premises.');
+      if (!kyc.files.addressProof) return toast.error('Please upload the business address proof.');
+    }
+    if (step === 5) {
+      if (!formData.bankAccountName.trim() || !formData.bankName.trim()) {
+        return toast.error('Account holder name and bank name are required.');
+      }
+      if (!/^\d{9,18}$/.test(formData.bankAccountNumber.trim())) {
+        return toast.error('Account number must be 9 to 18 digits.');
+      }
+      if (formData.bankAccountNumber.trim() !== formData.confirmAccountNumber.trim()) {
+        return toast.error('Account numbers do not match.');
+      }
+      if (!/^[A-Z]{4}0[A-Z0-9]{6}$/.test(formData.bankIfscCode.trim().toUpperCase())) {
+        return toast.error('Invalid IFSC code format.');
+      }
+      if (!bankProofFile) return toast.error('Please upload a bank statement or cancelled cheque.');
+      if (!formData.storeName.trim()) return toast.error('Store Name is required.');
+      if (categories.length && !formData.sellingCategories) {
+        return toast.error('Select at least one product category that you sell.');
+      }
+    }
+    goToStep(Math.min(step + 1, WIZARD_STEPS.length));
+  };
+
   const handleSubmit = async (e) => {
     e.preventDefault();
 
@@ -392,46 +476,152 @@ const VendorRegister = () => {
   };
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-primary-900 via-primary-800 to-primary-900 flex items-center justify-center p-3 sm:p-4 py-6 sm:py-8">
+    <div className="min-h-screen bg-white flex items-center justify-center p-2 sm:p-4 md:p-6">
       <motion.div
-        initial={{ opacity: 0, y: 20 }}
+        initial={{ opacity: 0, y: 16 }}
         animate={{ opacity: 1, y: 0 }}
-        className="glass-card rounded-2xl sm:rounded-3xl p-4 sm:p-6 md:p-8 w-full max-w-2xl shadow-2xl max-h-[95vh] overflow-y-auto relative"
+        className="w-full max-w-6xl bg-white border border-gray-200 rounded-2xl sm:rounded-3xl shadow-2xl overflow-hidden flex flex-col md:flex-row md:h-[90vh]"
       >
-        {/* Back Button */}
-        <button
-          onClick={() => navigate(-1)}
-          className="absolute left-4 sm:left-6 top-4 sm:top-6 text-gray-500 hover:text-gray-900 transition-colors p-1.5 hover:bg-black/5 rounded-full"
-          title="Go Back"
-        >
-          <FiArrowLeft className="text-lg sm:text-xl" />
-        </button>
+        {/* Left Vertical Stepper Sidebar (Distinct PLE Crimson Pattern) */}
+        <aside className="md:w-72 lg:w-80 bg-gradient-to-b from-[#D49253] via-[#C07A3D] to-[#A4612B] text-white p-5 sm:p-6 flex flex-col justify-between shrink-0">
+          <div>
+            <div className="flex items-center justify-between mb-5">
+              <button
+                type="button"
+                onClick={() => navigate(-1)}
+                className="inline-flex items-center gap-1.5 text-xs font-semibold text-white/85 hover:text-white bg-white/10 hover:bg-white/20 px-3 py-1.5 rounded-full transition-colors"
+                title="Go Back"
+              >
+                <FiArrowLeft /> Back
+              </button>
+              <span className="text-[11px] font-bold uppercase tracking-wider bg-white/15 px-2.5 py-1 rounded-full">
+                PLE eStore
+              </span>
+            </div>
 
-        {/* Header */}
-        <div className="text-center mb-6 sm:mb-8 pt-4 sm:pt-0">
-          <div className="w-14 h-14 sm:w-16 sm:h-16 gradient-green rounded-2xl flex items-center justify-center mx-auto mb-3 sm:mb-4 shadow-glow-green">
-            <FiShoppingBag className="text-white text-xl sm:text-2xl" />
+            <div className="flex items-center gap-3 mb-4">
+              <div className="w-11 h-11 rounded-xl bg-white/15 border border-white/20 flex items-center justify-center shrink-0">
+                <FiShoppingBag className="text-white text-xl" />
+              </div>
+              <div>
+                <h1 className="text-lg sm:text-xl font-extrabold leading-tight text-white">PLE Vendor Registration Form</h1>
+                <p className="text-[11px] text-white/75 mt-0.5">Seller KYC &amp; Onboarding</p>
+              </div>
+            </div>
+
+            {/* Mobile horizontal numbered pill stepper (distinct from B2B segmented bar) */}
+            <div className="md:hidden mt-3">
+              <div className="flex items-center justify-between gap-1.5 mb-2">
+                {WIZARD_STEPS.map((s) => {
+                  const active = s.id === step;
+                  const done = s.id < step;
+                  return (
+                    <button
+                      key={s.id}
+                      type="button"
+                      onClick={() => { if (done) goToStep(s.id); }}
+                      disabled={!done && !active}
+                      className={`flex-1 h-8 rounded-lg text-xs font-bold flex items-center justify-center transition-all ${
+                        active
+                          ? 'bg-white text-[#8C4E1F] shadow-sm font-extrabold'
+                          : done
+                            ? 'bg-emerald-400 text-[#064E3B] cursor-pointer'
+                            : 'bg-white/20 text-white/85'
+                      }`}
+                    >
+                      {done ? <FiCheck /> : s.id}
+                    </button>
+                  );
+                })}
+              </div>
+              <p className="text-[11px] font-semibold text-white/95">
+                Step {step} of {WIZARD_STEPS.length}: <span className="text-white font-bold">{WIZARD_STEPS[step - 1].title}</span>
+              </p>
+            </div>
+
+            {/* Desktop Vertical Stepper */}
+            <nav className="hidden md:flex flex-col gap-1.5 mt-6" data-testid="vendor-wizard-stepper">
+              {WIZARD_STEPS.map((s) => {
+                const active = s.id === step;
+                const done = s.id < step;
+                const Icon = s.icon;
+                return (
+                  <button
+                    key={s.id}
+                    type="button"
+                    onClick={() => { if (done) goToStep(s.id); }}
+                    disabled={!done && !active}
+                    className={`w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-left transition-all ${
+                      active
+                        ? 'bg-white text-[#8C4E1F] shadow-md'
+                        : done
+                          ? 'bg-white/15 text-white hover:bg-white/25 cursor-pointer'
+                          : 'text-white/70 cursor-not-allowed'
+                    }`}
+                  >
+                    <span className={`w-8 h-8 rounded-lg flex items-center justify-center text-sm shrink-0 ${
+                      active
+                        ? 'bg-[#C07A3D] text-white'
+                        : done
+                          ? 'bg-emerald-400 text-[#064E3B] font-bold'
+                          : 'bg-white/15 text-white/80'
+                    }`}>
+                      {done ? <FiCheck /> : <Icon />}
+                    </span>
+                    <div className="min-w-0">
+                      <p className={`text-xs font-bold truncate ${active ? 'text-[#8C4E1F]' : 'text-white'}`}>
+                        {s.id}. {s.title}
+                      </p>
+                      <p className={`text-[10px] truncate ${active ? 'text-gray-600' : 'text-white/80'}`}>
+                        {s.subtitle}
+                      </p>
+                    </div>
+                  </button>
+                );
+              })}
+            </nav>
           </div>
-          <h1 className="text-2xl sm:text-3xl font-extrabold text-gray-800 mb-1.5 sm:mb-2">Become a Vendor</h1>
-          <p className="text-xs sm:text-sm text-gray-600">Register your store, verify your email, then await admin approval</p>
-        </div>
 
-        {/* Save as draft / resume (emailed link or code) */}
-        <VendorDraftBar
-          formData={formData}
-          onRestore={(saved) => setFormData((prev) => ({
-            ...prev,
-            ...saved,
-            address: { ...prev.address, ...(saved.address || {}) },
-            // never restored: re-entered by the vendor
-            password: '', confirmPassword: '', bankAccountNumber: '', confirmAccountNumber: '',
-          }))}
-        />
+          <div className="hidden md:block pt-4 border-t border-white/15">
+            <div className="flex items-center justify-between text-xs text-white/85 mb-1.5">
+              <span>Progress</span>
+              <span className="font-bold">{Math.round((step / WIZARD_STEPS.length) * 100)}%</span>
+            </div>
+            <div className="w-full h-1.5 bg-white/20 rounded-full overflow-hidden">
+              <div className="h-full bg-white rounded-full transition-all duration-300" style={{ width: `${(step / WIZARD_STEPS.length) * 100}%` }} />
+            </div>
+          </div>
+        </aside>
 
-        {/* Registration Form */}
-        {/* noValidate: handleSubmit reports what is missing, in the order of the form */}
-        <form onSubmit={handleSubmit} noValidate className="space-y-6">
-          {/* Personal Information */}
+        {/* Right Form Panel */}
+        <div ref={cardRef} className="flex-1 overflow-y-auto p-4 sm:p-6 md:p-8 flex flex-col">
+          <div className="mb-5 pb-4 border-b border-gray-100 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+            <div>
+              <span className="text-[11px] font-bold uppercase tracking-wider text-[#C07A3D]">
+                Step {step} of {WIZARD_STEPS.length}
+              </span>
+              <h2 className="text-xl sm:text-2xl font-extrabold text-gray-900">{WIZARD_STEPS[step - 1].title}</h2>
+              <p className="text-xs sm:text-sm text-gray-500">{WIZARD_STEPS[step - 1].subtitle}</p>
+            </div>
+          </div>
+
+          {/* Save as draft / resume (emailed link or code) */}
+          <VendorDraftBar
+            formData={formData}
+            onRestore={(saved) => setFormData((prev) => ({
+              ...prev,
+              ...saved,
+              address: { ...prev.address, ...(saved.address || {}) },
+              // never restored: re-entered by the vendor
+              password: '', confirmPassword: '', bankAccountNumber: '', confirmAccountNumber: '',
+            }))}
+          />
+
+          {/* Registration Form */}
+          {/* noValidate: handleSubmit reports what is missing, in the order of the form */}
+          <form onSubmit={handleSubmit} noValidate className="space-y-6 flex-1 flex flex-col justify-between">
+          {/* Step 1: Personal Information & Business Constitution */}
+          <div className={step === 1 ? 'space-y-6' : 'hidden'}>
           <div>
             <h3 className="text-lg font-semibold text-gray-800 mb-4">Personal Information</h3>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -510,7 +700,7 @@ const VendorRegister = () => {
 
           {/* Business Type & GST Verification Details */}
           <div>
-            <h3 className="text-lg font-semibold text-gray-800 mb-4">Business Verification Details</h3>
+            <h3 className="text-lg font-semibold text-gray-800 mb-4">Business Constitution</h3>
             <div className="space-y-4">
               <div>
                 <label className="block text-sm font-semibold text-gray-700 mb-2">
@@ -527,6 +717,14 @@ const VendorRegister = () => {
                   {BUSINESS_TYPES.map((t) => <option key={t} value={t}>{t}</option>)}
                 </select>
               </div>
+            </div>
+          </div>
+          </div>
+
+          {/* Step 2: Business Verification & Tax Documents */}
+          <div className={step === 2 ? 'space-y-4' : 'hidden'}>
+            <h3 className="text-lg font-semibold text-gray-800 mb-2">Business Verification Details</h3>
+            <div className="space-y-4">
 
               {/* Dynamic Registration Proof Upload Field */}
               {formData.businessType && (
@@ -844,7 +1042,13 @@ const VendorRegister = () => {
               {formData.businessType && (
                 <TaxAndCompanyDocuments businessType={formData.businessType} kyc={kyc} setKyc={setKyc} />
               )}
+            </div>
+          </div>
 
+          {/* Step 3: Registered & Additional Addresses */}
+          <div className={step === 3 ? 'space-y-4' : 'hidden'}>
+            <h3 className="text-lg font-semibold text-gray-800 mb-2">Registered Office &amp; Additional Addresses</h3>
+            <div className="space-y-4">
               {/* Address details */}
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4 bg-gray-50/30 p-4 rounded-2xl border border-gray-150">
                 <div className="md:col-span-2">
@@ -893,6 +1097,7 @@ const VendorRegister = () => {
                 </div>
               </div>
               <AddressVerification
+                businessType={formData.businessType}
                 premisesType={formData.premisesType}
                 onPremisesType={(v) => setFormData((prev) => ({ ...prev, premisesType: v }))}
                 kyc={kyc}
@@ -901,7 +1106,17 @@ const VendorRegister = () => {
             </div>
           </div>
 
-          <Representatives kyc={kyc} setKyc={setKyc} />
+          {/* Step 4: Owners / Partners / Directors / Representatives */}
+          <div className={step === 4 ? 'space-y-6' : 'hidden'}>
+            <PartnersSection businessType={formData.businessType} kyc={kyc} setKyc={setKyc} />
+            <OpcMemberAndNomineeSection businessType={formData.businessType} kyc={kyc} setKyc={setKyc} />
+            <HufKartaAndMembersSection businessType={formData.businessType} kyc={kyc} setKyc={setKyc} />
+            <DirectorsSection businessType={formData.businessType} kyc={kyc} setKyc={setKyc} />
+            <Representatives businessType={formData.businessType} kyc={kyc} setKyc={setKyc} />
+          </div>
+
+          {/* Step 5: Bank Details & Store Information */}
+          <div className={step === 5 ? 'space-y-6' : 'hidden'}>
 
           {/* Bank Details */}
           <div>
@@ -1040,6 +1255,10 @@ const VendorRegister = () => {
               />
             </div>
           </div>
+          </div>
+
+          {/* Step 6: Account Security, Declarations & Submit */}
+          <div className={step === 6 ? 'space-y-6' : 'hidden'}>
 
           {/* Password */}
           <div>
@@ -1098,7 +1317,7 @@ const VendorRegister = () => {
             </div>
           </div>
 
-          <Declarations kyc={kyc} setKyc={setKyc} />
+          <Declarations businessType={formData.businessType} kyc={kyc} setKyc={setKyc} />
 
           {/* Info Message */}
           <div className="bg-blue-50 border border-blue-200 rounded-xl p-4">
@@ -1107,29 +1326,55 @@ const VendorRegister = () => {
               You will receive an email when your account is approved or rejected.
             </p>
           </div>
+          </div>
 
-          {/* Submit Button */}
-          <button
-            type="submit"
-            disabled={isLoading}
-            className="w-full gradient-green text-white py-3 rounded-xl font-semibold hover:shadow-glow-green transition-all duration-200 disabled:opacity-50 disabled:cursor-not-allowed"
-          >
-            {isLoading ? 'Registering...' : 'Register as Vendor'}
-          </button>
+          {/* Wizard Navigation */}
+          <div className="pt-4 mt-6 border-t border-gray-100 space-y-4">
+            <div className="flex items-center justify-between gap-3">
+              {step > 1 ? (
+                <button
+                  type="button"
+                  onClick={() => goToStep(step - 1)}
+                  className="flex items-center gap-2 px-5 py-3 rounded-xl border-2 border-gray-200 text-gray-700 font-semibold hover:bg-gray-50 transition-all"
+                >
+                  <FiArrowLeft /> Previous
+                </button>
+              ) : <div />}
 
-          {/* Login Link */}
-          <div className="text-center pt-4">
-            <p className="text-sm text-gray-600">
-              Already have an account?{' '}
-              <Link
-                to="/vendor/login"
-                className="text-primary-600 hover:text-primary-700 font-semibold"
-              >
-                Login
-              </Link>
-            </p>
+              {step < WIZARD_STEPS.length ? (
+                <button
+                  type="button"
+                  onClick={handleNext}
+                  className="flex items-center gap-2 px-6 py-3 rounded-xl bg-[#C07A3D] hover:bg-[#A6652E] text-white font-semibold shadow-sm transition-all ml-auto"
+                >
+                  Next Step <FiArrowRight />
+                </button>
+              ) : (
+                <button
+                  type="submit"
+                  disabled={isLoading}
+                  className="flex-1 bg-[#C07A3D] hover:bg-[#A6652E] text-white py-3 rounded-xl font-semibold shadow-sm transition-all duration-200 disabled:opacity-50 disabled:cursor-not-allowed"
+                >
+                  {isLoading ? 'Registering...' : 'Register as Vendor'}
+                </button>
+              )}
+            </div>
+
+            {/* Login Link */}
+            <div className="text-center">
+              <p className="text-sm text-gray-600">
+                Already have an account?{' '}
+                <Link
+                  to="/vendor/login"
+                  className="text-[#C07A3D] hover:underline font-semibold"
+                >
+                  Login
+                </Link>
+              </p>
+            </div>
           </div>
         </form>
+        </div>
       </motion.div>
     </div>
   );

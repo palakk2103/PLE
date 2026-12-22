@@ -24,7 +24,7 @@ const AuthSplitLayout = ({ children, wide = false, mode = 'customer' }) => {
 
   return (
     <div className="w-full min-h-screen bg-gray-50 dark:bg-zinc-950 lg:flex transition-colors duration-500">
-      <aside className="hidden lg:flex lg:w-[40%] xl:w-[38%] lg:sticky lg:top-0 lg:h-screen flex-col justify-between p-10 xl:p-14 text-white bg-gradient-to-br from-[#AE020B] via-[#8d0208] to-[#4a0105] relative overflow-hidden">
+      <aside className={`hidden lg:flex lg:w-[40%] xl:w-[38%] lg:sticky lg:top-0 lg:h-screen flex-col justify-between p-10 xl:p-14 text-white relative overflow-hidden ${mode === 'business' ? 'bg-gradient-to-br from-[#AE020B] via-[#8d0208] to-[#4a0105]' : 'bg-gradient-to-br from-[#AE020B] via-[#8d0208] to-[#4a0105]'}`}>
         <div className="absolute -top-24 -right-24 w-80 h-80 rounded-full bg-white/10" aria-hidden="true" />
         <div className="absolute -bottom-32 -left-20 w-96 h-96 rounded-full bg-black/10" aria-hidden="true" />
 

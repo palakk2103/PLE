@@ -184,9 +184,12 @@ export const uploadVendorRegistrationDocs = () =>
         { name: 'partnershipAgreement', maxCount: 1 },
         { name: 'bankProof', maxCount: 1 },
         ...[
-            'panCard', 'tanCertificate', 'moa', 'aoa', 'llpAgreement', 'addressProof', 'premisesRightToUse',
+            'panCard', 'proprietorshipDeclaration', 'boardResolution', 'hufDeclaration', 'kartaAffidavit',
+            'soleMember_pan', 'soleMember_id', 'nominee_pan', 'nominee_id', 'nominee_consent', 'karta_pan', 'karta_id',
+            'tanCertificate', 'moa', 'aoa', 'llpAgreement', 'addressProof', 'premisesRightToUse',
             'addressProof_operating', 'addressProof_warehouse', 'addressProof_dispatch',
-            ...[0, 1, 2, 3, 4].flatMap((i) => [`rep${i}_pan`, `rep${i}_id`, `rep${i}_aadhaar`, `rep${i}_association`, `rep${i}_authority`]),
+            ...[0, 1, 2, 3, 4].flatMap((i) => [`rep${i}_pan`, `rep${i}_id`, `rep${i}_association`, `rep${i}_poaa`, `rep${i}_authority`]),
+            ...[0, 1, 2, 3, 4, 5, 6, 7, 8, 9].flatMap((i) => [`partner${i}_pan`, `partner${i}_id`, `partner${i}_consent`, `director${i}_pan`, `director${i}_id`, `hufMember${i}_doc`]),
         ].map((name) => ({ name, maxCount: 1 }))
     ]);
 

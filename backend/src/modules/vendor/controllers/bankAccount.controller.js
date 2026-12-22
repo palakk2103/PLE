@@ -2,6 +2,7 @@ import asyncHandler from '../../../utils/asyncHandler.js';
 import ApiResponse from '../../../utils/ApiResponse.js';
 import ApiError from '../../../utils/ApiError.js';
 import { sendVendorBankDetailsEmail } from '../../../services/vendorNotification.service.js';
+import { logVendorAudit } from '../../../services/vendorAudit.service.js';
 import {
     MAX_BANK_ACCOUNTS,
     loadVendorWithAccounts,
@@ -60,6 +61,17 @@ export const createBankAccount = asyncHandler(async (req, res) => {
     guardManaged(req);
     const { vendor, account } = await addAccount(req.user.id, req.body || {});
     alert(vendor, account, 'A new payout account was added to your store.');
+    logVendorAudit({
+        action: 'VENDOR_BANK_ACCOUNT_ADDED',
+        vendorId: req.user.id,
+        actorUserId: req.user.id,
+        actorName: vendor.name,
+        actorRole: 'vendor',
+        actorUserType: 'vendor',
+        description: 'Vendor added a new payout bank account',
+        metadata: { accountId: String(account._id), bankName: account.bankName },
+        req,
+    });
     return respond(res, 201, vendor, 'Payout account added.', { createdId: String(account._id) });
 });
 
@@ -67,7 +79,20 @@ export const createBankAccount = asyncHandler(async (req, res) => {
 export const editBankAccount = asyncHandler(async (req, res) => {
     guardManaged(req);
     const { vendor, account, payoutChanged } = await updateAccount(req.user.id, req.params.id, req.body || {});
-    if (payoutChanged) alert(vendor, account, 'The details of a payout account were changed.');
+    if (payoutChanged) {
+        alert(vendor, account, 'The details of a payout account were changed.');
+        logVendorAudit({
+            action: 'VENDOR_BANK_ACCOUNT_UPDATED',
+            vendorId: req.user.id,
+            actorUserId: req.user.id,
+            actorName: vendor.name,
+            actorRole: 'vendor',
+            actorUserType: 'vendor',
+            description: 'Vendor updated payout bank account details',
+            metadata: { accountId: String(account._id), bankName: account.bankName },
+            req,
+        });
+    }
     return respond(res, 200, vendor, 'Payout account updated.');
 });
 

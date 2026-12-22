@@ -9,7 +9,7 @@ import { Spinner } from '../../kit/Spinner';
 import { AuthLayout } from './AuthLayout';
 import { VendorDraftBar, clearVendorDraftSession } from './VendorDraftBar';
 import { FilePick } from '../components/FilePick';
-import { TaxAndCompanyDocuments, AddressVerification, Representatives, Declarations } from './KycFields';
+import { TaxAndCompanyDocuments, AddressVerification, PartnersSection, OpcMemberAndNomineeSection, HufKartaAndMembersSection, DirectorsSection, Representatives, Declarations } from './KycFields';
 import {
   BUSINESS_TYPES, initialKyc, validateKyc, appendKyc, registrationProofFor,
   needsBusinessLetter, businessLetterLabel, needsPartnershipDocument, partnershipDocumentLabel,
@@ -245,11 +245,15 @@ export function VendorRegister() {
             <View className="flex-1"><Field label="State" required><TextField value={form.state} onChangeText={set('state')} placeholder="State" /></Field></View>
           </View>
           <Field label="Pincode" required><TextField value={form.pincode} onChangeText={set('pincode')} placeholder="Pincode" keyboardType="number-pad" maxLength={6} /></Field>
-          <AddressVerification premisesType={form.premisesType} onPremisesType={set('premisesType')} kyc={kyc} setKyc={setKyc} />
+          <AddressVerification businessType={form.businessType} premisesType={form.premisesType} onPremisesType={set('premisesType')} kyc={kyc} setKyc={setKyc} />
         </Section>
 
         <Section title="Authorised Representative">
-          <Representatives kyc={kyc} setKyc={setKyc} />
+          <PartnersSection businessType={form.businessType} kyc={kyc} setKyc={setKyc} />
+          <OpcMemberAndNomineeSection businessType={form.businessType} kyc={kyc} setKyc={setKyc} />
+          <HufKartaAndMembersSection businessType={form.businessType} kyc={kyc} setKyc={setKyc} />
+          <DirectorsSection businessType={form.businessType} kyc={kyc} setKyc={setKyc} />
+          <Representatives businessType={form.businessType} kyc={kyc} setKyc={setKyc} />
         </Section>
 
         <Section title="Bank Details">
@@ -284,7 +288,7 @@ export function VendorRegister() {
         </Section>
 
         <Section title="Declarations">
-          <Declarations kyc={kyc} setKyc={setKyc} />
+          <Declarations businessType={form.businessType} kyc={kyc} setKyc={setKyc} />
         </Section>
 
         <View className="p-3 rounded-xl bg-blue-50 dark:bg-blue-950/30 border border-blue-200 dark:border-blue-800/40">

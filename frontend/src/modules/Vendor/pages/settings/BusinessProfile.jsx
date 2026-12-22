@@ -511,7 +511,7 @@ const BusinessProfile = () => {
                                     <FiFileText className="text-purple-600 text-lg" />
                                     Identity Proof Upload <span className="text-red-500">*</span>
                                 </h4>
-                                <p className="text-xs text-gray-500 mt-1">Upload Aadhaar, Passport, or PAN card copy (PDF, JPG, PNG).</p>
+                                <p className="text-xs text-gray-500 mt-1">Upload PAN Card, Driving Licence, Voter ID Card, or Passport copy (PDF, JPG, PNG).</p>
                                 {profile.identityProof && (
                                     <a
                                         href={profile.identityProof}
