@@ -423,7 +423,11 @@ html.dark .bg-white {
 }
 
 html.dark .bg-gray-50,
+html.dark .bg-gray-50\/30,
+html.dark .bg-gray-50\/50,
+html.dark .bg-gray-50\/80,
 html.dark .bg-slate-50,
+html.dark .bg-slate-50\/50,
 html.dark .bg-background {
   background-color: #0D0D0D !important;
   /* Primary background */
@@ -453,9 +457,24 @@ html.dark .bg-slate-400 {
   /* Focus/More elevated background */
 }
 
-html.dark .bg-primary-50 {
+html.dark .bg-primary-50,
+html.dark .bg-primary-50\/30,
+html.dark .bg-primary-50\/50 {
   background-color: rgba(123, 10, 10, 0.12) !important;
   /* Red tint background */
+}
+
+html.dark .bg-yellow-50 {
+  background-color: rgba(180, 130, 20, 0.14) !important;
+}
+
+html.dark .text-yellow-800 {
+  color: #FCD34D !important;
+}
+
+html.dark .border-yellow-100,
+html.dark .border-yellow-200 {
+  border-color: rgba(251, 191, 36, 0.25) !important;
 }
 
 /* Glassmorphism overrides */
@@ -521,6 +540,7 @@ html.dark .text-slate-300 {
 html.dark .border-gray-50,
 html.dark .border-slate-50,
 html.dark .border-gray-100,
+html.dark .border-gray-150,
 html.dark .border-slate-100,
 html.dark .border-gray-200,
 html.dark .border-slate-200,

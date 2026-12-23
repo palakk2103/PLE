@@ -60,7 +60,7 @@ const documentSlots = (vendor, agreement) => {
     if (company.registrationProof) add('registrationProof', 'Business', company.registrationProof, registration);
     else add('registrationProof', 'Business', 'Firm Registration Certificate', registration, { optional: true });
 
-    add('partnershipAgreement', 'Business', company.partnershipAgreement || 'Partnership Agreement',
+    add('partnershipAgreement', 'Business', company.partnershipAgreement || 'PLE Vendor Contract',
         flat('partnershipAgreementUrl', 'partnershipAgreementName', vendor.partnershipAgreementUrl, vendor.partnershipAgreementName),
         { optional: company.partnershipAgreement ? false : 'if-present' });
     add('businessLetter', 'Business', company.businessLetter || 'Business Letter',
@@ -86,6 +86,7 @@ const documentSlots = (vendor, agreement) => {
             add('boardResolution', 'Business', 'Board Resolution / Company Authorisation', nested('kyc.boardResolution', kyc.boardResolution), { optional: true });
         }
         if (company.llpAgreement) add('llpAgreement', 'Business', company.llpAgreement, nested('kyc.llpAgreement', kyc.llpAgreement));
+        if (kyc.vendorContract?.url) add('vendorContract', 'Business', 'PLE Vendor Contract', nested('kyc.vendorContract', kyc.vendorContract), { optional: true });
         if (kyc.tan) add('tanCertificate', 'Business', 'TAN certificate', nested('kyc.tan.certificate', kyc.tan.certificate));
     }
 
@@ -386,7 +387,7 @@ const FLAT_DOCUMENTS = {
     msmeCertificate: { label: 'MSME Certificate', urlPath: 'msmeCertificate' },
     identityProof: { label: 'Identity Proof', urlPath: 'identityProof' },
     registrationProof: { label: 'Business Registration Proof', urlPath: 'registrationProofUrl', namePath: 'registrationProofName', atPath: 'registrationProofUploadedAt' },
-    partnershipAgreement: { label: 'Partnership Agreement', urlPath: 'partnershipAgreementUrl', namePath: 'partnershipAgreementName', atPath: 'partnershipAgreementUploadedAt' },
+    partnershipAgreement: { label: 'PLE Vendor Contract / Partnership Deed', urlPath: 'partnershipAgreementUrl', namePath: 'partnershipAgreementName', atPath: 'partnershipAgreementUploadedAt' },
     businessLetter: { label: 'Business Letter', urlPath: 'businessLetterUrl', namePath: 'businessLetterName', atPath: 'businessLetterUploadedAt' },
 };
 export const SUBMITTABLE_DOCUMENTS = Object.keys(FLAT_DOCUMENTS);

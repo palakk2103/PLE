@@ -1,8 +1,9 @@
 import { useState, useEffect, useRef } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
-import { FiMail, FiLock, FiEye, FiEyeOff, FiUser, FiPhone, FiShoppingBag, FiMapPin, FiArrowLeft, FiArrowRight, FiCheck, FiFileText, FiUsers, FiCreditCard, FiShield } from 'react-icons/fi';
+import { FiMail, FiLock, FiEye, FiEyeOff, FiUser, FiPhone, FiShoppingBag, FiMapPin, FiArrowLeft, FiArrowRight, FiCheck, FiFileText, FiUsers, FiCreditCard, FiShield, FiSun, FiMoon } from 'react-icons/fi';
 import { motion } from 'framer-motion';
 import { useVendorAuthStore } from "../store/vendorAuthStore";
+import { useThemeStore } from "../../../shared/store/themeStore";
 import toast from 'react-hot-toast';
 import api from '../../../shared/utils/api';
 import { getDownloadUrl } from '../../../shared/utils/documentUrl';
@@ -13,7 +14,7 @@ import VendorDraftBar, { clearVendorDraftSession } from '../components/VendorDra
 import { TaxAndCompanyDocuments, AddressVerification, PartnersSection, OpcMemberAndNomineeSection, HufKartaAndMembersSection, DirectorsSection, Representatives, Declarations } from '../components/registration/KycFields';
 import {
   BUSINESS_TYPES, initialKyc, validateKyc, appendKyc, registrationProofFor,
-  needsBusinessLetter, businessLetterLabel, needsPartnershipDocument, partnershipDocumentLabel,
+  needsBusinessLetter, businessLetterLabel, needsPartnershipDocument, partnershipDocumentLabel, needsVendorContract,
 } from '../utils/vendorKycRules';
 
 const WIZARD_STEPS = [
@@ -28,6 +29,7 @@ const WIZARD_STEPS = [
 const VendorRegister = () => {
   const navigate = useNavigate();
   const { register: registerVendor, isLoading } = useVendorAuthStore();
+  const { theme, toggleTheme } = useThemeStore();
   const [step, setStep] = useState(1);
   const cardRef = useRef(null);
 
@@ -603,6 +605,16 @@ const VendorRegister = () => {
               <h2 className="text-xl sm:text-2xl font-extrabold text-gray-900">{WIZARD_STEPS[step - 1].title}</h2>
               <p className="text-xs sm:text-sm text-gray-500">{WIZARD_STEPS[step - 1].subtitle}</p>
             </div>
+            <button
+              type="button"
+              onClick={toggleTheme}
+              aria-label={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
+              title={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
+              className="self-start sm:self-auto inline-flex items-center gap-2 px-3 py-1.5 rounded-xl border border-gray-200 bg-gray-50 hover:bg-gray-100 text-xs font-semibold text-gray-700 transition-colors shrink-0"
+            >
+              {theme === 'dark' ? <FiSun className="text-amber-400 text-sm" /> : <FiMoon className="text-gray-600 text-sm" />}
+              <span>{theme === 'dark' ? 'Light Mode' : 'Dark Mode'}</span>
+            </button>
           </div>
 
           {/* Save as draft / resume (emailed link or code) */}
@@ -874,7 +886,7 @@ const VendorRegister = () => {
                 </div>
               )}
 
-              {/* Signed & Sealed Partnership Agreement Upload Field */}
+              {/* Partnership Deed (for Partnership) or PLE Vendor Contract (for other configured types) */}
               {needsPartnershipDocument(formData.businessType, generalSettings) && (
                 <div className="bg-gray-50/50 p-4 rounded-2xl border-2 border-dashed border-gray-200 space-y-3">
                   <div className="flex flex-col gap-1">
@@ -882,26 +894,30 @@ const VendorRegister = () => {
                       {partnershipDocumentLabel(formData.businessType)} <span className="text-red-500">*</span>
                     </label>
                     <p className="text-[11px] text-gray-500">
-                      As a {formData.businessType}, you must upload a signed & sealed/stamped copy of the partnership agreement.
+                      {formData.businessType === 'Partnership'
+                        ? 'As a Partnership, you must upload a signed & stamped copy of your Partnership Deed.'
+                        : `As a ${formData.businessType}, you must upload a signed & sealed/stamped copy of the PLE Vendor Contract.`}
                     </p>
                   </div>
 
-                  {generalSettings?.partnershipAgreementTemplateUrl ? (
-                    <div className="bg-primary-50/50 p-3 rounded-xl border border-primary-100 flex items-center justify-between text-xs">
-                      <span className="text-gray-700 font-medium">Agreement Template:</span>
-                      <a
-                        href={getDownloadUrl(generalSettings.partnershipAgreementTemplateUrl)}
-                        target="_blank"
-                        rel="noreferrer"
-                        className="text-primary-700 font-bold hover:underline"
-                      >
-                        Download Template ({generalSettings.partnershipAgreementTemplateName || "Download"})
-                      </a>
-                    </div>
-                  ) : (
-                    <div className="bg-yellow-50 p-3 rounded-xl border border-yellow-100 text-xs text-yellow-800">
-                      Warning: Template file is not set by admin. Please contact support, or upload your own signed agreement.
-                    </div>
+                  {formData.businessType !== 'Partnership' && (
+                    generalSettings?.partnershipAgreementTemplateUrl ? (
+                      <div className="bg-primary-50/50 p-3 rounded-xl border border-primary-100 flex items-center justify-between text-xs">
+                        <span className="text-gray-700 font-medium">PLE Vendor Contract Template:</span>
+                        <a
+                          href={getDownloadUrl(generalSettings.partnershipAgreementTemplateUrl)}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="text-primary-700 font-bold hover:underline"
+                        >
+                          Download Template ({generalSettings.partnershipAgreementTemplateName || "Download"})
+                        </a>
+                      </div>
+                    ) : (
+                      <div className="bg-yellow-50 p-3 rounded-xl border border-yellow-100 text-xs text-yellow-800">
+                        Warning: Template file is not set by admin. Please contact support, or upload your own signed contract.
+                      </div>
+                    )
                   )}
 
                   {partnershipAgreementFile ? (
@@ -948,6 +964,99 @@ const VendorRegister = () => {
                         type="file"
                         accept="application/pdf,image/jpeg,image/png,image/jpg"
                         onChange={handlePartnershipAgreementChange}
+                        className="w-full text-sm text-gray-500 file:mr-4 file:py-2 file:px-4 file:rounded-xl file:border-0 file:text-xs file:font-semibold file:bg-primary-50 file:text-primary-700 hover:file:bg-primary-100"
+                        required
+                      />
+                      <p className="text-[11px] text-gray-500 mt-1">
+                        Accepted formats: PDF, JPG, JPEG, PNG (Max size: 10MB)
+                      </p>
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {/* Separate PLE Vendor Contract field for Partnership (since Partnership Deed uses partnershipAgreement above) */}
+              {formData.businessType === 'Partnership' && needsVendorContract(formData.businessType, generalSettings) && (
+                <div className="bg-gray-50/50 p-4 rounded-2xl border-2 border-dashed border-gray-200 space-y-3">
+                  <div className="flex flex-col gap-1">
+                    <label className="block text-sm font-semibold text-gray-700">
+                      PLE Vendor Contract <span className="text-red-500">*</span>
+                    </label>
+                    <p className="text-[11px] text-gray-500">
+                      As a Partnership, you must also upload a signed &amp; sealed/stamped copy of the PLE Vendor Contract.
+                    </p>
+                  </div>
+
+                  {generalSettings?.partnershipAgreementTemplateUrl ? (
+                    <div className="bg-primary-50/50 p-3 rounded-xl border border-primary-100 flex items-center justify-between text-xs">
+                      <span className="text-gray-700 font-medium">PLE Vendor Contract Template:</span>
+                      <a
+                        href={getDownloadUrl(generalSettings.partnershipAgreementTemplateUrl)}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="text-primary-700 font-bold hover:underline"
+                      >
+                        Download Template ({generalSettings.partnershipAgreementTemplateName || "Download"})
+                      </a>
+                    </div>
+                  ) : (
+                    <div className="bg-yellow-50 p-3 rounded-xl border border-yellow-100 text-xs text-yellow-800">
+                      Warning: Template file is not set by admin. Please contact support, or upload your own signed contract.
+                    </div>
+                  )}
+
+                  {kyc.files?.vendorContract ? (
+                    <div className="flex items-center justify-between bg-white p-3 rounded-xl border border-gray-200">
+                      <div className="flex flex-col min-w-0 mr-4">
+                        <span className="text-sm font-medium text-gray-800 truncate">
+                          {kyc.files.vendorContract.name}
+                        </span>
+                        <span className="text-xs text-gray-500">
+                          {(kyc.files.vendorContract.size / (1024 * 1024)).toFixed(2)} MB
+                        </span>
+                      </div>
+                      <div className="flex gap-2">
+                        <label className="cursor-pointer text-xs font-semibold text-primary-600 hover:text-primary-700">
+                          Replace File
+                          <input
+                            type="file"
+                            accept="application/pdf,image/jpeg,image/png,image/jpg"
+                            onChange={(e) => {
+                              const file = e.target.files[0];
+                              e.target.value = '';
+                              if (!file) return;
+                              const ext = file.name.split('.').pop().toLowerCase();
+                              if (!['pdf', 'jpg', 'jpeg', 'png'].includes(ext)) return toast.error('Invalid file type. Only PDF, JPG, JPEG, and PNG are allowed.');
+                              if (file.size > 10 * 1024 * 1024) return toast.error('File size exceeds the 10MB limit.');
+                              setKyc((k) => ({ ...k, files: { ...k.files, vendorContract: file } }));
+                            }}
+                            className="hidden"
+                          />
+                        </label>
+                        <span className="text-gray-300 text-xs">|</span>
+                        <button
+                          type="button"
+                          onClick={() => setKyc((k) => ({ ...k, files: { ...k.files, vendorContract: null } }))}
+                          className="text-xs font-semibold text-red-600 hover:text-red-700"
+                        >
+                          Remove File
+                        </button>
+                      </div>
+                    </div>
+                  ) : (
+                    <div className="relative">
+                      <input
+                        type="file"
+                        accept="application/pdf,image/jpeg,image/png,image/jpg"
+                        onChange={(e) => {
+                          const file = e.target.files[0];
+                          e.target.value = '';
+                          if (!file) return;
+                          const ext = file.name.split('.').pop().toLowerCase();
+                          if (!['pdf', 'jpg', 'jpeg', 'png'].includes(ext)) return toast.error('Invalid file type. Only PDF, JPG, JPEG, and PNG are allowed.');
+                          if (file.size > 10 * 1024 * 1024) return toast.error('File size exceeds the 10MB limit.');
+                          setKyc((k) => ({ ...k, files: { ...k.files, vendorContract: file } }));
+                        }}
                         className="w-full text-sm text-gray-500 file:mr-4 file:py-2 file:px-4 file:rounded-xl file:border-0 file:text-xs file:font-semibold file:bg-primary-50 file:text-primary-700 hover:file:bg-primary-100"
                         required
                       />

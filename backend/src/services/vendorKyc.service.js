@@ -658,12 +658,13 @@ export const uploadRegistrationKyc = async (parsed, files, vendorId, businessTyp
         return { ...d, panCard: panCardFile, idProof };
     }));
 
-    const [panCard, proprietorshipDeclaration, hufDeclaration, kartaAffidavit, boardResolution, addressProof, premisesRightToUse, moa, aoa, llpAgreement, tanCertificate, otherAddresses, representatives] = await Promise.all([
+    const [panCard, proprietorshipDeclaration, hufDeclaration, kartaAffidavit, boardResolution, vendorContract, addressProof, premisesRightToUse, moa, aoa, llpAgreement, tanCertificate, otherAddresses, representatives] = await Promise.all([
         store('panCard', 'pan'),
         storeIfApplies('proprietorshipDeclaration', 'company'),
         storeIfApplies('hufDeclaration', 'company'),
         businessType === 'Hindu Undivided Family (HUF)' ? store('kartaAffidavit', 'company') : Promise.resolve(undefined),
         ['Private Limited', 'Public Limited', 'One Person Company (OPC)'].includes(businessType) ? store('boardResolution', 'company') : Promise.resolve(undefined),
+        businessType === 'Partnership' ? store('vendorContract', 'company') : Promise.resolve(undefined),
         store('addressProof', 'address'),
         store('premisesRightToUse', 'address'),
         storeIfApplies('moa', 'company'),
@@ -753,6 +754,7 @@ export const uploadRegistrationKyc = async (parsed, files, vendorId, businessTyp
         hufDeclaration,
         ...(kartaAffidavit ? { kartaAffidavit } : {}),
         ...(boardResolution ? { boardResolution } : {}),
+        ...(vendorContract ? { vendorContract } : {}),
         tan: parsed.tan ? { ...parsed.tan, certificate: tanCertificate } : undefined,
         moa,
         aoa,

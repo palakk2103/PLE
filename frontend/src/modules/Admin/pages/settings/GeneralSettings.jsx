@@ -607,17 +607,17 @@ const GeneralSettings = () => {
 
                     <div className="border-t border-gray-200 pt-6">
                       <h3 className="text-lg font-bold text-gray-800 mb-4">
-                        Partnership Agreement Template
+                        PLE Vendor Contract Template
                       </h3>
                       <p className="text-xs text-gray-500 mb-4">
-                        Upload a partnership agreement template that vendors must download, print, sign & seal/stamp, and re-upload during registration.
+                        Upload a PLE Vendor Contract template that vendors must download, print, sign &amp; seal/stamp, and re-upload during registration.
                       </p>
 
                       <div className="space-y-4">
                         <div className="flex flex-col sm:flex-row gap-4 items-start sm:items-center">
                           <label className="flex items-center gap-2 px-4 py-2 border border-gray-300 rounded-lg cursor-pointer hover:bg-gray-50 text-sm font-semibold text-gray-700">
                             <FiUpload className="text-gray-500" />
-                            <span>Upload Agreement Template (PDF/DOCX)</span>
+                            <span>Upload Contract Template (PDF/DOCX)</span>
                             <input
                               type="file"
                               accept="application/pdf,.docx,.doc"
@@ -678,7 +678,7 @@ const GeneralSettings = () => {
 
                         <div>
                           <label className="block text-sm font-semibold text-gray-700 mb-2">
-                            Select Business Types requiring Signed & Sealed Partnership Agreement
+                            Select Business Types requiring Signed &amp; Sealed PLE Vendor Contract
                           </label>
                           <div className="grid grid-cols-2 md:grid-cols-3 gap-2 p-4 border border-gray-200 rounded-lg bg-gray-50/50">
                             {['Home Business', 'Small Business', 'MSME', 'Startup', 'Proprietorship', 'Partnership', 'LLP', 'Private Limited', 'Public Limited', 'Other'].map((bType) => {

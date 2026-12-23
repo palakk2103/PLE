@@ -184,7 +184,7 @@ export const uploadVendorRegistrationDocs = () =>
         { name: 'partnershipAgreement', maxCount: 1 },
         { name: 'bankProof', maxCount: 1 },
         ...[
-            'panCard', 'proprietorshipDeclaration', 'boardResolution', 'hufDeclaration', 'kartaAffidavit',
+            'panCard', 'proprietorshipDeclaration', 'boardResolution', 'hufDeclaration', 'kartaAffidavit', 'vendorContract',
             'soleMember_pan', 'soleMember_id', 'nominee_pan', 'nominee_id', 'nominee_consent', 'karta_pan', 'karta_id',
             'tanCertificate', 'moa', 'aoa', 'llpAgreement', 'addressProof', 'premisesRightToUse',
             'addressProof_operating', 'addressProof_warehouse', 'addressProof_dispatch',

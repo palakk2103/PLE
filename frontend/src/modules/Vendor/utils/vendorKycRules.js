@@ -75,7 +75,9 @@ export const businessLetterLabel = (type) =>
 export const needsPartnershipDocument = (type, settings) =>
   type === 'Partnership' || Boolean(settings?.partnershipAgreementRequiredTypes?.includes(type));
 export const partnershipDocumentLabel = (type) =>
-  (type === 'Partnership' ? 'Partnership Deed' : 'Signed & Sealed Partnership Agreement');
+  (type === 'Partnership' ? 'Partnership Deed' : 'PLE Vendor Contract');
+export const needsVendorContract = (type, settings) =>
+  Boolean(settings?.partnershipAgreementRequiredTypes?.includes(type));
 
 export const needsAuthorityProof = (designation, relationship) =>
   ['Employee', 'Authorised Representative'].includes(designation)
@@ -130,7 +132,7 @@ export const initialKyc = () => ({
   hufFormationDate: '',
   tanApplicable: false,
   tanNumber: '',
-  files: { panCard: null, proprietorshipDeclaration: null, hufDeclaration: null, kartaAffidavit: null, boardResolution: null, tanCertificate: null, addressProof: null, premisesRightToUse: null, moa: null, aoa: null, llpAgreement: null },
+  files: { panCard: null, proprietorshipDeclaration: null, hufDeclaration: null, kartaAffidavit: null, boardResolution: null, tanCertificate: null, addressProof: null, premisesRightToUse: null, moa: null, aoa: null, llpAgreement: null, vendorContract: null },
   otherAddresses: Object.fromEntries(OTHER_ADDRESS_TYPES.map((t) => [t.value, { on: false, premisesType: '', street: '', city: '', state: '', pincode: '', file: null }])),
   partners: [emptyPartner(), emptyPartner()],
   directors: [emptyDirector()],
@@ -181,6 +183,7 @@ export const validateKyc = ({ form, kyc, files, settings }) => {
     if (!kyc.files[doc.key]) return `Please upload the ${doc.label}.`;
   }
   if (needsPartnershipDocument(type, settings) && !files.partnershipAgreement) return `Please upload the ${partnershipDocumentLabel(type)}.`;
+  if (type === 'Partnership' && needsVendorContract(type, settings) && !kyc.files?.vendorContract) return 'Please upload the PLE Vendor Contract.';
   if (needsBusinessLetter(type, settings) && !files.businessLetter) return `Please upload the ${businessLetterLabel(type)}.`;
 
   if (kyc.tanApplicable) {
@@ -505,6 +508,7 @@ export const appendKyc = (data, { form, kyc }, toPart = (f) => f) => {
 
   file('panCard', kyc.files.panCard);
   companyDocumentsFor(form.businessType).forEach((doc) => file(doc.key, kyc.files[doc.key]));
+  if (form.businessType === 'Partnership' && kyc.files?.vendorContract) file('vendorContract', kyc.files.vendorContract);
   if (kyc.tanApplicable) file('tanCertificate', kyc.files.tanCertificate);
   file('addressProof', kyc.files.addressProof);
   if (form.premisesType === 'owned_by_other') file('premisesRightToUse', kyc.files.premisesRightToUse);
