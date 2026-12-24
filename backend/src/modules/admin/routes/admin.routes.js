@@ -483,6 +483,8 @@ router.post('/chat-moderation/violations/:id/action', ...adminAuth, chatModerati
 router.get('/chat-moderation/stats', ...adminAuth, chatModerationController.getChatViolationStats);
 router.get('/chat-moderation/reports', ...adminAuth, chatModerationController.getChatReports);
 router.post('/chat-moderation/reports/:id/action', ...adminAuth, chatModerationController.takeReportAction);
+router.get('/chat-moderation/routing', ...adminAuth, chatModerationController.getModerationRouting);
+router.put('/chat-moderation/routing', ...adminAuth, chatModerationController.updateModerationRouting);
 // ─── Admin Support & Ticket Routes ───────────────────────────────────────────
 router.get('/support/tickets', ...adminAuth, supportController.getAllTickets);
 router.get('/support/tickets/:id', ...adminAuth, supportController.getTicketById);

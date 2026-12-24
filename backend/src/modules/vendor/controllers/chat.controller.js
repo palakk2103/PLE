@@ -18,6 +18,7 @@ import { normalizeReportReason } from '../../../utils/chatReport.util.js';
 import { assertTextLength } from '../../../utils/chatLimits.js';
 import { resolveProductGST } from '../../../utils/gstUtils.js';
 import { receiptFields, stampDeliveryOnSend, markDeliveredFor, markSeenFor } from '../../../services/chatReceipts.service.js';
+import { notifyAdminOfChatReport, notifyAdminOfChatViolation } from '../../../services/chatModerationAlert.service.js';
 
 const buildThreadSeedFromOrder = (order) => {
     const customerName =
@@ -209,7 +210,7 @@ export const sendVendorChatMessage = asyncHandler(async (req, res) => {
     if (moderationResult.action !== MODERATION_ACTION.ALLOW) {
         // Log the violation (no message content stored for privacy)
         try {
-            await ChatViolation.create({
+            const violation = await ChatViolation.create({
                 threadId:   thread._id,
                 senderId:   req.user.id,
                 senderType: 'vendor',
@@ -219,6 +220,7 @@ export const sendVendorChatMessage = asyncHandler(async (req, res) => {
                 direction:  'VENDOR_TO_USER',
                 reason:     moderationResult.reason,
             });
+            notifyAdminOfChatViolation({ violation, thread }).catch(() => {});
         } catch (logErr) {
             console.warn('Failed to log chat violation:', logErr.message);
         }
@@ -245,7 +247,7 @@ export const sendVendorChatMessage = asyncHandler(async (req, res) => {
     const evasionResult = checkMultiMessageEvasion(message, recentMsgs.reverse().map(m => m.message));
     if (evasionResult.action === MODERATION_ACTION.BLOCK) {
         try {
-            await ChatViolation.create({
+            const violation = await ChatViolation.create({
                 threadId:   thread._id,
                 senderId:   req.user.id,
                 senderType: 'vendor',
@@ -255,6 +257,7 @@ export const sendVendorChatMessage = asyncHandler(async (req, res) => {
                 direction:  'VENDOR_TO_USER',
                 reason:     evasionResult.reason,
             });
+            notifyAdminOfChatViolation({ violation, thread }).catch(() => {});
         } catch {}
         return res.status(422).json({
             success:  false,
@@ -385,6 +388,14 @@ export const reportVendorChatMessage = asyncHandler(async (req, res) => {
         reason: normalizeReportReason(reason),
         description: description || details || '',
     });
+
+    const vendorDoc = await Vendor.findById(req.user.id).select('storeName name').lean().catch(() => null);
+    notifyAdminOfChatReport({
+        report,
+        thread,
+        vendorName: vendorDoc?.storeName || vendorDoc?.name,
+        reporterName: vendorDoc?.storeName || vendorDoc?.name || 'Vendor',
+    }).catch(() => {});
 
     res.status(201).json(new ApiResponse(201, report, 'Report submitted successfully.'));
 });

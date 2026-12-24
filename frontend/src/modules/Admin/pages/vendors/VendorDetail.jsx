@@ -2,6 +2,7 @@ import VendorBankAccountsPanel from '../../components/vendors/VendorBankAccounts
 import VendorKycPanel from '../../components/vendors/VendorKycPanel';
 import VendorDocumentReviewPanel from '../../components/vendors/VendorDocumentReviewPanel';
 import VendorMonitoringPanel from '../../components/vendors/VendorMonitoringPanel';
+import VendorChatsPanel from '../../components/vendors/VendorChatsPanel';
 import VendorProductsPanel from '../../components/vendors/VendorProductsPanel';
 import { useState, useEffect } from "react";
 import { useParams, useNavigate } from "react-router-dom";
@@ -733,7 +734,7 @@ const VendorDetail = () => {
       {/* Tabs */}
       <div className="bg-white rounded-lg shadow-sm border border-gray-200">
         <div className="flex overflow-x-auto border-b border-gray-200">
-          {["overview", "products", "monitoring", "orders", "commissions", "settings", "documents"].map((tab) => (
+          {["overview", "products", "monitoring", "chats", "orders", "commissions", "settings", "documents"].map((tab) => (
             <button
               key={tab}
               onClick={() => setActiveTab(tab)}
@@ -1237,6 +1238,7 @@ const VendorDetail = () => {
           {/* Orders Tab */}
           {activeTab === "products" && <VendorProductsPanel vendorId={id} />}
           {activeTab === "monitoring" && <VendorMonitoringPanel vendorId={id} />}
+          {activeTab === "chats" && <VendorChatsPanel vendorId={id} storeName={vendor?.storeName || vendor?.name} />}
 
           {activeTab === "orders" && (
             <div>

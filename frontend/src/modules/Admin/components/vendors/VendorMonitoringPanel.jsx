@@ -31,7 +31,10 @@ const Transcript = ({ threadId, onClose }) => {
       <div className="bg-white rounded-xl w-full max-w-lg max-h-[85vh] flex flex-col shadow-xl">
         <div className="flex items-start justify-between gap-3 p-4 border-b">
           <div>
-            <p className="font-bold text-gray-800">{t?.customerName || 'Chat'}{t?.productName ? ` · ${t.productName}` : ''}</p>
+            <div className="flex items-center gap-2">
+              <p className="font-bold text-gray-800">{t?.customerName || 'Chat'}{t?.productName ? ` · ${t.productName}` : ''}</p>
+              {t?.chatCode && <span className="text-[11px] font-mono font-semibold px-2 py-0.5 rounded bg-indigo-50 text-indigo-700">{t.chatCode}</span>}
+            </div>
             <p className="text-xs text-gray-500">Read-only view · {t ? `started ${when(t.startedAt || t.createdAt)}${t.endedAt ? ` · ended ${when(t.endedAt)}` : ''}` : ''}</p>
           </div>
           <button type="button" onClick={onClose} className="p-1.5 rounded-lg hover:bg-gray-100" aria-label="Close"><FiX /></button>
@@ -179,14 +182,20 @@ const VendorMonitoringPanel = ({ vendorId }) => {
             {threads.list.length === 0 ? <p className="text-sm text-gray-500">No chats yet.</p> : (
               <div className="divide-y divide-gray-100">
                 {threads.list.map((t) => (
-                  <button type="button" key={t._id || t.id} onClick={() => setOpen(t._id || t.id)} className="w-full text-left py-2.5 px-1 hover:bg-gray-50 rounded flex items-center justify-between gap-3" data-testid="mon-thread">
+                  <button type="button" key={t._id || t.id} onClick={() => setOpen(t._id || t.id)} className="w-full text-left py-2.5 px-2 hover:bg-gray-50 rounded-lg flex items-center justify-between gap-3 transition-colors" data-testid="mon-thread">
                     <div className="min-w-0">
-                      <p className="text-sm font-semibold text-gray-800 truncate">{t.customerName || 'Customer'}{t.productName ? ` · ${t.productName}` : t.orderDisplayId ? ` · Order ${t.orderDisplayId}` : ''}</p>
-                      <p className="text-xs text-gray-500 truncate">{t.lastMessage || 'No messages'}</p>
+                      <div className="flex items-center gap-2">
+                        {t.chatCode && <span className="text-[10px] font-mono font-bold px-1.5 py-0.5 rounded bg-indigo-50 text-indigo-700 border border-indigo-200 shrink-0">{t.chatCode}</span>}
+                        <p className="text-sm font-semibold text-gray-800 truncate">{t.customerName || 'Customer'}{t.productName ? ` · ${t.productName}` : t.orderDisplayId ? ` · Order ${t.orderDisplayId}` : ''}</p>
+                      </div>
+                      <p className="text-xs text-gray-500 truncate mt-0.5">{t.lastMessage || 'No messages'}</p>
                     </div>
-                    <div className="text-right shrink-0">
-                      <span className="text-[11px] px-2 py-0.5 rounded-full bg-gray-100 text-gray-600">{label(t.status || 'active')}</span>
-                      <p className="text-[11px] text-gray-400 mt-0.5">{when(t.lastActivity)}</p>
+                    <div className="text-right shrink-0 flex items-center gap-2">
+                      <div>
+                        <span className="text-[11px] px-2 py-0.5 rounded-full bg-gray-100 text-gray-600">{label(t.status || 'active')}</span>
+                        <p className="text-[11px] text-gray-400 mt-0.5">{when(t.lastActivity)}</p>
+                      </div>
+                      <span className="text-xs font-semibold text-indigo-600 bg-indigo-50 px-2.5 py-1 rounded-lg">View</span>
                     </div>
                   </button>
                 ))}

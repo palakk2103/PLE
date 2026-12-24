@@ -1,8 +1,16 @@
 import mongoose from 'mongoose';
 import { encryptMessage, decryptMessage } from '../utils/chatEncryption.util.js';
+import { generateChatCode } from '../utils/generateChatCode.js';
 
 const adminManagedVendorThreadSchema = new mongoose.Schema(
     {
+        chatCode: {
+            type: String,
+            trim: true,
+            unique: true,
+            sparse: true,
+            index: true,
+        },
         adminId: {
             type: mongoose.Schema.Types.ObjectId,
             ref: 'Admin',
@@ -50,6 +58,24 @@ const adminManagedVendorThreadSchema = new mongoose.Schema(
 );
 
 adminManagedVendorThreadSchema.index({ adminId: 1, managedVendorId: 1 }, { unique: true });
+
+adminManagedVendorThreadSchema.pre('save', async function (next) {
+    if (!this.chatCode) {
+        const Model = this.constructor;
+        for (let i = 0; i < 5; i++) {
+            const candidate = generateChatCode('MCH');
+            const exists = await Model.exists({ chatCode: candidate });
+            if (!exists) {
+                this.chatCode = candidate;
+                break;
+            }
+        }
+        if (!this.chatCode) {
+            this.chatCode = `MCH-${String(this._id).slice(-6).toUpperCase()}`;
+        }
+    }
+    next();
+});
 
 const AdminManagedVendorThread = mongoose.models.AdminManagedVendorThread || mongoose.model('AdminManagedVendorThread', adminManagedVendorThreadSchema);
 export { AdminManagedVendorThread };

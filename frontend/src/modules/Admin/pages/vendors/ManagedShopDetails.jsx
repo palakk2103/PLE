@@ -15,10 +15,12 @@ import {
   FiShield,
   FiPackage,
   FiSearch,
+  FiMessageSquare,
 } from "react-icons/fi";
 import toast from "react-hot-toast";
 import api from "../../../../shared/utils/api";
 import ProductFormModal from "../../components/ProductFormModal";
+import VendorChatsPanel from "../../components/vendors/VendorChatsPanel";
 import Badge from "../../../../shared/components/Badge";
 import { formatPrice } from "../../../../shared/utils/helpers";
 
@@ -29,7 +31,8 @@ const ManagedShopDetails = () => {
   const [shop, setShop] = useState(null);
   const [vendorUsers, setVendorUsers] = useState([]);
   const [isLoading, setIsLoading] = useState(true);
-  const [activeTab, setActiveTab] = useState("vendors"); // "vendors" or "products"
+  const [activeTab, setActiveTab] = useState("vendors"); // "vendors" | "products" | "chats"
+  const [matchedVendorId, setMatchedVendorId] = useState(null);
   const [shopProducts, setShopProducts] = useState([]);
   const [isProductsLoading, setIsProductsLoading] = useState(false);
   const [productSearchQuery, setProductSearchQuery] = useState("");
@@ -118,6 +121,16 @@ const ManagedShopDetails = () => {
 
       const usersRes = await api.get(`/admin/managed-vendors?shopId=${id}`);
       setVendorUsers(usersRes.data?.data || usersRes.data || []);
+
+      try {
+        const pleRes = await api.get("/admin/ple-shop/my-shops");
+        const pleShops = pleRes?.data?.data || pleRes?.data || [];
+        const sName = (shopRes.data?.data || shopRes.data)?.name?.toLowerCase();
+        const match = pleShops.find((v) => (v.storeName || v.name || "").toLowerCase() === sName) || pleShops[0];
+        if (match?._id) setMatchedVendorId(match._id);
+      } catch {
+        // non-blocking
+      }
     } catch (err) {
       toast.error("Failed to load details");
       console.error(err);
@@ -337,6 +350,16 @@ const ManagedShopDetails = () => {
           }`}
         >
           Shop Products ({shopProducts.length})
+        </button>
+        <button
+          onClick={() => setActiveTab("chats")}
+          className={`pb-3 font-semibold text-sm transition-all border-b-2 inline-flex items-center gap-1.5 ${
+            activeTab === "chats"
+              ? "border-[#C07A3D] text-[#C07A3D]"
+              : "border-transparent text-gray-500 hover:text-gray-700"
+          }`}
+        >
+          <FiMessageSquare /> Shop Chats
         </button>
       </div>
 
@@ -561,6 +584,17 @@ const ManagedShopDetails = () => {
             </div>
           )}
         </div>
+      )}
+
+      {activeTab === "chats" && (
+        matchedVendorId ? (
+          <VendorChatsPanel vendorId={matchedVendorId} storeName={shop?.name || "PLE Shop"} />
+        ) : (
+          <div className="bg-white border border-gray-200 rounded-3xl py-12 text-center text-gray-400">
+            <FiMessageSquare className="text-3xl text-gray-300 mx-auto mb-2" />
+            <p className="font-semibold">No storefront vendor chat profile linked yet.</p>
+          </div>
+        )
       )}
 
       <ProductFormModal

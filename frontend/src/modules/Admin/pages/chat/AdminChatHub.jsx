@@ -368,7 +368,7 @@ const AdminChatHub = ({ category: defaultCategoryProp = "all" }) => {
               <FiSearch className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 w-4 h-4" />
               <input
                 type="text"
-                placeholder="Search user, store, order ID..."
+                placeholder="Search Chat ID, user, store, order ID..."
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 className="w-full pl-9 pr-3 py-2 text-xs bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 text-slate-800 placeholder-slate-400"
@@ -506,6 +506,11 @@ const AdminChatHub = ({ category: defaultCategoryProp = "all" }) => {
 
                     {/* Metadata tags */}
                     <div className="flex items-center gap-1.5 flex-wrap mb-1">
+                      {thread.chatCode && (
+                        <span className="text-[10px] font-mono font-bold px-1.5 py-0.2 bg-slate-100 text-slate-700 rounded border border-slate-200">
+                          {thread.chatCode}
+                        </span>
+                      )}
                       {isB2B ? (
                         <span className="text-[10px] font-medium px-1.5 py-0.2 bg-purple-50 text-purple-700 rounded border border-purple-200">
                           🏢 {thread.classification?.companyName || "B2B Buyer"}

@@ -1,8 +1,16 @@
 import mongoose from 'mongoose';
 import { encryptMessage, decryptMessage } from '../utils/chatEncryption.util.js';
+import { generateChatCode } from '../utils/generateChatCode.js';
 
 const vendorChatThreadSchema = new mongoose.Schema(
     {
+        chatCode: {
+            type: String,
+            trim: true,
+            unique: true,
+            sparse: true,
+            index: true,
+        },
         vendorId: {
             type: mongoose.Schema.Types.ObjectId,
             ref: 'Vendor',
@@ -92,7 +100,21 @@ const vendorChatThreadSchema = new mongoose.Schema(
 
 
 // Keep startedAt / endedAt right no matter which code path changes the thread.
-vendorChatThreadSchema.pre('save', function (next) {
+vendorChatThreadSchema.pre('save', async function (next) {
+    if (!this.chatCode) {
+        const Model = this.constructor;
+        for (let i = 0; i < 5; i++) {
+            const candidate = generateChatCode('CHT');
+            const exists = await Model.exists({ chatCode: candidate });
+            if (!exists) {
+                this.chatCode = candidate;
+                break;
+            }
+        }
+        if (!this.chatCode) {
+            this.chatCode = `CHT-${String(this._id).slice(-6).toUpperCase()}`;
+        }
+    }
     if (this.isNew && !this.startedAt) this.startedAt = new Date();
     if (this.isNew || this.isModified('status') || this.isModified('isReleased')) {
         const ended = this.isReleased === true || ['resolved', 'closed'].includes(this.status);

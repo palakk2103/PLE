@@ -13,9 +13,12 @@ import {
   FiMessageSquare,
   FiFlag,
   FiX,
+  FiMail,
 } from "react-icons/fi";
+import { Link } from "react-router-dom";
 import api from "../../../shared/utils/api";
 import toast from "react-hot-toast";
+import { ADMIN_BASE_ROUTE } from "../config/adminRoutesConfig";
 
 // ── Category display config ──────────────────────────────────
 const CATEGORY_LABELS = {
@@ -46,10 +49,16 @@ const DIRECTION_LABELS = {
 };
 
 const REPORT_REASON_LABELS = {
+  CONTACT_SHARING: "Off-platform / Contact Sharing",
   OFF_PLATFORM_SOLICITATION: "Off-platform Solicitation",
+  PAYMENT_DIVERSION: "Payment Diversion",
+  SCAM_FRAUD: "Suspected Fraud / Scam",
   HARASSMENT: "Harassment / Abusive",
+  ABUSE: "Abusive Language",
   FRAUD: "Suspected Fraud / Scam",
   SPAM: "Spam",
+  PHISHING: "Phishing / Credential Theft",
+  PROHIBITED_CONTENT: "Prohibited Content",
   OTHER: "Other Violation",
 };
 
@@ -93,6 +102,14 @@ export default function ChatModerationDashboard() {
   const [selectedReport, setSelectedReport] = useState(null);
   const [reportStatusAction, setReportStatusAction] = useState("ACTION_TAKEN");
   const [reportResolutionNotes, setReportResolutionNotes] = useState("");
+
+  // Email Routing State
+  const [showRoutingModal, setShowRoutingModal] = useState(false);
+  const [routingLoading, setRoutingLoading] = useState(false);
+  const [routingSaving, setRoutingSaving] = useState(false);
+  const [defaultEmailsInput, setDefaultEmailsInput] = useState("");
+  const [categoryEmailsInput, setCategoryEmailsInput] = useState({});
+  const [routingCategories, setRoutingCategories] = useState([]);
 
   const fetchStats = useCallback(async () => {
     setStatsLoading(true);
@@ -143,7 +160,10 @@ export default function ChatModerationDashboard() {
     }
   }, []);
 
-  useEffect(() => { fetchStats(); }, [fetchStats]);
+  useEffect(() => {
+    fetchStats();
+    fetchReports(1);
+  }, [fetchStats, fetchReports]);
   useEffect(() => {
     if (activeTab === "violations") {
       fetchViolations();
@@ -151,6 +171,43 @@ export default function ChatModerationDashboard() {
       fetchReports();
     }
   }, [activeTab, fetchViolations, fetchReports]);
+
+  const openRoutingModal = async () => {
+    setShowRoutingModal(true);
+    setRoutingLoading(true);
+    try {
+      const res = await api.get("/admin/chat-moderation/routing");
+      const data = res?.data?.data || {};
+      setDefaultEmailsInput((data.defaultEmails || []).join(", "));
+      const catMap = {};
+      for (const [k, v] of Object.entries(data.categoryEmails || {})) {
+        catMap[k] = Array.isArray(v) ? v.join(", ") : String(v || "");
+      }
+      setCategoryEmailsInput(catMap);
+      setRoutingCategories(data.categories || Object.keys(REPORT_REASON_LABELS));
+    } catch {
+      toast.error("Failed to load email routing settings.");
+    } finally {
+      setRoutingLoading(false);
+    }
+  };
+
+  const handleSaveRouting = async (e) => {
+    e.preventDefault();
+    setRoutingSaving(true);
+    try {
+      await api.put("/admin/chat-moderation/routing", {
+        defaultEmails: defaultEmailsInput,
+        categoryEmails: categoryEmailsInput,
+      });
+      toast.success("Communication email routing saved.");
+      setShowRoutingModal(false);
+    } catch (err) {
+      toast.error(err?.response?.data?.message || "Failed to save email routing.");
+    } finally {
+      setRoutingSaving(false);
+    }
+  };
 
   const handleFilterChange = (key, value) => {
     setFilters(prev => ({ ...prev, [key]: value }));
@@ -221,18 +278,27 @@ export default function ChatModerationDashboard() {
             <p className="text-sm text-gray-500">Live inspection of policy violations, muting controls, and user abuse reports</p>
           </div>
         </div>
-        <button
-          onClick={() => {
-            fetchStats();
-            if (activeTab === "violations") fetchViolations();
-            else fetchReports();
-          }}
-          className="flex items-center gap-2 text-sm text-gray-600 hover:text-gray-900 border border-gray-200 rounded-lg px-3 py-2 hover:bg-gray-50 transition-colors"
-          id="refresh-violations-btn"
-        >
-          <FiRefreshCw className="text-sm" />
-          Refresh
-        </button>
+        <div className="flex items-center gap-2">
+          <button
+            onClick={openRoutingModal}
+            className="flex items-center gap-2 text-sm text-indigo-700 bg-indigo-50 hover:bg-indigo-100 border border-indigo-200 rounded-lg px-3 py-2 transition-colors font-medium"
+          >
+            <FiMail className="text-sm" />
+            Email Routing
+          </button>
+          <button
+            onClick={() => {
+              fetchStats();
+              fetchViolations();
+              fetchReports();
+            }}
+            className="flex items-center gap-2 text-sm text-gray-600 hover:text-gray-900 border border-gray-200 rounded-lg px-3 py-2 hover:bg-gray-50 transition-colors"
+            id="refresh-violations-btn"
+          >
+            <FiRefreshCw className="text-sm" />
+            Refresh
+          </button>
+        </div>
       </div>
 
       {/* Stats Cards */}
@@ -257,7 +323,7 @@ export default function ChatModerationDashboard() {
         />
         <StatCard
           label="Active Reports"
-          value={reportsPagination.total || 0}
+          value={statsLoading ? (reportsPagination.total || 0) : (stats.openReports ?? reportsPagination.total ?? 0)}
           color="text-purple-600"
           bg="bg-purple-50"
         />
@@ -534,8 +600,9 @@ export default function ChatModerationDashboard() {
                 <thead>
                   <tr className="bg-gray-50 border-b border-gray-100">
                     <th className="text-left px-4 py-2.5 text-xs font-semibold text-gray-500 uppercase tracking-wider">Date & Time</th>
+                    <th className="text-left px-4 py-2.5 text-xs font-semibold text-gray-500 uppercase tracking-wider">Chat ID / Store</th>
                     <th className="text-left px-4 py-2.5 text-xs font-semibold text-gray-500 uppercase tracking-wider">Reported By</th>
-                    <th className="text-left px-4 py-2.5 text-xs font-semibold text-gray-500 uppercase tracking-wider">Accused Role</th>
+                    <th className="text-left px-4 py-2.5 text-xs font-semibold text-gray-500 uppercase tracking-wider">Reported User</th>
                     <th className="text-left px-4 py-2.5 text-xs font-semibold text-gray-500 uppercase tracking-wider">Reason</th>
                     <th className="text-left px-4 py-2.5 text-xs font-semibold text-gray-500 uppercase tracking-wider">Details</th>
                     <th className="text-left px-4 py-2.5 text-xs font-semibold text-gray-500 uppercase tracking-wider">Status</th>
@@ -551,16 +618,31 @@ export default function ChatModerationDashboard() {
                           timeStyle: "short",
                         })}
                       </td>
-                      <td className="px-4 py-3 text-xs text-gray-800 font-medium">
-                        {r.reporterModel === "User" ? (
-                          <span>👤 Customer: {r.reporterId?.name || "Customer"}</span>
+                      <td className="px-4 py-3 text-xs">
+                        {r.chatCode ? (
+                          <Link
+                            to={`${ADMIN_BASE_ROUTE}/support/all-chats?threadId=${r.threadId?._id || r.threadId}`}
+                            className="inline-flex items-center px-2 py-0.5 rounded bg-indigo-50 text-indigo-700 font-mono font-semibold hover:underline"
+                          >
+                            {r.chatCode}
+                          </Link>
                         ) : (
-                          <span>🏪 Vendor: {r.reporterId?.storeName || r.reporterId?.name || "Vendor"}</span>
+                          <span className="text-gray-400">—</span>
+                        )}
+                        {r.storeName && (
+                          <p className="text-[11px] text-gray-500 mt-0.5">{r.storeName}</p>
+                        )}
+                      </td>
+                      <td className="px-4 py-3 text-xs text-gray-800 font-medium">
+                        {r.reporterType === "customer" ? (
+                          <span>👤 Customer{r.threadId?.customerName ? `: ${r.threadId.customerName}` : ""}</span>
+                        ) : (
+                          <span>🏪 Vendor{r.storeName ? `: ${r.storeName}` : ""}</span>
                         )}
                       </td>
                       <td className="px-4 py-3 text-xs text-gray-600">
-                        {r.accusedModel === "Vendor" ? (
-                          <span className="font-semibold text-purple-700">Vendor</span>
+                        {r.reportedUserType === "vendor" ? (
+                          <span className="font-semibold text-purple-700">Vendor{r.storeName ? ` (${r.storeName})` : ""}</span>
                         ) : (
                           <span className="font-semibold text-indigo-700">Customer</span>
                         )}
@@ -570,13 +652,13 @@ export default function ChatModerationDashboard() {
                           {REPORT_REASON_LABELS[r.reason] || r.reason}
                         </span>
                       </td>
-                      <td className="px-4 py-3 text-xs text-gray-600 max-w-xs truncate" title={r.details}>
-                        {r.details || "—"}
+                      <td className="px-4 py-3 text-xs text-gray-600 max-w-xs truncate" title={r.description || r.messageSnippet || ""}>
+                        {r.description || r.messageSnippet || "—"}
                       </td>
                       <td className="px-4 py-3 text-xs">
-                        {r.status === "ACTION_TAKEN" ? (
+                        {r.status === "RESOLVED" || r.status === "ACTION_TAKEN" ? (
                           <span className="text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-full font-bold">
-                            Action Taken
+                            {r.actionTaken && r.actionTaken !== "NONE" ? r.actionTaken : "Resolved"}
                           </span>
                         ) : r.status === "DISMISSED" ? (
                           <span className="text-gray-500 bg-gray-100 px-2 py-0.5 rounded-full">
@@ -793,6 +875,82 @@ export default function ChatModerationDashboard() {
                 </button>
               </div>
             </form>
+          </div>
+        </div>
+      )}
+
+      {/* Email Routing Configuration Modal */}
+      {showRoutingModal && (
+        <div className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4">
+          <div className="bg-white rounded-2xl max-w-lg w-full max-h-[85vh] flex flex-col p-5 shadow-2xl space-y-4">
+            <div className="flex items-center justify-between border-b pb-3">
+              <div className="flex items-center gap-2 font-bold text-gray-900 text-sm">
+                <FiMail className="text-indigo-600" />
+                <span>Moderation & Communication Email Routing</span>
+              </div>
+              <button
+                onClick={() => setShowRoutingModal(false)}
+                className="text-gray-400 hover:text-gray-700"
+              >
+                <FiX />
+              </button>
+            </div>
+
+            {routingLoading ? (
+              <div className="py-8 text-center text-sm text-gray-500">Loading routing config...</div>
+            ) : (
+              <form onSubmit={handleSaveRouting} className="space-y-3 overflow-y-auto pr-1">
+                <div>
+                  <label className="block text-xs font-semibold text-gray-700 mb-1">
+                    Default Fallback Emails (comma-separated)
+                  </label>
+                  <input
+                    type="text"
+                    value={defaultEmailsInput}
+                    onChange={(e) => setDefaultEmailsInput(e.target.value)}
+                    placeholder="compliance@ple.com, support@ple.com"
+                    className="w-full border border-gray-200 rounded-xl px-3 py-2 text-xs focus:outline-none focus:ring-2 focus:ring-indigo-400"
+                  />
+                </div>
+
+                <div className="border-t pt-3 space-y-2.5">
+                  <p className="text-xs font-semibold text-gray-700">Category-Specific Routing Emails</p>
+                  {routingCategories.map((cat) => (
+                    <div key={cat}>
+                      <label className="block text-[11px] font-medium text-gray-600 mb-1">
+                        {REPORT_REASON_LABELS[cat] || CATEGORY_LABELS[cat]?.label || cat}
+                      </label>
+                      <input
+                        type="text"
+                        value={categoryEmailsInput[cat] || ""}
+                        onChange={(e) =>
+                          setCategoryEmailsInput((prev) => ({ ...prev, [cat]: e.target.value }))
+                        }
+                        placeholder="Leave blank to use default emails"
+                        className="w-full border border-gray-200 rounded-lg px-3 py-1.5 text-xs focus:outline-none focus:ring-2 focus:ring-indigo-400"
+                      />
+                    </div>
+                  ))}
+                </div>
+
+                <div className="flex gap-2 pt-3 border-t">
+                  <button
+                    type="button"
+                    onClick={() => setShowRoutingModal(false)}
+                    className="flex-1 py-2 rounded-xl text-xs font-semibold border border-gray-200 text-gray-700 hover:bg-gray-50"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="submit"
+                    disabled={routingSaving}
+                    className="flex-1 py-2 rounded-xl text-xs font-semibold bg-indigo-600 hover:bg-indigo-700 text-white shadow-sm disabled:opacity-50"
+                  >
+                    {routingSaving ? "Saving..." : "Save Routing"}
+                  </button>
+                </div>
+              </form>
+            )}
           </div>
         </div>
       )}

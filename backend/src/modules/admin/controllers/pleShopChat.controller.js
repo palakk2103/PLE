@@ -8,6 +8,7 @@ import Vendor from '../../../models/Vendor.model.js';
 import Notification from '../../../models/Notification.model.js';
 import { getIO } from '../../../config/socket.js';
 import { decryptMessage } from '../../../utils/chatEncryption.util.js';
+import { getDisplayChatCode } from '../../../utils/generateChatCode.js';
 import { receiptFields, stampDeliveryOnSend, markDeliveredFor, markSeenFor } from '../../../services/chatReceipts.service.js';
 
 const serializeMessage = (messageDoc) => ({
@@ -80,6 +81,7 @@ export const getPLEShopThreads = asyncHandler(async (req, res) => {
 
     const decryptedThreads = threads.map((t) => {
         const threadObj = t.toObject ? t.toObject({ getters: true }) : { ...t };
+        threadObj.chatCode = getDisplayChatCode(threadObj);
         if (threadObj.lastMessage) {
             threadObj.lastMessage = decryptMessage(threadObj.lastMessage);
         }

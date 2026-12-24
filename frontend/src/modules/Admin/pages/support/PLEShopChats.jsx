@@ -242,9 +242,14 @@ const PLEShopChats = () => {
                     selectedThread?._id === thread._id ? "bg-primary-50 dark:bg-primary-950/30 border-l-4 border-primary-600" : ""
                   }`}
                 >
-                  <div className="flex items-center justify-between">
-                    <span className="font-bold text-gray-800 dark:text-gray-100 text-sm flex items-center gap-1">
-                      {thread.customerName || "Customer"}
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-bold text-gray-800 dark:text-gray-100 text-sm flex items-center gap-1.5 min-w-0 truncate">
+                      {thread.chatCode && (
+                        <span className="text-[10px] font-mono font-bold px-1.5 py-0.5 rounded bg-indigo-50 text-indigo-700 border border-indigo-200 shrink-0">
+                          {thread.chatCode}
+                        </span>
+                      )}
+                      <span className="truncate">{thread.customerName || "Customer"}</span>
                     </span>
                     {thread.unreadCount > 0 && (
                       <span className="bg-[#7B0A0A] text-white text-[10px] font-extrabold px-2 py-0.5 rounded-full">

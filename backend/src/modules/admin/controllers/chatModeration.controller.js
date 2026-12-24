@@ -5,7 +5,14 @@ import ChatViolation from '../../../models/ChatViolation.model.js';
 import ChatReport from '../../../models/ChatReport.model.js';
 import User from '../../../models/User.model.js';
 import Vendor from '../../../models/Vendor.model.js';
+import Settings from '../../../models/Settings.model.js';
 import { decryptMessage } from '../../../utils/chatEncryption.util.js';
+import { getDisplayChatCode } from '../../../utils/generateChatCode.js';
+import {
+    MODERATION_ROUTING_SETTINGS_KEY,
+    DEFAULT_ROUTING_CATEGORIES,
+    getModerationEmailRouting,
+} from '../../../services/chatModerationAlert.service.js';
 
 
 const VALID_ACTIONS = ['WARN', 'MUTE', 'DISMISS', 'RESOLVE'];
@@ -41,10 +48,17 @@ export const getChatViolations = asyncHandler(async (req, res) => {
             .skip(skip)
             .limit(limit)
             .populate('vendorId', 'storeName name')
+            .populate('threadId', 'chatCode customerName productName')
             .populate('reviewedBy', 'name email')
             .lean(),
         ChatViolation.countDocuments(filter),
     ]);
+
+    violations.forEach((v) => {
+        if (v.threadId) {
+            v.chatCode = getDisplayChatCode(v.threadId);
+        }
+    });
 
     res.status(200).json(new ApiResponse(200, {
         violations,
@@ -120,6 +134,11 @@ export const getChatReports = asyncHandler(async (req, res) => {
             .sort({ createdAt: -1 })
             .skip(skip)
             .limit(limit)
+            .populate({
+                path: 'threadId',
+                select: 'chatCode customerName vendorId productName',
+                populate: { path: 'vendorId', select: 'storeName name' },
+            })
             .populate('reviewedBy', 'name email')
             .lean(),
         ChatReport.countDocuments(filter),
@@ -128,6 +147,10 @@ export const getChatReports = asyncHandler(async (req, res) => {
     reports.forEach((r) => {
         if (r.messageSnippet) {
             r.messageSnippet = decryptMessage(r.messageSnippet);
+        }
+        if (r.threadId) {
+            r.chatCode = getDisplayChatCode(r.threadId);
+            r.storeName = r.threadId?.vendorId?.storeName || r.threadId?.vendorId?.name || '';
         }
     });
 
@@ -218,4 +241,54 @@ export const getChatViolationStats = asyncHandler(async (req, res) => {
         byCategory: categoryBreakdown,
         byAction: actionBreakdown,
     }, 'Chat moderation stats fetched.'));
+});
+
+/**
+ * GET /api/admin/chat-moderation/routing
+ * Returns category-wise communication routing emails for moderation & reports.
+ */
+export const getModerationRouting = asyncHandler(async (req, res) => {
+    const routing = await getModerationEmailRouting();
+    res.status(200).json(new ApiResponse(200, {
+        ...routing,
+        categories: DEFAULT_ROUTING_CATEGORIES,
+    }, 'Moderation email routing fetched.'));
+});
+
+/**
+ * PUT /api/admin/chat-moderation/routing
+ * Updates category-wise communication routing emails.
+ */
+export const updateModerationRouting = asyncHandler(async (req, res) => {
+    const { defaultEmails = [], categoryEmails = {} } = req.body || {};
+
+    const cleanList = (arr) =>
+        (Array.isArray(arr) ? arr : String(arr || '').split(','))
+            .map((e) => String(e).trim().toLowerCase())
+            .filter((e) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e));
+
+    const cleanedCategoryEmails = {};
+    if (categoryEmails && typeof categoryEmails === 'object') {
+        for (const [k, v] of Object.entries(categoryEmails)) {
+            const list = cleanList(v);
+            if (list.length > 0) {
+                cleanedCategoryEmails[String(k).toUpperCase()] = [...new Set(list)];
+            }
+        }
+    }
+
+    const value = {
+        defaultEmails: [...new Set(cleanList(defaultEmails))],
+        categoryEmails: cleanedCategoryEmails,
+        updatedBy: req.user?.id || null,
+        updatedAt: new Date(),
+    };
+
+    await Settings.findOneAndUpdate(
+        { key: MODERATION_ROUTING_SETTINGS_KEY },
+        { key: MODERATION_ROUTING_SETTINGS_KEY, value },
+        { upsert: true, new: true }
+    );
+
+    res.status(200).json(new ApiResponse(200, value, 'Moderation email routing updated.'));
 });

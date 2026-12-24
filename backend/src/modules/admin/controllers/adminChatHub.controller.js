@@ -12,6 +12,7 @@ import Notification from '../../../models/Notification.model.js';
 import { getIO } from '../../../config/socket.js';
 import { decryptMessage, encryptMessage } from '../../../utils/chatEncryption.util.js';
 import { receiptFields, stampDeliveryOnSend, markDeliveredFor, markSeenFor } from '../../../services/chatReceipts.service.js';
+import { getDisplayChatCode } from '../../../utils/generateChatCode.js';
 
 const escapeRegex = (str) => String(str).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
@@ -163,7 +164,7 @@ export const getAdminChatThreads = asyncHandler(async (req, res) => {
     const term = String(search || '').trim();
     if (term) {
         const rx = new RegExp(escapeRegex(term), 'i'); // escaped: user input must never be a raw regex
-        base.$or = [{ customerName: rx }, { customerEmail: rx }, { orderDisplayId: rx }, { productRequestId: rx }, { productName: rx }];
+        base.$or = [{ chatCode: rx }, { customerName: rx }, { customerEmail: rx }, { orderDisplayId: rx }, { productRequestId: rx }, { productName: rx }];
     }
     if (kind === 'enquiry') base.productRef = { $ne: null };
 
@@ -201,6 +202,7 @@ export const getAdminChatThreads = asyncHandler(async (req, res) => {
 
     const threads = rawThreads.map((t) => withLegacyAliases(withChatWindow({
         ...t,
+        chatCode: getDisplayChatCode(t),
         lastMessage: t.lastMessage ? decryptMessage(t.lastMessage) : '',
         classification: classifyThread(t),
     })));
@@ -249,6 +251,7 @@ export const getAdminChatMessages = asyncHandler(async (req, res) => {
 
     const threadObj = withLegacyAliases(withChatWindow({
         ...thread,
+        chatCode: getDisplayChatCode(thread),
         lastMessage: thread.lastMessage ? decryptMessage(thread.lastMessage) : '',
         classification: classifyThread(thread),
     }));

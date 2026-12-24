@@ -509,6 +509,7 @@ const CustomerVendorChat = () => {
               <div className="text-center py-2">
                 <span className="text-[10px] bg-gray-200 text-gray-600 px-3 py-1 rounded-full font-bold uppercase tracking-wider">
                   {thread?.productName ? "Product Enquiry" : "Direct Store Inquiry Room"}
+                  {thread?.chatCode ? ` · ${thread.chatCode}` : ""}
                 </span>
               </div>
 
