@@ -100,6 +100,10 @@
         "route": "/ple-ops-desk/vendors/kyc-retention"
       },
       {
+        "title": "QMF & e-NACH Oversight",
+        "route": "/ple-ops-desk/vendors/qmf-management"
+      },
+      {
         "title": "In-House Product Approval",
         "route": "/ple-ops-desk/vendors/product-approvals"
       },

@@ -287,7 +287,62 @@ const vendorSchema = new mongoose.Schema(
         b2bSellingApprovedAt: { type: Date },
         b2bSellingRejectedAt: { type: Date },
         b2bSellingRejectionReason: { type: String },
-        b2bSellingApprovedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'Admin' }
+        b2bSellingApprovedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'Admin' },
+
+        // QMF & ARC Turnover Classification (Section 3)
+        turnoverClassification: {
+            declaredMonthlyTurnoverBand: {
+                type: String,
+                enum: ['BELOW_5_CR', '5_CR_AND_ABOVE', null],
+                default: null,
+            },
+            category: {
+                type: String,
+                enum: ['STANDARD', 'HIGH_VOLUME', null],
+                default: null,
+            },
+            arcApplicable: { type: Boolean, default: false },
+            declaredAt: { type: Date, default: null },
+            verificationStatus: {
+                type: String,
+                enum: ['UNVERIFIED', 'UNDER_REVIEW', 'VERIFIED'],
+                default: 'UNVERIFIED',
+            },
+            verifiedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'Admin', default: null },
+            verifiedAt: { type: Date, default: null },
+            supportingReports: [
+                {
+                    title: { type: String, trim: true },
+                    url: { type: String },
+                    period: { type: String, trim: true },
+                    uploadedAt: { type: Date, default: Date.now },
+                },
+            ],
+            history: [
+                {
+                    previousCategory: { type: String },
+                    newCategory: { type: String },
+                    previousBand: { type: String },
+                    newBand: { type: String },
+                    reason: { type: String },
+                    changedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'Admin' },
+                    changedAt: { type: Date, default: Date.now },
+                },
+            ],
+        },
+
+        // e-NACH Mandate Status (Section 5)
+        enachMandateStatus: {
+            type: String,
+            enum: ['NOT_STARTED', 'PENDING', 'ACTIVE', 'REJECTED', 'EXPIRED', 'REVOKED', 'INACTIVE'],
+            default: 'NOT_STARTED',
+            index: true,
+        },
+        enachMandateId: {
+            type: mongoose.Schema.Types.ObjectId,
+            ref: 'VendorEnachMandate',
+            default: null,
+        },
     },
     { timestamps: true }
 );

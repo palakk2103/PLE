@@ -46,6 +46,7 @@ const VendorRegister = () => {
     premisesType: '',
     sellingCategories: '',
     sellingBrands: '',
+    declaredMonthlyTurnoverBand: '',
     businessName: '',
     tradeName: '',
     gstNumber: '',
@@ -331,6 +332,9 @@ const VendorRegister = () => {
       if (categories.length && !formData.sellingCategories) {
         return toast.error('Select at least one product category that you sell.');
       }
+      if (!formData.declaredMonthlyTurnoverBand) {
+        return toast.error('Please declare your approximate monthly sales turnover.');
+      }
     }
     goToStep(Math.min(step + 1, WIZARD_STEPS.length));
   };
@@ -407,6 +411,10 @@ const VendorRegister = () => {
       toast.error('Select at least one product category that you sell.');
       return;
     }
+    if (!formData.declaredMonthlyTurnoverBand) {
+      toast.error('Please declare your approximate monthly sales turnover.');
+      return;
+    }
 
     // Build multipart Form Data
     const data = new FormData();
@@ -417,6 +425,7 @@ const VendorRegister = () => {
     data.append('storeName', formData.storeName.trim());
     data.append('storeDescription', formData.storeDescription.trim());
     data.append('businessType', formData.businessType);
+    data.append('declaredMonthlyTurnoverBand', formData.declaredMonthlyTurnoverBand);
     data.append('address', JSON.stringify({
       street: formData.businessAddress || formData.address.street,
       city: formData.city || formData.address.city,
@@ -1362,6 +1371,43 @@ const VendorRegister = () => {
                 brands={formData.sellingBrands}
                 onBrands={(v) => setFormData((prev) => ({ ...prev, sellingBrands: v }))}
               />
+
+              {/* Section 3: Monthly Sales Turnover Declaration */}
+              <div className="p-4 rounded-2xl border-2 border-gray-200 bg-gray-50/60 space-y-3">
+                <label className="block text-sm font-semibold text-gray-800">
+                  What is your approximate monthly sales turnover across all your sales channels and marketplaces? *
+                </label>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <label className={`flex items-start gap-2.5 p-3 rounded-xl border-2 cursor-pointer transition ${formData.declaredMonthlyTurnoverBand === 'BELOW_5_CR' ? 'border-primary-500 bg-white' : 'border-gray-200 bg-white'}`}>
+                    <input
+                      type="radio"
+                      name="declaredMonthlyTurnoverBand"
+                      value="BELOW_5_CR"
+                      checked={formData.declaredMonthlyTurnoverBand === 'BELOW_5_CR'}
+                      onChange={handleChange}
+                      className="mt-1"
+                    />
+                    <div>
+                      <div className="text-sm font-semibold text-gray-900">Below ₹5 crore per month</div>
+                      <div className="text-xs text-gray-500">Standard Category (Exempt from ARC)</div>
+                    </div>
+                  </label>
+                  <label className={`flex items-start gap-2.5 p-3 rounded-xl border-2 cursor-pointer transition ${formData.declaredMonthlyTurnoverBand === '5_CR_AND_ABOVE' ? 'border-primary-500 bg-white' : 'border-gray-200 bg-white'}`}>
+                    <input
+                      type="radio"
+                      name="declaredMonthlyTurnoverBand"
+                      value="5_CR_AND_ABOVE"
+                      checked={formData.declaredMonthlyTurnoverBand === '5_CR_AND_ABOVE'}
+                      onChange={handleChange}
+                      className="mt-1"
+                    />
+                    <div>
+                      <div className="text-sm font-semibold text-gray-900">₹5 crore or above per month</div>
+                      <div className="text-xs text-gray-500">High-Volume Category (ARC Applicable)</div>
+                    </div>
+                  </label>
+                </div>
+              </div>
             </div>
           </div>
           </div>

@@ -48,6 +48,7 @@ const PendingApprovals = lazy(() => import("../modules/Admin/pages/vendors/Pendi
 const VendorAgreement = lazy(() => import("../modules/Admin/pages/vendors/VendorAgreement"));
 const VendorKycRetention = lazy(() => import("../modules/Admin/pages/vendors/VendorKycRetention"));
 const VendorDetail = lazy(() => import("../modules/Admin/pages/vendors/VendorDetail"));
+const AdminQmfManagement = lazy(() => import("../modules/Admin/pages/vendors/AdminQmfManagement"));
 const CommissionRates = lazy(() => import("../modules/Admin/pages/vendors/CommissionRates"));
 const AdminVendorAnalytics = lazy(() => import("../modules/Admin/pages/vendors/VendorAnalytics"));
 const ManagedShops = lazy(() => import("../modules/Admin/pages/vendors/ManagedShops"));
@@ -229,6 +230,7 @@ export default function AdminRoutes() {
         <Route path="vendors/pending-approvals" element={<PendingApprovals />} />
         <Route path="vendors/agreement" element={<VendorAgreement />} />
         <Route path="vendors/kyc-retention" element={<VendorKycRetention />} />
+        <Route path="vendors/qmf-management" element={<AdminQmfManagement />} />
         <Route path="vendors/commission-rates" element={<CommissionRates />} />
         <Route path="vendors/vendor-analytics" element={<AdminVendorAnalytics />} />
         <Route path="vendors/:id" element={<VendorDetail />} />

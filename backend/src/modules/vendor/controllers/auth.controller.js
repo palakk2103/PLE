@@ -13,6 +13,7 @@ import { sendOTP } from '../../../services/otp.service.js';
 import { createNotification } from '../../../services/notification.service.js';
 import { sendEmail } from '../../../services/email.service.js';
 import { initiateProfileUpdateOTP, verifyProfileUpdateOTP, resendProfileUpdateOTP } from '../../../services/profileOtp.service.js';
+import { classifyTurnoverBand } from '../../../services/qmfPolicy.service.js';
 import {
     clearRefreshSession,
     decodeRefreshTokenOrThrow,
@@ -178,10 +179,19 @@ export const register = asyncHandler(async (req, res) => {
         ip: req.ip,
     } : undefined;
 
+    const turnoverClassification = req.body.declaredMonthlyTurnoverBand
+        ? {
+            ...classifyTurnoverBand(req.body.declaredMonthlyTurnoverBand),
+            declaredAt: new Date(),
+            verificationStatus: 'UNVERIFIED',
+        }
+        : undefined;
+
     const vendor = await Vendor.create({
         _id: vendorId,
         kyc,
         ...(vendorAgreement ? { vendorAgreement } : {}),
+        ...(turnoverClassification ? { turnoverClassification } : {}),
         applicationRef: newApplicationReference(),
         name: String(name || '').trim(),
         email: normalizedEmail,

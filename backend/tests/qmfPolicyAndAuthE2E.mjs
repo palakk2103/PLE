@@ -1,0 +1,378 @@
+// Usage (from /backend): node tests/qmfPolicyAndAuthE2E.mjs
+import { createRequire } from 'module';
+import { pathToFileURL, fileURLToPath } from 'url';
+import http from 'http';
+import path from 'path';
+import crypto from 'crypto';
+
+const BACKEND = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const SRC = `${BACKEND}/src`;
+const reqB = createRequire(`${BACKEND}/package.json`);
+const imp = (p) => import(pathToFileURL(`${SRC}/${p}`).href);
+
+const { MongoMemoryReplSet } = reqB('mongodb-memory-server');
+const mem = await MongoMemoryReplSet.create({ replSet: { count: 1 } });
+process.env.MONGO_URI = mem.getUri('ple_qmf_e2e');
+Object.assign(process.env, {
+    SMTP_HOST: '127.0.0.1',
+    SMTP_PORT: '1',
+    SMTP_USER: 'x',
+    SMTP_PASS: 'x',
+    FIREBASE_SERVICE_ACCOUNT: '',
+    SHIPROCKET_EMAIL: '',
+    SHIPROCKET_PASSWORD: '',
+    NODE_ENV: 'test',
+    RAZORPAY_KEY_ID: 'rzp_test_qmf',
+    RAZORPAY_KEY_SECRET: 'qmf_test_secret_123',
+    RAZORPAY_WEBHOOK_SECRET: 'qmf_wh_secret_123',
+});
+
+const mongoose = (await import(pathToFileURL(reqB.resolve('mongoose')).href)).default;
+const rzpSvc = await imp('services/razorpay.service.js');
+rzpSvc.__setRazorpayClientForTests({
+    customers: { create: async (c) => ({ id: 'cust_test_1', ...c }) },
+    orders: { create: async (o) => ({ id: 'order_enach_test_1', ...o }) },
+    payments: { fetch: async () => ({ id: 'pay_enach_1', token_id: 'token_enach_1' }) },
+});
+const { runDueQmfoCollections } = await imp('services/qmfoCollectionCron.service.js');
+const Qmfo = (await imp('models/Qmfo.model.js')).default;
+const { default: app } = await imp('app.js');
+const { signAccessToken } = await imp('config/jwt.js');
+await mongoose.connect(process.env.MONGO_URI);
+
+const server = http.createServer(app);
+await new Promise((r) => server.listen(0, '127.0.0.1', r));
+const BASE = `http://127.0.0.1:${server.address().port}/api`;
+
+const Vendor = (await imp('models/Vendor.model.js')).default;
+const Admin = (await imp('models/Admin.model.js')).default;
+
+let pass = 0;
+let fail = 0;
+const check = (name, cond, actual) => {
+    cond ? pass++ : fail++;
+    console.log(`${cond ? '✅' : '❌'} ${name} → ${typeof actual === 'string' ? actual : JSON.stringify(actual)}`);
+};
+
+const api = async (token, method, p, body) => {
+    const res = await fetch(BASE + p, {
+        method,
+        headers: {
+            'Content-Type': 'application/json',
+            ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        },
+        body: body !== undefined ? JSON.stringify(body) : undefined,
+    });
+    let json = null;
+    try { json = await res.json(); } catch { /* empty */ }
+    return { status: res.status, body: json, data: json?.data, message: json?.message };
+};
+
+const adminDoc = await Admin.create({
+    name: 'Super Admin',
+    email: 'superadmin@ple.test',
+    password: 'Password@123',
+    role: 'superadmin',
+    isActive: true,
+});
+
+const stdVendor = await Vendor.create({
+    name: 'Std Owner',
+    email: 'std@ple.test',
+    password: 'Password@123',
+    storeName: 'Std Electronics',
+    businessType: 'Private Limited',
+    status: 'approved',
+    applicationStatus: 'Approved',
+    verificationStatus: 'Approved',
+    isVerified: true,
+    gstCertificate: 'https://test.local/gst.pdf',
+    registrationProofUrl: 'https://test.local/coi.pdf',
+    kyc: {
+        version: 2,
+        panCard: { url: 'https://test.local/pan.pdf' },
+        registrationProof: { url: 'https://test.local/coi.pdf' },
+        moa: { url: 'https://test.local/moa.pdf' },
+        aoa: { url: 'https://test.local/aoa.pdf' },
+        premises: { type: 'rented', addressProof: { url: 'https://test.local/addr.pdf' } },
+        directors: [
+            { fullName: 'ABC Director', email: 'abc@ple.test', designation: 'Director', aadhaarLast4: '1111', panCard: { url: 'https://test.local/d1p.pdf' }, idProof: { url: 'https://test.local/d1i.pdf' }, aadhaarCard: { url: 'https://test.local/d1a.pdf' } },
+            { fullName: 'EFG Director', email: 'efg@ple.test', designation: 'Director', aadhaarLast4: '2222', panCard: { url: 'https://test.local/d2p.pdf' }, idProof: { url: 'https://test.local/d2i.pdf' }, aadhaarCard: { url: 'https://test.local/d2a.pdf' } },
+        ],
+        representatives: [
+            { name: 'ABC Director', email: 'abc@ple.test', designation: 'Director', aadhaarLast4: '1111', panCard: { url: 'https://test.local/d1p.pdf' }, idProof: { url: 'https://test.local/d1i.pdf' }, aadhaarCard: { url: 'https://test.local/d1a.pdf' }, associationProof: { url: 'https://test.local/assoc.pdf' }, authorityProof: { url: 'https://test.local/auth.pdf' } },
+        ],
+    },
+});
+
+const hvVendor = await Vendor.create({
+    name: 'HV Owner',
+    email: 'hv@ple.test',
+    password: 'Password@123',
+    storeName: 'HV Electronics',
+    businessType: 'Proprietorship',
+    status: 'approved',
+    applicationStatus: 'Approved',
+    verificationStatus: 'Approved',
+    isVerified: true,
+    gstCertificate: 'https://test.local/hgst.pdf',
+    registrationProofUrl: 'https://test.local/hcoi.pdf',
+    kyc: {
+        version: 2,
+        panCard: { url: 'https://test.local/hpan.pdf' },
+        proprietorshipDeclaration: { url: 'https://test.local/hprop.pdf' },
+        premises: { type: 'rented', addressProof: { url: 'https://test.local/haddr.pdf' } },
+        representatives: [
+            { name: 'HV Owner', email: 'hv@ple.test', designation: 'Proprietor', aadhaarLast4: '4321', panCard: { url: 'https://test.local/hrpan.pdf' }, idProof: { url: 'https://test.local/hrid.pdf' }, aadhaarCard: { url: 'https://test.local/hra.pdf' } },
+        ],
+    },
+});
+
+const adminTok = signAccessToken({ id: String(adminDoc._id), role: 'superadmin', email: adminDoc.email });
+const stdTok = signAccessToken({ id: String(stdVendor._id), role: 'vendor', email: stdVendor.email });
+const hvTok = signAccessToken({ id: String(hvVendor._id), role: 'vendor', email: hvVendor.email });
+
+// 1. Policy Config & Turnover Classification
+let r = await api(adminTok, 'PUT', '/admin/qmf/policy', {
+    enforceEnachSellingGate: true,
+    disputeWindowConfig: { dayCountType: 'CALENDAR_DAYS', noticePeriodDays: 7 },
+});
+check('Admin updates QMF policy & enables e-NACH selling gate', r.status === 200 && r.data.enforceEnachSellingGate === true, r.status);
+
+r = await api(stdTok, 'PUT', '/vendor/qmf/turnover', { declaredMonthlyTurnoverBand: 'BELOW_5_CR' });
+check('Standard vendor classified as STANDARD & arcApplicable=false', r.status === 200 && r.data.category === 'STANDARD' && r.data.arcApplicable === false, r.data?.category);
+
+r = await api(hvTok, 'PUT', '/vendor/qmf/turnover', { declaredMonthlyTurnoverBand: '5_CR_AND_ABOVE' });
+check('High-Volume vendor classified as HIGH_VOLUME & arcApplicable=true', r.status === 200 && r.data.category === 'HIGH_VOLUME' && r.data.arcApplicable === true, r.data?.category);
+
+// 2. e-NACH Selling Gatekeeper
+r = await api(hvTok, 'POST', '/vendor/products', { name: 'Blocked TV' });
+check('Selling blocked (403) when e-NACH mandate is NOT_STARTED', r.status === 403, [r.status, r.message]);
+
+r = await api(hvTok, 'POST', '/vendor/enach/mandate/setup', { bankName: 'HDFC', accountNumberLast4: '4321', ifscCode: 'HDFC0001234' });
+check('Vendor initiates e-NACH setup -> PENDING', r.status === 200 && r.data.mandate.status === 'PENDING', r.data?.mandate?.status);
+
+r = await api(hvTok, 'POST', '/vendor/products', { name: 'Still Blocked TV' });
+check('Selling still blocked (403) while e-NACH is PENDING', r.status === 403, r.status);
+
+r = await api(adminTok, 'PATCH', `/admin/qmf/vendors/${hvVendor._id}/enach`, { status: 'ACTIVE' });
+check('Admin/provider activates e-NACH mandate -> ACTIVE', r.status === 200 && r.data.mandate.status === 'ACTIVE', r.data?.mandate?.status);
+
+r = await api(hvTok, 'POST', '/vendor/products', { name: 'Allowed TV' });
+check('With ACTIVE e-NACH, request passes e-NACH gate (not 403)', r.status !== 403, r.status);
+
+// 3. Linked-Director Addition, OTP Verification & Replacement
+r = await api(stdTok, 'GET', '/vendor/directors');
+const initialDirs = r.data.directors;
+const abcDir = initialDirs.find((d) => d.email === 'abc@ple.test');
+const efgDir = initialDirs.find((d) => d.email === 'efg@ple.test');
+check('Initial directors ABC & EFG seeded from KYC', initialDirs.length === 2 && Boolean(abcDir) && Boolean(efgDir), initialDirs.length);
+
+// Add linked director
+r = await api(stdTok, 'POST', '/vendor/directors/add', {
+    initiatorRecordId: abcDir._id,
+    fullName: 'XYZ Director',
+    designation: 'Director',
+    email: 'xyz@ple.test',
+});
+const xyzId = r.data?.record?._id;
+const xyzOtp = r.data?._testOtp;
+check('Add Linked Director creates PENDING_OTP record', r.status === 201 && r.data.record.status === 'PENDING_OTP', r.data?.record?.status);
+
+r = await api(stdTok, 'GET', '/vendor/directors/principals');
+check('Pending OTP director is NOT selectable as dispute principal', !r.data.principals.some((p) => p.email === 'xyz@ple.test'), r.data.principals.length);
+
+r = await api(stdTok, 'POST', `/vendor/directors/${xyzId}/verify-otp`, { otp: xyzOtp });
+check('OTP verification activates linked director', r.status === 200 && r.data.record.status === 'ACTIVE', r.data?.record?.status);
+
+// Replace ABC with RFQ
+r = await api(stdTok, 'POST', `/vendor/directors/${abcDir._id}/replace`, {
+    initiatorRecordId: efgDir._id,
+    fullName: 'RFQ Director',
+    designation: 'Director',
+    email: 'rfq@ple.test',
+    reason: 'Board resolution replacement',
+});
+const rfqId = r.data?.replacement?._id;
+const rfqOtp = r.data?._testOtp;
+check('Replace Director creates PENDING_OTP replacement while ABC stays ACTIVE', r.status === 201 && r.data.replacement.status === 'PENDING_OTP', r.status);
+
+r = await api(stdTok, 'POST', `/vendor/directors/${rfqId}/complete-replacement`, {});
+check('Cannot complete replacement before OTP verification', r.status === 400, [r.status, r.message]);
+
+await api(stdTok, 'POST', `/vendor/directors/${rfqId}/verify-otp`, { otp: rfqOtp });
+r = await api(stdTok, 'POST', `/vendor/directors/${rfqId}/complete-replacement`, {});
+check('Replacement completed: ABC marked SUPERSEDED and retained in history', r.status === 200 && r.data.outgoing.status === 'SUPERSEDED', r.data?.outgoing?.status);
+
+// Minimum active director guard (Private Limited = 2; currently EFG, XYZ, RFQ = 3 active -> can deactivate 1, then blocked on 2nd)
+r = await api(stdTok, 'POST', `/vendor/directors/${xyzId}/deactivate`, { actingRecordId: efgDir._id, reason: 'Resigned' });
+check('Deactivate 1 of 3 active directors succeeds (2 remain = minimum)', r.status === 200 && r.data.record.status === 'FORMER', r.data?.record?.status);
+
+r = await api(stdTok, 'POST', `/vendor/directors/${rfqId}/deactivate`, { actingRecordId: efgDir._id, reason: 'Resigned' });
+check('Minimum active-director guard blocks dropping below 2 for Private Limited', r.status === 400, [r.status, r.message]);
+
+// 4. Consolidated QMFO, ARC Rule, 7-Day Dispute & Human Review
+r = await api(adminTok, 'POST', '/admin/qmf/orders', {
+    vendorId: stdVendor._id,
+    billingPeriod: 'Q4 2026',
+    components: [{ code: 'PLATFORM_OPERATIONS', label: 'Platform Operations', assessedAmount: 2000 }],
+    arcDetails: { applicable: true, assessedAmount: 500 },
+});
+check('ARC rejected for Standard (< 5 Cr) vendor', r.status === 400, [r.status, r.message]);
+
+r = await api(adminTok, 'POST', '/admin/qmf/orders', {
+    vendorId: hvVendor._id,
+    billingPeriod: 'Q4 2026',
+    billingDescription: 'Q4 Maintenance + ARC',
+    components: [
+        { code: 'PLATFORM_OPERATIONS', label: 'Platform Operations', assessedAmount: 2500 },
+        { code: 'B2B_OPERATIONS', label: 'B2B Operations', assessedAmount: 1000 },
+    ],
+    arcDetails: { applicable: true, annualCumulativeTurnover: 600000000, arcRatePercent: 0.1, assessedAmount: 500 },
+});
+const qmfoId = r.data?.qmfo?._id;
+check('Consolidated QMFO generated for HV vendor (₹4,000, AWAITING_COLLECTION)', r.status === 201 && r.data.qmfo.totalAmount === 4000 && r.data.qmfo.status === 'AWAITING_COLLECTION', r.data?.qmfo?.status);
+
+// Get verified principal for HV vendor
+const hvPrincipals = await api(hvTok, 'GET', '/vendor/directors/principals');
+const hvPrincipalId = hvPrincipals.data.principals[0]._id;
+
+r = await api(hvTok, 'POST', `/vendor/qmf/orders/${qmfoId}/dispute`, {
+    type: 'DISPUTE',
+    selectedPrincipalRecordId: hvPrincipalId,
+    disputedComponentCode: 'B2B_OPERATIONS',
+    disputedAmount: 1000,
+    grounds: 'Duplicate B2B entry',
+});
+check('Dispute places QMFO into DISPUTED_UNDER_REVIEW & HOLD', r.status === 200 && r.data.qmfo.status === 'DISPUTED_UNDER_REVIEW' && r.data.qmfo.collectionStatus === 'HOLD', r.data?.qmfo?.status);
+
+r = await api(adminTok, 'POST', `/admin/qmf/orders/${qmfoId}/collect`, { bypassNoticeWindowForTest: true });
+check('Collection blocked while QMFO is on dispute hold', r.status === 400, [r.status, r.message]);
+
+r = await api(adminTok, 'POST', `/admin/qmf/orders/${qmfoId}/review-dispute`, {
+    decision: 'PARTIALLY_ACCEPTED',
+    decisionRationale: 'Adjusted B2B component to ₹0',
+    adjustedTotalAmount: 3000,
+});
+check('Admin human review resolves dispute & adjusts total to ₹3,000', r.status === 200 && r.data.qmfo.status === 'RESOLVED_PARTIALLY_ACCEPTED' && r.data.qmfo.totalAmount === 3000, r.data?.qmfo?.totalAmount);
+
+// 5. Optional 3-Month Zero-Interest Instalments & Reconciliation
+r = await api(hvTok, 'POST', `/vendor/qmf/orders/${qmfoId}/instalments/opt-in`, { acceptTerms: true });
+check(
+    '3-month zero-interest instalment opt-in splits ₹3,000 into 3×₹1,000 with 0% interest',
+    r.status === 200 &&
+        r.data.qmfo.instalmentPlan.optedIn === true &&
+        r.data.qmfo.instalmentPlan.interestRatePercent === 0 &&
+        r.data.qmfo.instalmentPlan.schedule.length === 3 &&
+        r.data.qmfo.instalmentPlan.schedule[0].amount === 1000,
+    r.data?.qmfo?.instalmentPlan?.instalmentStatus
+);
+
+r = await api(adminTok, 'POST', `/admin/qmf/orders/${qmfoId}/collect`, { instalmentNumber: 1, bypassNoticeWindowForTest: true });
+check('Instalment 1 collected -> INSTALMENT_1_PAID (QMFO not PAID yet)', r.status === 200 && r.data.qmfo.instalmentPlan.instalmentStatus === 'INSTALMENT_1_PAID' && r.data.qmfo.status === 'PROCESSING', r.data?.qmfo?.instalmentPlan?.instalmentStatus);
+
+await api(adminTok, 'POST', `/admin/qmf/orders/${qmfoId}/collect`, { instalmentNumber: 2, bypassNoticeWindowForTest: true });
+r = await api(adminTok, 'POST', `/admin/qmf/orders/${qmfoId}/collect`, { instalmentNumber: 3, bypassNoticeWindowForTest: true });
+check('All 3 instalments collected -> COMPLETED & QMFO marked PAID', r.status === 200 && r.data.qmfo.instalmentPlan.instalmentStatus === 'COMPLETED' && r.data.qmfo.status === 'PAID', r.data?.qmfo?.status);
+
+// 6. Edge Cases: PDF Download, Order/RFQ e-NACH Gate, Razorpay Verify + Webhook, Permissions, Paid/Superseded Guards & Cron
+const pdfRes = await fetch(`${BASE}/vendor/qmf/orders/${qmfoId}/pdf`, {
+    headers: { Authorization: `Bearer ${hvTok}` },
+});
+const pdfBuf = Buffer.from(await pdfRes.arrayBuffer());
+check('QMFO PDF download returns 200 application/pdf with %PDF header', pdfRes.status === 200 && pdfRes.headers.get('content-type')?.includes('application/pdf') && pdfBuf.toString('utf8', 0, 4) === '%PDF', pdfRes.status);
+
+// Cannot dispute or cancel a PAID QMFO, and cannot opt into instalments without acceptTerms
+r = await api(hvTok, 'POST', `/vendor/qmf/orders/${qmfoId}/dispute`, { selectedPrincipalRecordId: hvPrincipalId, grounds: 'Late' });
+check('Dispute blocked on already PAID QMFO', r.status === 400, [r.status, r.message]);
+
+r = await api(adminTok, 'POST', `/admin/qmf/orders/${qmfoId}/cancel`, { reason: 'Too late' });
+check('Cancel blocked on already PAID QMFO', r.status === 400, [r.status, r.message]);
+
+r = await api(stdTok, 'POST', `/vendor/qmf/orders/${qmfoId}/instalments/opt-in`, { acceptTerms: false });
+check('Instalment opt-in rejected without explicit acceptTerms=true', r.status === 400, r.status);
+
+// Superseded director cannot be selected as dispute principal
+const stdQmfoRes = await api(adminTok, 'POST', '/admin/qmf/orders', {
+    vendorId: stdVendor._id,
+    billingPeriod: 'Q4 2026',
+    components: [{ code: 'LISTING_OPERATIONS', label: 'Listing Operations', assessedAmount: 900 }],
+});
+const stdQmfoId = stdQmfoRes.data?.qmfo?._id;
+r = await api(stdTok, 'POST', `/vendor/qmf/orders/${stdQmfoId}/dispute`, {
+    selectedPrincipalRecordId: abcDir._id, // SUPERSEDED!
+    grounds: 'Using old director',
+});
+check('SUPERSEDED director rejected as dispute principal', r.status === 400, [r.status, r.message]);
+
+// Admin revokes canAddDirector on efgDir -> vendor blocked from adding linked director
+r = await api(adminTok, 'PATCH', `/admin/qmf/vendors/${stdVendor._id}/directors/${efgDir._id}/permissions`, {
+    permissions: { canAddDirector: false },
+});
+check('Admin updates director permissions (canAddDirector=false)', r.status === 200 && r.data.record.permissions.canAddDirector === false, r.status);
+
+r = await api(stdTok, 'POST', '/vendor/directors/add', {
+    initiatorRecordId: efgDir._id,
+    fullName: 'Blocked Dir',
+    email: 'blocked@ple.test',
+});
+check('Director without canAddDirector permission blocked (403)', r.status === 403, [r.status, r.message]);
+
+// Order & RFQ e-NACH gate checks on stdVendor (mandate NOT_STARTED)
+for (const ep of [
+    '/vendor/orders/bulk',
+    '/vendor/consumer-rfq/507f1f77bcf86cd799439011/quote',
+    '/vendor/rfq/507f1f77bcf86cd799439011/quote',
+    '/vendor/multi-rfq/507f1f77bcf86cd799439011/quotations',
+    '/vendor/product-requests/507f1f77bcf86cd799439011/submit-quotation',
+]) {
+    const gr = await api(stdTok, 'POST', ep, {});
+    check(`e-NACH gate blocks ${ep} (403) when mandate NOT_STARTED`, gr.status === 403, gr.status);
+}
+
+// Razorpay e-NACH signature verification + webhook revocation + auto-collection cron
+const badSig = await api(stdTok, 'POST', '/vendor/enach/mandate/verify', {
+    razorpay_order_id: 'order_enach_test_1',
+    razorpay_payment_id: 'pay_enach_1',
+    razorpay_signature: 'bad_sig',
+});
+check('Invalid Razorpay e-NACH signature rejected (400)', badSig.status === 400, badSig.status);
+
+const validSig = crypto.createHmac('sha256', 'qmf_test_secret_123').update('order_enach_test_1|pay_enach_1').digest('hex');
+const goodSig = await api(stdTok, 'POST', '/vendor/enach/mandate/verify', {
+    razorpay_order_id: 'order_enach_test_1',
+    razorpay_payment_id: 'pay_enach_1',
+    razorpay_signature: validSig,
+});
+check('Valid Razorpay e-NACH signature activates mandate -> ACTIVE', goodSig.status === 200 && goodSig.data.mandate.status === 'ACTIVE', goodSig.data?.mandate?.status);
+
+// Auto-collection cron processes stdQmfo once 7-day notice window has passed
+await Qmfo.updateOne({ _id: stdQmfoId }, { $set: { noticeWindowEndsAt: new Date(Date.now() - 60000) } });
+const cronCount = await runDueQmfoCollections();
+const stdQmfoAfterCron = await Qmfo.findById(stdQmfoId).lean();
+check('Auto-collection cron collects due QMFO after 7-day window -> PAID', cronCount >= 1 && stdQmfoAfterCron.status === 'PAID', stdQmfoAfterCron?.status);
+
+// Razorpay webhook: invalid signature rejected, valid token.cancelled revokes mandate
+const whPayload = { event: 'token.cancelled', payload: { token: { entity: { id: 'token_enach_1' } } } };
+const whRaw = JSON.stringify(whPayload);
+const badWh = await fetch(`${BASE}/vendor/enach/webhook`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'x-razorpay-signature': 'invalid' },
+    body: whRaw,
+});
+check('Invalid Razorpay webhook signature rejected (401)', badWh.status === 401, badWh.status);
+
+const goodWhSig = crypto.createHmac('sha256', 'qmf_wh_secret_123').update(whRaw).digest('hex');
+const goodWh = await fetch(`${BASE}/vendor/enach/webhook`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'x-razorpay-signature': goodWhSig },
+    body: whRaw,
+});
+const stdVendorAfterWh = await Vendor.findById(stdVendor._id).select('enachMandateStatus').lean();
+check('Valid Razorpay webhook token.cancelled revokes mandate -> REVOKED', goodWh.status === 200 && stdVendorAfterWh.enachMandateStatus === 'REVOKED', stdVendorAfterWh?.enachMandateStatus);
+
+console.log(`\nSummary: ${pass} passed, ${fail} failed`);
+await mongoose.disconnect();
+server.close();
+await mem.stop();
+process.exit(fail > 0 ? 1 : 0);

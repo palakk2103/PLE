@@ -23,6 +23,7 @@ import * as productNegotiationController from '../controllers/productNegotiation
 import * as accountDeletionController from '../controllers/accountDeletion.controller.js';
 import { authenticate } from '../../../middlewares/authenticate.js';
 import { authorize, enforceAccountStatus } from '../../../middlewares/authorize.js';
+import { requireActiveEnachMandate } from '../../../middlewares/enachGate.middleware.js';
 import { authLimiter, chatLimiter, otpLimiter } from '../../../middlewares/rateLimiter.js';
 import * as draftController from '../controllers/registrationDraft.controller.js';
 import { validate } from '../../../middlewares/validate.js';
@@ -93,7 +94,7 @@ router.get('/sales-report', ...vendorAuth, sellerSales.vendorReport);
 router.get('/sales-report/transactions', ...vendorAuth, sellerSales.vendorTransactions);
 router.get('/multi-rfq', ...strictVendorAuth, multiRfqController.vendorList);
 router.get('/multi-rfq/:id', ...strictVendorAuth, multiRfqController.vendorDetail);
-router.post('/multi-rfq/:id/quotations', ...strictVendorAuth, multiRfqController.vendorQuote);
+router.post('/multi-rfq/:id/quotations', ...strictVendorAuth, requireActiveEnachMandate, multiRfqController.vendorQuote);
 router.post('/multi-rfq/:id/quotations/:quotationId/withdraw', ...strictVendorAuth, multiRfqController.vendorWithdraw);
 router.post('/multi-rfq/:id/quotations/:quotationId/requote/decline', ...strictVendorAuth, multiRfqController.vendorDeclineRequote);
 
@@ -126,12 +127,12 @@ router.post('/b2b-application/upload-document', ...strictVendorAuth, uploadDocum
 router.get('/products', ...vendorAuth, productController.getVendorProducts);
 router.get('/brand-requests', ...vendorAuth, productController.getVendorBrandRequests);
 router.get('/category-requests', ...vendorAuth, productController.getVendorCategoryRequests);
-router.post('/products/bulk', ...vendorAuth, productController.createBulkProducts);
+router.post('/products/bulk', ...vendorAuth, requireActiveEnachMandate, productController.createBulkProducts);
 router.get('/products/:id', ...vendorAuth, validate(productIdParamSchema, 'params'), productController.getVendorProductById);
-router.post('/products', ...vendorAuth, validate(createProductSchema), productController.createProduct);
-router.put('/products/:id', ...vendorAuth, validate(productIdParamSchema, 'params'), validate(updateProductSchema), productController.updateProduct);
+router.post('/products', ...vendorAuth, requireActiveEnachMandate, validate(createProductSchema), productController.createProduct);
+router.put('/products/:id', ...vendorAuth, requireActiveEnachMandate, validate(productIdParamSchema, 'params'), validate(updateProductSchema), productController.updateProduct);
 router.delete('/products/:id', ...vendorAuth, validate(productIdParamSchema, 'params'), productController.deleteProduct);
-router.patch('/stock/:productId', ...vendorAuth, productController.updateStock);
+router.patch('/stock/:productId', ...vendorAuth, requireActiveEnachMandate, productController.updateStock);
 
 // Managed Vendor Commercial Price Negotiation
 router.get('/products/:productId/negotiation', ...vendorAuth, productNegotiationController.getVendorNegotiation);
@@ -142,14 +143,14 @@ router.post('/products/:productId/negotiation/reject', ...vendorAuth, productNeg
 // Orders
 import * as invoiceController from '../../../controllers/invoice.controller.js';
 router.get('/orders', ...vendorAuth, orderController.getVendorOrders);
-router.post('/orders/bulk', ...vendorAuth, orderController.createBulkOrders);
+router.post('/orders/bulk', ...vendorAuth, requireActiveEnachMandate, orderController.createBulkOrders);
 router.get('/orders/:id/invoice', ...vendorAuth, invoiceController.getVendorInvoice);
 router.get('/orders/:id/invoice/pdf', ...vendorAuth, invoiceController.downloadVendorInvoicePdf);
 router.get('/invoices', ...vendorAuth, invoiceController.getVendorInvoices);
 router.get('/invoices/:id', ...vendorAuth, invoiceController.getVendorInvoice);
 router.get('/invoices/:id/pdf', ...vendorAuth, invoiceController.downloadVendorInvoicePdf);
 router.get('/orders/:id', ...vendorAuth, orderController.getVendorOrderById);
-router.patch('/orders/:id/status', ...vendorAuth, orderController.updateOrderStatus);
+router.patch('/orders/:id/status', ...vendorAuth, requireActiveEnachMandate, orderController.updateOrderStatus);
 router.post('/orders/:id/shiprocket-shipment', ...vendorAuth, orderController.createShiprocketShipment);
 
 // Customers
@@ -244,15 +245,15 @@ import * as crv from '../../user/validators/consumerRfq.validator.js';
 const crfqId = validate(crv.idParamSchema, 'params');
 router.get('/consumer-rfq', ...strictVendorAuth, validate(crv.listQuerySchema, 'query'), vendorConsumerRfq.list);
 router.get('/consumer-rfq/:id', ...strictVendorAuth, crfqId, vendorConsumerRfq.detail);
-router.post('/consumer-rfq/:id/quote', ...strictVendorAuth, crfqId, validate(crv.quoteSchema), vendorConsumerRfq.quote);
-router.post('/consumer-rfq/:id/accept-offer', ...strictVendorAuth, crfqId, validate(crv.noteSchema), vendorConsumerRfq.acceptOffer);
+router.post('/consumer-rfq/:id/quote', ...strictVendorAuth, requireActiveEnachMandate, crfqId, validate(crv.quoteSchema), vendorConsumerRfq.quote);
+router.post('/consumer-rfq/:id/accept-offer', ...strictVendorAuth, requireActiveEnachMandate, crfqId, validate(crv.noteSchema), vendorConsumerRfq.acceptOffer);
 router.post('/consumer-rfq/:id/reject', ...strictVendorAuth, crfqId, validate(crv.noteSchema), vendorConsumerRfq.reject);
 router.post('/consumer-rfq/:id/message', ...strictVendorAuth, crfqId, validate(crv.messageSchema), vendorConsumerRfq.message);
 import * as vendorDirectRfqController from '../controllers/vendorDirectRfq.controller.js';
 
 router.get('/rfq', ...strictVendorAuth, vendorRfqController.getVendorRFQs);
 router.post('/rfq/upload', ...strictVendorAuth, uploadDocumentSingle('file'), vendorRfqController.uploadAttachment);
-router.post('/rfq/:id/quote', ...strictVendorAuth, vendorRfqController.vendorSendQuote);
+router.post('/rfq/:id/quote', ...strictVendorAuth, requireActiveEnachMandate, vendorRfqController.vendorSendQuote);
 router.post('/rfq/:id/reject', ...strictVendorAuth, vendorRfqController.vendorRejectRFQ);
 router.post('/rfq/:id/message', ...strictVendorAuth, vendorRfqController.sendVendorNegotiationMessage);
 
@@ -279,17 +280,17 @@ import * as vendorProductRequestController from '../controllers/productRequest.c
 router.get('/product-requests', ...strictVendorAuth, vendorProductRequestController.getVendorProductRequests);
 router.put('/product-requests/:id/respond', ...strictVendorAuth, vendorProductRequestController.respondToProductRequest);
 // --- Vendor Window routes (new) ---
-router.post('/product-requests/:id/accept-window', ...strictVendorAuth, vendorProductRequestController.acceptVendorWindow);
+router.post('/product-requests/:id/accept-window', ...strictVendorAuth, requireActiveEnachMandate, vendorProductRequestController.acceptVendorWindow);
 router.post('/product-requests/:id/release', ...strictVendorAuth, vendorProductRequestController.releaseRequest);
-router.post('/product-requests/:id/submit-quotation', ...strictVendorAuth, vendorProductRequestController.submitQuotation);
+router.post('/product-requests/:id/submit-quotation', ...strictVendorAuth, requireActiveEnachMandate, vendorProductRequestController.submitQuotation);
 router.post('/product-requests/:id/fulfill', ...strictVendorAuth, vendorProductRequestController.markFulfilled);
 router.post('/product-requests/:id/request-extension', ...strictVendorAuth, vendorProductRequestController.requestExtension);
 router.post('/product-requests/:id/chat/initiate', ...strictVendorAuth, chatController.initiateProductRequestChat);
 // --- SourceNow Transaction Box ---
 import * as sourceNowTx from '../../../controllers/sourceNowTransaction.controller.js';
-router.post('/product-requests/:id/proposals', ...strictVendorAuth, vendorProductRequestController.submitQuotation);
+router.post('/product-requests/:id/proposals', ...strictVendorAuth, requireActiveEnachMandate, vendorProductRequestController.submitQuotation);
 router.get('/product-requests/:id/transaction', ...strictVendorAuth, sourceNowTx.vendorGetTransaction);
-router.post('/product-requests/:id/transaction/confirm', ...strictVendorAuth, sourceNowTx.vendorConfirmTransaction);
+router.post('/product-requests/:id/transaction/confirm', ...strictVendorAuth, requireActiveEnachMandate, sourceNowTx.vendorConfirmTransaction);
 router.post('/product-requests/:id/transaction/cancel', ...strictVendorAuth, sourceNowTx.vendorCancel);
 router.post('/product-requests/:id/transaction/cancellation-response', ...strictVendorAuth, sourceNowTx.vendorCancellationResponse);
 router.post('/product-requests/:id/transaction/dispute', ...strictVendorAuth, sourceNowTx.vendorDispute);
@@ -314,7 +315,35 @@ router.patch('/admin-chat/read', ...strictVendorAuth, managedVendorChatControlle
 import gstSettingsRoutes from './gstSettings.routes.js';
 import * as multiRfqController from '../../../controllers/multiRfq.controller.js';
 import * as sellerSales from '../../../controllers/sellerSales.controller.js';
+import * as qmfDirectorController from '../controllers/qmfDirector.controller.js';
+import * as enachController from '../controllers/enach.controller.js';
+import * as qmfoController from '../controllers/qmfo.controller.js';
 router.use('/gst-settings', gstSettingsRoutes);
+
+// e-NACH Mandate Setup (Phase 2 - Razorpay)
+router.get('/enach/mandate', ...strictVendorAuth, enachController.getMyEnachMandate);
+router.post('/enach/mandate/setup', ...strictVendorAuth, enachController.setupMyEnachMandate);
+router.post('/enach/mandate/verify', ...strictVendorAuth, enachController.verifyMyEnachMandate);
+router.post('/enach/webhook', enachController.razorpayEnachWebhook);
+
+// Consolidated QMFO, 7-Day Dispute Window & 3-Month Zero-Interest Instalments (Phases 3-5)
+router.get('/qmf/orders', ...strictVendorAuth, qmfoController.listMyQmfos);
+router.get('/qmf/orders/:qmfoId', ...strictVendorAuth, qmfoController.getMyQmfoDetail);
+router.get('/qmf/orders/:qmfoId/pdf', ...strictVendorAuth, qmfoController.downloadMyQmfoPdf);
+router.post('/qmf/orders/:qmfoId/dispute', ...strictVendorAuth, qmfoController.raiseQmfoDispute);
+router.post('/qmf/orders/:qmfoId/instalments/opt-in', ...strictVendorAuth, qmfoController.acceptZeroInterestInstalments);
+
+// QMF Turnover Classification & Linked-Director Authorisation Controls (Phase 1)
+router.get('/qmf/turnover', ...strictVendorAuth, qmfDirectorController.getTurnoverClassification);
+router.put('/qmf/turnover', ...strictVendorAuth, qmfDirectorController.declareTurnoverClassification);
+router.get('/directors', ...strictVendorAuth, qmfDirectorController.getDirectors);
+router.get('/directors/principals', ...strictVendorAuth, qmfDirectorController.getVerifiedPrincipals);
+router.get('/directors/audit-log', ...strictVendorAuth, qmfDirectorController.getDirectorAuditHistory);
+router.post('/directors/add', ...strictVendorAuth, qmfDirectorController.addLinkedDirector);
+router.post('/directors/:recordId/verify-otp', ...strictVendorAuth, qmfDirectorController.verifyLinkedDirectorOtp);
+router.post('/directors/:outgoingRecordId/replace', ...strictVendorAuth, qmfDirectorController.replaceDirector);
+router.post('/directors/:replacementRecordId/complete-replacement', ...strictVendorAuth, qmfDirectorController.finalizeDirectorReplacement);
+router.post('/directors/:recordId/deactivate', ...strictVendorAuth, qmfDirectorController.deactivateVendorDirector);
 
 export default router;
 

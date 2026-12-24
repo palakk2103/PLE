@@ -64,6 +64,10 @@ const startServer = async () => {
     const { startTmpUploadCleanupService } = await import('./services/tmpUploadCleanup.service.js');
     startTmpUploadCleanupService();
 
+    // Process due QMFO e-NACH collections after 7-day notice windows expire (every 1 hour)
+    const { startQmfoCollectionScheduler } = await import('./services/qmfoCollectionCron.service.js');
+    startQmfoCollectionScheduler();
+
     const server = http.createServer(app);
     initSocket(server);
 

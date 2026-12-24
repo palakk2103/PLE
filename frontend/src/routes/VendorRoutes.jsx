@@ -64,6 +64,7 @@ const VendorFestivalCampaigns = lazy(() => import("../modules/Vendor/pages/Festi
 const VendorProductRequests = lazy(() => import("../modules/Vendor/pages/ProductRequests"));
 const VendorProductEnquiries = lazy(() => import("../modules/Vendor/pages/ProductEnquiries"));
 const ManagedVendorAdminChat = lazy(() => import("../modules/Vendor/pages/ManagedVendorAdminChat"));
+const VendorQmfPortal = lazy(() => import("../modules/Vendor/pages/VendorQmfPortal"));
 
 const VendorPrivacyPolicy = lazy(() => import("../modules/Vendor/pages/PrivacyPolicy"));
 const VendorSupport = lazy(() => import("../modules/Vendor/pages/Support"));
@@ -190,6 +191,7 @@ export default function VendorRoutes() {
         <Route path="product-requests" element={<VendorProductRequests />} />
         <Route path="product-enquiries" element={<VendorProductEnquiries />} />
         <Route path="admin-chat" element={<ManagedVendorAdminChat />} />
+        <Route path="qmf-billing" element={<VendorQmfPortal />} />
         <Route path="chat" element={<VendorChat />} />
         <Route path="profile" element={<VendorProfileSettings />} />
       </Route>

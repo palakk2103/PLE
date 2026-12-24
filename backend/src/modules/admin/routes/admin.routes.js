@@ -526,5 +526,25 @@ router.get('/account-deletion-requests', ...adminAuth, accountDeletionController
 router.post('/account-deletion-requests/:id/approve', ...adminAuth, accountDeletionController.approveDeletionRequest);
 router.post('/account-deletion-requests/:id/reject', ...adminAuth, accountDeletionController.rejectDeletionRequest);
 
+// ─── QMF Policy, Turnover & Director Controls (Phase 1) ───────────────────────
+import * as qmfPolicyController from '../controllers/qmfPolicy.controller.js';
+router.get('/qmf/policy', ...adminAuth, qmfPolicyController.getQmfPolicy);
+router.put('/qmf/policy', ...superAdminAuth, qmfPolicyController.updateQmfPolicy);
+router.patch('/qmf/vendors/:vendorId/turnover', ...adminAuth, qmfPolicyController.verifyOrReclassifyVendorTurnover);
+router.get('/qmf/vendors/:vendorId/directors', ...adminAuth, qmfPolicyController.getVendorDirectorsAdmin);
+router.patch('/qmf/vendors/:vendorId/directors/:recordId/permissions', ...adminAuth, qmfPolicyController.updateVendorDirectorPermissionsAdmin);
+router.get('/qmf/vendors/:vendorId/enach', ...adminAuth, qmfPolicyController.getVendorEnachAdmin);
+router.patch('/qmf/vendors/:vendorId/enach', ...adminAuth, qmfPolicyController.updateVendorEnachStatusAdmin);
+
+// ─── Consolidated QMFO Billing, Dispute Review & Collection (Phases 3-5) ────
+import * as qmfoAdminController from '../controllers/qmfoAdmin.controller.js';
+router.get('/qmf/orders', ...adminAuth, qmfoAdminController.listAllQmfosAdmin);
+router.post('/qmf/orders', ...adminAuth, qmfoAdminController.generateQmfoAdmin);
+router.get('/qmf/orders/:qmfoId', ...adminAuth, qmfoAdminController.getQmfoDetailAdmin);
+router.post('/qmf/orders/:qmfoId/issue', ...adminAuth, qmfoAdminController.issueQmfoAdmin);
+router.post('/qmf/orders/:qmfoId/cancel', ...adminAuth, qmfoAdminController.cancelQmfoAdmin);
+router.post('/qmf/orders/:qmfoId/review-dispute', ...adminAuth, qmfoAdminController.reviewQmfoDisputeAdmin);
+router.post('/qmf/orders/:qmfoId/collect', ...adminAuth, qmfoAdminController.triggerQmfoCollectionAdmin);
+
 export default router;
 

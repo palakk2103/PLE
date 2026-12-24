@@ -103,3 +103,44 @@ export const refundRazorpayPayment = async (paymentId, amount, notes = {}) => {
     const rupees = Math.round(Number(amount) * 100) / 100;
     return getClient().payments.refund(paymentId, { amount: Math.round(rupees * 100), speed: 'optimum', notes });
 };
+
+/**
+ * Create a Razorpay customer + e-Mandate (e-NACH) authorization order.
+ * Returns null if RAZORPAY_KEY_ID/SECRET are not configured (e.g. offline tests).
+ */
+export const createRazorpayEnachAuthorization = async ({ vendor, maxAmountLimitInr = 100000, receipt }) => {
+    if (!process.env.RAZORPAY_KEY_ID || !process.env.RAZORPAY_KEY_SECRET) {
+        return null;
+    }
+    const client = getClient();
+    const customer = await client.customers.create({
+        name: vendor.businessName || vendor.storeName || vendor.name,
+        email: vendor.email,
+        contact: vendor.phone || undefined,
+        fail_existing: '0',
+    });
+    const maxPaise = Math.round(Number(maxAmountLimitInr || 100000) * 100);
+    const order = await client.orders.create({
+        amount: 0,
+        currency: 'INR',
+        method: 'emandate',
+        customer_id: customer.id,
+        receipt: String(receipt || `enach_${Date.now()}`).slice(0, 40),
+        payment_capture: 1,
+        token: {
+            auth_type: 'netbanking',
+            max_amount: maxPaise,
+            expire_at: Math.floor(Date.now() / 1000) + 10 * 365 * 24 * 60 * 60, // 10 years
+        },
+        notes: {
+            vendorId: String(vendor._id),
+            purpose: 'PLE_QMF_ENACH_MANDATE',
+        },
+    });
+    return {
+        key: process.env.RAZORPAY_KEY_ID,
+        customerId: customer.id,
+        orderId: order.id,
+        currency: 'INR',
+    };
+};

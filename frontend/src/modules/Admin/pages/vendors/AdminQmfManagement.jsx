@@ -1,0 +1,620 @@
+import { useEffect, useState } from 'react';
+import toast from 'react-hot-toast';
+import { FileText, Settings, ShieldCheck, RefreshCw, Plus } from 'lucide-react';
+import {
+    getAdminQmfPolicy,
+    updateAdminQmfPolicy,
+    getAdminVendors,
+    verifyAdminVendorTurnover,
+    getAdminVendorDirectors,
+    updateAdminDirectorPermissions,
+    getAdminVendorEnach,
+    updateAdminVendorEnach,
+    getAdminQmfos,
+    generateAdminQmfo,
+    cancelAdminQmfo,
+    reviewAdminQmfoDispute,
+    triggerAdminQmfoCollection,
+} from '../../../../shared/services/qmfService';
+
+const TABS = [
+    { id: 'qmfos', label: 'QMFO Billing & Dispute Review', icon: FileText },
+    { id: 'vendors', label: 'Vendor e-NACH, Turnover & Directors', icon: ShieldCheck },
+    { id: 'policy', label: 'Policy Config & Section 15', icon: Settings },
+];
+
+export default function AdminQmfManagement() {
+    const [activeTab, setActiveTab] = useState('qmfos');
+    const [loading, setLoading] = useState(true);
+
+    const [policy, setPolicy] = useState(null);
+    const [qmfos, setQmfos] = useState([]);
+    const [vendors, setVendors] = useState([]);
+
+    const [selectedVendorId, setSelectedVendorId] = useState('');
+    const [vendorEnach, setVendorEnach] = useState(null);
+    const [vendorDirectors, setVendorDirectors] = useState([]);
+
+    const [qmfoForm, setQmfoForm] = useState({
+        vendorId: '',
+        billingPeriod: 'Q4 2026',
+        billingDescription: 'Quarterly Maintenance Fee Order',
+        platformOps: '1500',
+        listingOps: '500',
+        b2cOps: '0',
+        b2bOps: '0',
+        sourceNowOps: '0',
+        cnsOps: '0',
+        arcAmount: '0',
+    });
+
+    const [reviewModal, setReviewModal] = useState(null);
+    const [reviewForm, setReviewForm] = useState({
+        decision: 'PARTIALLY_ACCEPTED',
+        decisionRationale: '',
+        adjustedTotalAmount: '',
+    });
+
+    const loadAll = async () => {
+        setLoading(true);
+        try {
+            const [pRes, qRes, vRes] = await Promise.all([
+                getAdminQmfPolicy(),
+                getAdminQmfos(),
+                getAdminVendors({ limit: 50 }),
+            ]);
+            setPolicy(pRes?.data || null);
+            setQmfos(qRes?.data?.qmfos || []);
+            const vList = vRes?.data?.vendors || vRes?.data || [];
+            setVendors(Array.isArray(vList) ? vList : []);
+            if (Array.isArray(vList) && vList.length > 0 && !qmfoForm.vendorId) {
+                setQmfoForm((f) => ({ ...f, vendorId: vList[0]._id }));
+                setSelectedVendorId(vList[0]._id);
+            }
+        } catch (err) {
+            toast.error(err?.response?.data?.message || 'Failed to load QMF admin data.');
+        } finally {
+            setLoading(false);
+        }
+    };
+
+    useEffect(() => {
+        loadAll();
+    }, []);
+
+    useEffect(() => {
+        if (!selectedVendorId) return;
+        Promise.all([
+            getAdminVendorEnach(selectedVendorId),
+            getAdminVendorDirectors(selectedVendorId),
+        ])
+            .then(([eRes, dRes]) => {
+                setVendorEnach(eRes?.data?.mandate || null);
+                setVendorDirectors(dRes?.data?.directors || []);
+            })
+            .catch(() => {});
+    }, [selectedVendorId]);
+
+    const handleGenerateQmfo = async (e) => {
+        e.preventDefault();
+        const components = [
+            { code: 'PLATFORM_OPERATIONS', label: 'Platform Operations', assessedAmount: Number(qmfoForm.platformOps || 0) },
+            { code: 'LISTING_OPERATIONS', label: 'Listing Operations', assessedAmount: Number(qmfoForm.listingOps || 0) },
+            { code: 'B2C_OPERATIONS', label: 'B2C Operations', assessedAmount: Number(qmfoForm.b2cOps || 0) },
+            { code: 'B2B_OPERATIONS', label: 'B2B Operations', assessedAmount: Number(qmfoForm.b2bOps || 0) },
+            { code: 'SOURCENOW_OPERATIONS', label: 'SourceNow Operations', assessedAmount: Number(qmfoForm.sourceNowOps || 0) },
+            { code: 'CNS_OPERATIONS', label: 'CNS Operations', assessedAmount: Number(qmfoForm.cnsOps || 0) },
+        ].filter((c) => c.assessedAmount > 0);
+
+        const arcVal = Number(qmfoForm.arcAmount || 0);
+        try {
+            await generateAdminQmfo({
+                vendorId: qmfoForm.vendorId,
+                billingPeriod: qmfoForm.billingPeriod,
+                billingDescription: qmfoForm.billingDescription,
+                components,
+                arcDetails: arcVal > 0 ? { applicable: true, assessedAmount: arcVal } : { applicable: false, assessedAmount: 0 },
+            });
+            toast.success('Consolidated QMFO generated & 7-day notice window started.');
+            await loadAll();
+        } catch (err) {
+            toast.error(err?.response?.data?.message || 'Failed to generate QMFO.');
+        }
+    };
+
+    const handleReviewSubmit = async (e) => {
+        e.preventDefault();
+        try {
+            await reviewAdminQmfoDispute(reviewModal._id, {
+                decision: reviewForm.decision,
+                decisionRationale: reviewForm.decisionRationale,
+                ...(reviewForm.adjustedTotalAmount !== '' ? { adjustedTotalAmount: Number(reviewForm.adjustedTotalAmount) } : {}),
+            });
+            toast.success('Dispute review decision recorded.');
+            setReviewModal(null);
+            await loadAll();
+        } catch (err) {
+            toast.error(err?.response?.data?.message || 'Failed to record review decision.');
+        }
+    };
+
+    const handleCollect = async (qmfoId) => {
+        try {
+            await triggerAdminQmfoCollection(qmfoId, { simulateSuccess: true, bypassNoticeWindowForTest: true });
+            toast.success('e-NACH collection processed and reconciled.');
+            await loadAll();
+        } catch (err) {
+            toast.error(err?.response?.data?.message || 'Collection failed.');
+        }
+    };
+
+    const handleCancelQmfo = async (qmfoId) => {
+        const reason = window.prompt('Enter cancellation reason:');
+        if (!reason) return;
+        try {
+            await cancelAdminQmfo(qmfoId, reason);
+            toast.success('QMFO cancelled.');
+            await loadAll();
+        } catch (err) {
+            toast.error(err?.response?.data?.message || 'Failed to cancel QMFO.');
+        }
+    };
+
+    const handleToggleEnachGate = async () => {
+        try {
+            const res = await updateAdminQmfPolicy({ enforceEnachSellingGate: !policy?.enforceEnachSellingGate });
+            setPolicy(res?.data);
+            toast.success(`e-NACH selling gate ${res?.data?.enforceEnachSellingGate ? 'ENABLED' : 'DISABLED'}.`);
+        } catch (err) {
+            toast.error(err?.response?.data?.message || 'Failed to update policy.');
+        }
+    };
+
+    const handleEnachStatusChange = async (status) => {
+        try {
+            const res = await updateAdminVendorEnach(selectedVendorId, { status });
+            setVendorEnach(res?.data?.mandate);
+            toast.success(`Vendor e-NACH status updated to ${status}.`);
+        } catch (err) {
+            toast.error(err?.response?.data?.message || 'Failed to update e-NACH status.');
+        }
+    };
+
+    const handleTurnoverVerify = async (band) => {
+        try {
+            await verifyAdminVendorTurnover(selectedVendorId, {
+                declaredMonthlyTurnoverBand: band,
+                verificationStatus: 'VERIFIED',
+                reason: 'Verified by Admin',
+            });
+            toast.success('Vendor turnover verified.');
+            await loadAll();
+        } catch (err) {
+            toast.error(err?.response?.data?.message || 'Failed to verify turnover.');
+        }
+    };
+
+    const handleToggleDirectorPermission = async (director, permKey) => {
+        try {
+            const nextVal = !director.permissions?.[permKey];
+            const res = await updateAdminDirectorPermissions(selectedVendorId, director._id, {
+                [permKey]: nextVal,
+            });
+            setVendorDirectors((prev) =>
+                prev.map((d) => (d._id === director._id ? res?.data?.record || { ...d, permissions: { ...d.permissions, [permKey]: nextVal } } : d))
+            );
+            toast.success('Director permission updated.');
+        } catch (err) {
+            toast.error(err?.response?.data?.message || 'Failed to update permission.');
+        }
+    };
+
+    const handleComponentRateChange = (idx, field, val) => {
+        setPolicy((prev) => {
+            if (!prev) return prev;
+            const next = [...(prev.components || [])];
+            next[idx] = { ...next[idx], [field]: val === '' ? null : Number(val) };
+            return { ...prev, components: next };
+        });
+    };
+
+    const handleSavePolicySettings = async () => {
+        try {
+            const res = await updateAdminQmfPolicy({
+                components: policy.components,
+                arcConfig: policy.arcConfig,
+                disputeWindowConfig: policy.disputeWindowConfig,
+            });
+            setPolicy(res?.data);
+            toast.success('Policy rate cards & rules saved.');
+        } catch (err) {
+            toast.error(err?.response?.data?.message || 'Failed to save policy.');
+        }
+    };
+
+    return (
+        <div className="p-6 max-w-6xl mx-auto space-y-6">
+            <div className="flex flex-wrap items-center justify-between gap-4">
+                <div>
+                    <h1 className="text-2xl font-bold text-slate-900">QMF, ARC, e-NACH & Director Oversight</h1>
+                    <p className="text-sm text-slate-600">
+                        Administer Consolidated QMFO billing, human dispute reviews, e-NACH mandate status, and Section 15 policy approvals.
+                    </p>
+                </div>
+                <button
+                    onClick={loadAll}
+                    className="inline-flex items-center gap-2 px-3 py-2 text-sm font-medium rounded-lg border border-slate-300 bg-white hover:bg-slate-50"
+                >
+                    <RefreshCw className="w-4 h-4" /> Refresh
+                </button>
+            </div>
+
+            <div className="flex flex-wrap gap-2 border-b border-slate-200 pb-2">
+                {TABS.map((tab) => {
+                    const Icon = tab.icon;
+                    return (
+                        <button
+                            key={tab.id}
+                            onClick={() => setActiveTab(tab.id)}
+                            className={`inline-flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-medium ${
+                                activeTab === tab.id ? 'bg-slate-900 text-white' : 'text-slate-600 hover:bg-slate-100'
+                            }`}
+                        >
+                            <Icon className="w-4 h-4" /> {tab.label}
+                        </button>
+                    );
+                })}
+            </div>
+
+            {loading ? (
+                <div className="py-12 text-center text-slate-500">Loading QMF console...</div>
+            ) : (
+                <>
+                    {/* TAB 1: QMFO Billing & Dispute Review */}
+                    {activeTab === 'qmfos' && (
+                        <div className="space-y-6">
+                            <form onSubmit={handleGenerateQmfo} className="rounded-xl border border-slate-200 bg-white p-5 space-y-4">
+                                <h2 className="font-semibold text-slate-900 flex items-center gap-2">
+                                    <Plus className="w-4 h-4" /> Generate Consolidated QMFO
+                                </h2>
+                                <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+                                    <select
+                                        value={qmfoForm.vendorId}
+                                        onChange={(e) => setQmfoForm({ ...qmfoForm, vendorId: e.target.value })}
+                                        className="px-3 py-2 border rounded-lg text-sm"
+                                        required
+                                    >
+                                        <option value="">Select Vendor</option>
+                                        {vendors.map((v) => (
+                                            <option key={v._id} value={v._id}>
+                                                {v.storeName || v.name} ({v.turnoverClassification?.category || 'UNCLASSIFIED'})
+                                            </option>
+                                        ))}
+                                    </select>
+                                    <input
+                                        type="text"
+                                        placeholder="Billing Period (e.g. Q4 2026)"
+                                        value={qmfoForm.billingPeriod}
+                                        onChange={(e) => setQmfoForm({ ...qmfoForm, billingPeriod: e.target.value })}
+                                        className="px-3 py-2 border rounded-lg text-sm"
+                                        required
+                                    />
+                                    <input
+                                        type="text"
+                                        placeholder="Billing Description"
+                                        value={qmfoForm.billingDescription}
+                                        onChange={(e) => setQmfoForm({ ...qmfoForm, billingDescription: e.target.value })}
+                                        className="px-3 py-2 border rounded-lg text-sm"
+                                    />
+                                </div>
+                                <div className="grid grid-cols-2 md:grid-cols-4 gap-3 text-xs">
+                                    <label className="space-y-1">
+                                        <span>Platform Ops (₹)</span>
+                                        <input type="number" value={qmfoForm.platformOps} onChange={(e) => setQmfoForm({ ...qmfoForm, platformOps: e.target.value })} className="w-full px-2.5 py-1.5 border rounded" />
+                                    </label>
+                                    <label className="space-y-1">
+                                        <span>Listing Ops (₹)</span>
+                                        <input type="number" value={qmfoForm.listingOps} onChange={(e) => setQmfoForm({ ...qmfoForm, listingOps: e.target.value })} className="w-full px-2.5 py-1.5 border rounded" />
+                                    </label>
+                                    <label className="space-y-1">
+                                        <span>B2C Ops (₹)</span>
+                                        <input type="number" value={qmfoForm.b2cOps} onChange={(e) => setQmfoForm({ ...qmfoForm, b2cOps: e.target.value })} className="w-full px-2.5 py-1.5 border rounded" />
+                                    </label>
+                                    <label className="space-y-1">
+                                        <span>B2B Ops (₹)</span>
+                                        <input type="number" value={qmfoForm.b2bOps} onChange={(e) => setQmfoForm({ ...qmfoForm, b2bOps: e.target.value })} className="w-full px-2.5 py-1.5 border rounded" />
+                                    </label>
+                                    <label className="space-y-1">
+                                        <span>SourceNow Ops (₹)</span>
+                                        <input type="number" value={qmfoForm.sourceNowOps} onChange={(e) => setQmfoForm({ ...qmfoForm, sourceNowOps: e.target.value })} className="w-full px-2.5 py-1.5 border rounded" />
+                                    </label>
+                                    <label className="space-y-1">
+                                        <span>CNS Ops (₹)</span>
+                                        <input type="number" value={qmfoForm.cnsOps} onChange={(e) => setQmfoForm({ ...qmfoForm, cnsOps: e.target.value })} className="w-full px-2.5 py-1.5 border rounded" />
+                                    </label>
+                                    <label className="space-y-1">
+                                        <span>ARC (≥ ₹5 Cr only)</span>
+                                        <input type="number" value={qmfoForm.arcAmount} onChange={(e) => setQmfoForm({ ...qmfoForm, arcAmount: e.target.value })} className="w-full px-2.5 py-1.5 border rounded" />
+                                    </label>
+                                </div>
+                                <button type="submit" className="px-4 py-2 rounded-lg bg-slate-900 text-white text-sm font-medium hover:bg-slate-800">
+                                    Generate & Issue QMFO (Starts 7-Day Window)
+                                </button>
+                            </form>
+
+                            <div className="space-y-3">
+                                {qmfos.map((q) => (
+                                    <div key={q._id} className="rounded-xl border border-slate-200 bg-white p-4 flex flex-wrap items-center justify-between gap-4">
+                                        <div>
+                                            <div className="font-bold text-slate-900">{q.qmfoNumber} — {q.vendorStoreName}</div>
+                                            <div className="text-xs text-slate-600">
+                                                Status: <strong>{q.status}</strong> · Collection: <strong>{q.collectionStatus}</strong> · Total: <strong>₹{Number(q.totalAmount).toLocaleString('en-IN')}</strong>
+                                                {q.instalmentPlan?.optedIn && ` · Instalments: ${q.instalmentPlan.instalmentStatus}`}
+                                            </div>
+                                        </div>
+                                        <div className="flex flex-wrap gap-2">
+                                            {['DISPUTED_UNDER_REVIEW', 'ADDITIONAL_INFO_REQUIRED'].includes(q.status) && (
+                                                <button
+                                                    onClick={() => {
+                                                        setReviewModal(q);
+                                                        setReviewForm({ decision: 'PARTIALLY_ACCEPTED', decisionRationale: '', adjustedTotalAmount: String(q.totalAmount) });
+                                                    }}
+                                                    className="px-3 py-1.5 rounded-lg bg-blue-600 text-white text-xs font-medium"
+                                                >
+                                                    Review Dispute
+                                                </button>
+                                            )}
+                                            {!['PAID', 'CANCELLED', 'DISPUTED_UNDER_REVIEW', 'ADDITIONAL_INFO_REQUIRED'].includes(q.status) && (
+                                                <button
+                                                    onClick={() => handleCollect(q._id)}
+                                                    className="px-3 py-1.5 rounded-lg bg-emerald-600 text-white text-xs font-medium"
+                                                >
+                                                    Trigger e-NACH Collection
+                                                </button>
+                                            )}
+                                            {!['PAID', 'CANCELLED'].includes(q.status) && (
+                                                <button
+                                                    onClick={() => handleCancelQmfo(q._id)}
+                                                    className="px-3 py-1.5 rounded-lg border border-rose-300 text-rose-700 text-xs font-medium"
+                                                >
+                                                    Cancel
+                                                </button>
+                                            )}
+                                        </div>
+                                    </div>
+                                ))}
+                            </div>
+                        </div>
+                    )}
+
+                    {/* TAB 2: Vendor e-NACH, Turnover & Directors */}
+                    {activeTab === 'vendors' && (
+                        <div className="rounded-xl border border-slate-200 bg-white p-6 space-y-5">
+                            <select
+                                value={selectedVendorId}
+                                onChange={(e) => setSelectedVendorId(e.target.value)}
+                                className="px-3 py-2 border rounded-lg text-sm w-full max-w-md"
+                            >
+                                {vendors.map((v) => (
+                                    <option key={v._id} value={v._id}>
+                                        {v.storeName || v.name} ({v.email})
+                                    </option>
+                                ))}
+                            </select>
+
+                            {selectedVendorId && (
+                                <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                                    <div className="p-4 rounded-lg bg-slate-50 space-y-3">
+                                        <div className="font-semibold text-slate-900">e-NACH Mandate: {vendorEnach?.status || 'NOT_STARTED'}</div>
+                                        <div className="flex flex-wrap gap-2">
+                                            {['ACTIVE', 'REJECTED', 'EXPIRED', 'REVOKED'].map((st) => (
+                                                <button
+                                                    key={st}
+                                                    onClick={() => handleEnachStatusChange(st)}
+                                                    className="px-3 py-1 rounded border bg-white text-xs font-medium hover:bg-slate-100"
+                                                >
+                                                    Set {st}
+                                                </button>
+                                            ))}
+                                        </div>
+                                    </div>
+                                    <div className="p-4 rounded-lg bg-slate-50 space-y-3">
+                                        <div className="font-semibold text-slate-900">Verify / Reclassify Turnover</div>
+                                        <div className="flex flex-wrap gap-2">
+                                            <button onClick={() => handleTurnoverVerify('BELOW_5_CR')} className="px-3 py-1 rounded border bg-white text-xs font-medium">
+                                                Verify Standard (&lt; ₹5 Cr)
+                                            </button>
+                                            <button onClick={() => handleTurnoverVerify('5_CR_AND_ABOVE')} className="px-3 py-1 rounded border bg-white text-xs font-medium">
+                                                Verify High-Volume (≥ ₹5 Cr)
+                                            </button>
+                                        </div>
+                                    </div>
+                                    <div className="md:col-span-2 p-4 rounded-lg bg-slate-50 space-y-2">
+                                        <div className="font-semibold text-slate-900">Director Registry & Granular Permissions ({vendorDirectors.length})</div>
+                                        {vendorDirectors.map((d) => (
+                                            <div key={d._id} className="text-xs border-b border-slate-200 py-2 space-y-1.5">
+                                                <div className="flex justify-between">
+                                                    <span className="font-medium">{d.fullName} — {d.designation} ({d.email})</span>
+                                                    <span className="font-semibold">{d.status}</span>
+                                                </div>
+                                                {d.status === 'ACTIVE' && (
+                                                    <div className="flex flex-wrap gap-3 text-slate-600">
+                                                        {[
+                                                            ['canAddDirector', 'Add Director'],
+                                                            ['canReplaceDirector', 'Replace Director'],
+                                                            ['canRaiseDispute', 'Raise Dispute'],
+                                                            ['canApproveInternalChanges', 'Approve Changes'],
+                                                            ['canViewHistoricalRecords', 'View History'],
+                                                        ].map(([k, label]) => (
+                                                            <label key={k} className="inline-flex items-center gap-1 cursor-pointer">
+                                                                <input
+                                                                    type="checkbox"
+                                                                    checked={Boolean(d.permissions?.[k])}
+                                                                    onChange={() => handleToggleDirectorPermission(d, k)}
+                                                                />
+                                                                <span>{label}</span>
+                                                            </label>
+                                                        ))}
+                                                    </div>
+                                                )}
+                                            </div>
+                                        ))}
+                                    </div>
+                                </div>
+                            )}
+                        </div>
+                    )}
+
+                    {/* TAB 3: Policy Config & Section 15 */}
+                    {activeTab === 'policy' && policy && (
+                        <div className="rounded-xl border border-slate-200 bg-white p-6 space-y-5">
+                            <div className="flex flex-wrap items-center justify-between gap-4">
+                                <div>
+                                    <h2 className="text-lg font-semibold text-slate-900">Active Working Policy (v{policy.version})</h2>
+                                    <p className="text-xs text-slate-600">
+                                        e-NACH Selling Gate: <strong>{policy.enforceEnachSellingGate ? 'ENABLED' : 'DISABLED'}</strong> · 7-Day Window: <strong>{policy.disputeWindowConfig?.dayCountType}</strong>
+                                    </p>
+                                </div>
+                                <button
+                                    onClick={handleToggleEnachGate}
+                                    className="px-4 py-2 rounded-lg bg-slate-900 text-white text-sm font-medium"
+                                >
+                                    {policy.enforceEnachSellingGate ? 'Disable e-NACH Selling Gate' : 'Enable e-NACH Selling Gate'}
+                                </button>
+                            </div>
+
+                            {/* Editable Rate Card & Rules */}
+                            <div className="space-y-3 border-t pt-4">
+                                <div className="flex items-center justify-between">
+                                    <h3 className="font-semibold text-sm text-slate-800">QMF Rate Cards & Policy Rules</h3>
+                                    <button
+                                        onClick={handleSavePolicySettings}
+                                        className="px-3 py-1.5 rounded-lg bg-indigo-600 text-white text-xs font-medium hover:bg-indigo-700"
+                                    >
+                                        Save Policy Settings
+                                    </button>
+                                </div>
+                                <div className="grid grid-cols-1 md:grid-cols-3 gap-3 text-xs">
+                                    <label className="space-y-1">
+                                        <span>ARC Rate (%)</span>
+                                        <input
+                                            type="number"
+                                            step="0.01"
+                                            value={policy.arcConfig?.arcRatePercent ?? ''}
+                                            onChange={(e) => setPolicy({ ...policy, arcConfig: { ...policy.arcConfig, arcRatePercent: e.target.value === '' ? null : Number(e.target.value) } })}
+                                            className="w-full px-2.5 py-1.5 border rounded"
+                                            placeholder="Pending"
+                                        />
+                                    </label>
+                                    <label className="space-y-1">
+                                        <span>ARC Turnover Basis</span>
+                                        <select
+                                            value={policy.arcConfig?.turnoverBasis || 'PENDING_APPROVAL'}
+                                            onChange={(e) => setPolicy({ ...policy, arcConfig: { ...policy.arcConfig, turnoverBasis: e.target.value } })}
+                                            className="w-full px-2.5 py-1.5 border rounded"
+                                        >
+                                            <option value="PENDING_APPROVAL">Pending Approval</option>
+                                            <option value="ALL_CHANNEL">All-Channel Turnover</option>
+                                            <option value="PLE_ONLY">PLE-Only Turnover</option>
+                                        </select>
+                                    </label>
+                                    <label className="space-y-1">
+                                        <span>7-Day Window Type</span>
+                                        <select
+                                            value={policy.disputeWindowConfig?.dayCountType || 'PENDING_APPROVAL'}
+                                            onChange={(e) => setPolicy({ ...policy, disputeWindowConfig: { ...policy.disputeWindowConfig, dayCountType: e.target.value } })}
+                                            className="w-full px-2.5 py-1.5 border rounded"
+                                        >
+                                            <option value="PENDING_APPROVAL">Pending Approval</option>
+                                            <option value="CALENDAR_DAYS">Calendar Days</option>
+                                            <option value="WORKING_DAYS">Working Days</option>
+                                        </select>
+                                    </label>
+                                </div>
+                                <div className="space-y-2">
+                                    {(policy.components || []).map((c, idx) => (
+                                        <div key={c.code} className="grid grid-cols-1 md:grid-cols-3 gap-2 items-center text-xs bg-slate-50 p-2 rounded">
+                                            <span className="font-medium text-slate-800">{c.label}</span>
+                                            <input
+                                                type="number"
+                                                step="0.01"
+                                                placeholder="Standard Rate %"
+                                                value={c.standardRatePercent ?? ''}
+                                                onChange={(e) => handleComponentRateChange(idx, 'standardRatePercent', e.target.value)}
+                                                className="px-2 py-1 border rounded bg-white"
+                                            />
+                                            <input
+                                                type="number"
+                                                step="0.01"
+                                                placeholder="High-Volume Rate %"
+                                                value={c.highVolumeRatePercent ?? ''}
+                                                onChange={(e) => handleComponentRateChange(idx, 'highVolumeRatePercent', e.target.value)}
+                                                className="px-2 py-1 border rounded bg-white"
+                                            />
+                                        </div>
+                                    ))}
+                                </div>
+                            </div>
+
+                            <div>
+                                <h3 className="font-semibold text-sm text-slate-800 mb-2">Section 15 — Pending Client Approvals</h3>
+                                <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
+                                    {(policy.pendingApprovals || []).map((item) => (
+                                        <div key={item.itemKey} className="p-2.5 rounded border text-xs flex justify-between items-center">
+                                            <span>{item.label}</span>
+                                            <span className={`px-2 py-0.5 rounded font-semibold ${item.status === 'APPROVED' ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800'}`}>
+                                                {item.status}
+                                            </span>
+                                        </div>
+                                    ))}
+                                </div>
+                            </div>
+                        </div>
+                    )}
+                </>
+            )}
+
+            {/* Dispute Review Modal */}
+            {reviewModal && (
+                <div className="fixed inset-0 bg-black/50 flex items-center justify-center p-4 z-50">
+                    <form onSubmit={handleReviewSubmit} className="bg-white rounded-xl max-w-md w-full p-6 space-y-4">
+                        <h3 className="text-lg font-bold text-slate-900">Human Review — {reviewModal.qmfoNumber}</h3>
+                        <select
+                            value={reviewForm.decision}
+                            onChange={(e) => setReviewForm({ ...reviewForm, decision: e.target.value })}
+                            className="w-full px-3 py-2 border rounded-lg text-sm"
+                        >
+                            <option value="ACCEPTED">Resolved – Accepted</option>
+                            <option value="PARTIALLY_ACCEPTED">Resolved – Partially Accepted</option>
+                            <option value="REJECTED">Resolved – Rejected</option>
+                            <option value="ADDITIONAL_INFO_REQUIRED">Additional Information Required</option>
+                        </select>
+                        <input
+                            type="number"
+                            placeholder="Adjusted Total Amount (₹)"
+                            value={reviewForm.adjustedTotalAmount}
+                            onChange={(e) => setReviewForm({ ...reviewForm, adjustedTotalAmount: e.target.value })}
+                            className="w-full px-3 py-2 border rounded-lg text-sm"
+                        />
+                        <textarea
+                            placeholder="Decision Rationale"
+                            value={reviewForm.decisionRationale}
+                            onChange={(e) => setReviewForm({ ...reviewForm, decisionRationale: e.target.value })}
+                            className="w-full px-3 py-2 border rounded-lg text-sm"
+                            rows={3}
+                            required
+                        />
+                        <div className="flex justify-end gap-2">
+                            <button type="button" onClick={() => setReviewModal(null)} className="px-4 py-2 text-sm rounded-lg border">
+                                Cancel
+                            </button>
+                            <button type="submit" className="px-4 py-2 text-sm rounded-lg bg-blue-600 text-white font-medium">
+                                Record Decision
+                            </button>
+                        </div>
+                    </form>
+                </div>
+            )}
+        </div>
+    );
+}
