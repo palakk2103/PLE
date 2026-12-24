@@ -343,6 +343,60 @@ const vendorSchema = new mongoose.Schema(
             ref: 'VendorEnachMandate',
             default: null,
         },
+
+        // Vendor-specific QMF 6-Component Percentages & Audit History
+        qmfRateConfig: {
+            platformPercent: { type: Number, default: 0, min: 0, max: 100 },
+            listingPercent: { type: Number, default: 0, min: 0, max: 100 },
+            b2cPercent: { type: Number, default: 0, min: 0, max: 100 },
+            b2bPercent: { type: Number, default: 0, min: 0, max: 100 },
+            sourceNowPercent: { type: Number, default: 0, min: 0, max: 100 },
+            cnsPercent: { type: Number, default: 0, min: 0, max: 100 },
+            effectiveFrom: { type: Date, default: null },
+            updatedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'Admin', default: null },
+            rateHistory: [
+                {
+                    rates: { type: mongoose.Schema.Types.Mixed },
+                    effectiveFrom: { type: Date },
+                    reason: { type: String, default: '' },
+                    changedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'Admin' },
+                    changedAt: { type: Date, default: Date.now },
+                },
+            ],
+        },
+
+        // Vendor-specific Annual Running Cost (ARC) Configuration
+        arcRateConfig: {
+            arcPercent: { type: Number, default: 0, min: 0, max: 100 },
+            salesBasis: { type: String, enum: ['PLE_ONLY', 'ALL_CHANNEL'], default: 'PLE_ONLY' },
+            effectiveFrom: { type: Date, default: null },
+            lastCollectedAt: { type: Date, default: null },
+            updatedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'Admin', default: null },
+            rateHistory: [
+                {
+                    arcPercent: { type: Number },
+                    salesBasis: { type: String },
+                    effectiveFrom: { type: Date },
+                    reason: { type: String, default: '' },
+                    changedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'Admin' },
+                    changedAt: { type: Date, default: Date.now },
+                },
+            ],
+        },
+
+        // Selling Restriction State (15-day mandate, 4-day non-acceptance, 2-day missed instalment)
+        sellingRestricted: { type: Boolean, default: false, index: true },
+        sellingRestrictionReason: { type: String, default: '' },
+        sellingRestrictedAt: { type: Date, default: null },
+        flaggedForAdminReview: { type: Boolean, default: false, index: true },
+        sellingRestrictionHistory: [
+            {
+                restricted: { type: Boolean },
+                reason: { type: String },
+                source: { type: String },
+                changedAt: { type: Date, default: Date.now },
+            },
+        ],
     },
     { timestamps: true }
 );

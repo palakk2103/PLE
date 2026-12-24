@@ -17,6 +17,8 @@ const vendorDirectorRecordSchema = new mongoose.Schema(
         },
         email: { type: String, required: true, lowercase: true, trim: true, index: true },
         phone: { type: String, trim: true, default: '' },
+        din: { type: String, trim: true, uppercase: true, default: '' }, // DIN or DPIN for Companies/LLPs
+        profitSharingRatio: { type: Number, min: 0, max: 100, default: null }, // For Partnership Firms (total 100%)
         status: {
             type: String,
             enum: ['PENDING_OTP', 'ACTIVE', 'SUPERSEDED', 'FORMER'],

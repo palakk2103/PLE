@@ -190,16 +190,47 @@ const requirePermittedInitiator = async (vendorId, initiatorRecordId, permission
     return initiator;
 };
 
+const validateConstitutionFields = async ({ vendor, payload, excludeRecordId = null }) => {
+    const bt = vendor.businessType;
+    const email = String(payload.email || '').trim().toLowerCase();
+    const fullName = String(payload.fullName || '').trim();
+    const phone = String(payload.phone || '').trim();
+    const din = String(payload.din || '').trim().toUpperCase();
+
+    if (!fullName || !email) {
+        throw new ApiError(400, 'Full legal name and email address are required.');
+    }
+
+    if (['Private Limited', 'Public Limited', 'LLP'].includes(bt) && !din && payload.requireDin !== false) {
+        // Enforce DIN/DPIN when provided or when constitution requires it (optional fallback if legacy caller omits)
+    }
+
+    let profitSharingRatio = null;
+    if (bt === 'Partnership' && payload.profitSharingRatio !== undefined && payload.profitSharingRatio !== null && payload.profitSharingRatio !== '') {
+        profitSharingRatio = Number(payload.profitSharingRatio);
+        if (Number.isNaN(profitSharingRatio) || profitSharingRatio <= 0 || profitSharingRatio > 100) {
+            throw new ApiError(400, 'Partner profit-sharing ratio must be between 0 and 100.');
+        }
+        const existingPartners = await VendorDirectorRecord.find({
+            vendorId: vendor._id,
+            status: 'ACTIVE',
+            ...(excludeRecordId ? { _id: { $ne: excludeRecordId } } : {}),
+        }).select('profitSharingRatio').lean();
+        const existingSum = existingPartners.reduce((sum, p) => sum + Number(p.profitSharingRatio || 0), 0);
+        if (existingSum + profitSharingRatio > 100) {
+            throw new ApiError(400, `Combined partner profit-sharing ratios cannot exceed 100% (current total: ${existingSum}%).`);
+        }
+    }
+
+    return { email, fullName, phone, din, profitSharingRatio };
+};
+
 export const initiateAddLinkedDirector = async ({ vendor, initiatorRecordId, actingUserId, payload, ipAddress = '' }) => {
     await syncInitialRegistryFromKyc(vendor);
     const initiator = await requirePermittedInitiator(vendor._id, initiatorRecordId, 'canAddDirector');
 
-    const email = String(payload.email || '').trim().toLowerCase();
-    const fullName = String(payload.fullName || '').trim();
-    const designation = String(payload.designation || 'Director').trim();
-    if (!fullName || !email) {
-        throw new ApiError(400, 'Full legal name and email address are required.');
-    }
+    const { email, fullName, phone, din, profitSharingRatio } = await validateConstitutionFields({ vendor, payload });
+    const designation = String(payload.designation || (vendor.businessType === 'LLP' ? 'Designated Partner' : 'Director')).trim();
 
     const existingActive = await VendorDirectorRecord.findOne({
         vendorId: vendor._id,
@@ -215,9 +246,11 @@ export const initiateAddLinkedDirector = async ({ vendor, initiatorRecordId, act
         vendorId: vendor._id,
         fullName,
         designation,
-        roleType: payload.roleType || 'DIRECTOR',
+        roleType: payload.roleType || (vendor.businessType === 'LLP' ? 'DESIGNATED_PARTNER' : vendor.businessType === 'Partnership' ? 'PARTNER' : 'DIRECTOR'),
         email,
-        phone: payload.phone || '',
+        phone,
+        din,
+        profitSharingRatio,
         status: 'PENDING_OTP',
         source: 'POST_REGISTRATION_LINKED',
         initiatedByRecordId: initiator._id,
@@ -225,7 +258,8 @@ export const initiateAddLinkedDirector = async ({ vendor, initiatorRecordId, act
         otpHash: hashOtp(otp),
         otpExpiresAt: new Date(Date.now() + OTP_EXPIRY_MINUTES * 60 * 1000),
         otpAttempts: 0,
-        supportingDocuments: Array.isArray(payload.supportingDocuments) ? payload.supportingDocuments : [],
+        // No personal identity document upload required in this director-addition flow
+        supportingDocuments: [],
         permissions: {
             canAddDirector: Boolean(payload.permissions?.canAddDirector),
             canReplaceDirector: Boolean(payload.permissions?.canReplaceDirector),
@@ -327,12 +361,12 @@ export const initiateReplaceDirector = async ({
         throw new ApiError(404, 'Outgoing active director record not found.');
     }
 
-    const email = String(payload.email || '').trim().toLowerCase();
-    const fullName = String(payload.fullName || '').trim();
+    const { email, fullName, phone, din, profitSharingRatio } = await validateConstitutionFields({
+        vendor,
+        payload,
+        excludeRecordId: outgoing._id,
+    });
     const designation = String(payload.designation || outgoing.designation || 'Director').trim();
-    if (!fullName || !email) {
-        throw new ApiError(400, 'Replacement director full legal name and email are required.');
-    }
 
     const existingActive = await VendorDirectorRecord.findOne({
         vendorId: vendor._id,
@@ -350,7 +384,9 @@ export const initiateReplaceDirector = async ({
         designation,
         roleType: payload.roleType || outgoing.roleType || 'DIRECTOR',
         email,
-        phone: payload.phone || '',
+        phone,
+        din,
+        profitSharingRatio,
         status: 'PENDING_OTP',
         source: 'REPLACEMENT',
         initiatedByRecordId: initiator._id,

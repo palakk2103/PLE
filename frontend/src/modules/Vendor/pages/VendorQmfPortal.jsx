@@ -32,6 +32,7 @@ import {
     raiseVendorQmfoDispute,
     optInVendorInstalments,
 } from '../../../shared/services/qmfService';
+import { QmfGuideButtons } from '../../../shared/components/QmfAndArcGuidesModal';
 
 const STATUS_BADGE = {
     ACTIVE: 'bg-emerald-100 text-emerald-800',
@@ -84,9 +85,9 @@ export default function VendorQmfPortal() {
     const [instalmentQmfo, setInstalmentQmfo] = useState(null);
     const [acceptInstalmentTerms, setAcceptInstalmentTerms] = useState(false);
 
-    const [dirForm, setDirForm] = useState({ initiatorRecordId: '', fullName: '', designation: 'Director', email: '', phone: '' });
+    const [dirForm, setDirForm] = useState({ initiatorRecordId: '', fullName: '', designation: 'Director', email: '', phone: '', din: '', profitSharingRatio: '' });
     const [replaceTarget, setReplaceTarget] = useState(null);
-    const [replaceForm, setReplaceForm] = useState({ initiatorRecordId: '', fullName: '', designation: 'Director', email: '', reason: '' });
+    const [replaceForm, setReplaceForm] = useState({ initiatorRecordId: '', fullName: '', designation: 'Director', email: '', phone: '', din: '', profitSharingRatio: '', reason: '' });
     const [otpInputs, setOtpInputs] = useState({});
 
     const loadAll = async () => {
@@ -255,9 +256,12 @@ export default function VendorQmfPortal() {
     const handleAddDirector = async (e) => {
         e.preventDefault();
         try {
-            const res = await addLinkedDirector(dirForm);
+            const res = await addLinkedDirector({
+                ...dirForm,
+                ...(dirForm.profitSharingRatio !== '' ? { profitSharingRatio: Number(dirForm.profitSharingRatio) } : {}),
+            });
             toast.success(`OTP sent to ${res?.data?.otpSentTo || dirForm.email}`);
-            setDirForm((f) => ({ ...f, fullName: '', email: '', phone: '' }));
+            setDirForm((f) => ({ ...f, fullName: '', email: '', phone: '', din: '', profitSharingRatio: '' }));
             await loadAll();
         } catch (err) {
             toast.error(err?.response?.data?.message || 'Failed to initiate linked director.');
@@ -329,6 +333,8 @@ export default function VendorQmfPortal() {
                 </button>
             </div>
 
+            <QmfGuideButtons role="vendor" />
+
             {/* Mandate Banner */}
             {mandate && mandate.status !== 'ACTIVE' && (
                 <div className="rounded-xl border border-amber-300 bg-amber-50 p-4 flex items-start gap-3">
@@ -385,9 +391,15 @@ export default function VendorQmfPortal() {
                                                         </span>
                                                     </div>
                                                     <p className="text-xs text-slate-500 mt-0.5">
-                                                        Period: {q.billingPeriod} · Tier: {q.turnoverCategorySnapshot}
-                                                        {q.noticeWindowEndsAt && ` · 7-Day Window Ends: ${new Date(q.noticeWindowEndsAt).toLocaleString()}`}
+                                                        {q.billingType === 'ARC_ANNUAL' ? 'Annual ARC' : 'Quarterly QMF'} · Period: {q.billingPeriod} · Tier: {q.turnoverCategorySnapshot}
+                                                        {q.effectiveConsolidatedPercent > 0 && ` · Effective Rate: ${q.effectiveConsolidatedPercent}%`}
+                                                        {q.noticeWindowEndsAt && ` · 7-Calendar-Day Window Ends: ${new Date(q.noticeWindowEndsAt).toLocaleString()}`}
                                                     </p>
+                                                    {q.disputedAmount > 0 && (
+                                                        <p className="text-xs text-blue-700 mt-0.5">
+                                                            Disputed: ₹{Number(q.disputedAmount).toLocaleString('en-IN')} · Undisputed: ₹{Number(q.undisputedAmount || 0).toLocaleString('en-IN')}
+                                                        </p>
+                                                    )}
                                                 </div>
                                                 <div className="text-right">
                                                     <div className="text-xl font-bold text-slate-900">₹{Number(q.totalAmount).toLocaleString('en-IN')}</div>
@@ -491,7 +503,7 @@ export default function VendorQmfPortal() {
 
                             {mandate?.mandateReference && (
                                 <div className="text-sm bg-slate-50 rounded-lg p-3">
-                                    Reference: <strong>{mandate.mandateReference}</strong> · Bank: {mandate.bankName || '—'} (••••{mandate.accountNumberLast4 || '—'})
+                                    Reference: <strong>{mandate.mandateReference}</strong> · Bank: {mandate.bankName || '—'} (••••{mandate.accountNumberLast4 || '—'}) · Limit: <strong>₹{Number(mandate.maxAmountLimitInr || 2500000).toLocaleString('en-IN')}</strong>
                                 </div>
                             )}
 
@@ -579,9 +591,9 @@ export default function VendorQmfPortal() {
                             {/* Add Linked Director */}
                             <div className="rounded-xl border border-slate-200 bg-white p-5 space-y-4">
                                 <h2 className="text-lg font-semibold text-slate-900 flex items-center gap-2">
-                                    <Plus className="w-4 h-4" /> Add Linked Director (Email OTP Required)
+                                    <Plus className="w-4 h-4" /> Add Linked Director / Partner (Email OTP Required, No Personal ID Upload)
                                 </h2>
-                                <form onSubmit={handleAddDirector} className="grid grid-cols-1 md:grid-cols-5 gap-3">
+                                <form onSubmit={handleAddDirector} className="grid grid-cols-1 md:grid-cols-3 gap-3">
                                     <select
                                         value={dirForm.initiatorRecordId}
                                         onChange={(e) => setDirForm({ ...dirForm, initiatorRecordId: e.target.value })}
@@ -603,11 +615,25 @@ export default function VendorQmfPortal() {
                                     />
                                     <input
                                         type="text"
-                                        placeholder="Designation"
+                                        placeholder="Designation (e.g. Director / Designated Partner)"
                                         value={dirForm.designation}
                                         onChange={(e) => setDirForm({ ...dirForm, designation: e.target.value })}
                                         className="px-3 py-2 border rounded-lg text-sm"
                                         required
+                                    />
+                                    <input
+                                        type="text"
+                                        placeholder="DIN / DPIN (Companies & LLPs)"
+                                        value={dirForm.din}
+                                        onChange={(e) => setDirForm({ ...dirForm, din: e.target.value })}
+                                        className="px-3 py-2 border rounded-lg text-sm"
+                                    />
+                                    <input
+                                        type="tel"
+                                        placeholder="Mobile Number"
+                                        value={dirForm.phone}
+                                        onChange={(e) => setDirForm({ ...dirForm, phone: e.target.value })}
+                                        className="px-3 py-2 border rounded-lg text-sm"
                                     />
                                     <input
                                         type="email"
@@ -616,6 +642,13 @@ export default function VendorQmfPortal() {
                                         onChange={(e) => setDirForm({ ...dirForm, email: e.target.value })}
                                         className="px-3 py-2 border rounded-lg text-sm"
                                         required
+                                    />
+                                    <input
+                                        type="number"
+                                        placeholder="Profit-Sharing % (Partnership only)"
+                                        value={dirForm.profitSharingRatio}
+                                        onChange={(e) => setDirForm({ ...dirForm, profitSharingRatio: e.target.value })}
+                                        className="px-3 py-2 border rounded-lg text-sm"
                                     />
                                     <button type="submit" className="px-4 py-2 rounded-lg bg-slate-900 text-white text-sm font-medium hover:bg-slate-800">
                                         Send OTP & Link

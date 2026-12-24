@@ -48,6 +48,11 @@ export const updateAdminDirectorPermissions = (vendorId, recordId, permissions) 
 export const getAdminVendorEnach = (vendorId) => api.get(`/admin/qmf/vendors/${vendorId}/enach`);
 export const updateAdminVendorEnach = (vendorId, payload) =>
     api.patch(`/admin/qmf/vendors/${vendorId}/enach`, payload);
+export const getAdminVendorQmfRates = (vendorId) => api.get(`/admin/qmf/vendors/${vendorId}/rates`);
+export const updateAdminVendorQmfRates = (vendorId, payload) =>
+    api.put(`/admin/qmf/vendors/${vendorId}/rates`, payload);
+export const triggerMonthlyTurnoverReview = (payload = {}) =>
+    api.post('/admin/qmf/turnover/run-monthly-review', payload);
 
 export const getAdminQmfos = (params = {}) => api.get('/admin/qmf/orders', { params });
 export const generateAdminQmfo = (payload) => api.post('/admin/qmf/orders', payload);

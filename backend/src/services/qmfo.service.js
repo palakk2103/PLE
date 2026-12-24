@@ -46,22 +46,103 @@ const sendPrincipalDisputeAlertEmail = async ({ principal, vendorName, qmfoNumbe
     }
 };
 
+const COMPONENT_RATE_FIELD_MAP = {
+    PLATFORM_OPERATIONS: { field: 'platformPercent', label: 'Platform Operations' },
+    LISTING_OPERATIONS: { field: 'listingPercent', label: 'Listing Operations' },
+    B2C_OPERATIONS: { field: 'b2cPercent', label: 'B2C Operations' },
+    B2B_OPERATIONS: { field: 'b2bPercent', label: 'B2B Operations' },
+    SOURCENOW_OPERATIONS: { field: 'sourceNowPercent', label: 'SourceNow Operations' },
+    CNS_OPERATIONS: { field: 'cnsPercent', label: 'CNS Operations' },
+};
+
 /**
- * Phase 3: Admin generates a consolidated QMFO (Draft or Issued -> Awaiting Collection).
+ * Calculates component-wise QMF charges using vendor-specific 6 percentages
+ * after proportional adjustment for refunds, returns and cancellations.
+ */
+export const calculateVendorQmfBreakdown = ({ vendor, salesBreakdown = [] }) => {
+    const rateCfg = vendor.qmfRateConfig || {};
+    let totalNetSales = 0;
+    let totalAssessed = 0;
+
+    const components = salesBreakdown.map((item) => {
+        const meta = COMPONENT_RATE_FIELD_MAP[item.code] || { label: item.label || item.code };
+        const gross = Math.max(0, Number(item.grossSalesAmount ?? item.baseAmount ?? 0));
+        const refunds = Math.min(gross, Math.max(0, Number(item.refundsAdjustmentsAmount || 0)));
+        const netBase = round2(gross - refunds);
+        const ratePercent = item.ratePercent !== undefined ? Number(item.ratePercent) : Number(rateCfg[meta.field] || 0);
+        const assessedAmount = round2((netBase * ratePercent) / 100);
+
+        totalNetSales += netBase;
+        totalAssessed += assessedAmount;
+
+        return {
+            code: item.code,
+            label: item.label || meta.label,
+            salesOrActivityBase: item.salesOrActivityBase || `${meta.label} Net Sales`,
+            grossSalesAmount: gross,
+            refundsAdjustmentsAmount: refunds,
+            baseAmount: netBase,
+            ratePercent,
+            assessedAmount,
+            notes: refunds > 0 ? `Adjusted for ₹${refunds.toFixed(2)} refunds/returns/cancellations` : (item.notes || ''),
+        };
+    });
+
+    const effectiveConsolidatedPercent = totalNetSales > 0 ? round2((totalAssessed / totalNetSales) * 100) : 0;
+    return { components, totalNetSales: round2(totalNetSales), totalAssessed: round2(totalAssessed), effectiveConsolidatedPercent };
+};
+
+/**
+ * Phase 3: Admin generates a consolidated QMFO (QMF_QUARTERLY or separate ARC_ANNUAL).
  */
 export const createQmfoByAdmin = async (adminId, payload) => {
     const vendor = await Vendor.findById(payload.vendorId);
     if (!vendor) throw new ApiError(404, 'Vendor not found.');
 
-    const components = Array.isArray(payload.components) ? payload.components : [];
+    const billingType = payload.billingType === 'ARC_ANNUAL' ? 'ARC_ANNUAL' : 'QMF_QUARTERLY';
+    const category = vendor.turnoverClassification?.category || 'UNCLASSIFIED';
+
+    let components = [];
+    let effectiveConsolidatedPercent = 0;
+
+    if (billingType === 'QMF_QUARTERLY') {
+        if (Array.isArray(payload.salesBreakdown) && payload.salesBreakdown.length > 0) {
+            const calc = calculateVendorQmfBreakdown({ vendor, salesBreakdown: payload.salesBreakdown });
+            components = calc.components;
+            effectiveConsolidatedPercent = calc.effectiveConsolidatedPercent;
+        } else {
+            components = (Array.isArray(payload.components) ? payload.components : []).map((c) => {
+                const gross = Math.max(0, Number(c.grossSalesAmount ?? c.baseAmount ?? 0));
+                const refunds = Math.min(gross, Math.max(0, Number(c.refundsAdjustmentsAmount || 0)));
+                const netBase = round2(gross - refunds);
+                return {
+                    ...c,
+                    grossSalesAmount: gross,
+                    refundsAdjustmentsAmount: refunds,
+                    baseAmount: netBase,
+                    ratePercent: Number(c.ratePercent || 0),
+                    assessedAmount: round2(Number(c.assessedAmount || 0)),
+                };
+            });
+            const netSum = components.reduce((s, c) => s + Number(c.baseAmount || 0), 0);
+            const amtSum = components.reduce((s, c) => s + Number(c.assessedAmount || 0), 0);
+            effectiveConsolidatedPercent = netSum > 0 ? round2((amtSum / netSum) * 100) : 0;
+        }
+    }
+
     const componentsTotal = components.reduce((sum, c) => sum + Number(c.assessedAmount || 0), 0);
 
-    const category = vendor.turnoverClassification?.category || 'UNCLASSIFIED';
     const arcInput = payload.arcDetails || {};
-    const arcApplicable = category === 'HIGH_VOLUME' && Boolean(arcInput.applicable !== false && Number(arcInput.assessedAmount || 0) > 0);
-    const arcAmount = arcApplicable ? Number(arcInput.assessedAmount || 0) : 0;
+    const arcRate = arcInput.arcRatePercent !== undefined ? Number(arcInput.arcRatePercent) : Number(vendor.arcRateConfig?.arcPercent || 0);
+    const annualTurnover = Number(arcInput.annualCumulativeTurnover || 0);
+    const computedArc = arcInput.assessedAmount !== undefined
+        ? Number(arcInput.assessedAmount || 0)
+        : round2((annualTurnover * arcRate) / 100);
 
-    if (category !== 'HIGH_VOLUME' && Number(arcInput.assessedAmount || 0) > 0) {
+    const arcApplicable = category === 'HIGH_VOLUME' && Boolean(arcInput.applicable !== false && computedArc > 0);
+    const arcAmount = arcApplicable ? computedArc : 0;
+
+    if (category !== 'HIGH_VOLUME' && (computedArc > 0 || billingType === 'ARC_ANNUAL')) {
         throw new ApiError(400, 'ARC is only applicable to High-Volume vendors (₹5 crore/month or above).');
     }
 
@@ -75,9 +156,11 @@ export const createQmfoByAdmin = async (adminId, payload) => {
     const issueNow = payload.issueImmediately !== false;
     const now = new Date();
     const noticeEndsAt = new Date(now.getTime() + noticeDays * 24 * 60 * 60 * 1000);
+    const acceptanceDeadline = new Date(now.getTime() + 4 * 24 * 60 * 60 * 1000); // 4-day instalment acceptance window
 
     const qmfo = await Qmfo.create({
         qmfoNumber: generateQmfoNumber(),
+        billingType,
         vendorId: vendor._id,
         vendorLegalName: vendor.businessName || vendor.ownerName || vendor.name,
         vendorStoreName: vendor.storeName,
@@ -87,17 +170,21 @@ export const createQmfoByAdmin = async (adminId, payload) => {
         components,
         arcDetails: {
             applicable: arcApplicable,
-            annualCumulativeTurnover: Number(arcInput.annualCumulativeTurnover || 0),
-            arcRatePercent: Number(arcInput.arcRatePercent || 0),
+            annualCumulativeTurnover: annualTurnover,
+            arcRatePercent: arcRate,
             assessedAmount: arcAmount,
             costAreas: Array.isArray(arcInput.costAreas) ? arcInput.costAreas : [],
         },
         originalTotalAmount: totalAmount,
         totalAmount,
+        effectiveConsolidatedPercent,
+        disputedAmount: 0,
+        undisputedAmount: totalAmount,
         generatedBy: adminId,
         generatedAt: issueNow ? now : null,
         noticeWindowStartsAt: issueNow ? now : null,
         noticeWindowEndsAt: issueNow ? noticeEndsAt : null,
+        instalmentAcceptanceDeadline: issueNow && billingType === 'QMF_QUARTERLY' ? acceptanceDeadline : null,
         status: issueNow ? 'AWAITING_COLLECTION' : 'DRAFT',
         collectionStatus: 'PENDING',
     });
@@ -107,7 +194,7 @@ export const createQmfoByAdmin = async (adminId, payload) => {
         actorId: adminId,
         actorRole: 'admin',
         newStatus: qmfo.status,
-        details: { totalAmount, noticeDays },
+        details: { billingType, totalAmount, effectiveConsolidatedPercent, noticeDays },
     });
     await qmfo.save();
 
@@ -231,6 +318,8 @@ export const submitQmfoDispute = async ({ vendorId, userId, userRole, qmfoId, pa
     const prevStatus = qmfo.status;
     qmfo.status = 'DISPUTED_UNDER_REVIEW';
     qmfo.collectionStatus = 'HOLD';
+    qmfo.disputedAmount = round2(Math.min(disputedAmount, qmfo.totalAmount));
+    qmfo.undisputedAmount = round2(Math.max(0, qmfo.totalAmount - qmfo.disputedAmount));
 
     if (qmfo.instalmentPlan?.optedIn) {
         qmfo.instalmentPlan.instalmentStatus = 'ON_HOLD';
@@ -446,6 +535,25 @@ export const processEnachCollectionForQmfo = async ({
             slot.paidAt = new Date();
             slot.paymentTransactionRef = txRef;
             slot.failureReason = '';
+            slot.failedAt = null;
+            slot.resolutionDeadline = null;
+
+            qmfo.collectionAttempts.push({
+                attemptNumber: qmfo.collectionAttempts.length + 1,
+                attemptedAt: new Date(),
+                amount: slot.amount,
+                status: 'SUCCESS',
+                paymentTransactionRef: txRef,
+            });
+
+            // Restore selling access if restricted due to missed instalment
+            await Vendor.updateOne(
+                { _id: qmfo.vendorId, sellingRestricted: true },
+                {
+                    $set: { sellingRestricted: false, sellingRestrictionReason: '', flaggedForAdminReview: false },
+                    $push: { sellingRestrictionHistory: { restricted: false, reason: 'Instalment paid', source: 'COLLECTION_SUCCESS' } },
+                }
+            );
 
             const paidCount = qmfo.instalmentPlan.schedule.filter((s) => s.status === 'PAID').length;
             if (paidCount === 3) {
@@ -460,8 +568,18 @@ export const processEnachCollectionForQmfo = async ({
                 qmfo.collectionStatus = 'PROCESSING';
             }
         } else {
+            const now = new Date();
             slot.status = 'FAILED';
             slot.failureReason = failureReason || 'e-NACH debit failed';
+            slot.failedAt = slot.failedAt || now;
+            slot.resolutionDeadline = slot.resolutionDeadline || new Date(now.getTime() + 2 * 24 * 60 * 60 * 1000); // 2-day resolution window
+            qmfo.collectionAttempts.push({
+                attemptNumber: qmfo.collectionAttempts.length + 1,
+                attemptedAt: now,
+                amount: slot.amount,
+                status: 'FAILED',
+                failureReason: slot.failureReason,
+            });
             qmfo.instalmentPlan.instalmentStatus = 'INSTALMENT_FAILED';
             qmfo.status = 'FAILED';
             qmfo.collectionStatus = 'FAILED';
@@ -479,14 +597,36 @@ export const processEnachCollectionForQmfo = async ({
         return qmfo.toObject();
     }
 
-    // Standard single-payment collection path
+    // Standard single-payment collection path (with 3-attempt retry tracking)
     if (simulateSuccess) {
         qmfo.status = 'PAID';
         qmfo.collectionStatus = 'PAID';
         qmfo.paymentTransactionRef = txRef;
         qmfo.reconciledAt = new Date();
         qmfo.invoiceReceiptNumber = qmfo.invoiceReceiptNumber || `RCPT-${qmfo.qmfoNumber}`;
+        qmfo.collectionAttempts.push({
+            attemptNumber: qmfo.collectionAttempts.length + 1,
+            attemptedAt: new Date(),
+            amount: qmfo.totalAmount,
+            status: 'SUCCESS',
+            paymentTransactionRef: txRef,
+        });
+        await Vendor.updateOne(
+            { _id: qmfo.vendorId, sellingRestricted: true },
+            {
+                $set: { sellingRestricted: false, sellingRestrictionReason: '', flaggedForAdminReview: false },
+                $push: { sellingRestrictionHistory: { restricted: false, reason: 'QMFO paid', source: 'COLLECTION_SUCCESS' } },
+            }
+        );
     } else {
+        const reason = failureReason || 'e-NACH debit failed';
+        qmfo.collectionAttempts.push({
+            attemptNumber: qmfo.collectionAttempts.length + 1,
+            attemptedAt: new Date(),
+            amount: qmfo.totalAmount,
+            status: 'FAILED',
+            failureReason: reason,
+        });
         qmfo.status = 'FAILED';
         qmfo.collectionStatus = 'FAILED';
     }

@@ -11,6 +11,14 @@ import {
 } from './razorpay.service.js';
 
 const RESTRICTED_STATUSES = ['REJECTED', 'EXPIRED', 'REVOKED', 'INACTIVE'];
+const NORMAL_MANDATE_LIMIT_INR = 2500000; // ₹25,00,000
+const HIGH_VOLUME_MANDATE_LIMIT_INR = 10000000; // ₹1,00,00,000
+const MANDATE_NOTICE_DAYS = 15;
+
+export const getMandateLimitForVendor = (vendor) =>
+    vendor?.turnoverClassification?.category === 'HIGH_VOLUME'
+        ? HIGH_VOLUME_MANDATE_LIMIT_INR
+        : NORMAL_MANDATE_LIMIT_INR;
 
 const notifyVendorMandateStatus = async ({ vendor, status, reason }) => {
     if (!vendor?.email) return;
@@ -56,20 +64,24 @@ export const initiateMandateSetup = async (vendor, payload = {}) => {
         mandate = new VendorEnachMandate({ vendorId: vendor._id });
     }
 
+    const mandateLimitInr = getMandateLimitForVendor(vendor);
+    const verifiedBank = (vendor.bankAccounts || []).find((a) => a.isPreferred && a.verificationStatus === 'approved')
+        || (vendor.bankAccounts || []).find((a) => a.verificationStatus === 'approved')
+        || (vendor.bankAccounts || []).find((a) => a.isPreferred);
+
     mandate.provider = String(payload.provider || 'RAZORPAY').trim();
     mandate.mandateReference = reference;
-    mandate.bankName = String(payload.bankName || mandate.bankName || '').trim();
-    mandate.accountNumberLast4 = String(payload.accountNumberLast4 || mandate.accountNumberLast4 || '').slice(-4);
-    mandate.ifscCode = String(payload.ifscCode || mandate.ifscCode || '').trim().toUpperCase();
-    if (payload.maxAmountLimitInr !== undefined) {
-        mandate.maxAmountLimitInr = Number(payload.maxAmountLimitInr);
-    }
+    mandate.verifiedBankAccountId = verifiedBank?._id || mandate.verifiedBankAccountId || null;
+    mandate.bankName = String(payload.bankName || verifiedBank?.bankName || vendor.bankDetails?.bankName || mandate.bankName || '').trim();
+    mandate.accountNumberLast4 = String(payload.accountNumberLast4 || verifiedBank?.accountNumber || vendor.bankDetails?.accountNumber || mandate.accountNumberLast4 || '').slice(-4);
+    mandate.ifscCode = String(payload.ifscCode || verifiedBank?.ifscCode || vendor.bankDetails?.ifscCode || mandate.ifscCode || '').trim().toUpperCase();
+    mandate.maxAmountLimitInr = mandateLimitInr;
 
     let razorpayCheckout = null;
     try {
         razorpayCheckout = await createRazorpayEnachAuthorization({
             vendor,
-            maxAmountLimitInr: mandate.maxAmountLimitInr || 100000,
+            maxAmountLimitInr: mandateLimitInr,
             receipt: reference,
         });
         if (razorpayCheckout) {
@@ -193,7 +205,13 @@ export const updateMandateStatus = async ({
 
     if (status === 'ACTIVE') {
         mandate.activatedAt = new Date();
+        mandate.mandateNoticeIssuedAt = null;
+        mandate.mandateNoticeExpiresAt = null;
         if (expiresAt) mandate.expiresAt = new Date(expiresAt);
+    } else if (RESTRICTED_STATUSES.includes(status)) {
+        const now = new Date();
+        mandate.mandateNoticeIssuedAt = now;
+        mandate.mandateNoticeExpiresAt = new Date(now.getTime() + MANDATE_NOTICE_DAYS * 24 * 60 * 60 * 1000);
     }
 
     mandate.statusHistory.push({

@@ -16,7 +16,9 @@ const qmfoComponentSchema = new mongoose.Schema(
         },
         label: { type: String, required: true, trim: true },
         salesOrActivityBase: { type: String, default: '' },
-        baseAmount: { type: Number, default: 0, min: 0 },
+        grossSalesAmount: { type: Number, default: 0, min: 0 },
+        refundsAdjustmentsAmount: { type: Number, default: 0, min: 0 },
+        baseAmount: { type: Number, default: 0, min: 0 }, // Net sales base after refunds/returns/cancellations
         ratePercent: { type: Number, default: 0, min: 0, max: 100 },
         assessedAmount: { type: Number, required: true, min: 0 },
         notes: { type: String, default: '' },
@@ -86,6 +88,12 @@ const qmfoInstalmentItemSchema = new mongoose.Schema(
 const qmfoSchema = new mongoose.Schema(
     {
         qmfoNumber: { type: String, required: true, unique: true, index: true },
+        billingType: {
+            type: String,
+            enum: ['QMF_QUARTERLY', 'ARC_ANNUAL'],
+            default: 'QMF_QUARTERLY',
+            index: true,
+        },
         vendorId: { type: mongoose.Schema.Types.ObjectId, ref: 'Vendor', required: true, index: true },
         vendorLegalName: { type: String, required: true, trim: true },
         vendorStoreName: { type: String, required: true, trim: true },
@@ -106,10 +114,24 @@ const qmfoSchema = new mongoose.Schema(
         },
         originalTotalAmount: { type: Number, required: true, min: 0 },
         totalAmount: { type: Number, required: true, min: 0 },
+        effectiveConsolidatedPercent: { type: Number, default: 0, min: 0 },
+        disputedAmount: { type: Number, default: 0, min: 0 },
+        undisputedAmount: { type: Number, default: 0, min: 0 },
         generatedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'Admin', required: true },
         generatedAt: { type: Date, default: null },
         noticeWindowStartsAt: { type: Date, default: null },
         noticeWindowEndsAt: { type: Date, default: null },
+        instalmentAcceptanceDeadline: { type: Date, default: null },
+        collectionAttempts: [
+            {
+                attemptNumber: { type: Number },
+                attemptedAt: { type: Date, default: Date.now },
+                amount: { type: Number },
+                status: { type: String, enum: ['SUCCESS', 'FAILED'] },
+                paymentTransactionRef: { type: String, default: '' },
+                failureReason: { type: String, default: '' },
+            },
+        ],
         status: {
             type: String,
             enum: [
@@ -163,7 +185,30 @@ const qmfoSchema = new mongoose.Schema(
                 ],
                 default: 'NONE',
             },
-            schedule: { type: [qmfoInstalmentItemSchema], default: [] },
+            isOnHold: { type: Boolean, default: false },
+            schedule: {
+                type: [
+                    new mongoose.Schema(
+                        {
+                            instalmentNumber: { type: Number, required: true, min: 1, max: 3 },
+                            amount: { type: Number, required: true, min: 0 },
+                            dueDate: { type: Date, required: true },
+                            status: {
+                                type: String,
+                                enum: ['PENDING', 'PROCESSING', 'PAID', 'FAILED', 'ON_HOLD'],
+                                default: 'PENDING',
+                            },
+                            paidAt: { type: Date, default: null },
+                            paymentTransactionRef: { type: String, default: '' },
+                            failureReason: { type: String, default: '' },
+                            failedAt: { type: Date, default: null },
+                            resolutionDeadline: { type: Date, default: null },
+                        },
+                        { _id: false }
+                    ),
+                ],
+                default: [],
+            },
         },
         auditTrail: [
             {

@@ -32,7 +32,7 @@ const qmfPolicyConfigSchema = new mongoose.Schema(
         configKey: { type: String, required: true, unique: true, default: 'ACTIVE_POLICY' },
         version: { type: Number, default: 1 },
         isFinalApproved: { type: Boolean, default: false },
-        enforceEnachSellingGate: { type: Boolean, default: false },
+        enforceEnachSellingGate: { type: Boolean, default: true },
         turnoverThresholdMonthlyInr: { type: Number, default: 50000000 }, // Rs. 5 crore
         components: { type: [qmfComponentConfigSchema], default: [] },
         arcConfig: {
@@ -63,7 +63,7 @@ const qmfPolicyConfigSchema = new mongoose.Schema(
             dayCountType: {
                 type: String,
                 enum: ['PENDING_APPROVAL', 'CALENDAR_DAYS', 'WORKING_DAYS'],
-                default: 'PENDING_APPROVAL',
+                default: 'CALENDAR_DAYS',
             },
             cutoffTimezone: { type: String, default: 'Asia/Kolkata' },
         },

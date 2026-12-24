@@ -7,6 +7,7 @@ import {
     getOrCreateActivePolicy,
     updateActivePolicy,
     classifyTurnoverBand,
+    runMonthlyTurnoverClassificationReview,
 } from '../../../services/qmfPolicy.service.js';
 import { listDirectors, getDirectorAuditLog, updateDirectorPermissions } from '../../../services/vendorDirector.service.js';
 import { getVendorMandate, updateMandateStatus } from '../../../services/vendorEnach.service.js';
@@ -116,4 +117,96 @@ export const updateVendorEnachStatusAdmin = asyncHandler(async (req, res) => {
         actorId: req.user.id,
     });
     return res.status(200).json(new ApiResponse(200, { mandate }, 'Vendor e-NACH mandate status updated.'));
+});
+
+export const getVendorQmfRatesAdmin = asyncHandler(async (req, res) => {
+    const vendor = await Vendor.findById(req.params.vendorId)
+        .select('storeName qmfRateConfig arcRateConfig turnoverClassification')
+        .lean();
+    if (!vendor) throw new ApiError(404, 'Vendor not found.');
+    return res.status(200).json(new ApiResponse(200, vendor, 'Vendor QMF & ARC rates loaded.'));
+});
+
+export const updateVendorQmfRatesAdmin = asyncHandler(async (req, res) => {
+    const vendor = await Vendor.findById(req.params.vendorId);
+    if (!vendor) throw new ApiError(404, 'Vendor not found.');
+
+    const { qmfRates, arcConfig, effectiveFrom, reason } = req.body;
+    const effDate = effectiveFrom ? new Date(effectiveFrom) : new Date();
+
+    if (qmfRates && typeof qmfRates === 'object') {
+        const fields = ['platformPercent', 'listingPercent', 'b2cPercent', 'b2bPercent', 'sourceNowPercent', 'cnsPercent'];
+        vendor.qmfRateConfig = vendor.qmfRateConfig || {};
+        for (const f of fields) {
+            if (qmfRates[f] !== undefined) {
+                const v = Number(qmfRates[f]);
+                if (Number.isNaN(v) || v < 0 || v > 100) {
+                    throw new ApiError(400, `${f} must be between 0 and 100.`);
+                }
+                vendor.qmfRateConfig[f] = v;
+            }
+        }
+        vendor.qmfRateConfig.effectiveFrom = effDate;
+        vendor.qmfRateConfig.updatedBy = req.user.id;
+        vendor.qmfRateConfig.rateHistory = vendor.qmfRateConfig.rateHistory || [];
+        vendor.qmfRateConfig.rateHistory.push({
+            rates: {
+                platformPercent: vendor.qmfRateConfig.platformPercent,
+                listingPercent: vendor.qmfRateConfig.listingPercent,
+                b2cPercent: vendor.qmfRateConfig.b2cPercent,
+                b2bPercent: vendor.qmfRateConfig.b2bPercent,
+                sourceNowPercent: vendor.qmfRateConfig.sourceNowPercent,
+                cnsPercent: vendor.qmfRateConfig.cnsPercent,
+            },
+            effectiveFrom: effDate,
+            reason: String(reason || 'Updated by Admin').trim(),
+            changedBy: req.user.id,
+            changedAt: new Date(),
+        });
+    }
+
+    if (arcConfig && typeof arcConfig === 'object') {
+        vendor.arcRateConfig = vendor.arcRateConfig || {};
+        if (arcConfig.arcPercent !== undefined) {
+            const p = Number(arcConfig.arcPercent);
+            if (Number.isNaN(p) || p < 0 || p > 100) throw new ApiError(400, 'arcPercent must be between 0 and 100.');
+            vendor.arcRateConfig.arcPercent = p;
+        }
+        if (['PLE_ONLY', 'ALL_CHANNEL'].includes(arcConfig.salesBasis)) {
+            vendor.arcRateConfig.salesBasis = arcConfig.salesBasis;
+        }
+        vendor.arcRateConfig.effectiveFrom = effDate;
+        vendor.arcRateConfig.updatedBy = req.user.id;
+        vendor.arcRateConfig.rateHistory = vendor.arcRateConfig.rateHistory || [];
+        vendor.arcRateConfig.rateHistory.push({
+            arcPercent: vendor.arcRateConfig.arcPercent,
+            salesBasis: vendor.arcRateConfig.salesBasis,
+            effectiveFrom: effDate,
+            reason: String(reason || 'Updated by Admin').trim(),
+            changedBy: req.user.id,
+            changedAt: new Date(),
+        });
+    }
+
+    await vendor.save();
+    await VendorAuthorisationAudit.create({
+        vendorId: vendor._id,
+        actingUserId: req.user.id,
+        actingRole: req.user.role,
+        action: 'VENDOR_RATES_UPDATED',
+        details: { qmfRateConfig: vendor.qmfRateConfig, arcRateConfig: vendor.arcRateConfig, reason },
+        ipAddress: req.ip || '',
+    });
+
+    return res.status(200).json(
+        new ApiResponse(200, { qmfRateConfig: vendor.qmfRateConfig, arcRateConfig: vendor.arcRateConfig }, 'Vendor QMF & ARC rates updated.')
+    );
+});
+
+export const triggerMonthlyTurnoverReviewAdmin = asyncHandler(async (req, res) => {
+    const results = await runMonthlyTurnoverClassificationReview({
+        vendorId: req.body?.vendorId || null,
+        overrideMonthlySalesInr: req.body?.overrideMonthlySalesInr,
+    });
+    return res.status(200).json(new ApiResponse(200, { results }, 'Monthly turnover classification review completed.'));
 });

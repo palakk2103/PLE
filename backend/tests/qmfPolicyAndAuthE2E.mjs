@@ -34,7 +34,7 @@ rzpSvc.__setRazorpayClientForTests({
     orders: { create: async (o) => ({ id: 'order_enach_test_1', ...o }) },
     payments: { fetch: async () => ({ id: 'pay_enach_1', token_id: 'token_enach_1' }) },
 });
-const { runDueQmfoCollections } = await imp('services/qmfoCollectionCron.service.js');
+const { runDueQmfoCollections, enforceOverdueRestrictionsAndRetries } = await imp('services/qmfoCollectionCron.service.js');
 const Qmfo = (await imp('models/Qmfo.model.js')).default;
 const { default: app } = await imp('app.js');
 const { signAccessToken } = await imp('config/jwt.js');
@@ -129,6 +129,14 @@ const hvVendor = await Vendor.create({
 });
 
 const adminTok = signAccessToken({ id: String(adminDoc._id), role: 'superadmin', email: adminDoc.email });
+const acctTeamDoc = await Admin.create({
+    name: 'Accounts Officer',
+    email: 'accounts@ple.test',
+    password: 'Password@123',
+    role: 'account_team',
+    isActive: true,
+});
+const acctTok = signAccessToken({ id: String(acctTeamDoc._id), role: 'account_team', email: acctTeamDoc.email });
 const stdTok = signAccessToken({ id: String(stdVendor._id), role: 'vendor', email: stdVendor.email });
 const hvTok = signAccessToken({ id: String(hvVendor._id), role: 'vendor', email: hvVendor.email });
 
@@ -370,6 +378,99 @@ const goodWh = await fetch(`${BASE}/vendor/enach/webhook`, {
 });
 const stdVendorAfterWh = await Vendor.findById(stdVendor._id).select('enachMandateStatus').lean();
 check('Valid Razorpay webhook token.cancelled revokes mandate -> REVOKED', goodWh.status === 200 && stdVendorAfterWh.enachMandateStatus === 'REVOKED', stdVendorAfterWh?.enachMandateStatus);
+
+// 7. Updated Management Instructions: Vendor-specific 6 QMF %, Refunds adjustment, Annual ARC, Accounts Team dispute, Monthly Review, Mandate Limits, 4d/2d Restrictions & Partnership 100% Ratio
+r = await api(adminTok, 'PUT', `/admin/qmf/vendors/${hvVendor._id}/rates`, {
+    qmfRates: { platformPercent: 1, listingPercent: 0.5, b2cPercent: 2, b2bPercent: 1.5, sourceNowPercent: 1, cnsPercent: 0.5 },
+    arcConfig: { arcPercent: 0.25, salesBasis: 'PLE_ONLY' },
+    reason: 'Management approved variable rates',
+});
+check('Admin sets vendor-specific 6 QMF % + ARC % with rate history', r.status === 200 && r.data.qmfRateConfig.b2cPercent === 2 && r.data.arcRateConfig.arcPercent === 0.25, r.status);
+
+r = await api(adminTok, 'POST', '/admin/qmf/orders', {
+    vendorId: hvVendor._id,
+    billingType: 'QMF_QUARTERLY',
+    billingPeriod: 'Q1 2027',
+    salesBreakdown: [
+        { code: 'B2C_OPERATIONS', grossSalesAmount: 120000, refundsAdjustmentsAmount: 20000 }, // Net 100,000 * 2% = 2000
+        { code: 'B2B_OPERATIONS', grossSalesAmount: 100000, refundsAdjustmentsAmount: 100000 }, // Fully reversed = 0
+    ],
+});
+const calcQmfoId = r.data?.qmfo?._id;
+check('Component-wise QMF adjusts proportionally for refunds & charges 0 on full reversal', r.status === 201 && r.data.qmfo.totalAmount === 2000 && r.data.qmfo.effectiveConsolidatedPercent === 2, [r.data?.qmfo?.totalAmount, r.data?.qmfo?.effectiveConsolidatedPercent]);
+
+// Annual ARC order (separate from QMF)
+r = await api(adminTok, 'POST', '/admin/qmf/orders', {
+    vendorId: hvVendor._id,
+    billingType: 'ARC_ANNUAL',
+    billingPeriod: 'FY 2026-27',
+    arcDetails: { applicable: true, annualCumulativeTurnover: 60000000 }, // 6Cr * 0.25% = 150,000
+});
+check('Separate ARC_ANNUAL order generated for HV vendor (₹1,50,000)', r.status === 201 && r.data.qmfo.billingType === 'ARC_ANNUAL' && r.data.qmfo.totalAmount === 150000, r.data?.qmfo?.totalAmount);
+
+// Accounts Team dispute review authority + disputed vs undisputed tracking
+await api(hvTok, 'POST', `/vendor/qmf/orders/${calcQmfoId}/dispute`, {
+    selectedPrincipalRecordId: hvPrincipalId,
+    disputedAmount: 500,
+    grounds: 'Partial calculation check',
+});
+r = await api(acctTok, 'POST', `/admin/qmf/orders/${calcQmfoId}/review-dispute`, {
+    decision: 'REJECTED',
+    decisionRationale: 'Verified by Accounts Team',
+});
+check('Accounts Team can review & resolve vendor disputes', r.status === 200 && r.data.qmfo.status === 'RESOLVED_REJECTED' && r.data.qmfo.disputedAmount === 500 && r.data.qmfo.undisputedAmount === 1500, r.data?.qmfo?.status);
+
+// Automatic monthly turnover reclassification (upward & downward)
+r = await api(adminTok, 'POST', '/admin/qmf/turnover/run-monthly-review', {
+    vendorId: stdVendor._id,
+    overrideMonthlySalesInr: 60000000, // 6 Cr -> upward to HIGH_VOLUME
+});
+check('Monthly review reclassifies vendor upward to HIGH_VOLUME when >= 5 Cr', r.status === 200 && r.data.results[0].newCategory === 'HIGH_VOLUME' && r.data.results[0].reclassified === true, r.data?.results?.[0]);
+
+r = await api(adminTok, 'POST', '/admin/qmf/turnover/run-monthly-review', {
+    vendorId: stdVendor._id,
+    overrideMonthlySalesInr: 10000000, // 1 Cr -> downward to STANDARD
+});
+check('Monthly review reclassifies vendor downward to STANDARD when < 5 Cr', r.status === 200 && r.data.results[0].newCategory === 'STANDARD' && r.data.results[0].reclassified === true, r.data?.results?.[0]);
+
+// Category-based e-NACH Mandate Limits (₹25L Normal vs ₹1Cr 5Cr+)
+r = await api(hvTok, 'POST', '/vendor/enach/mandate/setup', { bankName: 'HDFC', accountNumberLast4: '4321', ifscCode: 'HDFC0001234' });
+check('₹5 Cr+ vendor mandate limit auto-configured to ₹1,00,00,000', r.status === 200 && r.data.mandate.maxAmountLimitInr === 10000000, r.data?.mandate?.maxAmountLimitInr);
+
+r = await api(stdTok, 'POST', '/vendor/enach/mandate/setup', { bankName: 'SBI', accountNumberLast4: '9999', ifscCode: 'SBIN0001234' });
+check('Normal vendor mandate limit auto-configured to ₹25,00,000', r.status === 200 && r.data.mandate.maxAmountLimitInr === 2500000, r.data?.mandate?.maxAmountLimitInr);
+
+// 4-day non-acceptance restriction check
+await Qmfo.updateOne({ _id: calcQmfoId }, { $set: { status: 'AWAITING_COLLECTION', instalmentAcceptanceDeadline: new Date(Date.now() - 1000) } });
+await enforceOverdueRestrictionsAndRetries();
+const hvAfter4d = await Vendor.findById(hvVendor._id).select('sellingRestricted sellingRestrictionReason').lean();
+check('4-day non-acceptance restricts vendor selling access', hvAfter4d.sellingRestricted === true && hvAfter4d.sellingRestrictionReason.includes('4-day'), hvAfter4d?.sellingRestrictionReason);
+
+// Partnership Firm 100% profit-sharing ratio validation
+const partVendor = await Vendor.create({
+    name: 'Partner Owner',
+    email: 'partner@ple.test',
+    password: 'Password@123',
+    storeName: 'Partner Store',
+    businessType: 'Partnership',
+    status: 'approved',
+    applicationStatus: 'Approved',
+    verificationStatus: 'Approved',
+    isVerified: true,
+    gstCertificate: 'https://test.local/pgst.pdf',
+    registrationProofUrl: 'https://test.local/pcoi.pdf',
+});
+const partTok = signAccessToken({ id: String(partVendor._id), role: 'vendor', email: partVendor.email });
+const partDirsRes = await api(partTok, 'GET', '/vendor/directors');
+const p1 = partDirsRes.data.directors[0];
+r = await api(partTok, 'POST', '/vendor/directors/add', {
+    initiatorRecordId: p1._id,
+    fullName: 'Partner Two',
+    email: 'p2@ple.test',
+    phone: '9876543210',
+    profitSharingRatio: 110,
+});
+check('Partnership profit-sharing ratio > 100% rejected (400)', r.status === 400, [r.status, r.message]);
 
 console.log(`\nSummary: ${pass} passed, ${fail} failed`);
 await mongoose.disconnect();

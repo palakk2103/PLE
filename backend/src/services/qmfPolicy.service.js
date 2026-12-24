@@ -1,4 +1,7 @@
 import QmfPolicyConfig from '../models/QmfPolicyConfig.model.js';
+import Vendor from '../models/Vendor.model.js';
+import Order from '../models/Order.model.js';
+import VendorAuthorisationAudit from '../models/VendorAuthorisationAudit.model.js';
 import ApiError from '../utils/ApiError.js';
 
 const DEFAULT_COMPONENTS = [
@@ -143,4 +146,84 @@ export const getMinActiveDirectorsForVendor = async (businessType) => {
     const map = config.minActiveDirectorsByConstitution;
     const val = map?.get ? map.get(businessType) : map?.[businessType];
     return Number(val) > 0 ? Number(val) : 1;
+};
+
+/**
+ * Automatic Monthly Vendor Turnover Classification Review (Section 3).
+ * Reviews monthly sales reports and performs upward or downward reclassification
+ * with full audit history.
+ */
+export const runMonthlyTurnoverClassificationReview = async ({ vendorId = null, overrideMonthlySalesInr = null } = {}) => {
+    const config = await getOrCreateActivePolicy();
+    const threshold = Number(config.turnoverThresholdMonthlyInr || 50000000);
+    const thirtyDaysAgo = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000);
+
+    const vendorFilter = vendorId ? { _id: vendorId } : { status: 'approved', isDeleted: { $ne: true } };
+    const vendors = await Vendor.find(vendorFilter);
+
+    const results = [];
+    for (const vendor of vendors) {
+        let monthlySales = 0;
+        if (overrideMonthlySalesInr !== null && overrideMonthlySalesInr !== undefined) {
+            monthlySales = Number(overrideMonthlySalesInr);
+        } else {
+            const agg = await Order.aggregate([
+                {
+                    $match: {
+                        vendorId: vendor._id,
+                        createdAt: { $gte: thirtyDaysAgo },
+                        status: { $nin: ['cancelled', 'returned', 'refunded'] },
+                    },
+                },
+                { $group: { _id: null, total: { $sum: '$total' } } },
+            ]);
+            monthlySales = Number(agg[0]?.total || 0);
+        }
+
+        const nextBand = monthlySales >= threshold ? '5_CR_AND_ABOVE' : 'BELOW_5_CR';
+        const classified = classifyTurnoverBand(nextBand);
+        const prevCategory = vendor.turnoverClassification?.category || null;
+        const prevBand = vendor.turnoverClassification?.declaredMonthlyTurnoverBand || null;
+
+        if (prevCategory !== classified.category) {
+            vendor.turnoverClassification = {
+                ...(vendor.turnoverClassification?.toObject?.() || vendor.turnoverClassification || {}),
+                ...classified,
+                verificationStatus: 'VERIFIED',
+                verifiedAt: new Date(),
+            };
+            vendor.turnoverClassification.history = vendor.turnoverClassification.history || [];
+            vendor.turnoverClassification.history.push({
+                previousCategory: prevCategory,
+                newCategory: classified.category,
+                previousBand: prevBand,
+                newBand: nextBand,
+                reason: `Automatic monthly review (30-day sales: ₹${monthlySales.toLocaleString('en-IN')})`,
+                changedAt: new Date(),
+            });
+            await vendor.save();
+
+            await VendorAuthorisationAudit.create({
+                vendorId: vendor._id,
+                actingRole: 'system',
+                action: 'MONTHLY_TURNOVER_REVIEW',
+                details: {
+                    previousCategory: prevCategory,
+                    newCategory: classified.category,
+                    monthlySales,
+                    threshold,
+                },
+            });
+        }
+
+        results.push({
+            vendorId: vendor._id,
+            previousCategory: prevCategory,
+            newCategory: classified.category,
+            monthlySales,
+            reclassified: prevCategory !== classified.category,
+        });
+    }
+
+    return results;
 };

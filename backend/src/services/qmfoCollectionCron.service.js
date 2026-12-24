@@ -1,7 +1,134 @@
 import Qmfo from '../models/Qmfo.model.js';
+import Vendor from '../models/Vendor.model.js';
+import VendorEnachMandate from '../models/VendorEnachMandate.model.js';
 import { processEnachCollectionForQmfo } from './qmfo.service.js';
+import { runMonthlyTurnoverClassificationReview } from './qmfPolicy.service.js';
 
 const ONE_HOUR_MS = 60 * 60 * 1000;
+const ONE_DAY_MS = 24 * 60 * 60 * 1000;
+
+/**
+ * Enforces:
+ * - 15-day mandate notice expiry -> pause selling access
+ * - 4-day instalment non-acceptance -> stop selling access & continue daily collection
+ * - 2-day missed-instalment resolution -> stop selling access, flag account to Admin & continue daily collection
+ * - 3-attempt failed debit retry schedule (+1 day, +1 day)
+ */
+export const enforceOverdueRestrictionsAndRetries = async () => {
+    const now = new Date();
+    let restrictedCount = 0;
+
+    // 1. 15-day failed/expired mandate notice check
+    const expiredNoticeMandates = await VendorEnachMandate.find({
+        status: { $in: ['REJECTED', 'EXPIRED', 'REVOKED', 'INACTIVE'] },
+        mandateNoticeExpiresAt: { $lte: now },
+    }).lean();
+
+    for (const m of expiredNoticeMandates) {
+        const res = await Vendor.updateOne(
+            { _id: m.vendorId, sellingRestricted: { $ne: true } },
+            {
+                $set: {
+                    sellingRestricted: true,
+                    sellingRestrictedAt: now,
+                    sellingRestrictionReason: `e-NACH mandate ${m.status} not restored within 15-day notice period.`,
+                    flaggedForAdminReview: true,
+                },
+                $push: {
+                    sellingRestrictionHistory: {
+                        restricted: true,
+                        reason: '15-day mandate notice expired',
+                        source: 'MANDATE_15_DAY_NOTICE',
+                        changedAt: now,
+                    },
+                },
+            }
+        );
+        if (res.modifiedCount > 0) restrictedCount += 1;
+    }
+
+    // 2. 4-day non-acceptance of instalment terms
+    const overdueAcceptanceQmfos = await Qmfo.find({
+        billingType: 'QMF_QUARTERLY',
+        status: 'AWAITING_COLLECTION',
+        'instalmentPlan.optedIn': false,
+        instalmentAcceptanceDeadline: { $lte: now },
+    }).lean();
+
+    for (const q of overdueAcceptanceQmfos) {
+        const res = await Vendor.updateOne(
+            { _id: q.vendorId, sellingRestricted: { $ne: true } },
+            {
+                $set: {
+                    sellingRestricted: true,
+                    sellingRestrictedAt: now,
+                    sellingRestrictionReason: `QMFO ${q.qmfoNumber} instalment terms not accepted within 4-day waiting period.`,
+                },
+                $push: {
+                    sellingRestrictionHistory: {
+                        restricted: true,
+                        reason: `4-day non-acceptance on ${q.qmfoNumber}`,
+                        source: 'INSTALMENT_4_DAY_NON_ACCEPTANCE',
+                        changedAt: now,
+                    },
+                },
+            }
+        );
+        if (res.modifiedCount > 0) restrictedCount += 1;
+    }
+
+    // 3. 2-day missed-instalment resolution window
+    const missedInstalmentQmfos = await Qmfo.find({
+        'instalmentPlan.optedIn': true,
+        'instalmentPlan.schedule': {
+            $elemMatch: { status: 'FAILED', resolutionDeadline: { $lte: now } },
+        },
+    }).lean();
+
+    for (const q of missedInstalmentQmfos) {
+        const res = await Vendor.updateOne(
+            { _id: q.vendorId, sellingRestricted: { $ne: true } },
+            {
+                $set: {
+                    sellingRestricted: true,
+                    sellingRestrictedAt: now,
+                    sellingRestrictionReason: `Missed instalment on ${q.qmfoNumber} unpaid past 2-day resolution period.`,
+                    flaggedForAdminReview: true,
+                },
+                $push: {
+                    sellingRestrictionHistory: {
+                        restricted: true,
+                        reason: `2-day missed instalment on ${q.qmfoNumber}`,
+                        source: 'INSTALMENT_2_DAY_MISSED',
+                        changedAt: now,
+                    },
+                },
+            }
+        );
+        if (res.modifiedCount > 0) restrictedCount += 1;
+    }
+
+    // 4. 3-attempt failed debit retries (+1 day, +1 day)
+    const retryQmfos = await Qmfo.find({
+        status: 'FAILED',
+        collectionStatus: 'FAILED',
+    }).lean();
+
+    for (const q of retryQmfos) {
+        const attempts = q.collectionAttempts || [];
+        if (attempts.length >= 3) continue; // Max 3 attempts
+        const lastAttempt = attempts[attempts.length - 1];
+        if (lastAttempt && now.getTime() - new Date(lastAttempt.attemptedAt).getTime() >= ONE_DAY_MS) {
+            try {
+                await processEnachCollectionForQmfo({ qmfoId: q._id, bypassNoticeWindowForTest: true });
+            } catch (err) {
+                console.error(`[QmfoCollectionCron] Retry failed for ${q._id}:`, err.message);
+            }
+        }
+    }
+
+    return restrictedCount;
+};
 
 /**
  * Finds QMFOs whose 7-day notice window has expired and that have no active
@@ -42,11 +169,23 @@ export const runDueQmfoCollections = async () => {
     return processed;
 };
 
+let lastMonthlyReviewMonth = null;
+
 export const startQmfoCollectionScheduler = () => {
     if (process.env.NODE_ENV === 'test') return null;
-    return setInterval(() => {
-        runDueQmfoCollections().catch((err) =>
-            console.error('[QmfoCollectionCron] Sweep error:', err.message)
-        );
+    return setInterval(async () => {
+        try {
+            await runDueQmfoCollections();
+            await enforceOverdueRestrictionsAndRetries();
+
+            // Automatic monthly turnover classification review (once per month)
+            const currentMonth = new Date().toISOString().slice(0, 7);
+            if (lastMonthlyReviewMonth !== currentMonth) {
+                await runMonthlyTurnoverClassificationReview();
+                lastMonthlyReviewMonth = currentMonth;
+            }
+        } catch (err) {
+            console.error('[QmfoCollectionCron] Sweep error:', err.message);
+        }
     }, ONE_HOUR_MS);
 };

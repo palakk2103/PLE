@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import toast from 'react-hot-toast';
 import { FileText, Settings, ShieldCheck, RefreshCw, Plus } from 'lucide-react';
+import { QmfGuideButtons } from '../../../../shared/components/QmfAndArcGuidesModal';
 import {
     getAdminQmfPolicy,
     updateAdminQmfPolicy,
@@ -10,6 +11,9 @@ import {
     updateAdminDirectorPermissions,
     getAdminVendorEnach,
     updateAdminVendorEnach,
+    getAdminVendorQmfRates,
+    updateAdminVendorQmfRates,
+    triggerMonthlyTurnoverReview,
     getAdminQmfos,
     generateAdminQmfo,
     cancelAdminQmfo,
@@ -34,9 +38,21 @@ export default function AdminQmfManagement() {
     const [selectedVendorId, setSelectedVendorId] = useState('');
     const [vendorEnach, setVendorEnach] = useState(null);
     const [vendorDirectors, setVendorDirectors] = useState([]);
+    const [vendorRates, setVendorRates] = useState({
+        platformPercent: 0,
+        listingPercent: 0,
+        b2cPercent: 0,
+        b2bPercent: 0,
+        sourceNowPercent: 0,
+        cnsPercent: 0,
+        arcPercent: 0,
+        salesBasis: 'PLE_ONLY',
+        rateHistory: [],
+    });
 
     const [qmfoForm, setQmfoForm] = useState({
         vendorId: '',
+        billingType: 'QMF_QUARTERLY',
         billingPeriod: 'Q4 2026',
         billingDescription: 'Quarterly Maintenance Fee Order',
         platformOps: '1500',
@@ -87,10 +103,25 @@ export default function AdminQmfManagement() {
         Promise.all([
             getAdminVendorEnach(selectedVendorId),
             getAdminVendorDirectors(selectedVendorId),
+            getAdminVendorQmfRates(selectedVendorId),
         ])
-            .then(([eRes, dRes]) => {
+            .then(([eRes, dRes, rRes]) => {
                 setVendorEnach(eRes?.data?.mandate || null);
                 setVendorDirectors(dRes?.data?.directors || []);
+                const rData = rRes?.data;
+                if (rData) {
+                    setVendorRates({
+                        platformPercent: rData.qmfRateConfig?.platformPercent ?? 0,
+                        listingPercent: rData.qmfRateConfig?.listingPercent ?? 0,
+                        b2cPercent: rData.qmfRateConfig?.b2cPercent ?? 0,
+                        b2bPercent: rData.qmfRateConfig?.b2bPercent ?? 0,
+                        sourceNowPercent: rData.qmfRateConfig?.sourceNowPercent ?? 0,
+                        cnsPercent: rData.qmfRateConfig?.cnsPercent ?? 0,
+                        arcPercent: rData.arcRateConfig?.arcPercent ?? 0,
+                        salesBasis: rData.arcRateConfig?.salesBasis || 'PLE_ONLY',
+                        rateHistory: rData.qmfRateConfig?.rateHistory || [],
+                    });
+                }
             })
             .catch(() => {});
     }, [selectedVendorId]);
@@ -110,12 +141,13 @@ export default function AdminQmfManagement() {
         try {
             await generateAdminQmfo({
                 vendorId: qmfoForm.vendorId,
+                billingType: qmfoForm.billingType,
                 billingPeriod: qmfoForm.billingPeriod,
                 billingDescription: qmfoForm.billingDescription,
-                components,
+                components: qmfoForm.billingType === 'QMF_QUARTERLY' ? components : [],
                 arcDetails: arcVal > 0 ? { applicable: true, assessedAmount: arcVal } : { applicable: false, assessedAmount: 0 },
             });
-            toast.success('Consolidated QMFO generated & 7-day notice window started.');
+            toast.success('Consolidated QMFO generated & 7-calendar-day notice window started.');
             await loadAll();
         } catch (err) {
             toast.error(err?.response?.data?.message || 'Failed to generate QMFO.');
@@ -232,6 +264,44 @@ export default function AdminQmfManagement() {
         }
     };
 
+    const handleSaveVendorRates = async (e) => {
+        e.preventDefault();
+        try {
+            const res = await updateAdminVendorQmfRates(selectedVendorId, {
+                qmfRates: {
+                    platformPercent: vendorRates.platformPercent,
+                    listingPercent: vendorRates.listingPercent,
+                    b2cPercent: vendorRates.b2cPercent,
+                    b2bPercent: vendorRates.b2bPercent,
+                    sourceNowPercent: vendorRates.sourceNowPercent,
+                    cnsPercent: vendorRates.cnsPercent,
+                },
+                arcConfig: {
+                    arcPercent: vendorRates.arcPercent,
+                    salesBasis: vendorRates.salesBasis,
+                },
+                reason: 'Updated via Admin QMF Oversight',
+            });
+            setVendorRates((prev) => ({
+                ...prev,
+                rateHistory: res?.data?.qmfRateConfig?.rateHistory || prev.rateHistory,
+            }));
+            toast.success('Vendor-specific QMF & ARC percentages saved.');
+        } catch (err) {
+            toast.error(err?.response?.data?.message || 'Failed to save vendor rates.');
+        }
+    };
+
+    const handleRunMonthlyReview = async () => {
+        try {
+            await triggerMonthlyTurnoverReview({});
+            toast.success('Monthly turnover classification review completed.');
+            await loadAll();
+        } catch (err) {
+            toast.error(err?.response?.data?.message || 'Monthly review failed.');
+        }
+    };
+
     return (
         <div className="p-6 max-w-6xl mx-auto space-y-6">
             <div className="flex flex-wrap items-center justify-between gap-4">
@@ -248,6 +318,8 @@ export default function AdminQmfManagement() {
                     <RefreshCw className="w-4 h-4" /> Refresh
                 </button>
             </div>
+
+            <QmfGuideButtons role="admin" />
 
             <div className="flex flex-wrap gap-2 border-b border-slate-200 pb-2">
                 {TABS.map((tab) => {
@@ -419,7 +491,12 @@ export default function AdminQmfManagement() {
                                         </div>
                                     </div>
                                     <div className="p-4 rounded-lg bg-slate-50 space-y-3">
-                                        <div className="font-semibold text-slate-900">Verify / Reclassify Turnover</div>
+                                        <div className="flex items-center justify-between">
+                                            <div className="font-semibold text-slate-900">Verify / Reclassify Turnover</div>
+                                            <button type="button" onClick={handleRunMonthlyReview} className="px-2.5 py-1 rounded bg-slate-900 text-white text-xs">
+                                                Run Monthly Review
+                                            </button>
+                                        </div>
                                         <div className="flex flex-wrap gap-2">
                                             <button onClick={() => handleTurnoverVerify('BELOW_5_CR')} className="px-3 py-1 rounded border bg-white text-xs font-medium">
                                                 Verify Standard (&lt; ₹5 Cr)
@@ -429,6 +506,47 @@ export default function AdminQmfManagement() {
                                             </button>
                                         </div>
                                     </div>
+                                    <form onSubmit={handleSaveVendorRates} className="md:col-span-2 p-4 rounded-lg bg-slate-50 space-y-3">
+                                        <div className="flex items-center justify-between">
+                                            <div className="font-semibold text-slate-900">Vendor-Specific QMF (6 Components %) & Annual ARC %</div>
+                                            <button type="submit" className="px-3 py-1.5 rounded bg-indigo-600 text-white text-xs font-medium">
+                                                Save Vendor Rates
+                                            </button>
+                                        </div>
+                                        <div className="grid grid-cols-2 md:grid-cols-4 gap-2 text-xs">
+                                            {[
+                                                ['platformPercent', 'Platform %'],
+                                                ['listingPercent', 'Listing %'],
+                                                ['b2cPercent', 'B2C %'],
+                                                ['b2bPercent', 'B2B %'],
+                                                ['sourceNowPercent', 'SourceNow %'],
+                                                ['cnsPercent', 'CNS %'],
+                                                ['arcPercent', 'Annual ARC %'],
+                                            ].map(([k, lbl]) => (
+                                                <label key={k} className="space-y-1">
+                                                    <span>{lbl}</span>
+                                                    <input
+                                                        type="number"
+                                                        step="0.01"
+                                                        value={vendorRates[k]}
+                                                        onChange={(e) => setVendorRates({ ...vendorRates, [k]: Number(e.target.value || 0) })}
+                                                        className="w-full px-2 py-1 border rounded bg-white"
+                                                    />
+                                                </label>
+                                            ))}
+                                            <label className="space-y-1">
+                                                <span>ARC Sales Basis</span>
+                                                <select
+                                                    value={vendorRates.salesBasis}
+                                                    onChange={(e) => setVendorRates({ ...vendorRates, salesBasis: e.target.value })}
+                                                    className="w-full px-2 py-1 border rounded bg-white"
+                                                >
+                                                    <option value="PLE_ONLY">PLE-Only Sales</option>
+                                                    <option value="ALL_CHANNEL">All-Channel Sales</option>
+                                                </select>
+                                            </label>
+                                        </div>
+                                    </form>
                                     <div className="md:col-span-2 p-4 rounded-lg bg-slate-50 space-y-2">
                                         <div className="font-semibold text-slate-900">Director Registry & Granular Permissions ({vendorDirectors.length})</div>
                                         {vendorDirectors.map((d) => (

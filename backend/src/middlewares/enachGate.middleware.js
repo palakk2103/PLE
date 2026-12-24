@@ -20,9 +20,21 @@ export const requireActiveEnachMandate = async (req, res, next) => {
             return next(new ApiError(401, 'Vendor authentication required.'));
         }
 
-        const vendor = await Vendor.findById(vendorId).select('enachMandateStatus').lean();
+        const vendor = await Vendor.findById(vendorId)
+            .select('enachMandateStatus sellingRestricted sellingRestrictionReason')
+            .lean();
         if (!vendor) {
             return next(new ApiError(404, 'Vendor not found.'));
+        }
+
+        if (vendor.sellingRestricted) {
+            return next(
+                new ApiError(
+                    403,
+                    vendor.sellingRestrictionReason ||
+                        'Selling access is temporarily restricted due to overdue QMF/instalment/mandate action.'
+                )
+            );
         }
 
         if (vendor.enachMandateStatus !== 'ACTIVE') {

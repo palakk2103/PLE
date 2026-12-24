@@ -16,7 +16,8 @@ const vendorEnachMandateSchema = new mongoose.Schema(
         bankName: { type: String, trim: true, default: '' },
         accountNumberLast4: { type: String, trim: true, default: '' },
         ifscCode: { type: String, trim: true, uppercase: true, default: '' },
-        maxAmountLimitInr: { type: Number, default: null, min: 0 },
+        verifiedBankAccountId: { type: mongoose.Schema.Types.ObjectId, default: null },
+        maxAmountLimitInr: { type: Number, default: 2500000, min: 0 },
         status: {
             type: String,
             enum: ['NOT_STARTED', 'PENDING', 'ACTIVE', 'REJECTED', 'EXPIRED', 'REVOKED', 'INACTIVE'],
@@ -26,6 +27,8 @@ const vendorEnachMandateSchema = new mongoose.Schema(
         registeredAt: { type: Date, default: null },
         activatedAt: { type: Date, default: null },
         expiresAt: { type: Date, default: null },
+        mandateNoticeIssuedAt: { type: Date, default: null },
+        mandateNoticeExpiresAt: { type: Date, default: null },
         failureReason: { type: String, default: '' },
         statusHistory: [
             {

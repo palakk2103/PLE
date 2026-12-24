@@ -34,6 +34,9 @@ const vendorAuthorisationAuditSchema = new mongoose.Schema(
                 'DIRECTOR_PERMISSIONS_UPDATED',
                 'TURNOVER_DECLARED',
                 'TURNOVER_VERIFIED_OR_RECLASSIFIED',
+                'VENDOR_RATES_UPDATED',
+                'MONTHLY_TURNOVER_REVIEW',
+                'SELLING_RESTRICTION_UPDATED',
             ],
         },
         outcome: {
