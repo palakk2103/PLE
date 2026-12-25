@@ -56,6 +56,7 @@ const vendorSchema = new mongoose.Schema(
             index: true
         },
         isDeleted: { type: Boolean, default: false, index: true },
+        isActive: { type: Boolean, default: true, index: true },
         deletedAt: { type: Date, default: null },
         suspensionReason: { type: String },
         isFlagged: { type: Boolean, default: false, index: true },
@@ -72,6 +73,14 @@ const vendorSchema = new mongoose.Schema(
             action: { type: String, enum: ['AUTO_FLAG', 'MANUAL_FLAG', 'MANUAL_UNFLAG', 'APPEAL_REJECTED'], default: 'AUTO_FLAG' }
         }],
         unflagAppeal: {
+            status: { type: String, enum: ['NONE', 'PENDING', 'APPROVED', 'REJECTED'], default: 'NONE', index: true },
+            reason: { type: String, default: null },
+            requestedAt: { type: Date, default: null },
+            reviewedAt: { type: Date, default: null },
+            reviewedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'Admin', default: null },
+            adminRemarks: { type: String, default: null }
+        },
+        rejectionAppeal: {
             status: { type: String, enum: ['NONE', 'PENDING', 'APPROVED', 'REJECTED'], default: 'NONE', index: true },
             reason: { type: String, default: null },
             requestedAt: { type: Date, default: null },

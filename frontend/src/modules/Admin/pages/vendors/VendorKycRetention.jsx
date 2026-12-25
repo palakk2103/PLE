@@ -44,6 +44,23 @@ const VendorKycRetention = () => {
     }
   };
 
+  const deleteDueNow = async () => {
+    const period = Number(days || policy?.days || 30);
+    if (!Number.isInteger(period) || period < 30 || period > 3650) return toast.error('Enter a whole number of days, from 30 to 3650.');
+    if (!window.confirm(`Delete KYC documents now for all rejected applications older than ${period} days? This cannot be undone.`)) return;
+    setBusy(true);
+    try {
+      const res = await api.post(`${URL}/run`, { days: period }, { skipErrorToast: true });
+      const data = res?.data ?? res;
+      setPolicy((prev) => (prev ? { ...prev, dueNow: data.dueNow ?? 0 } : prev));
+      toast.success(`Deleted ${data.files || 0} file(s) across ${data.applications || 0} rejected application(s).`);
+    } catch (err) {
+      toast.error(err.response?.data?.message || 'Could not delete due documents.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
   if (error) return <p className="text-gray-600 py-12 text-center">{error}</p>;
   if (!policy) return <p className="text-gray-500 py-12 text-center">Loading...</p>;
 
@@ -79,6 +96,9 @@ const VendorKycRetention = () => {
               Turn off
             </button>
           )}
+          <button type="button" disabled={busy} onClick={deleteDueNow} className="px-4 py-2 bg-red-600 text-white rounded-lg hover:bg-red-700 text-sm font-semibold disabled:opacity-50">
+            Delete Due Documents Now ({policy.dueNow ?? 0})
+          </button>
         </div>
       </div>
 

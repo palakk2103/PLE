@@ -272,6 +272,7 @@ export default function AdminQmfManagement() {
                 components: policy.components,
                 arcConfig: policy.arcConfig,
                 disputeWindowConfig: policy.disputeWindowConfig,
+                taxRatePercent: Number(policy.taxRatePercent ?? 18),
             });
             setPolicy(res?.data);
             toast.success('Policy rate cards & rules saved.');
@@ -454,7 +455,9 @@ export default function AdminQmfManagement() {
                                                 </span>
                                             </div>
                                             <div className="text-xs text-slate-600">
-                                                Status: <strong>{q.status}</strong> · Collection: <strong>{q.collectionStatus}</strong> · Total: <strong>₹{Number(q.totalAmount).toLocaleString('en-IN')}</strong>
+                                                Status: <strong>{q.status}</strong> · Collection: <strong>{q.collectionStatus}</strong>
+                                                {q.taxAmount > 0 && ` · Subtotal: ₹${Number(q.subtotalAmount || (q.totalAmount - q.taxAmount)).toLocaleString('en-IN')} + Tax (${q.taxRatePercent ?? 18}%): ₹${Number(q.taxAmount).toLocaleString('en-IN')}`}
+                                                {' '}· Total: <strong>₹{Number(q.totalAmount).toLocaleString('en-IN')}</strong>
                                                 {q.effectiveConsolidatedPercent > 0 && ` · Effective Rate: ${q.effectiveConsolidatedPercent}%`}
                                                 {q.disputedAmount > 0 && ` · Disputed: ₹${Number(q.disputedAmount).toLocaleString('en-IN')} / Undisputed: ₹${Number(q.undisputedAmount || 0).toLocaleString('en-IN')}`}
                                                 {q.instalmentPlan?.optedIn && ` · Instalments: ${q.instalmentPlan.instalmentStatus}`}
@@ -600,7 +603,7 @@ export default function AdminQmfManagement() {
                                                         90-Day Sales Report & Component Calculation ({vendorSalesSummary.orderCount} orders, {vendorSalesSummary.reversedOrderCount} reversed/refunded)
                                                     </span>
                                                     <span className="font-bold text-indigo-700">
-                                                        Effective Consolidated QMF: {vendorSalesSummary.effectiveConsolidatedPercent}% · Total QMF: ₹{Number(vendorSalesSummary.totalAssessed || 0).toLocaleString('en-IN')}
+                                                        Effective Consolidated QMF: {vendorSalesSummary.effectiveConsolidatedPercent}% · QMF: ₹{Number(vendorSalesSummary.totalAssessed || 0).toLocaleString('en-IN')} + Tax ({vendorSalesSummary.taxRatePercent ?? 18}%): ₹{Number(vendorSalesSummary.taxAmount || 0).toLocaleString('en-IN')} = ₹{Number(vendorSalesSummary.totalWithTax ?? vendorSalesSummary.totalAssessed ?? 0).toLocaleString('en-IN')}
                                                     </span>
                                                 </div>
                                                 <div className="grid grid-cols-1 md:grid-cols-3 gap-2">
@@ -701,7 +704,18 @@ export default function AdminQmfManagement() {
                                         Save Policy Settings
                                     </button>
                                 </div>
-                                <div className="grid grid-cols-1 md:grid-cols-3 gap-3 text-xs">
+                                <div className="grid grid-cols-1 md:grid-cols-4 gap-3 text-xs">
+                                    <label className="space-y-1">
+                                        <span>QMF Tax Rate (%)</span>
+                                        <input
+                                            type="number"
+                                            step="0.01"
+                                            value={policy.taxRatePercent ?? 18}
+                                            onChange={(e) => setPolicy({ ...policy, taxRatePercent: e.target.value === '' ? 0 : Number(e.target.value) })}
+                                            className="w-full px-2.5 py-1.5 border rounded"
+                                            placeholder="18"
+                                        />
+                                    </label>
                                     <label className="space-y-1">
                                         <span>ARC Rate (%)</span>
                                         <input

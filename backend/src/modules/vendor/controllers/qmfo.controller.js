@@ -95,6 +95,10 @@ export const downloadMyQmfoPdf = asyncHandler(async (req, res) => {
         doc.text(`• Annual Running Cost (ARC): Rs. ${Number(qmfo.arcDetails.assessedAmount).toFixed(2)}`);
     }
     doc.moveDown();
+    if (qmfo.taxAmount > 0) {
+        doc.fontSize(10).text(`QMF Subtotal: Rs. ${Number(qmfo.subtotalAmount || (qmfo.totalAmount - qmfo.taxAmount)).toFixed(2)}`);
+        doc.fontSize(10).text(`Tax / GST (${qmfo.taxRatePercent ?? 18}%): Rs. ${Number(qmfo.taxAmount).toFixed(2)}`);
+    }
     doc.fontSize(12).text(`Total Payable Amount: Rs. ${Number(qmfo.totalAmount).toFixed(2)}`);
 
     if (qmfo.instalmentPlan?.optedIn) {

@@ -121,6 +121,13 @@ export const updateActivePolicy = async (adminId, updates = {}) => {
     if (typeof updates.enforceEnachSellingGate === 'boolean') {
         config.enforceEnachSellingGate = updates.enforceEnachSellingGate;
     }
+    if (updates.taxRatePercent !== undefined) {
+        const t = Number(updates.taxRatePercent);
+        if (Number.isNaN(t) || t < 0 || t > 100) {
+            throw new ApiError(400, 'taxRatePercent must be between 0 and 100.');
+        }
+        config.taxRatePercent = t;
+    }
 
     config.version = (config.version || 1) + 1;
     config.updatedBy = adminId;

@@ -434,6 +434,12 @@ export default function VendorQmfPortal() {
                                                         <span className="font-medium">₹{Number(q.arcDetails.assessedAmount).toLocaleString('en-IN')}</span>
                                                     </div>
                                                 )}
+                                                {q.taxAmount > 0 && (
+                                                    <div className="flex justify-between border-t border-slate-200 pt-1 mt-1 text-slate-600">
+                                                        <span>Tax / GST ({q.taxRatePercent ?? 18}% on QMF Subtotal ₹{Number(q.subtotalAmount || (q.totalAmount - q.taxAmount)).toLocaleString('en-IN')})</span>
+                                                        <span className="font-medium">₹{Number(q.taxAmount).toLocaleString('en-IN')}</span>
+                                                    </div>
+                                                )}
                                             </div>
 
                                             {/* Instalment Schedule if opted in */}

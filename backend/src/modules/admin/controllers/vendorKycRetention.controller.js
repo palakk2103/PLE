@@ -4,6 +4,7 @@ import {
     countDue,
     getRetentionPolicy,
     parseDays,
+    runKycRetention,
     saveRetentionPolicy,
 } from '../../../services/vendorKycRetention.service.js';
 
@@ -18,4 +19,14 @@ export const get = asyncHandler(async (req, res) => {
 export const update = asyncHandler(async (req, res) => {
     const policy = await saveRetentionPolicy(req.body || {});
     res.status(200).json(new ApiResponse(200, { ...policy, dueNow: await countDue(policy.days) }, 'Retention policy saved.'));
+});
+
+// POST /api/admin/vendor-kyc-retention/run   { days? }
+export const runNow = asyncHandler(async (req, res) => {
+    const policy = await getRetentionPolicy();
+    const days = req.body?.days !== undefined ? parseDays(req.body.days) : policy.days;
+    const summary = await runKycRetention(new Date(), { forceManual: true, overrideDays: days });
+    res.status(200).json(
+        new ApiResponse(200, { ...summary, dueNow: await countDue(days) }, 'Due rejected vendor documents deleted.')
+    );
 });

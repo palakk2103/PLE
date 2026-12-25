@@ -25,7 +25,7 @@ import {
 } from "react-icons/fi";
 import { motion } from "framer-motion";
 import { useVendorStore } from "../../store/vendorStore";
-import { getAllOrders, getVendorCommissions, getVendorDocuments, updateVendorDocumentStatus, verifyVendorBusiness, rejectVendorBusiness } from "../../services/adminService";
+import { getAllOrders, getVendorCommissions, getVendorDocuments, updateVendorDocumentStatus, verifyVendorBusiness, rejectVendorBusiness, toggleVendorActive, rejectVendorApplicationAppeal } from "../../services/adminService";
 import Badge from "../../../../shared/components/Badge";
 import DataTable from "../../components/DataTable";
 import { formatPrice } from "../../../../shared/utils/helpers";
@@ -615,12 +615,20 @@ const VendorDetail = () => {
           )}
 
           {vendor.status === "pending" && (
-            <button
-              onClick={() => handleStatusUpdate("approved")}
-              className="flex items-center gap-1.5 px-3 py-1.5 bg-green-600 text-white rounded-lg hover:bg-green-700 transition-colors text-sm">
-              <FiCheckCircle />
-              Approve
-            </button>
+            <>
+              <button
+                onClick={() => handleStatusUpdate("approved")}
+                className="flex items-center gap-1.5 px-3 py-1.5 bg-green-600 text-white rounded-lg hover:bg-green-700 transition-colors text-sm">
+                <FiCheckCircle />
+                Approve
+              </button>
+              <button
+                onClick={() => handleStatusUpdate("rejected")}
+                className="flex items-center gap-1.5 px-3 py-1.5 bg-red-600 text-white rounded-lg hover:bg-red-700 transition-colors text-sm">
+                <FiXCircle />
+                Reject
+              </button>
+            </>
           )}
           {vendor.status === "approved" && (
             <button
@@ -630,8 +638,71 @@ const VendorDetail = () => {
               Suspend
             </button>
           )}
+          {vendor.status === "suspended" && (
+            <button
+              onClick={() => handleStatusUpdate("approved")}
+              className="flex items-center gap-1.5 px-3 py-1.5 bg-emerald-600 text-white rounded-lg hover:bg-emerald-700 transition-colors text-sm">
+              <FiCheckCircle />
+              Unsuspend
+            </button>
+          )}
+          {vendor.status === "rejected" && (
+            <button
+              onClick={() => handleStatusUpdate("pending")}
+              className="flex items-center gap-1.5 px-3 py-1.5 bg-amber-600 text-white rounded-lg hover:bg-amber-700 transition-colors text-sm">
+              <FiCheckCircle />
+              Unreject
+            </button>
+          )}
+          <button
+            onClick={async () => {
+              const nextActive = vendor.isActive === false;
+              try {
+                await toggleVendorActive(vendor.id, nextActive);
+                setVendorData((prev) => ({ ...prev, isActive: nextActive }));
+                toast.success(`Vendor marked ${nextActive ? "active" : "inactive"}.`);
+              } catch {
+                toast.error("Failed to update active state.");
+              }
+            }}
+            className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg transition-colors text-sm ${vendor.isActive === false ? "bg-emerald-100 text-emerald-800 hover:bg-emerald-200" : "bg-gray-100 text-gray-700 hover:bg-gray-200"}`}>
+            {vendor.isActive === false ? "Activate" : "Set Inactive"}
+          </button>
         </div>
       </div>
+
+      {vendor.rejectionAppeal?.status === 'PENDING' && (
+        <div className="bg-amber-50 border border-amber-200 rounded-lg p-4 flex flex-wrap items-center justify-between gap-3">
+          <div className="text-sm text-amber-950">
+            <strong>Rejection Appeal Pending:</strong> "{vendor.rejectionAppeal.reason}"
+          </div>
+          <div className="flex gap-2">
+            <button
+              onClick={() => handleStatusUpdate("pending")}
+              className="px-3 py-1.5 rounded-lg bg-emerald-600 text-white text-xs font-semibold hover:bg-emerald-700">
+              Unreject (Accept Appeal)
+            </button>
+            <button
+              onClick={async () => {
+                const remarks = window.prompt("Decline appeal remarks:");
+                if (!remarks) return;
+                try {
+                  await rejectVendorApplicationAppeal(vendor.id, remarks);
+                  setVendorData((prev) => ({
+                    ...prev,
+                    rejectionAppeal: { ...(prev.rejectionAppeal || {}), status: 'REJECTED', adminRemarks: remarks },
+                  }));
+                  toast.success("Rejection appeal declined.");
+                } catch {
+                  toast.error("Failed to decline appeal.");
+                }
+              }}
+              className="px-3 py-1.5 rounded-lg bg-red-600 text-white text-xs font-semibold hover:bg-red-700">
+              Decline Appeal
+            </button>
+          </div>
+        </div>
+      )}
 
       {/* Flag Warning Banner */}
       {vendor.isFlagged && (

@@ -163,12 +163,15 @@ router.get('/vendors/:id/bank-accounts', ...adminAuth, validate(vendorIdParamSch
 router.patch('/vendors/:id/bank-accounts/:accountId/verify', ...adminAuth, vendorBankAccounts.verifyVendorBankAccount);
 router.patch('/vendors/documents/:docId/status', ...adminAuth, vendorController.updateDocumentStatus);
 router.patch('/vendors/:id/status', ...adminAuth, validate(vendorIdParamSchema, 'params'), validate(vendorStatusUpdateSchema), vendorController.updateVendorStatus);
+router.patch('/vendors/:id/active', ...adminAuth, validate(vendorIdParamSchema, 'params'), vendorController.toggleVendorActive);
+router.patch('/vendors/:id/reject-application-appeal', ...adminAuth, validate(vendorIdParamSchema, 'params'), vendorController.rejectApplicationAppeal);
 router.patch('/vendors/:id/commission', ...adminAuth, validate(vendorIdParamSchema, 'params'), validate(vendorCommissionUpdateSchema), vendorController.updateCommissionRate);
 router.get('/vendor-agreement', ...adminAuth, vendorAgreement.list);
 router.post('/vendor-agreement', ...superAdminAuth, uploadAgreementPdf('file'), vendorAgreement.publish);
 router.delete('/vendor-agreement/active', ...superAdminAuth, vendorAgreement.unpublish);
 router.get('/vendor-kyc-retention', ...superAdminAuth, vendorKycRetention.get);
 router.put('/vendor-kyc-retention', ...superAdminAuth, vendorKycRetention.update);
+router.post('/vendor-kyc-retention/run', ...superAdminAuth, vendorKycRetention.runNow);
 router.get('/vendors/:id/kyc-review', ...adminAuth, validate(vendorIdParamSchema, 'params'), vendorKycReview.getReview);
 router.patch('/vendors/:id/kyc-review/:key', ...adminAuth, vendorKycReview.decide);
 router.patch('/vendors/:id/verify-business', ...adminAuth, validate(vendorIdParamSchema, 'params'), vendorController.verifyVendorBusiness);

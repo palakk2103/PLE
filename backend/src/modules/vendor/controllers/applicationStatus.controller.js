@@ -95,7 +95,9 @@ export const getStatus = asyncHandler(async (req, res) => {
     const view = await viewFor(req, vendor.toObject());
     res.status(200).json(new ApiResponse(200, {
         ...view,
-        token: vendor.status === 'pending' ? issueToken(vendor._id) : null,
+        rejectionAppeal: vendor.rejectionAppeal || { status: 'NONE' },
+        kycDocumentsDeletedAt: vendor.kycDocumentsDeletedAt || null,
+        token: ['pending', 'rejected'].includes(vendor.status) ? issueToken(vendor._id) : null,
     }, 'Application status fetched.'));
 });
 
@@ -141,4 +143,52 @@ export const requestPhoneCode = asyncHandler(async (req, res) => {
 export const verifyPhoneCode = asyncHandler(async (req, res) => {
     await verifyVendorPhoneCode(req.applicantId, req.body?.otp);
     res.status(200).json(new ApiResponse(200, await viewFor(req, await loadApplicant(req)), 'Mobile number verified.'));
+});
+
+// POST /api/vendor/auth/application/appeal   { reason }
+export const submitRejectionAppeal = asyncHandler(async (req, res) => {
+    const reason = String(req.body?.reason || '').trim();
+    if (!reason) throw new ApiError(400, 'Please provide a reason for your appeal.');
+
+    const vendor = await Vendor.findById(req.applicantId);
+    if (!vendor || vendor.isDeleted) throw new ApiError(404, 'Application not found.');
+    if (vendor.status !== 'rejected') {
+        throw new ApiError(400, 'Appeals can only be submitted for rejected applications.');
+    }
+    if (vendor.kycDocumentsDeletedAt) {
+        throw new ApiError(400, 'Documents for this rejected application have already been deleted after the retention period.');
+    }
+    if (vendor.rejectionAppeal?.status === 'PENDING') {
+        throw new ApiError(400, 'An appeal is already pending review.');
+    }
+
+    vendor.rejectionAppeal = {
+        status: 'PENDING',
+        reason,
+        requestedAt: new Date(),
+        reviewedAt: null,
+        reviewedBy: null,
+        adminRemarks: null,
+    };
+    await vendor.save();
+
+    notifyAdmins(
+        vendor,
+        'Rejected Vendor Submitted Appeal',
+        `${vendor.storeName || vendor.name} submitted an appeal to unreject their application: ${reason}`,
+        'rejectionAppeal'
+    );
+
+    const view = await viewFor(req, vendor.toObject());
+    res.status(200).json(
+        new ApiResponse(
+            200,
+            {
+                ...view,
+                rejectionAppeal: vendor.rejectionAppeal,
+                kycDocumentsDeletedAt: vendor.kycDocumentsDeletedAt || null,
+            },
+            'Appeal submitted successfully. Our team will review it shortly.'
+        )
+    );
 });

@@ -7,6 +7,8 @@ import {
   FiCheckCircle,
   FiXCircle,
   FiDollarSign,
+  FiRotateCcw,
+  FiPower,
 } from "react-icons/fi";
 import { motion } from "framer-motion";
 import DataTable from "../../components/DataTable";
@@ -16,7 +18,7 @@ import ConfirmModal from "../../components/ConfirmModal";
 import AnimatedSelect from "../../components/AnimatedSelect";
 import { formatPrice } from "../../../../shared/utils/helpers";
 import { useVendorStore } from "../../store/vendorStore";
-import { getAllOrders } from "../../services/adminService";
+import { getAllOrders, toggleVendorActive } from "../../services/adminService";
 import toast from "react-hot-toast";
 
 const ManageVendors = () => {
@@ -338,6 +340,54 @@ const ManageVendors = () => {
               <FiXCircle />
             </button>
           )}
+          {row.status === "suspended" && (
+            <button
+              onClick={(e) => {
+                e.stopPropagation();
+                setActionModal({
+                  isOpen: true,
+                  type: "unsuspend",
+                  vendorId: row.id,
+                  vendorName: row.storeName || row.name,
+                });
+              }}
+              className="p-2 text-emerald-600 hover:bg-emerald-50 rounded-lg transition-colors"
+              title="Unsuspend Vendor">
+              <FiRotateCcw />
+            </button>
+          )}
+          {row.status === "rejected" && (
+            <button
+              onClick={(e) => {
+                e.stopPropagation();
+                setActionModal({
+                  isOpen: true,
+                  type: "unreject",
+                  vendorId: row.id,
+                  vendorName: row.storeName || row.name,
+                });
+              }}
+              className="p-2 text-amber-600 hover:bg-amber-50 rounded-lg transition-colors"
+              title="Unreject Vendor (Move to Under Review)">
+              <FiRotateCcw />
+            </button>
+          )}
+          <button
+            onClick={async (e) => {
+              e.stopPropagation();
+              const nextActive = row.isActive === false;
+              try {
+                await toggleVendorActive(row.id, nextActive);
+                toast.success(`Vendor marked ${nextActive ? "active" : "inactive"}`);
+                await initialize();
+              } catch {
+                toast.error("Failed to update active state");
+              }
+            }}
+            className={`p-2 rounded-lg transition-colors ${row.isActive === false ? "text-emerald-600 hover:bg-emerald-50" : "text-gray-500 hover:bg-gray-100"}`}
+            title={row.isActive === false ? "Activate Vendor (Currently Inactive)" : "Deactivate Vendor (Currently Active)"}>
+            <FiPower />
+          </button>
           <button
             onClick={(e) => {
               e.stopPropagation();
@@ -396,6 +446,36 @@ const ManageVendors = () => {
     }
   };
 
+  const handleUnsuspend = async () => {
+    const success = await updateVendorStatus(
+      actionModal.vendorId,
+      "approved",
+      statusReason.trim() || "Unsuspended by administrator"
+    );
+    if (success) {
+      toast.success("Vendor unsuspended successfully");
+      setActionModal({ isOpen: false, type: null, vendorId: null, vendorName: null });
+      setStatusReason("");
+    } else {
+      toast.error(useVendorStore.getState().statusError || "Failed to unsuspend vendor");
+    }
+  };
+
+  const handleUnreject = async () => {
+    const success = await updateVendorStatus(
+      actionModal.vendorId,
+      "pending",
+      statusReason.trim() || "Unrejected by administrator for re-review"
+    );
+    if (success) {
+      toast.success("Vendor unrejected and moved back to Pending Review");
+      setActionModal({ isOpen: false, type: null, vendorId: null, vendorName: null });
+      setStatusReason("");
+    } else {
+      toast.error(useVendorStore.getState().statusError || "Failed to unreject vendor");
+    }
+  };
+
   const handleCommissionUpdate = async () => {
     const rate = parseFloat(commissionRate) / 100;
     if (isNaN(rate) || rate < 0 || rate > 1) {
@@ -445,6 +525,50 @@ const ManageVendors = () => {
                 rows={3}
                 className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-500"
                 placeholder="Provide a reason for suspension..."
+              />
+            </div>
+          ),
+        };
+      case "unsuspend":
+        return {
+          title: "Unsuspend Vendor?",
+          message: `Restore "${actionModal.vendorName}" back to Approved (Active) status?`,
+          confirmText: "Unsuspend",
+          onConfirm: handleUnsuspend,
+          type: "success",
+          customContent: (
+            <div className="mt-4">
+              <label className="block text-sm font-semibold text-gray-700 mb-2">
+                Note (optional)
+              </label>
+              <textarea
+                value={statusReason}
+                onChange={(e) => setStatusReason(e.target.value)}
+                rows={2}
+                className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-500"
+                placeholder="Reason for unsuspending..."
+              />
+            </div>
+          ),
+        };
+      case "unreject":
+        return {
+          title: "Unreject Vendor?",
+          message: `Move "${actionModal.vendorName}" from Rejected back to Pending Review?`,
+          confirmText: "Unreject",
+          onConfirm: handleUnreject,
+          type: "success",
+          customContent: (
+            <div className="mt-4">
+              <label className="block text-sm font-semibold text-gray-700 mb-2">
+                Note (optional)
+              </label>
+              <textarea
+                value={statusReason}
+                onChange={(e) => setStatusReason(e.target.value)}
+                rows={2}
+                className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-500"
+                placeholder="Reason for unrejecting..."
               />
             </div>
           ),

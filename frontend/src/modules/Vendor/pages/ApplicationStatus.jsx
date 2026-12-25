@@ -27,6 +27,8 @@ const VendorApplicationStatus = () => {
   const [token, setToken] = useState(null);
   const [loading, setLoading] = useState(false);
   const [uploading, setUploading] = useState(null);
+  const [appealReason, setAppealReason] = useState('');
+  const [appealing, setAppealing] = useState(false);
 
   const check = async (e) => {
     e.preventDefault();
@@ -84,6 +86,26 @@ const VendorApplicationStatus = () => {
     setApplication(null);
     setToken(null);
   };
+
+  const submitAppeal = async (e) => {
+    e.preventDefault();
+    if (!appealReason.trim()) return toast.error('Please enter your appeal reason.');
+    setAppealing(true);
+    try {
+      const res = await api.post(
+        '/vendor/auth/application/appeal',
+        { reason: appealReason.trim() },
+        { headers: { 'x-application-token': token }, skipErrorToast: true }
+      );
+      setApplication(res?.data ?? res);
+      setAppealReason('');
+      toast.success('Appeal submitted. Our team will review it.');
+    } catch (err) {
+      toast.error(err.response?.data?.message || 'Could not submit appeal.');
+    } finally {
+      setAppealing(false);
+    }
+  };
   // signing and uploading return the fresh application, without the token
   const refresh = (data) => setApplication(data);
 
@@ -129,10 +151,55 @@ const VendorApplicationStatus = () => {
               <p className="font-mono font-bold text-gray-800" data-testid="application-reference">{application.referenceNumber}</p>
               <p className="text-sm text-gray-700 pt-1" data-testid="application-summary">{summary()}</p>
               {application.remark && <p className="text-sm text-red-700">Reason: {application.remark}</p>}
+              {application.kycDocumentsDeletedAt && (
+                <p className="text-xs text-red-600">Documents for this rejected application have been deleted after the retention period.</p>
+              )}
               {application.applicationStatus === 'pending' && !application.emailVerified && (
                 <p className="text-xs text-orange-700">Your email address is not verified yet. Your application can only be approved after you verify it.</p>
               )}
             </div>
+
+            {application.applicationStatus === 'rejected' && !application.kycDocumentsDeletedAt && (
+              <div className="p-4 bg-white rounded-xl border border-red-200 space-y-3" data-testid="rejection-appeal-box">
+                <p className="text-sm font-bold text-gray-800">Appeal Rejection</p>
+                {application.rejectionAppeal?.status === 'PENDING' ? (
+                  <p className="text-xs text-amber-800 bg-amber-50 p-2.5 rounded-lg">
+                    Your appeal is under review: <em>"{application.rejectionAppeal.reason}"</em>
+                  </p>
+                ) : application.rejectionAppeal?.status === 'REJECTED' ? (
+                  <div className="space-y-2">
+                    <p className="text-xs text-red-700 bg-red-50 p-2.5 rounded-lg">
+                      Previous appeal declined: {application.rejectionAppeal.adminRemarks || 'No remarks'}
+                    </p>
+                    <form onSubmit={submitAppeal} className="space-y-2">
+                      <textarea
+                        value={appealReason}
+                        onChange={(e) => setAppealReason(e.target.value)}
+                        rows={2}
+                        placeholder="Explain why your application should be unrejected..."
+                        className={input}
+                      />
+                      <button type="submit" disabled={appealing} className="w-full gradient-green text-white py-2.5 rounded-xl text-sm font-semibold disabled:opacity-50">
+                        {appealing ? 'Submitting...' : 'Submit New Appeal'}
+                      </button>
+                    </form>
+                  </div>
+                ) : (
+                  <form onSubmit={submitAppeal} className="space-y-2">
+                    <textarea
+                      value={appealReason}
+                      onChange={(e) => setAppealReason(e.target.value)}
+                      rows={2}
+                      placeholder="Explain why your application should be unrejected..."
+                      className={input}
+                    />
+                    <button type="submit" disabled={appealing} className="w-full gradient-green text-white py-2.5 rounded-xl text-sm font-semibold disabled:opacity-50">
+                      {appealing ? 'Submitting...' : 'Submit Appeal to Unreject'}
+                    </button>
+                  </form>
+                )}
+              </div>
+            )}
 
             {application.mobile && (
               <MobileVerification mobile={application.mobile} token={token} onChange={refresh} onExpired={signOut} />

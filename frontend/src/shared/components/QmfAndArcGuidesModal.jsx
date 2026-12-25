@@ -10,8 +10,8 @@ const GUIDE_CONTENT = {
                 body: 'QMF is not one universal fixed percentage across all vendors. The Super Admin / authorised Admin sets each vendor’s applicable component percentages based on sales performance and business volume (for example, Vendor A at 1%, Vendor B at 2%).',
             },
             {
-                heading: '2. Seven Configurable Components',
-                body: 'Platform %, Listing %, B2C %, B2B %, SourceNow %, CNS %, and Refurbished Items Sales % are each calculated separately against their own applicable sales base and combined into one Consolidated QMFO.',
+                heading: '2. Seven Configurable Components & 18% Tax',
+                body: 'Platform %, Listing %, B2C %, B2B %, SourceNow %, CNS %, and Refurbished Items Sales % are each calculated separately against their own applicable sales base, combined into Total QMF, and 18% Tax (GST) is added on the Total QMF to generate one Consolidated QMFO.',
             },
             {
                 heading: '3. Seven-Calendar-Day Dispute Window',
@@ -36,7 +36,7 @@ const GUIDE_CONTENT = {
             },
             {
                 heading: '3. Worked Example',
-                body: 'Suppose B2C Gross Sales = ₹1,20,000 and Refunds/Returns = ₹20,000 → Net B2C Base = ₹1,00,000. At B2C % = 1.5%, B2C QMF = ₹1,500. Suppose B2B Net Sales = ₹50,000 at B2B % = 1.0% → B2B QMF = ₹500. Total Consolidated QMFO = ₹1,500 + ₹500 = ₹2,000 (Effective Consolidated Rate = 1.33%).',
+                body: 'Suppose B2C Gross Sales = ₹1,20,000 and Refunds/Returns = ₹20,000 → Net B2C Base = ₹1,00,000. At B2C % = 1.5%, B2C QMF = ₹1,500. Suppose B2B Net Sales = ₹50,000 at B2B % = 1.0% → B2B QMF = ₹500. Total QMF Subtotal = ₹1,500 + ₹500 = ₹2,000 (Effective Consolidated Rate = 1.33%). Adding 18% Tax (₹360) gives Consolidated QMFO Total = ₹2,360.',
             },
             {
                 heading: '4. How to Appeal a Generated Bill',

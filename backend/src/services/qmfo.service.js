@@ -148,12 +148,21 @@ export const createQmfoByAdmin = async (adminId, payload) => {
         throw new ApiError(400, 'ARC is only applicable to High-Volume vendors (₹5 crore/month or above).');
     }
 
-    const totalAmount = round2(componentsTotal + arcAmount);
-    if (totalAmount <= 0) {
+    const subtotalAmount = round2(componentsTotal + arcAmount);
+    if (subtotalAmount <= 0) {
         throw new ApiError(400, 'Total QMFO amount must be greater than zero.');
     }
 
     const policy = await getOrCreateActivePolicy();
+    const taxRatePercent =
+        payload.taxRatePercent !== undefined
+            ? Math.max(0, Number(payload.taxRatePercent))
+            : billingType === 'QMF_QUARTERLY'
+                ? Number(policy.taxRatePercent ?? 18)
+                : 0;
+    const taxAmount = round2((subtotalAmount * taxRatePercent) / 100);
+    const totalAmount = round2(subtotalAmount + taxAmount);
+
     const noticeDays = Number(policy.disputeWindowConfig?.noticePeriodDays || 7);
     const issueNow = payload.issueImmediately !== false;
     const now = new Date();
@@ -177,6 +186,9 @@ export const createQmfoByAdmin = async (adminId, payload) => {
             assessedAmount: arcAmount,
             costAreas: Array.isArray(arcInput.costAreas) ? arcInput.costAreas : [],
         },
+        subtotalAmount,
+        taxRatePercent,
+        taxAmount,
         originalTotalAmount: totalAmount,
         totalAmount,
         effectiveConsolidatedPercent,
@@ -719,6 +731,11 @@ export const getVendorQmfSalesSummary = async (vendorId, { startDate = null, end
     }));
 
     const calculated = calculateVendorQmfBreakdown({ vendor, salesBreakdown });
+    const policy = await getOrCreateActivePolicy();
+    const taxRatePercent = Number(policy.taxRatePercent ?? 18);
+    const taxAmount = round2((calculated.totalAssessed * taxRatePercent) / 100);
+    const totalWithTax = round2(calculated.totalAssessed + taxAmount);
+
     return {
         vendorId: vendor._id,
         storeName: vendor.storeName,
@@ -726,5 +743,8 @@ export const getVendorQmfSalesSummary = async (vendorId, { startDate = null, end
         orderCount,
         reversedOrderCount,
         ...calculated,
+        taxRatePercent,
+        taxAmount,
+        totalWithTax,
     };
 };

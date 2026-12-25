@@ -127,10 +127,12 @@ export const getVendorDetail = asyncHandler(async (req, res) => {
 // PATCH /api/admin/vendors/:id/status
 export const updateVendorStatus = asyncHandler(async (req, res) => {
     const { status, reason } = req.body;
-    const allowed = ['approved', 'suspended', 'rejected'];
+    const allowed = ['approved', 'suspended', 'rejected', 'pending'];
     if (!allowed.includes(status)) throw new ApiError(400, `Status must be one of: ${allowed.join(', ')}`);
 
-    const previous = status === 'rejected' ? await Vendor.findById(req.params.id).select('status').lean() : null;
+    const existingVendor = await Vendor.findById(req.params.id).select('status rejectionAppeal').lean();
+    if (!existingVendor) throw new ApiError(404, 'Vendor not found.');
+    const previous = existingVendor;
 
     if (status === 'approved') {
         const current = await Vendor.findById(req.params.id).select(REVIEW_SELECT);
@@ -138,15 +140,25 @@ export const updateVendorStatus = asyncHandler(async (req, res) => {
         await assertReadyForApproval(current);
     }
 
-    const appStatusMap = { approved: 'Approved', rejected: 'Rejected', suspended: 'Suspended' };
+    const appStatusMap = { approved: 'Approved', rejected: 'Rejected', suspended: 'Suspended', pending: 'Under Review' };
+    const updateFields = {
+        status,
+        applicationStatus: appStatusMap[status] || 'Under Review',
+        suspensionReason: status === 'approved' ? '' : (reason || ''),
+        ...(status === 'rejected' ? {} : { applicationRejectedAt: null }),
+        ...(status === 'approved' ? { isActive: true } : {}),
+        ...(status === 'pending' && existingVendor.status === 'rejected' ? { verificationStatus: 'Pending' } : {}),
+    };
+    if (['pending', 'approved'].includes(status) && existingVendor.rejectionAppeal?.status === 'PENDING') {
+        updateFields['rejectionAppeal.status'] = 'APPROVED';
+        updateFields['rejectionAppeal.reviewedAt'] = new Date();
+        updateFields['rejectionAppeal.reviewedBy'] = req.user?._id || req.user?.id || null;
+        updateFields['rejectionAppeal.adminRemarks'] = reason?.trim() || 'Application unrejected after review.';
+    }
+
     const vendor = await Vendor.findByIdAndUpdate(
         req.params.id,
-        {
-            status,
-            applicationStatus: appStatusMap[status] || 'Under Review',
-            suspensionReason: reason || '',
-            ...(status === 'rejected' ? {} : { applicationRejectedAt: null }),
-        },
+        updateFields,
         { new: true },
     );
     if (!vendor) throw new ApiError(404, 'Vendor not found.');
@@ -723,5 +735,59 @@ export const rejectB2BApplication = asyncHandler(async (req, res) => {
     }
 
     res.status(200).json(new ApiResponse(200, toApiVendor(vendor, req.user.role), 'B2B selling application rejected.'));
+});
+
+// PATCH /api/admin/vendors/:id/active   { isActive: true | false }
+export const toggleVendorActive = asyncHandler(async (req, res) => {
+    const isActive = Boolean(req.body?.isActive);
+    const vendor = await Vendor.findByIdAndUpdate(
+        req.params.id,
+        { $set: { isActive } },
+        { new: true }
+    );
+    if (!vendor) throw new ApiError(404, 'Vendor not found.');
+
+    logVendorAudit({
+        action: isActive ? 'VENDOR_ACTIVATED' : 'VENDOR_DEACTIVATED',
+        vendorId: vendor._id,
+        actorUserId: req.user?._id || req.user?.id,
+        actorName: req.user?.name,
+        actorRole: req.user?.role,
+        actorUserType: 'admin',
+        description: `Vendor account marked ${isActive ? 'active' : 'inactive'}`,
+        metadata: { isActive },
+        req,
+    });
+
+    res.status(200).json(
+        new ApiResponse(200, toApiVendor(vendor, req.user.role), `Vendor marked ${isActive ? 'active' : 'inactive'} successfully.`)
+    );
+});
+
+// PATCH /api/admin/vendors/:id/reject-application-appeal
+export const rejectApplicationAppeal = asyncHandler(async (req, res) => {
+    const remarks = String(req.body?.remarks || '').trim() || 'Rejection appeal reviewed and declined by administrator.';
+    const vendor = await Vendor.findById(req.params.id);
+    if (!vendor) throw new ApiError(404, 'Vendor not found.');
+    if (vendor.rejectionAppeal?.status !== 'PENDING') {
+        throw new ApiError(400, 'No pending rejection appeal found for this vendor.');
+    }
+
+    vendor.rejectionAppeal.status = 'REJECTED';
+    vendor.rejectionAppeal.reviewedAt = new Date();
+    vendor.rejectionAppeal.reviewedBy = req.user?._id || req.user?.id || null;
+    vendor.rejectionAppeal.adminRemarks = remarks;
+    await vendor.save();
+
+    await createNotification({
+        recipientId: vendor._id,
+        recipientType: 'vendor',
+        title: 'Application Appeal Declined',
+        message: `Your appeal for ${vendor.storeName || vendor.name} was reviewed and declined. Remarks: ${remarks}`,
+        type: 'system',
+        data: { status: 'rejected', action: 'rejection_appeal_declined', remarks },
+    });
+
+    res.status(200).json(new ApiResponse(200, toApiVendor(vendor, req.user.role), 'Rejection appeal declined.'));
 });
 

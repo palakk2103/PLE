@@ -34,6 +34,7 @@ const qmfPolicyConfigSchema = new mongoose.Schema(
         version: { type: Number, default: 1 },
         isFinalApproved: { type: Boolean, default: false },
         enforceEnachSellingGate: { type: Boolean, default: true },
+        taxRatePercent: { type: Number, default: 18, min: 0, max: 100 },
         turnoverThresholdMonthlyInr: { type: Number, default: 50000000 }, // Rs. 5 crore
         components: { type: [qmfComponentConfigSchema], default: [] },
         arcConfig: {

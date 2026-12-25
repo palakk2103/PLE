@@ -155,6 +155,12 @@ export const getVendorById = (id) =>
 export const updateVendorStatus = (id, status, reason = '') =>
     api.patch(`/admin/vendors/${id}/status`, { status, reason });
 
+export const toggleVendorActive = (id, isActive) =>
+    api.patch(`/admin/vendors/${id}/active`, { isActive });
+
+export const rejectVendorApplicationAppeal = (id, remarks = '') =>
+    api.patch(`/admin/vendors/${id}/reject-application-appeal`, { remarks });
+
 export const verifyVendorBusiness = (id) =>
     api.patch(`/admin/vendors/${id}/verify-business`);
 

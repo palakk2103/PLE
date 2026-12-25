@@ -54,12 +54,13 @@ const check = (name, cond, actual) => {
     console.log(`${cond ? '✅' : '❌'} ${name} → ${typeof actual === 'string' ? actual : JSON.stringify(actual)}`);
 };
 
-const api = async (token, method, p, body) => {
+const api = async (token, method, p, body, extraHeaders = {}) => {
     const res = await fetch(BASE + p, {
         method,
         headers: {
             'Content-Type': 'application/json',
             ...(token ? { Authorization: `Bearer ${token}` } : {}),
+            ...extraHeaders,
         },
         body: body !== undefined ? JSON.stringify(body) : undefined,
     });
@@ -239,7 +240,7 @@ r = await api(adminTok, 'POST', '/admin/qmf/orders', {
     arcDetails: { applicable: true, annualCumulativeTurnover: 600000000, arcRatePercent: 0.1, assessedAmount: 500 },
 });
 const qmfoId = r.data?.qmfo?._id;
-check('Consolidated QMFO generated for HV vendor (₹4,000, AWAITING_COLLECTION)', r.status === 201 && r.data.qmfo.totalAmount === 4000 && r.data.qmfo.status === 'AWAITING_COLLECTION', r.data?.qmfo?.status);
+check('Consolidated QMFO generated for HV vendor (₹4,000 + 18% tax = ₹4,720)', r.status === 201 && r.data.qmfo.subtotalAmount === 4000 && r.data.qmfo.taxRatePercent === 18 && r.data.qmfo.taxAmount === 720 && r.data.qmfo.totalAmount === 4720 && r.data.qmfo.status === 'AWAITING_COLLECTION', r.data?.qmfo?.totalAmount);
 
 // Get verified principal for HV vendor
 const hvPrincipals = await api(hvTok, 'GET', '/vendor/directors/principals');
@@ -398,7 +399,7 @@ r = await api(adminTok, 'POST', '/admin/qmf/orders', {
     ],
 });
 const calcQmfoId = r.data?.qmfo?._id;
-check('Component-wise QMF (incl. Refurbished Sales %) adjusts for refunds & charges 0 on full reversal', r.status === 201 && r.data.qmfo.totalAmount === 3000 && r.data.qmfo.effectiveConsolidatedPercent === 1.67, [r.data?.qmfo?.totalAmount, r.data?.qmfo?.effectiveConsolidatedPercent]);
+check('Component-wise QMF (incl. Refurbished Sales %) adjusts for refunds & adds 18% tax', r.status === 201 && r.data.qmfo.subtotalAmount === 3000 && r.data.qmfo.taxAmount === 540 && r.data.qmfo.totalAmount === 3540 && r.data.qmfo.effectiveConsolidatedPercent === 1.67, [r.data?.qmfo?.subtotalAmount, r.data?.qmfo?.taxAmount, r.data?.qmfo?.totalAmount]);
 
 // Annual ARC order (separate from QMF)
 r = await api(adminTok, 'POST', '/admin/qmf/orders', {
@@ -419,7 +420,7 @@ r = await api(acctTok, 'POST', `/admin/qmf/orders/${calcQmfoId}/review-dispute`,
     decision: 'REJECTED',
     decisionRationale: 'Verified by Accounts Team',
 });
-check('Accounts Team can review & resolve vendor disputes', r.status === 200 && r.data.qmfo.status === 'RESOLVED_REJECTED' && r.data.qmfo.disputedAmount === 500 && r.data.qmfo.undisputedAmount === 2500, r.data?.qmfo?.status);
+check('Accounts Team can review & resolve vendor disputes', r.status === 200 && r.data.qmfo.status === 'RESOLVED_REJECTED' && r.data.qmfo.disputedAmount === 500 && r.data.qmfo.undisputedAmount === 3040, r.data?.qmfo?.status);
 
 // Automatic monthly turnover reclassification (upward & downward)
 r = await api(adminTok, 'POST', '/admin/qmf/turnover/run-monthly-review', {
@@ -472,6 +473,49 @@ r = await api(partTok, 'POST', '/vendor/directors/add', {
     profitSharingRatio: 110,
 });
 check('Partnership profit-sharing ratio > 100% rejected (400)', r.status === 400, [r.status, r.message]);
+
+// 8. Suspend <-> Unsuspend, Reject <-> Unreject + Appeal, Inactive <-> Active, 30-day Rejected Docs Delete
+r = await api(adminTok, 'PATCH', `/admin/vendors/${stdVendor._id}/status`, { status: 'suspended', reason: 'Temp check' });
+check('Admin suspends approved vendor', r.status === 200 && r.data.status === 'suspended', r.data?.status);
+
+r = await api(adminTok, 'PATCH', `/admin/vendors/${stdVendor._id}/status`, { status: 'approved', reason: 'Unsuspended' });
+check('Admin unsuspends vendor back to approved', r.status === 200 && r.data.status === 'approved', r.data?.status);
+
+r = await api(adminTok, 'PATCH', `/admin/vendors/${stdVendor._id}/active`, { isActive: false });
+check('Admin marks vendor inactive', r.status === 200 && r.data.isActive === false, [r.status, r.message, r.data?.isActive]);
+
+r = await api(adminTok, 'PATCH', `/admin/vendors/${stdVendor._id}/active`, { isActive: true });
+check('Admin re-activates inactive vendor', r.status === 200 && r.data.isActive === true, [r.status, r.message, r.data?.isActive]);
+
+const rejVendor = await Vendor.create({
+    name: 'Rejected Applicant',
+    storeName: 'Rejected Store',
+    email: 'rej@ple.test',
+    password: 'Password@123',
+    status: 'pending',
+    isVerified: true,
+});
+r = await api(adminTok, 'PATCH', `/admin/vendors/${rejVendor._id}/status`, { status: 'rejected', reason: 'Incomplete KYC' });
+check('Admin rejects pending vendor & sets applicationRejectedAt', r.status === 200 && r.data.status === 'rejected', r.data?.status);
+
+r = await api(null, 'POST', '/vendor/auth/application/status', { email: 'rej@ple.test', password: 'Password@123' });
+const rejAppToken = r.data?.token;
+check('Rejected vendor gets application token to submit appeal', r.status === 200 && Boolean(rejAppToken), r.status);
+
+r = await api(null, 'POST', '/vendor/auth/application/appeal', { reason: 'Updated docs ready' }, { 'x-application-token': rejAppToken });
+check('Rejected vendor submits appeal', r.status === 200 && r.data.rejectionAppeal?.status === 'PENDING', r.data?.rejectionAppeal?.status);
+
+r = await api(adminTok, 'PATCH', `/admin/vendors/${rejVendor._id}/status`, { status: 'pending', reason: 'Unrejected for review' });
+check('Admin unrejects vendor back to pending & resolves appeal', r.status === 200 && r.data.status === 'pending', r.data?.status);
+
+// 30-day rejected document retention manual run
+await Vendor.updateOne(
+    { _id: rejVendor._id },
+    { $set: { status: 'rejected', applicationRejectedAt: new Date(Date.now() - 35 * 24 * 60 * 60 * 1000) } }
+);
+r = await api(adminTok, 'POST', '/admin/vendor-kyc-retention/run', { days: 30 });
+const rejAfterRetention = await Vendor.findById(rejVendor._id).select('kycDocumentsDeletedAt').lean();
+check('Manual 30-day rejected vendor document cleanup marks kycDocumentsDeletedAt', r.status === 200 && Boolean(rejAfterRetention?.kycDocumentsDeletedAt), rejAfterRetention?.kycDocumentsDeletedAt);
 
 console.log(`\nSummary: ${pass} passed, ${fail} failed`);
 await mongoose.disconnect();

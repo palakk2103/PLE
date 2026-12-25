@@ -21,7 +21,7 @@ export const vendorIdParamSchema = Joi.object({
 });
 
 export const vendorStatusUpdateSchema = Joi.object({
-    status: Joi.string().valid('approved', 'suspended', 'rejected').required(),
+    status: Joi.string().valid('approved', 'suspended', 'rejected', 'pending').required(),
     reason: Joi.string().trim().allow('').max(500).optional(),
 });
 

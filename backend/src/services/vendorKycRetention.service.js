@@ -83,23 +83,24 @@ const removeQueuedFiles = async (vendorId, refs) => {
     return removed;
 };
 
-/** One pass. Does nothing new while the policy is off, but finishes deletions already begun. */
-export const runKycRetention = async (now = new Date()) => {
+/** One pass. Does nothing new while the policy is off, unless forceManual=true. */
+export const runKycRetention = async (now = new Date(), { forceManual = false, overrideDays = null } = {}) => {
     const summary = { applications: 0, files: 0 };
 
     const unfinished = await Vendor.find({ 'kycFilesToDelete.0': { $exists: true } }).select('+kycFilesToDelete').lean();
     for (const vendor of unfinished) summary.files += await removeQueuedFiles(vendor._id, vendor.kycFilesToDelete);
 
     const policy = await getRetentionPolicy();
-    if (!policy.enabled) return summary;
+    if (!policy.enabled && !forceManual) return summary;
+    const daysToUse = overrideDays !== null && overrideDays !== undefined ? parseDays(overrideDays) : policy.days;
 
-    const due = await Vendor.find(dueFilter(policy.days, now)).select('+kyc +kycReview +vendorAgreement').lean();
+    const due = await Vendor.find(dueFilter(daysToUse, now)).select('+kyc +kycReview +vendorAgreement').lean();
     for (const vendor of due) {
         const found = findOwnFiles(vendor, vendor._id);
         const refs = [...new Set(found.map((f) => f.ref))];
         // References go first, in one write that only succeeds if the application is still rejected
         const claimed = await Vendor.updateOne(
-            { _id: vendor._id, ...dueFilter(policy.days, now), updatedAt: vendor.updatedAt ?? null },
+            { _id: vendor._id, ...dueFilter(daysToUse, now), updatedAt: vendor.updatedAt ?? null },
             { $set: {
                 ...Object.fromEntries(found.map((f) => [f.path, ''])),
                 kycDocumentsDeletedAt: now,
