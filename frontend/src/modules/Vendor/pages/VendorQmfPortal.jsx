@@ -394,6 +394,7 @@ export default function VendorQmfPortal() {
                                                     </div>
                                                     <p className="text-xs text-slate-500 mt-0.5">
                                                         {q.billingType === 'ARC_ANNUAL' ? 'Annual ARC' : 'Quarterly QMF'} · Period: {q.billingPeriod} · Tier: {q.turnoverCategorySnapshot}
+                                                        {q.totalEligibleSales > 0 && ` · Eligible Sales: ₹${Number(q.totalEligibleSales).toLocaleString('en-IN')} (Slab: ${q.baseQmfSlabRatePercent ?? 0}%)`}
                                                         {q.effectiveConsolidatedPercent > 0 && ` · Effective Rate: ${q.effectiveConsolidatedPercent}%`}
                                                         {q.noticeWindowEndsAt && ` · 7-Calendar-Day Window Ends: ${new Date(q.noticeWindowEndsAt).toLocaleString()}`}
                                                     </p>
@@ -432,6 +433,12 @@ export default function VendorQmfPortal() {
                                                             {q.arcDetails.arcRatePercent > 0 && ` (${q.arcDetails.arcRatePercent}%)`}
                                                         </span>
                                                         <span className="font-medium">₹{Number(q.arcDetails.assessedAmount).toLocaleString('en-IN')}</span>
+                                                    </div>
+                                                )}
+                                                {q.previousAdjustmentsAmount !== 0 && q.previousAdjustmentsAmount !== undefined && (
+                                                    <div className="flex justify-between border-t border-slate-200 pt-1 mt-1 text-slate-600">
+                                                        <span>Previous Adjustments / Credits</span>
+                                                        <span className="font-medium">₹{Number(q.previousAdjustmentsAmount).toLocaleString('en-IN')}</span>
                                                     </div>
                                                 )}
                                                 {q.taxAmount > 0 && (

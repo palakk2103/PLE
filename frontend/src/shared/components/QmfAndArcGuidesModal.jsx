@@ -6,20 +6,20 @@ const GUIDE_CONTENT = {
         title: 'QMF Policy (Quarterly Maintenance Fee)',
         sections: [
             {
-                heading: '1. Variable Vendor-Specific Percentage',
-                body: 'QMF is not one universal fixed percentage across all vendors. The Super Admin / authorised Admin sets each vendor’s applicable component percentages based on sales performance and business volume (for example, Vendor A at 1%, Vendor B at 2%).',
+                heading: '1. Three QMF Components',
+                body: 'QMF consists of three components consolidated into one Quarterly Maintenance Fee Order (QMFO):\n• Base QMF: Flat slab rate on total eligible quarterly sales across the entire PLE ecosystem (B2C, B2B, CNS, SourceNow, and other eligible sales).\n• CNS Usage Fee: Additional 0.50% on completed Chat Negotiation System (CNS) transactions.\n• SourceNow Usage Fee: Additional 0.90% on completed SourceNow transactions.\nPlus applicable 18% statutory tax (GST) shown separately on the invoice.',
             },
             {
-                heading: '2. Seven Configurable Components & 18% Tax',
-                body: 'Platform %, Listing %, B2C %, B2B %, SourceNow %, CNS %, and Refurbished Items Sales % are each calculated separately against their own applicable sales base, combined into Total QMF, and 18% Tax (GST) is added on the Total QMF to generate one Consolidated QMFO.',
+                heading: '2. Base QMF Rate Card (Flat Slabs on Total Eligible Quarterly Sales)',
+                body: '• ₹0 – ₹10,000: Exempt (0%)\n• ₹10,001 – ₹50,000: 1.00%\n• ₹50,001 – ₹1,00,000: 1.50%\n• ₹1,00,001 – ₹5,00,000: 2.00%\n• ₹5,00,001 – ₹10,00,000: 2.50%\n• ₹10,00,001 – ₹20,00,000: 3.00%\n• ₹20,00,001 – ₹40,00,000: 3.50%\n• ₹40,00,001 – ₹75,00,000: 4.00%\n• ₹75,00,001 – ₹1,00,00,000: 4.50%\n• Above ₹1,00,00,000: 5.50%\n(Flat slab rates apply to the full eligible quarterly sales amount. Base QMF exemption ≤ ₹10,000 does not exempt CNS/SourceNow usage fees.)',
             },
             {
                 heading: '3. Seven-Calendar-Day Dispute Window',
-                body: 'Vendors have 7 calendar days from the exact QMFO generation date & time to dispute the entire bill, an individual component, or a specific transaction. Disputed and undisputed amounts are tracked separately. Accounts Team and Super Admin both have authority to review and resolve disputes.',
+                body: 'Vendors have 7 calendar days from QMFO generation to dispute total eligible sales, sales attribution, slab application, CNS/SourceNow calculations, or refund/cancellation adjustments. Disputed and undisputed amounts are tracked separately, and Accounts Team and Super Admin both have review authority.',
             },
             {
                 heading: '4. e-NACH & Three-Month Zero-Interest Instalments',
-                body: 'e-NACH mandate limits are ₹25,00,000 for Normal vendors and ₹1,00,00,000 for ₹5 Cr+ vendors. Failed debits retry up to 3 times (+1 day, +1 day), with 15 days notice before pausing selling access. Vendors may opt into 3 equal monthly instalments at 0% interest (no minimum bill). Leaving without accepting instalment terms triggers a 4-day waiting period before selling restriction; a missed instalment allows 2 days for resolution before restriction.',
+                body: 'e-NACH mandate limits are ₹25,00,000 for Standard vendors and ₹1,00,00,000 for ₹5 Cr+/month vendors. Failed debits retry up to 3 times (+1 day, +1 day), with 15 days notice before pausing selling access. Vendors may opt into 3 equal monthly instalments at 0% interest (no hidden fees, no minimum bill). Leaving without accepting triggers a 4-day waiting period before selling restriction; a missed instalment allows 2 days for resolution.',
             },
         ],
     },
@@ -27,23 +27,23 @@ const GUIDE_CONTENT = {
         title: 'How QMF Is Calculated',
         sections: [
             {
-                heading: '1. Component-Wise Sales Base Mapping',
-                body: '• Platform % → General platform operational sales base\n• Listing % → Catalogue/listing-attributed sales\n• B2C % → Applicable B2C order sales\n• B2B % → Applicable B2B order sales\n• SourceNow % → SourceNow RFQs, Multi-RFQs & sourcing sales\n• CNS % → Chat Negotiation System (CNS) closed sales\n• Refurbished Items Sales % → Applicable sales generated from refurbished items',
+                heading: '1. Formula',
+                body: 'Total QMF = Base QMF + CNS Usage Fee + SourceNow Usage Fee (+ 18% Statutory Tax)\n• Base QMF = Total Eligible PLE Sales × Applicable Flat Slab %\n• CNS Usage Fee = Eligible Completed CNS Sales × 0.50%\n• SourceNow Usage Fee = Eligible Completed SourceNow Sales × 0.90%\nCNS and SourceNow transactions are included in Total Eligible Sales for Base QMF and additionally attract their respective usage fees.',
             },
             {
-                heading: '2. Refunds, Returns & Cancellations',
-                body: 'Fully cancelled or reversed orders carry ₹0 QMF. Partial refunds or returns reduce the component’s sales base proportionally (Net Sales Base = Gross Sales − Refunds/Returns/Cancellations).',
+                heading: '2. Refunds, Returns, Cancellations & Attribution',
+                body: 'Fully cancelled or refunded orders are excluded. Partial refunds proportionately adjust eligible transaction value. Duplicate transactions are not counted twice, and each transaction is attributed to only one sales channel.',
             },
             {
                 heading: '3. Worked Example',
-                body: 'Suppose B2C Gross Sales = ₹1,20,000 and Refunds/Returns = ₹20,000 → Net B2C Base = ₹1,00,000. At B2C % = 1.5%, B2C QMF = ₹1,500. Suppose B2B Net Sales = ₹50,000 at B2B % = 1.0% → B2B QMF = ₹500. Total QMF Subtotal = ₹1,500 + ₹500 = ₹2,000 (Effective Consolidated Rate = 1.33%). Adding 18% Tax (₹360) gives Consolidated QMFO Total = ₹2,360.',
+                body: 'Suppose Quarterly Sales are: Regular B2C = ₹20,00,000, Regular B2B = ₹15,00,000, CNS = ₹10,00,000, SourceNow = ₹5,00,000 → Total Eligible Sales = ₹50,00,000.\n• Step 1 (Base QMF): ₹50,00,000 falls in 4.00% slab → ₹2,00,000.\n• Step 2 (CNS Fee): ₹10,00,000 × 0.50% = ₹5,000.\n• Step 3 (SourceNow Fee): ₹5,00,000 × 0.90% = ₹4,500.\n• Step 4 (Total QMF before taxes): ₹2,00,000 + ₹5,000 + ₹4,500 = ₹2,09,500 (+ 18% Tax ₹37,710 = ₹2,47,210).',
             },
             {
                 heading: '4. How to Appeal a Generated Bill',
-                body: 'Within 7 calendar days of QMFO generation, open the QMFO card, click "Raise Dispute / Submit Appeal", select a verified Principal from your registry, specify the disputed amount/component and grounds, attach supporting evidence, and submit.',
+                body: 'Within 7 calendar days of QMFO generation, open the QMFO card, click "Raise Dispute / Submit Appeal", select a verified Principal from your registry, choose the dispute scope/component/transaction, state your grounds, attach supporting evidence, and submit.',
             },
         ],
-        adminExtra: 'Admin Controls: Authorised Admin personnel can configure all 7 component percentages per vendor, inspect effective consolidated %, review sales reports, and inspect full rate-change audit logs.',
+        adminExtra: 'Admin Controls: Authorised Admin personnel can review/update the Base QMF slab table, CNS % (0.50%), SourceNow % (0.90%), QMF Tax % (18%), inspect 90-day sales summaries, and generate/review QMFOs.',
     },
     arc_policy: {
         title: 'ARC Policy (Annual Running Cost)',

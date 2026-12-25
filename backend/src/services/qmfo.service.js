@@ -5,7 +5,7 @@ import Order from '../models/Order.model.js';
 import VendorDirectorRecord from '../models/VendorDirectorRecord.model.js';
 import ApiError from '../utils/ApiError.js';
 import { sendEmail } from './email.service.js';
-import { getOrCreateActivePolicy } from './qmfPolicy.service.js';
+import { getOrCreateActivePolicy, resolveBaseQmfSlab } from './qmfPolicy.service.js';
 import { syncInitialRegistryFromKyc } from './vendorDirector.service.js';
 
 const generateQmfoNumber = () =>
@@ -95,6 +95,101 @@ export const calculateVendorQmfBreakdown = ({ vendor, salesBreakdown = [] }) => 
 };
 
 /**
+ * Calculates the 3-component QMF under the updated PLE Vendor Pricing Policy:
+ *   1. Base QMF = Total Eligible Sales (B2C + B2B + CNS + SourceNow + Other) × Flat Slab Rate
+ *   2. CNS Usage Fee = Completed CNS Sales × 0.50%
+ *   3. SourceNow Usage Fee = Completed SourceNow Sales × 0.90%
+ * CNS & SourceNow are intentionally included in Total Eligible Sales for Base QMF
+ * and additionally attract their respective usage fees.
+ */
+export const calculateSlabBasedQmf = ({
+    policy,
+    channelSales = {},
+    previousAdjustmentsAmount = 0,
+}) => {
+    const netOf = (ch) => {
+        if (typeof ch === 'number') return Math.max(0, round2(ch));
+        const gross = Math.max(0, Number(ch?.grossSalesAmount ?? ch?.gross ?? ch ?? 0));
+        const refunds = Math.min(gross, Math.max(0, Number(ch?.refundsAdjustmentsAmount ?? ch?.refunds ?? 0)));
+        return round2(gross - refunds);
+    };
+
+    const netB2c = netOf(channelSales.b2c);
+    const netB2b = netOf(channelSales.b2b);
+    const netCns = netOf(channelSales.cns);
+    const netSourceNow = netOf(channelSales.sourceNow);
+    const netOther = netOf(channelSales.other);
+
+    const totalEligibleSales = round2(netB2c + netB2b + netCns + netSourceNow + netOther);
+    const slab = resolveBaseQmfSlab(totalEligibleSales, policy?.baseQmfSlabs);
+    const baseQmfSlabRatePercent = Number(slab.ratePercent || 0);
+    const baseQmfAmount = round2((totalEligibleSales * baseQmfSlabRatePercent) / 100);
+
+    const cnsFeePercent = Number(policy?.cnsFeePercent ?? 0.5);
+    const cnsFeeAmount = round2((netCns * cnsFeePercent) / 100);
+
+    const sourceNowFeePercent = Number(policy?.sourceNowFeePercent ?? 0.9);
+    const sourceNowFeeAmount = round2((netSourceNow * sourceNowFeePercent) / 100);
+
+    const prevAdj = round2(Number(previousAdjustmentsAmount || 0));
+    const subtotalAmount = Math.max(0, round2(baseQmfAmount + cnsFeeAmount + sourceNowFeeAmount + prevAdj));
+    const effectiveConsolidatedPercent = totalEligibleSales > 0 ? round2((subtotalAmount / totalEligibleSales) * 100) : 0;
+
+    const components = [
+        {
+            code: 'BASE_QMF',
+            label: `Base QMF (${slab.label || `${baseQmfSlabRatePercent}%`})`,
+            salesOrActivityBase: 'Total Eligible PLE Sales (B2C + B2B + CNS + SourceNow + Other)',
+            grossSalesAmount: totalEligibleSales,
+            refundsAdjustmentsAmount: 0,
+            baseAmount: totalEligibleSales,
+            ratePercent: baseQmfSlabRatePercent,
+            assessedAmount: baseQmfAmount,
+            notes: totalEligibleSales <= 10000 ? 'Base QMF exempt (sales <= ₹10,000)' : `Flat slab ${baseQmfSlabRatePercent}%`,
+        },
+        {
+            code: 'CNS_OPERATIONS',
+            label: 'CNS Usage Fee',
+            salesOrActivityBase: 'Completed CNS Transactions',
+            grossSalesAmount: netCns,
+            refundsAdjustmentsAmount: 0,
+            baseAmount: netCns,
+            ratePercent: cnsFeePercent,
+            assessedAmount: cnsFeeAmount,
+            notes: `${cnsFeePercent}% on completed CNS sales`,
+        },
+        {
+            code: 'SOURCENOW_OPERATIONS',
+            label: 'SourceNow Usage Fee',
+            salesOrActivityBase: 'Completed SourceNow Transactions',
+            grossSalesAmount: netSourceNow,
+            refundsAdjustmentsAmount: 0,
+            baseAmount: netSourceNow,
+            ratePercent: sourceNowFeePercent,
+            assessedAmount: sourceNowFeeAmount,
+            notes: `${sourceNowFeePercent}% on completed SourceNow sales`,
+        },
+    ];
+
+    return {
+        totalEligibleSales,
+        baseQmfSlabRatePercent,
+        baseQmfSlabLabel: slab.label,
+        baseQmfAmount,
+        cnsSalesValue: netCns,
+        cnsFeePercent,
+        cnsFeeAmount,
+        sourceNowSalesValue: netSourceNow,
+        sourceNowFeePercent,
+        sourceNowFeeAmount,
+        previousAdjustmentsAmount: prevAdj,
+        components,
+        totalAssessed: subtotalAmount,
+        effectiveConsolidatedPercent,
+    };
+};
+
+/**
  * Phase 3: Admin generates a consolidated QMFO (QMF_QUARTERLY or separate ARC_ANNUAL).
  */
 export const createQmfoByAdmin = async (adminId, payload) => {
@@ -104,11 +199,44 @@ export const createQmfoByAdmin = async (adminId, payload) => {
     const billingType = payload.billingType === 'ARC_ANNUAL' ? 'ARC_ANNUAL' : 'QMF_QUARTERLY';
     const category = vendor.turnoverClassification?.category || 'UNCLASSIFIED';
 
+    const policy = await getOrCreateActivePolicy();
     let components = [];
     let effectiveConsolidatedPercent = 0;
+    let slabFields = {
+        totalEligibleSales: 0,
+        baseQmfSlabRatePercent: 0,
+        baseQmfAmount: 0,
+        cnsSalesValue: 0,
+        cnsFeePercent: Number(policy.cnsFeePercent ?? 0.5),
+        cnsFeeAmount: 0,
+        sourceNowSalesValue: 0,
+        sourceNowFeePercent: Number(policy.sourceNowFeePercent ?? 0.9),
+        sourceNowFeeAmount: 0,
+        previousAdjustmentsAmount: Number(payload.previousAdjustmentsAmount || 0),
+    };
 
     if (billingType === 'QMF_QUARTERLY') {
-        if (Array.isArray(payload.salesBreakdown) && payload.salesBreakdown.length > 0) {
+        if (payload.channelSales && typeof payload.channelSales === 'object') {
+            const slabCalc = calculateSlabBasedQmf({
+                policy,
+                channelSales: payload.channelSales,
+                previousAdjustmentsAmount: payload.previousAdjustmentsAmount || 0,
+            });
+            components = slabCalc.components;
+            effectiveConsolidatedPercent = slabCalc.effectiveConsolidatedPercent;
+            slabFields = {
+                totalEligibleSales: slabCalc.totalEligibleSales,
+                baseQmfSlabRatePercent: slabCalc.baseQmfSlabRatePercent,
+                baseQmfAmount: slabCalc.baseQmfAmount,
+                cnsSalesValue: slabCalc.cnsSalesValue,
+                cnsFeePercent: slabCalc.cnsFeePercent,
+                cnsFeeAmount: slabCalc.cnsFeeAmount,
+                sourceNowSalesValue: slabCalc.sourceNowSalesValue,
+                sourceNowFeePercent: slabCalc.sourceNowFeePercent,
+                sourceNowFeeAmount: slabCalc.sourceNowFeeAmount,
+                previousAdjustmentsAmount: slabCalc.previousAdjustmentsAmount,
+            };
+        } else if (Array.isArray(payload.salesBreakdown) && payload.salesBreakdown.length > 0) {
             const calc = calculateVendorQmfBreakdown({ vendor, salesBreakdown: payload.salesBreakdown });
             components = calc.components;
             effectiveConsolidatedPercent = calc.effectiveConsolidatedPercent;
@@ -148,12 +276,11 @@ export const createQmfoByAdmin = async (adminId, payload) => {
         throw new ApiError(400, 'ARC is only applicable to High-Volume vendors (₹5 crore/month or above).');
     }
 
-    const subtotalAmount = round2(componentsTotal + arcAmount);
+    const subtotalAmount = Math.max(0, round2(componentsTotal + arcAmount + (payload.channelSales ? slabFields.previousAdjustmentsAmount : 0)));
     if (subtotalAmount <= 0) {
         throw new ApiError(400, 'Total QMFO amount must be greater than zero.');
     }
 
-    const policy = await getOrCreateActivePolicy();
     const taxRatePercent =
         payload.taxRatePercent !== undefined
             ? Math.max(0, Number(payload.taxRatePercent))
@@ -186,6 +313,7 @@ export const createQmfoByAdmin = async (adminId, payload) => {
             assessedAmount: arcAmount,
             costAreas: Array.isArray(arcInput.costAreas) ? arcInput.costAreas : [],
         },
+        ...slabFields,
         subtotalAmount,
         taxRatePercent,
         taxAmount,
@@ -732,7 +860,19 @@ export const getVendorQmfSalesSummary = async (vendorId, { startDate = null, end
 
     const calculated = calculateVendorQmfBreakdown({ vendor, salesBreakdown });
     const policy = await getOrCreateActivePolicy();
+    const slabSummary = calculateSlabBasedQmf({
+        policy,
+        channelSales: {
+            b2c: { grossSalesAmount: buckets.B2C_OPERATIONS.gross, refundsAdjustmentsAmount: buckets.B2C_OPERATIONS.refunds },
+            b2b: { grossSalesAmount: buckets.B2B_OPERATIONS.gross, refundsAdjustmentsAmount: buckets.B2B_OPERATIONS.refunds },
+            cns: { grossSalesAmount: buckets.CNS_OPERATIONS.gross, refundsAdjustmentsAmount: buckets.CNS_OPERATIONS.refunds },
+            sourceNow: { grossSalesAmount: buckets.SOURCENOW_OPERATIONS.gross, refundsAdjustmentsAmount: buckets.SOURCENOW_OPERATIONS.refunds },
+            other: { grossSalesAmount: buckets.REFURBISHED_OPERATIONS.gross, refundsAdjustmentsAmount: buckets.REFURBISHED_OPERATIONS.refunds },
+        },
+    });
     const taxRatePercent = Number(policy.taxRatePercent ?? 18);
+    const slabTaxAmount = round2((slabSummary.totalAssessed * taxRatePercent) / 100);
+    const slabTotalWithTax = round2(slabSummary.totalAssessed + slabTaxAmount);
     const taxAmount = round2((calculated.totalAssessed * taxRatePercent) / 100);
     const totalWithTax = round2(calculated.totalAssessed + taxAmount);
 
@@ -746,5 +886,11 @@ export const getVendorQmfSalesSummary = async (vendorId, { startDate = null, end
         taxRatePercent,
         taxAmount,
         totalWithTax,
+        slabSummary: {
+            ...slabSummary,
+            taxRatePercent,
+            taxAmount: slabTaxAmount,
+            totalWithTax: slabTotalWithTax,
+        },
     };
 };

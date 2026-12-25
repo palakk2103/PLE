@@ -517,6 +517,48 @@ r = await api(adminTok, 'POST', '/admin/vendor-kyc-retention/run', { days: 30 })
 const rejAfterRetention = await Vendor.findById(rejVendor._id).select('kycDocumentsDeletedAt').lean();
 check('Manual 30-day rejected vendor document cleanup marks kycDocumentsDeletedAt', r.status === 200 && Boolean(rejAfterRetention?.kycDocumentsDeletedAt), rejAfterRetention?.kycDocumentsDeletedAt);
 
+// 9. New 3-Component Slab QMF Policy (Base QMF Slab + CNS 0.50% + SourceNow 0.90% + 18% Tax)
+r = await api(adminTok, 'POST', '/admin/qmf/orders', {
+    vendorId: stdVendor._id,
+    billingType: 'QMF_QUARTERLY',
+    billingPeriod: 'Q2 2027',
+    channelSales: {
+        b2c: 2000000,
+        b2b: 1500000,
+        cns: 1000000,
+        sourceNow: 500000,
+    },
+});
+check(
+    '3-Component Slab QMF worked example (₹50L -> 4% Base ₹2L + CNS ₹5k + SourceNow ₹4.5k = ₹2,09,500 + 18% Tax = ₹2,47,210)',
+    r.status === 201 &&
+        r.data.qmfo.totalEligibleSales === 5000000 &&
+        r.data.qmfo.baseQmfSlabRatePercent === 4 &&
+        r.data.qmfo.baseQmfAmount === 200000 &&
+        r.data.qmfo.cnsFeeAmount === 5000 &&
+        r.data.qmfo.sourceNowFeeAmount === 4500 &&
+        r.data.qmfo.subtotalAmount === 209500 &&
+        r.data.qmfo.taxAmount === 37710 &&
+        r.data.qmfo.totalAmount === 247210,
+    [r.data?.qmfo?.subtotalAmount, r.data?.qmfo?.taxAmount, r.data?.qmfo?.totalAmount]
+);
+
+r = await api(adminTok, 'POST', '/admin/qmf/orders', {
+    vendorId: stdVendor._id,
+    billingType: 'QMF_QUARTERLY',
+    billingPeriod: 'Q3 2027',
+    channelSales: {
+        b2c: 2000,
+        cns: 6000, // 0.50% = 30
+        sourceNow: 2000, // 0.90% = 18; Total = 10,000 -> Base QMF Exempt, CNS + SourceNow still charged (48)
+    },
+});
+check(
+    'Base QMF exempt <= ₹10,000 still charges CNS (0.50%) & SourceNow (0.90%) usage fees',
+    r.status === 201 && r.data.qmfo.baseQmfAmount === 0 && r.data.qmfo.cnsFeeAmount === 30 && r.data.qmfo.sourceNowFeeAmount === 18 && r.data.qmfo.subtotalAmount === 48,
+    [r.data?.qmfo?.baseQmfAmount, r.data?.qmfo?.cnsFeeAmount, r.data?.qmfo?.sourceNowFeeAmount]
+);
+
 console.log(`\nSummary: ${pass} passed, ${fail} failed`);
 await mongoose.disconnect();
 server.close();

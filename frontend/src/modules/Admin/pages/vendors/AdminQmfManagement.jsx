@@ -60,13 +60,11 @@ export default function AdminQmfManagement() {
         billingType: 'QMF_QUARTERLY',
         billingPeriod: 'Q4 2026',
         billingDescription: 'Quarterly Maintenance Fee Order',
-        platformOps: '1500',
-        listingOps: '500',
-        b2cOps: '0',
-        b2bOps: '0',
-        sourceNowOps: '0',
-        cnsOps: '0',
-        refurbishedOps: '0',
+        b2cSales: '2000000',
+        b2bSales: '1500000',
+        cnsSales: '1000000',
+        sourceNowSales: '500000',
+        previousAdjustmentsAmount: '0',
         arcAmount: '0',
     });
 
@@ -143,16 +141,6 @@ export default function AdminQmfManagement() {
 
     const handleGenerateQmfo = async (e) => {
         e.preventDefault();
-        const components = [
-            { code: 'PLATFORM_OPERATIONS', label: 'Platform Operations', assessedAmount: Number(qmfoForm.platformOps || 0) },
-            { code: 'LISTING_OPERATIONS', label: 'Listing Operations', assessedAmount: Number(qmfoForm.listingOps || 0) },
-            { code: 'B2C_OPERATIONS', label: 'B2C Operations', assessedAmount: Number(qmfoForm.b2cOps || 0) },
-            { code: 'B2B_OPERATIONS', label: 'B2B Operations', assessedAmount: Number(qmfoForm.b2bOps || 0) },
-            { code: 'SOURCENOW_OPERATIONS', label: 'SourceNow Operations', assessedAmount: Number(qmfoForm.sourceNowOps || 0) },
-            { code: 'CNS_OPERATIONS', label: 'CNS Operations', assessedAmount: Number(qmfoForm.cnsOps || 0) },
-            { code: 'REFURBISHED_OPERATIONS', label: 'Refurbished Items Sales', assessedAmount: Number(qmfoForm.refurbishedOps || 0) },
-        ].filter((c) => c.assessedAmount > 0);
-
         const arcVal = Number(qmfoForm.arcAmount || 0);
         try {
             await generateAdminQmfo({
@@ -160,7 +148,17 @@ export default function AdminQmfManagement() {
                 billingType: qmfoForm.billingType,
                 billingPeriod: qmfoForm.billingPeriod,
                 billingDescription: qmfoForm.billingDescription,
-                components: qmfoForm.billingType === 'QMF_QUARTERLY' ? components : [],
+                ...(qmfoForm.billingType === 'QMF_QUARTERLY'
+                    ? {
+                        channelSales: {
+                            b2c: Number(qmfoForm.b2cSales || 0),
+                            b2b: Number(qmfoForm.b2bSales || 0),
+                            cns: Number(qmfoForm.cnsSales || 0),
+                            sourceNow: Number(qmfoForm.sourceNowSales || 0),
+                        },
+                        previousAdjustmentsAmount: Number(qmfoForm.previousAdjustmentsAmount || 0),
+                    }
+                    : {}),
                 arcDetails: arcVal > 0 ? { applicable: true, assessedAmount: arcVal } : { applicable: false, assessedAmount: 0 },
             });
             toast.success('Consolidated QMFO generated & 7-calendar-day notice window started.');
@@ -273,6 +271,9 @@ export default function AdminQmfManagement() {
                 arcConfig: policy.arcConfig,
                 disputeWindowConfig: policy.disputeWindowConfig,
                 taxRatePercent: Number(policy.taxRatePercent ?? 18),
+                cnsFeePercent: Number(policy.cnsFeePercent ?? 0.5),
+                sourceNowFeePercent: Number(policy.sourceNowFeePercent ?? 0.9),
+                baseQmfSlabs: policy.baseQmfSlabs,
             });
             setPolicy(res?.data);
             toast.success('Policy rate cards & rules saved.');
@@ -405,34 +406,26 @@ export default function AdminQmfManagement() {
                                         className="px-3 py-2 border rounded-lg text-sm"
                                     />
                                 </div>
-                                <div className="grid grid-cols-2 md:grid-cols-4 gap-3 text-xs">
+                                <div className="grid grid-cols-2 md:grid-cols-3 gap-3 text-xs">
                                     <label className="space-y-1">
-                                        <span>Platform Ops (₹)</span>
-                                        <input type="number" value={qmfoForm.platformOps} onChange={(e) => setQmfoForm({ ...qmfoForm, platformOps: e.target.value })} className="w-full px-2.5 py-1.5 border rounded" />
+                                        <span>Regular B2C Sales (₹)</span>
+                                        <input type="number" value={qmfoForm.b2cSales} onChange={(e) => setQmfoForm({ ...qmfoForm, b2cSales: e.target.value })} className="w-full px-2.5 py-1.5 border rounded" />
                                     </label>
                                     <label className="space-y-1">
-                                        <span>Listing Ops (₹)</span>
-                                        <input type="number" value={qmfoForm.listingOps} onChange={(e) => setQmfoForm({ ...qmfoForm, listingOps: e.target.value })} className="w-full px-2.5 py-1.5 border rounded" />
+                                        <span>Regular B2B Sales (₹)</span>
+                                        <input type="number" value={qmfoForm.b2bSales} onChange={(e) => setQmfoForm({ ...qmfoForm, b2bSales: e.target.value })} className="w-full px-2.5 py-1.5 border rounded" />
                                     </label>
                                     <label className="space-y-1">
-                                        <span>B2C Ops (₹)</span>
-                                        <input type="number" value={qmfoForm.b2cOps} onChange={(e) => setQmfoForm({ ...qmfoForm, b2cOps: e.target.value })} className="w-full px-2.5 py-1.5 border rounded" />
+                                        <span>CNS Completed Sales (₹)</span>
+                                        <input type="number" value={qmfoForm.cnsSales} onChange={(e) => setQmfoForm({ ...qmfoForm, cnsSales: e.target.value })} className="w-full px-2.5 py-1.5 border rounded" />
                                     </label>
                                     <label className="space-y-1">
-                                        <span>B2B Ops (₹)</span>
-                                        <input type="number" value={qmfoForm.b2bOps} onChange={(e) => setQmfoForm({ ...qmfoForm, b2bOps: e.target.value })} className="w-full px-2.5 py-1.5 border rounded" />
+                                        <span>SourceNow Completed Sales (₹)</span>
+                                        <input type="number" value={qmfoForm.sourceNowSales} onChange={(e) => setQmfoForm({ ...qmfoForm, sourceNowSales: e.target.value })} className="w-full px-2.5 py-1.5 border rounded" />
                                     </label>
                                     <label className="space-y-1">
-                                        <span>SourceNow Ops (₹)</span>
-                                        <input type="number" value={qmfoForm.sourceNowOps} onChange={(e) => setQmfoForm({ ...qmfoForm, sourceNowOps: e.target.value })} className="w-full px-2.5 py-1.5 border rounded" />
-                                    </label>
-                                    <label className="space-y-1">
-                                        <span>CNS Ops (₹)</span>
-                                        <input type="number" value={qmfoForm.cnsOps} onChange={(e) => setQmfoForm({ ...qmfoForm, cnsOps: e.target.value })} className="w-full px-2.5 py-1.5 border rounded" />
-                                    </label>
-                                    <label className="space-y-1">
-                                        <span>Refurbished Sales (₹)</span>
-                                        <input type="number" value={qmfoForm.refurbishedOps} onChange={(e) => setQmfoForm({ ...qmfoForm, refurbishedOps: e.target.value })} className="w-full px-2.5 py-1.5 border rounded" />
+                                        <span>Previous Adjustments / Credits (₹)</span>
+                                        <input type="number" value={qmfoForm.previousAdjustmentsAmount} onChange={(e) => setQmfoForm({ ...qmfoForm, previousAdjustmentsAmount: e.target.value })} className="w-full px-2.5 py-1.5 border rounded" />
                                     </label>
                                     <label className="space-y-1">
                                         <span>ARC (≥ ₹5 Cr only)</span>
@@ -606,6 +599,16 @@ export default function AdminQmfManagement() {
                                                         Effective Consolidated QMF: {vendorSalesSummary.effectiveConsolidatedPercent}% · QMF: ₹{Number(vendorSalesSummary.totalAssessed || 0).toLocaleString('en-IN')} + Tax ({vendorSalesSummary.taxRatePercent ?? 18}%): ₹{Number(vendorSalesSummary.taxAmount || 0).toLocaleString('en-IN')} = ₹{Number(vendorSalesSummary.totalWithTax ?? vendorSalesSummary.totalAssessed ?? 0).toLocaleString('en-IN')}
                                                     </span>
                                                 </div>
+                                                {vendorSalesSummary.slabSummary && (
+                                                    <div className="p-2.5 rounded bg-indigo-50 border border-indigo-200 text-indigo-950 space-y-1">
+                                                        <div className="font-semibold">
+                                                            3-Component QMF Slab Summary — Eligible Sales: ₹{Number(vendorSalesSummary.slabSummary.totalEligibleSales || 0).toLocaleString('en-IN')} · Base Slab: {vendorSalesSummary.slabSummary.baseQmfSlabRatePercent}%
+                                                        </div>
+                                                        <div>
+                                                            Base QMF: ₹{Number(vendorSalesSummary.slabSummary.baseQmfAmount || 0).toLocaleString('en-IN')} · CNS ({vendorSalesSummary.slabSummary.cnsFeePercent}% on ₹{Number(vendorSalesSummary.slabSummary.cnsSalesValue || 0).toLocaleString('en-IN')}): ₹{Number(vendorSalesSummary.slabSummary.cnsFeeAmount || 0).toLocaleString('en-IN')} · SourceNow ({vendorSalesSummary.slabSummary.sourceNowFeePercent}% on ₹{Number(vendorSalesSummary.slabSummary.sourceNowSalesValue || 0).toLocaleString('en-IN')}): ₹{Number(vendorSalesSummary.slabSummary.sourceNowFeeAmount || 0).toLocaleString('en-IN')} · Tax ({vendorSalesSummary.slabSummary.taxRatePercent}%): ₹{Number(vendorSalesSummary.slabSummary.taxAmount || 0).toLocaleString('en-IN')} → <strong>Total: ₹{Number(vendorSalesSummary.slabSummary.totalWithTax || 0).toLocaleString('en-IN')}</strong>
+                                                        </div>
+                                                    </div>
+                                                )}
                                                 <div className="grid grid-cols-1 md:grid-cols-3 gap-2">
                                                     {(vendorSalesSummary.components || []).map((c) => (
                                                         <div key={c.code} className="p-2 rounded bg-white border border-slate-200">
@@ -704,7 +707,29 @@ export default function AdminQmfManagement() {
                                         Save Policy Settings
                                     </button>
                                 </div>
-                                <div className="grid grid-cols-1 md:grid-cols-4 gap-3 text-xs">
+                                <div className="grid grid-cols-1 md:grid-cols-3 gap-3 text-xs">
+                                    <label className="space-y-1">
+                                        <span>CNS Usage Fee (%)</span>
+                                        <input
+                                            type="number"
+                                            step="0.01"
+                                            value={policy.cnsFeePercent ?? 0.5}
+                                            onChange={(e) => setPolicy({ ...policy, cnsFeePercent: e.target.value === '' ? 0 : Number(e.target.value) })}
+                                            className="w-full px-2.5 py-1.5 border rounded"
+                                            placeholder="0.50"
+                                        />
+                                    </label>
+                                    <label className="space-y-1">
+                                        <span>SourceNow Usage Fee (%)</span>
+                                        <input
+                                            type="number"
+                                            step="0.01"
+                                            value={policy.sourceNowFeePercent ?? 0.9}
+                                            onChange={(e) => setPolicy({ ...policy, sourceNowFeePercent: e.target.value === '' ? 0 : Number(e.target.value) })}
+                                            className="w-full px-2.5 py-1.5 border rounded"
+                                            placeholder="0.90"
+                                        />
+                                    </label>
                                     <label className="space-y-1">
                                         <span>QMF Tax Rate (%)</span>
                                         <input
@@ -774,6 +799,29 @@ export default function AdminQmfManagement() {
                                             />
                                         </div>
                                     ))}
+                                    {(policy.baseQmfSlabs || []).length > 0 && (
+                                        <div className="space-y-1.5 pt-2">
+                                            <div className="font-semibold text-xs text-slate-800">Base QMF Flat Slabs (Quarterly Eligible Sales)</div>
+                                            <div className="grid grid-cols-1 md:grid-cols-2 gap-2 text-xs">
+                                                {(policy.baseQmfSlabs || []).map((s, idx) => (
+                                                    <div key={idx} className="flex items-center justify-between gap-2 bg-slate-50 p-2 rounded border border-slate-100">
+                                                        <span className="text-slate-700">{s.label || `₹${Number(s.minSalesInr).toLocaleString('en-IN')} – ${s.maxSalesInr ? `₹${Number(s.maxSalesInr).toLocaleString('en-IN')}` : 'Above'}`}</span>
+                                                        <input
+                                                            type="number"
+                                                            step="0.01"
+                                                            value={s.ratePercent ?? 0}
+                                                            onChange={(e) => {
+                                                                const next = [...(policy.baseQmfSlabs || [])];
+                                                                next[idx] = { ...next[idx], ratePercent: Number(e.target.value || 0) };
+                                                                setPolicy({ ...policy, baseQmfSlabs: next });
+                                                            }}
+                                                            className="w-20 px-2 py-1 border rounded bg-white text-right"
+                                                        />
+                                                    </div>
+                                                ))}
+                                            </div>
+                                        </div>
+                                    )}
                                 </div>
                             </div>
 

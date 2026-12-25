@@ -56,12 +56,42 @@ const DEFAULT_PENDING_APPROVALS = [
     { itemKey: 'instalment_facility', label: 'Instalment eligibility, due dates & failed-instalment handling' },
 ];
 
+export const DEFAULT_BASE_QMF_SLABS = [
+    { minSalesInr: 0, maxSalesInr: 10000, ratePercent: 0, label: '₹0 – ₹10,000 (Exempt)' },
+    { minSalesInr: 10001, maxSalesInr: 50000, ratePercent: 1.0, label: '₹10,001 – ₹50,000' },
+    { minSalesInr: 50001, maxSalesInr: 100000, ratePercent: 1.5, label: '₹50,001 – ₹1,00,000' },
+    { minSalesInr: 100001, maxSalesInr: 500000, ratePercent: 2.0, label: '₹1,00,001 – ₹5,00,000' },
+    { minSalesInr: 500001, maxSalesInr: 1000000, ratePercent: 2.5, label: '₹5,00,001 – ₹10,00,000' },
+    { minSalesInr: 1000001, maxSalesInr: 2000000, ratePercent: 3.0, label: '₹10,00,001 – ₹20,00,000' },
+    { minSalesInr: 2000001, maxSalesInr: 4000000, ratePercent: 3.5, label: '₹20,00,001 – ₹40,00,000' },
+    { minSalesInr: 4000001, maxSalesInr: 7500000, ratePercent: 4.0, label: '₹40,00,001 – ₹75,00,000' },
+    { minSalesInr: 7500001, maxSalesInr: 10000000, ratePercent: 4.5, label: '₹75,00,001 – ₹1,00,00,000' },
+    { minSalesInr: 10000001, maxSalesInr: null, ratePercent: 5.5, label: 'Above ₹1,00,00,000' },
+];
+
+export const resolveBaseQmfSlab = (totalEligibleSales, slabs = DEFAULT_BASE_QMF_SLABS) => {
+    const sales = Math.max(0, Number(totalEligibleSales || 0));
+    const list = Array.isArray(slabs) && slabs.length > 0 ? slabs : DEFAULT_BASE_QMF_SLABS;
+    for (const s of list) {
+        const min = Number(s.minSalesInr || 0);
+        const max = s.maxSalesInr === null || s.maxSalesInr === undefined ? Infinity : Number(s.maxSalesInr);
+        if (sales >= min && sales <= max) {
+            return { ratePercent: Number(s.ratePercent || 0), label: s.label || `${min} – ${max}` };
+        }
+    }
+    const last = list[list.length - 1];
+    return { ratePercent: Number(last?.ratePercent || 0), label: last?.label || 'Top Slab' };
+};
+
 export const getOrCreateActivePolicy = async () => {
     let config = await QmfPolicyConfig.findOne({ configKey: 'ACTIVE_POLICY' });
     if (!config) {
         config = await QmfPolicyConfig.create({
             configKey: 'ACTIVE_POLICY',
             components: DEFAULT_COMPONENTS,
+            baseQmfSlabs: DEFAULT_BASE_QMF_SLABS,
+            cnsFeePercent: 0.5,
+            sourceNowFeePercent: 0.9,
             pendingApprovals: DEFAULT_PENDING_APPROVALS,
         });
     }
@@ -127,6 +157,28 @@ export const updateActivePolicy = async (adminId, updates = {}) => {
             throw new ApiError(400, 'taxRatePercent must be between 0 and 100.');
         }
         config.taxRatePercent = t;
+    }
+    if (updates.cnsFeePercent !== undefined) {
+        const c = Number(updates.cnsFeePercent);
+        if (Number.isNaN(c) || c < 0 || c > 100) {
+            throw new ApiError(400, 'cnsFeePercent must be between 0 and 100.');
+        }
+        config.cnsFeePercent = c;
+    }
+    if (updates.sourceNowFeePercent !== undefined) {
+        const s = Number(updates.sourceNowFeePercent);
+        if (Number.isNaN(s) || s < 0 || s > 100) {
+            throw new ApiError(400, 'sourceNowFeePercent must be between 0 and 100.');
+        }
+        config.sourceNowFeePercent = s;
+    }
+    if (Array.isArray(updates.baseQmfSlabs) && updates.baseQmfSlabs.length > 0) {
+        config.baseQmfSlabs = updates.baseQmfSlabs.map((s) => ({
+            minSalesInr: Math.max(0, Number(s.minSalesInr || 0)),
+            maxSalesInr: s.maxSalesInr === null || s.maxSalesInr === '' || s.maxSalesInr === undefined ? null : Number(s.maxSalesInr),
+            ratePercent: Math.max(0, Math.min(100, Number(s.ratePercent || 0))),
+            label: String(s.label || '').trim(),
+        }));
     }
 
     config.version = (config.version || 1) + 1;

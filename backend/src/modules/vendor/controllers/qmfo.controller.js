@@ -80,6 +80,10 @@ export const downloadMyQmfoPdf = asyncHandler(async (req, res) => {
     doc.text(`Vendor Store: ${qmfo.vendorStoreName} (${qmfo.vendorLegalName})`);
     doc.text(`Billing Period: ${qmfo.billingPeriod}`);
     doc.text(`Turnover Category: ${qmfo.turnoverCategorySnapshot}`);
+    if (qmfo.totalEligibleSales > 0) {
+        doc.text(`Total Eligible Quarterly Sales: Rs. ${Number(qmfo.totalEligibleSales).toFixed(2)}`);
+        doc.text(`Applicable Base QMF Slab: ${qmfo.baseQmfSlabRatePercent ?? 0}%`);
+    }
     doc.text(`Status: ${qmfo.status}   |   Collection Status: ${qmfo.collectionStatus}`);
     if (qmfo.generatedAt) doc.text(`Generated At: ${new Date(qmfo.generatedAt).toLocaleString('en-IN')}`);
     if (qmfo.noticeWindowEndsAt) doc.text(`7-Day Dispute Window Ends: ${new Date(qmfo.noticeWindowEndsAt).toLocaleString('en-IN')}`);
@@ -91,6 +95,9 @@ export const downloadMyQmfoPdf = asyncHandler(async (req, res) => {
     (qmfo.components || []).forEach((c) => {
         doc.text(`• ${c.label}: Rs. ${Number(c.assessedAmount).toFixed(2)}`);
     });
+    if (qmfo.previousAdjustmentsAmount) {
+        doc.text(`• Previous Adjustments / Credits: Rs. ${Number(qmfo.previousAdjustmentsAmount).toFixed(2)}`);
+    }
     if (qmfo.arcDetails?.applicable) {
         doc.text(`• Annual Running Cost (ARC): Rs. ${Number(qmfo.arcDetails.assessedAmount).toFixed(2)}`);
     }

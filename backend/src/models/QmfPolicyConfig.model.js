@@ -6,6 +6,7 @@ const qmfComponentConfigSchema = new mongoose.Schema(
             type: String,
             required: true,
             enum: [
+                'BASE_QMF',
                 'PLATFORM_OPERATIONS',
                 'LISTING_OPERATIONS',
                 'B2C_OPERATIONS',
@@ -35,6 +36,30 @@ const qmfPolicyConfigSchema = new mongoose.Schema(
         isFinalApproved: { type: Boolean, default: false },
         enforceEnachSellingGate: { type: Boolean, default: true },
         taxRatePercent: { type: Number, default: 18, min: 0, max: 100 },
+        cnsFeePercent: { type: Number, default: 0.5, min: 0, max: 100 },
+        sourceNowFeePercent: { type: Number, default: 0.9, min: 0, max: 100 },
+        baseQmfSlabs: {
+            type: [
+                {
+                    minSalesInr: { type: Number, required: true, min: 0 },
+                    maxSalesInr: { type: Number, default: null },
+                    ratePercent: { type: Number, required: true, min: 0, max: 100 },
+                    label: { type: String, default: '' },
+                },
+            ],
+            default: [
+                { minSalesInr: 0, maxSalesInr: 10000, ratePercent: 0, label: '₹0 – ₹10,000 (Exempt)' },
+                { minSalesInr: 10001, maxSalesInr: 50000, ratePercent: 1.0, label: '₹10,001 – ₹50,000' },
+                { minSalesInr: 50001, maxSalesInr: 100000, ratePercent: 1.5, label: '₹50,001 – ₹1,00,000' },
+                { minSalesInr: 100001, maxSalesInr: 500000, ratePercent: 2.0, label: '₹1,00,001 – ₹5,00,000' },
+                { minSalesInr: 500001, maxSalesInr: 1000000, ratePercent: 2.5, label: '₹5,00,001 – ₹10,00,000' },
+                { minSalesInr: 1000001, maxSalesInr: 2000000, ratePercent: 3.0, label: '₹10,00,001 – ₹20,00,000' },
+                { minSalesInr: 2000001, maxSalesInr: 4000000, ratePercent: 3.5, label: '₹20,00,001 – ₹40,00,000' },
+                { minSalesInr: 4000001, maxSalesInr: 7500000, ratePercent: 4.0, label: '₹40,00,001 – ₹75,00,000' },
+                { minSalesInr: 7500001, maxSalesInr: 10000000, ratePercent: 4.5, label: '₹75,00,001 – ₹1,00,00,000' },
+                { minSalesInr: 10000001, maxSalesInr: null, ratePercent: 5.5, label: 'Above ₹1,00,00,000' },
+            ],
+        },
         turnoverThresholdMonthlyInr: { type: Number, default: 50000000 }, // Rs. 5 crore
         components: { type: [qmfComponentConfigSchema], default: [] },
         arcConfig: {
