@@ -40,7 +40,7 @@ export const cancelQmfoAdmin = asyncHandler(async (req, res) => {
 });
 
 export const reviewQmfoDisputeAdmin = asyncHandler(async (req, res) => {
-    const qmfo = await reviewQmfoDisputeByAdmin(req.user.id, req.params.qmfoId, req.body);
+    const qmfo = await reviewQmfoDisputeByAdmin(req.user.id, req.params.qmfoId, req.body, req.user.role);
     return res.status(200).json(new ApiResponse(200, { qmfo }, 'Dispute review decision recorded.'));
 });
 

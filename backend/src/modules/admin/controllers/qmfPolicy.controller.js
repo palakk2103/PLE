@@ -11,6 +11,7 @@ import {
 } from '../../../services/qmfPolicy.service.js';
 import { listDirectors, getDirectorAuditLog, updateDirectorPermissions } from '../../../services/vendorDirector.service.js';
 import { getVendorMandate, updateMandateStatus } from '../../../services/vendorEnach.service.js';
+import { getVendorQmfSalesSummary } from '../../../services/qmfo.service.js';
 
 export const getQmfPolicy = asyncHandler(async (req, res) => {
     const config = await getOrCreateActivePolicy();
@@ -121,10 +122,18 @@ export const updateVendorEnachStatusAdmin = asyncHandler(async (req, res) => {
 
 export const getVendorQmfRatesAdmin = asyncHandler(async (req, res) => {
     const vendor = await Vendor.findById(req.params.vendorId)
-        .select('storeName qmfRateConfig arcRateConfig turnoverClassification')
+        .select('storeName qmfRateConfig arcRateConfig turnoverClassification sellingRestricted sellingRestrictionReason sellingRestrictedAt flaggedForAdminReview sellingRestrictionHistory')
         .lean();
     if (!vendor) throw new ApiError(404, 'Vendor not found.');
     return res.status(200).json(new ApiResponse(200, vendor, 'Vendor QMF & ARC rates loaded.'));
+});
+
+export const getVendorQmfSalesSummaryAdmin = asyncHandler(async (req, res) => {
+    const summary = await getVendorQmfSalesSummary(req.params.vendorId, {
+        startDate: req.query.startDate,
+        endDate: req.query.endDate,
+    });
+    return res.status(200).json(new ApiResponse(200, summary, 'Vendor QMF sales summary loaded.'));
 });
 
 export const updateVendorQmfRatesAdmin = asyncHandler(async (req, res) => {
@@ -135,7 +144,7 @@ export const updateVendorQmfRatesAdmin = asyncHandler(async (req, res) => {
     const effDate = effectiveFrom ? new Date(effectiveFrom) : new Date();
 
     if (qmfRates && typeof qmfRates === 'object') {
-        const fields = ['platformPercent', 'listingPercent', 'b2cPercent', 'b2bPercent', 'sourceNowPercent', 'cnsPercent'];
+        const fields = ['platformPercent', 'listingPercent', 'b2cPercent', 'b2bPercent', 'sourceNowPercent', 'cnsPercent', 'refurbishedPercent'];
         vendor.qmfRateConfig = vendor.qmfRateConfig || {};
         for (const f of fields) {
             if (qmfRates[f] !== undefined) {
@@ -157,6 +166,7 @@ export const updateVendorQmfRatesAdmin = asyncHandler(async (req, res) => {
                 b2bPercent: vendor.qmfRateConfig.b2bPercent,
                 sourceNowPercent: vendor.qmfRateConfig.sourceNowPercent,
                 cnsPercent: vendor.qmfRateConfig.cnsPercent,
+                refurbishedPercent: vendor.qmfRateConfig.refurbishedPercent,
             },
             effectiveFrom: effDate,
             reason: String(reason || 'Updated by Admin').trim(),

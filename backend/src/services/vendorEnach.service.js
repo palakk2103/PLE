@@ -20,18 +20,21 @@ export const getMandateLimitForVendor = (vendor) =>
         ? HIGH_VOLUME_MANDATE_LIMIT_INR
         : NORMAL_MANDATE_LIMIT_INR;
 
-const notifyVendorMandateStatus = async ({ vendor, status, reason }) => {
+const notifyVendorMandateStatus = async ({ vendor, status, reason, mandateNoticeExpiresAt }) => {
     if (!vendor?.email) return;
     const isRestricted = RESTRICTED_STATUSES.includes(status);
+    const noticeDateStr = mandateNoticeExpiresAt
+        ? new Date(mandateNoticeExpiresAt).toLocaleDateString('en-IN', { dateStyle: 'medium' })
+        : '15 days from today';
     const subject =
         status === 'ACTIVE'
             ? 'PLE eStore: e-NACH Mandate Activated — Selling Access Enabled'
-            : `PLE eStore: Action Required — e-NACH Mandate ${status}`;
+            : `PLE eStore: 15-Day Notice — e-NACH Mandate ${status} (Action Required)`;
 
     const html =
         status === 'ACTIVE'
             ? `<p>Dear ${vendor.name},</p><p>Your e-NACH mandate for <strong>${vendor.storeName}</strong> is now <strong>ACTIVE</strong>. You may now publish listings and accept orders on PLE eStore.</p>`
-            : `<p>Dear ${vendor.name},</p><p>Your e-NACH mandate for <strong>${vendor.storeName}</strong> is currently <strong>${status}</strong>${reason ? ` (${reason})` : ''}.</p><p>${isRestricted ? 'Your selling access is restricted until an active e-NACH mandate is restored.' : ''} Please complete or restore your e-NACH mandate setup from your Vendor Dashboard.</p>`;
+            : `<p>Dear ${vendor.name},</p><p>Your e-NACH mandate for <strong>${vendor.storeName}</strong> is currently <strong>${status}</strong>${reason ? ` (${reason})` : ''}.</p><p>${isRestricted ? `<strong>15-Day Notice:</strong> Please restore or re-authorise your e-NACH mandate by <strong>${noticeDateStr}</strong>. If your mandate is not restored within the 15-day notice period, your selling access will be paused.` : ''} Please complete or restore your e-NACH mandate setup from your Vendor QMF Portal.</p>`;
 
     try {
         await sendEmail({ to: vendor.email, subject, html });
@@ -226,7 +229,7 @@ export const updateMandateStatus = async ({
     vendor.enachMandateId = mandate._id;
     await vendor.save();
 
-    await notifyVendorMandateStatus({ vendor, status, reason });
+    await notifyVendorMandateStatus({ vendor, status, reason, mandateNoticeExpiresAt: mandate.mandateNoticeExpiresAt });
 
     return mandate.toObject();
 };

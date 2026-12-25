@@ -12,6 +12,7 @@ const qmfComponentConfigSchema = new mongoose.Schema(
                 'B2B_OPERATIONS',
                 'SOURCENOW_OPERATIONS',
                 'CNS_OPERATIONS',
+                'REFURBISHED_OPERATIONS',
             ],
         },
         label: { type: String, required: true, trim: true },

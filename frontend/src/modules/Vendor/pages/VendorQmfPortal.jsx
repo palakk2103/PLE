@@ -75,7 +75,9 @@ export default function VendorQmfPortal() {
     const [disputeForm, setDisputeForm] = useState({
         type: 'DISPUTE',
         selectedPrincipalRecordId: '',
+        disputeScope: 'ENTIRE_BILL',
         disputedComponentCode: 'ALL',
+        disputedTransactionRef: '',
         disputedAmount: '',
         grounds: '',
         explanation: '',
@@ -408,16 +410,27 @@ export default function VendorQmfPortal() {
                                             </div>
 
                                             {/* Breakdown */}
-                                            <div className="bg-slate-50 rounded-lg p-3 text-sm space-y-1">
+                                            <div className="bg-slate-50 rounded-lg p-3 text-sm space-y-1.5">
                                                 {(q.components || []).map((c, idx) => (
-                                                    <div key={idx} className="flex justify-between">
-                                                        <span className="text-slate-700">{c.label}</span>
+                                                    <div key={idx} className="flex flex-wrap justify-between gap-2">
+                                                        <div>
+                                                            <span className="text-slate-700 font-medium">{c.label}</span>
+                                                            {c.ratePercent > 0 && (
+                                                                <span className="text-xs text-slate-500 ml-2">
+                                                                    ({c.ratePercent}% on Net ₹{Number(c.baseAmount || 0).toLocaleString('en-IN')}
+                                                                    {c.refundsAdjustmentsAmount > 0 && `, Gross ₹${Number(c.grossSalesAmount || 0).toLocaleString('en-IN')} − Adj ₹${Number(c.refundsAdjustmentsAmount).toLocaleString('en-IN')}`})
+                                                                </span>
+                                                            )}
+                                                        </div>
                                                         <span className="font-medium">₹{Number(c.assessedAmount).toLocaleString('en-IN')}</span>
                                                     </div>
                                                 ))}
                                                 {q.arcDetails?.applicable && (
                                                     <div className="flex justify-between border-t border-slate-200 pt-1 mt-1">
-                                                        <span className="text-slate-700 font-medium">Annual Running Cost (ARC)</span>
+                                                        <span className="text-slate-700 font-medium">
+                                                            Annual Running Cost (ARC)
+                                                            {q.arcDetails.arcRatePercent > 0 && ` (${q.arcDetails.arcRatePercent}%)`}
+                                                        </span>
                                                         <span className="font-medium">₹{Number(q.arcDetails.assessedAmount).toLocaleString('en-IN')}</span>
                                                     </div>
                                                 )}
@@ -457,7 +470,9 @@ export default function VendorQmfPortal() {
                                                             setDisputeForm({
                                                                 type: 'DISPUTE',
                                                                 selectedPrincipalRecordId: principals[0]?._id || '',
+                                                                disputeScope: 'ENTIRE_BILL',
                                                                 disputedComponentCode: 'ALL',
+                                                                disputedTransactionRef: '',
                                                                 disputedAmount: String(q.totalAmount),
                                                                 grounds: '',
                                                                 explanation: '',
@@ -500,6 +515,13 @@ export default function VendorQmfPortal() {
                                     {mandate?.status || 'NOT_STARTED'}
                                 </span>
                             </div>
+
+                            {mandate?.mandateNoticeExpiresAt && ['REJECTED', 'EXPIRED', 'REVOKED', 'INACTIVE'].includes(mandate?.status) && (
+                                <div className="p-3 rounded-lg bg-amber-50 border border-amber-200 text-amber-900 text-xs">
+                                    <strong>15-Day Mandate Notice:</strong> Your e-NACH mandate is <strong>{mandate.status}</strong>{mandate.failureReason ? ` (${mandate.failureReason})` : ''}. Please restore your active e-NACH mandate before{' '}
+                                    <strong>{new Date(mandate.mandateNoticeExpiresAt).toLocaleDateString('en-IN')}</strong> to avoid selling access pause.
+                                </div>
+                            )}
 
                             {mandate?.mandateReference && (
                                 <div className="text-sm bg-slate-50 rounded-lg p-3">
@@ -634,6 +656,7 @@ export default function VendorQmfPortal() {
                                         value={dirForm.phone}
                                         onChange={(e) => setDirForm({ ...dirForm, phone: e.target.value })}
                                         className="px-3 py-2 border rounded-lg text-sm"
+                                        required
                                     />
                                     <input
                                         type="email"
@@ -766,6 +789,39 @@ export default function VendorQmfPortal() {
                             <option value="DISPUTE">Raise a Dispute</option>
                             <option value="APPEAL">Submit an Appeal</option>
                         </select>
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                            <select
+                                value={disputeForm.disputeScope}
+                                onChange={(e) => setDisputeForm({ ...disputeForm, disputeScope: e.target.value })}
+                                className="w-full px-3 py-2 border rounded-lg text-sm"
+                            >
+                                <option value="ENTIRE_BILL">Dispute Entire Bill</option>
+                                <option value="COMPONENT">Dispute Individual Component</option>
+                                <option value="TRANSACTION_OR_CALCULATION">Dispute Specific Calculation / Transaction</option>
+                            </select>
+                            <select
+                                value={disputeForm.disputedComponentCode}
+                                onChange={(e) => setDisputeForm({ ...disputeForm, disputedComponentCode: e.target.value })}
+                                className="w-full px-3 py-2 border rounded-lg text-sm"
+                            >
+                                <option value="ALL">All Components</option>
+                                {(disputeQmfo.components || []).map((c) => (
+                                    <option key={c.code} value={c.code}>
+                                        {c.label} (₹{Number(c.assessedAmount || 0).toLocaleString('en-IN')})
+                                    </option>
+                                ))}
+                            </select>
+                        </div>
+                        {disputeForm.disputeScope === 'TRANSACTION_OR_CALCULATION' && (
+                            <input
+                                type="text"
+                                placeholder="Order / Transaction ID or Calculation Line Reference"
+                                value={disputeForm.disputedTransactionRef}
+                                onChange={(e) => setDisputeForm({ ...disputeForm, disputedTransactionRef: e.target.value })}
+                                className="w-full px-3 py-2 border rounded-lg text-sm"
+                                required
+                            />
+                        )}
                         <select
                             value={disputeForm.selectedPrincipalRecordId}
                             onChange={(e) => setDisputeForm({ ...disputeForm, selectedPrincipalRecordId: e.target.value })}
@@ -824,15 +880,33 @@ export default function VendorQmfPortal() {
             )}
 
             {/* 3-Month Zero-Interest Instalment Modal */}
-            {instalmentQmfo && (
+            {instalmentQmfo && (() => {
+                const total = Number(instalmentQmfo.totalAmount || 0);
+                const inst1 = Math.round((total / 3 + Number.EPSILON) * 100) / 100;
+                const inst2 = inst1;
+                const inst3 = Math.round((total - inst1 - inst2 + Number.EPSILON) * 100) / 100;
+                const firstDate = instalmentQmfo.noticeWindowEndsAt && new Date(instalmentQmfo.noticeWindowEndsAt).getTime() > Date.now()
+                    ? new Date(instalmentQmfo.noticeWindowEndsAt)
+                    : new Date();
+                const addM = (d, m) => {
+                    const dt = new Date(d);
+                    dt.setMonth(dt.getMonth() + m);
+                    return dt.toLocaleDateString('en-IN');
+                };
+                return (
                 <div className="fixed inset-0 bg-black/50 flex items-center justify-center p-4 z-50">
                     <div className="bg-white rounded-xl max-w-md w-full p-6 space-y-4">
                         <h3 className="text-lg font-bold text-slate-900">3-Month Zero-Interest Instalment Facility</h3>
                         <p className="text-sm text-slate-600">
-                            Split <strong>₹{Number(instalmentQmfo.totalAmount).toLocaleString('en-IN')}</strong> into 3 monthly instalments of{' '}
-                            <strong>₹{(Number(instalmentQmfo.totalAmount) / 3).toFixed(2)}</strong>. Total payable remains{' '}
-                            <strong>₹{Number(instalmentQmfo.totalAmount).toLocaleString('en-IN')}</strong> (0% interest, zero hidden fees).
+                            Split <strong>₹{total.toLocaleString('en-IN')}</strong> into 3 monthly instalments. Total payable remains{' '}
+                            <strong>₹{total.toLocaleString('en-IN')}</strong> (0% interest, zero hidden fees, no minimum bill amount).
                         </p>
+                        <div className="rounded-lg bg-indigo-50 border border-indigo-200 p-3 text-xs space-y-1 text-indigo-950">
+                            <div className="font-semibold">Disclosed Collection Schedule:</div>
+                            <div>• 1st Debit ({addM(firstDate, 0)}): <strong>₹{inst1.toLocaleString('en-IN')}</strong></div>
+                            <div>• 2nd Debit ({addM(firstDate, 1)}): <strong>₹{inst2.toLocaleString('en-IN')}</strong></div>
+                            <div>• 3rd Debit ({addM(firstDate, 2)}): <strong>₹{inst3.toLocaleString('en-IN')}</strong></div>
+                        </div>
                         <label className="flex items-start gap-2 text-sm text-slate-700">
                             <input
                                 type="checkbox"
@@ -840,7 +914,7 @@ export default function VendorQmfPortal() {
                                 onChange={(e) => setAcceptInstalmentTerms(e.target.checked)}
                                 className="mt-1"
                             />
-                            <span>I expressly select and accept the 3-month zero-interest instalment schedule and authorise e-NACH collection for the 3 scheduled instalments.</span>
+                            <span>I expressly select and accept the 3-month zero-interest instalment schedule (including the first debit date and subsequent collection dates above) and authorise e-NACH collection.</span>
                         </label>
                         <div className="flex justify-end gap-2">
                             <button type="button" onClick={() => setInstalmentQmfo(null)} className="px-4 py-2 text-sm rounded-lg border">
@@ -856,7 +930,8 @@ export default function VendorQmfPortal() {
                         </div>
                     </div>
                 </div>
-            )}
+                );
+            })()}
 
             {/* Replace Director Modal */}
             {replaceTarget && (
@@ -874,6 +949,23 @@ export default function VendorQmfPortal() {
                             className="w-full px-3 py-2 border rounded-lg text-sm"
                             required
                         />
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                            <input
+                                type="text"
+                                placeholder="DIN / DPIN (Companies & LLPs)"
+                                value={replaceForm.din}
+                                onChange={(e) => setReplaceForm({ ...replaceForm, din: e.target.value })}
+                                className="w-full px-3 py-2 border rounded-lg text-sm"
+                            />
+                            <input
+                                type="tel"
+                                placeholder="Mobile Number"
+                                value={replaceForm.phone}
+                                onChange={(e) => setReplaceForm({ ...replaceForm, phone: e.target.value })}
+                                className="w-full px-3 py-2 border rounded-lg text-sm"
+                                required
+                            />
+                        </div>
                         <input
                             type="email"
                             placeholder="Replacement Email (OTP)"
@@ -881,6 +973,13 @@ export default function VendorQmfPortal() {
                             onChange={(e) => setReplaceForm({ ...replaceForm, email: e.target.value })}
                             className="w-full px-3 py-2 border rounded-lg text-sm"
                             required
+                        />
+                        <input
+                            type="number"
+                            placeholder="Profit-Sharing % (Partnership only)"
+                            value={replaceForm.profitSharingRatio}
+                            onChange={(e) => setReplaceForm({ ...replaceForm, profitSharingRatio: e.target.value })}
+                            className="w-full px-3 py-2 border rounded-lg text-sm"
                         />
                         <input
                             type="text"

@@ -3,9 +3,20 @@ import Vendor from '../models/Vendor.model.js';
 import VendorEnachMandate from '../models/VendorEnachMandate.model.js';
 import { processEnachCollectionForQmfo } from './qmfo.service.js';
 import { runMonthlyTurnoverClassificationReview } from './qmfPolicy.service.js';
+import { sendEmail } from './email.service.js';
 
 const ONE_HOUR_MS = 60 * 60 * 1000;
 const ONE_DAY_MS = 24 * 60 * 60 * 1000;
+
+const notifySellingRestriction = async ({ vendorId, subject, html }) => {
+    try {
+        const v = await Vendor.findById(vendorId).select('email name storeName').lean();
+        if (!v?.email) return;
+        await sendEmail({ to: v.email, subject, html });
+    } catch (err) {
+        console.error('[QmfoCollectionCron] Restriction email failed:', err.message);
+    }
+};
 
 /**
  * Enforces:
@@ -74,7 +85,26 @@ export const enforceOverdueRestrictionsAndRetries = async () => {
                 },
             }
         );
-        if (res.modifiedCount > 0) restrictedCount += 1;
+        if (res.modifiedCount > 0) {
+            restrictedCount += 1;
+            await notifySellingRestriction({
+                vendorId: q.vendorId,
+                subject: `PLE eStore: Selling Access Paused — Action Required for ${q.qmfoNumber}`,
+                html: `<p>Your selling access has been paused because the instalment terms for <strong>${q.qmfoNumber}</strong> were not accepted within the 4-day waiting period.</p><p>Please log in to the Vendor QMF Portal to accept the instalment schedule or settle the outstanding amount of ₹${Number(q.totalAmount).toFixed(2)}. Daily collection attempts will continue via your active e-NACH mandate.</p>`,
+            });
+        }
+
+        // Continue attempting applicable outstanding collection daily (subject to active mandate)
+        const attempts = q.collectionAttempts || [];
+        const lastAttempt = attempts[attempts.length - 1];
+        const dueForDailyAttempt = !lastAttempt || now.getTime() - new Date(lastAttempt.attemptedAt).getTime() >= ONE_DAY_MS;
+        if (dueForDailyAttempt) {
+            try {
+                await processEnachCollectionForQmfo({ qmfoId: q._id, bypassNoticeWindowForTest: true });
+            } catch (err) {
+                console.error(`[QmfoCollectionCron] 4-day daily collection attempt failed for ${q._id}:`, err.message);
+            }
+        }
     }
 
     // 3. 2-day missed-instalment resolution window
@@ -105,10 +135,19 @@ export const enforceOverdueRestrictionsAndRetries = async () => {
                 },
             }
         );
-        if (res.modifiedCount > 0) restrictedCount += 1;
+        if (res.modifiedCount > 0) {
+            restrictedCount += 1;
+            await notifySellingRestriction({
+                vendorId: q.vendorId,
+                subject: `PLE eStore: Selling Access Paused — Missed Instalment on ${q.qmfoNumber}`,
+                html: `<p>Your selling access has been paused and your account has been flagged for Admin review because a missed instalment on <strong>${q.qmfoNumber}</strong> remained unpaid past the 2-day resolution window.</p><p>Daily collection attempts will continue. Selling access will be restored once the outstanding payment and account conditions are resolved.</p>`,
+            });
+        }
     }
 
-    // 4. 3-attempt failed debit retries (+1 day, +1 day)
+    // 4. Failed debit retries:
+    //    - Standard non-instalment debits: up to 3 attempts (+1 day, +1 day)
+    //    - Missed instalments: continue attempting collection daily until resolved
     const retryQmfos = await Qmfo.find({
         status: 'FAILED',
         collectionStatus: 'FAILED',
@@ -116,11 +155,19 @@ export const enforceOverdueRestrictionsAndRetries = async () => {
 
     for (const q of retryQmfos) {
         const attempts = q.collectionAttempts || [];
-        if (attempts.length >= 3) continue; // Max 3 attempts
+        const isInstalment = Boolean(q.instalmentPlan?.optedIn);
+        if (!isInstalment && attempts.length >= 3) continue; // Max 3 attempts for standard debits
         const lastAttempt = attempts[attempts.length - 1];
-        if (lastAttempt && now.getTime() - new Date(lastAttempt.attemptedAt).getTime() >= ONE_DAY_MS) {
+        if (!lastAttempt || now.getTime() - new Date(lastAttempt.attemptedAt).getTime() >= ONE_DAY_MS) {
             try {
-                await processEnachCollectionForQmfo({ qmfoId: q._id, bypassNoticeWindowForTest: true });
+                const failedSlot = isInstalment
+                    ? (q.instalmentPlan.schedule || []).find((s) => s.status === 'FAILED')
+                    : null;
+                await processEnachCollectionForQmfo({
+                    qmfoId: q._id,
+                    instalmentNumber: failedSlot?.instalmentNumber || null,
+                    bypassNoticeWindowForTest: true,
+                });
             } catch (err) {
                 console.error(`[QmfoCollectionCron] Retry failed for ${q._id}:`, err.message);
             }

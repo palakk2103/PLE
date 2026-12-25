@@ -539,6 +539,7 @@ router.get('/qmf/vendors/:vendorId/enach', ...adminAuth, qmfPolicyController.get
 router.patch('/qmf/vendors/:vendorId/enach', ...adminAuth, qmfPolicyController.updateVendorEnachStatusAdmin);
 router.get('/qmf/vendors/:vendorId/rates', ...adminAuth, qmfPolicyController.getVendorQmfRatesAdmin);
 router.put('/qmf/vendors/:vendorId/rates', ...superAdminAuth, qmfPolicyController.updateVendorQmfRatesAdmin);
+router.get('/qmf/vendors/:vendorId/sales-summary', ...adminAuth, qmfPolicyController.getVendorQmfSalesSummaryAdmin);
 router.post('/qmf/turnover/run-monthly-review', ...adminAuth, qmfPolicyController.triggerMonthlyTurnoverReviewAdmin);
 
 // ─── Consolidated QMFO Billing, Dispute Review & Collection (Phases 3-5) ────

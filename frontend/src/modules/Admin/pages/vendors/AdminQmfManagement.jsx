@@ -13,6 +13,7 @@ import {
     updateAdminVendorEnach,
     getAdminVendorQmfRates,
     updateAdminVendorQmfRates,
+    getAdminVendorQmfSalesSummary,
     triggerMonthlyTurnoverReview,
     getAdminQmfos,
     generateAdminQmfo,
@@ -38,6 +39,8 @@ export default function AdminQmfManagement() {
     const [selectedVendorId, setSelectedVendorId] = useState('');
     const [vendorEnach, setVendorEnach] = useState(null);
     const [vendorDirectors, setVendorDirectors] = useState([]);
+    const [vendorSalesSummary, setVendorSalesSummary] = useState(null);
+    const [vendorRestrictionInfo, setVendorRestrictionInfo] = useState(null);
     const [vendorRates, setVendorRates] = useState({
         platformPercent: 0,
         listingPercent: 0,
@@ -45,9 +48,11 @@ export default function AdminQmfManagement() {
         b2bPercent: 0,
         sourceNowPercent: 0,
         cnsPercent: 0,
+        refurbishedPercent: 0,
         arcPercent: 0,
         salesBasis: 'PLE_ONLY',
         rateHistory: [],
+        arcRateHistory: [],
     });
 
     const [qmfoForm, setQmfoForm] = useState({
@@ -61,6 +66,7 @@ export default function AdminQmfManagement() {
         b2bOps: '0',
         sourceNowOps: '0',
         cnsOps: '0',
+        refurbishedOps: '0',
         arcAmount: '0',
     });
 
@@ -104,12 +110,19 @@ export default function AdminQmfManagement() {
             getAdminVendorEnach(selectedVendorId),
             getAdminVendorDirectors(selectedVendorId),
             getAdminVendorQmfRates(selectedVendorId),
+            getAdminVendorQmfSalesSummary(selectedVendorId),
         ])
-            .then(([eRes, dRes, rRes]) => {
+            .then(([eRes, dRes, rRes, sRes]) => {
                 setVendorEnach(eRes?.data?.mandate || null);
                 setVendorDirectors(dRes?.data?.directors || []);
+                setVendorSalesSummary(sRes?.data || null);
                 const rData = rRes?.data;
                 if (rData) {
+                    setVendorRestrictionInfo({
+                        sellingRestricted: Boolean(rData.sellingRestricted),
+                        sellingRestrictionReason: rData.sellingRestrictionReason || '',
+                        flaggedForAdminReview: Boolean(rData.flaggedForAdminReview),
+                    });
                     setVendorRates({
                         platformPercent: rData.qmfRateConfig?.platformPercent ?? 0,
                         listingPercent: rData.qmfRateConfig?.listingPercent ?? 0,
@@ -117,9 +130,11 @@ export default function AdminQmfManagement() {
                         b2bPercent: rData.qmfRateConfig?.b2bPercent ?? 0,
                         sourceNowPercent: rData.qmfRateConfig?.sourceNowPercent ?? 0,
                         cnsPercent: rData.qmfRateConfig?.cnsPercent ?? 0,
+                        refurbishedPercent: rData.qmfRateConfig?.refurbishedPercent ?? 0,
                         arcPercent: rData.arcRateConfig?.arcPercent ?? 0,
                         salesBasis: rData.arcRateConfig?.salesBasis || 'PLE_ONLY',
                         rateHistory: rData.qmfRateConfig?.rateHistory || [],
+                        arcRateHistory: rData.arcRateConfig?.rateHistory || [],
                     });
                 }
             })
@@ -135,6 +150,7 @@ export default function AdminQmfManagement() {
             { code: 'B2B_OPERATIONS', label: 'B2B Operations', assessedAmount: Number(qmfoForm.b2bOps || 0) },
             { code: 'SOURCENOW_OPERATIONS', label: 'SourceNow Operations', assessedAmount: Number(qmfoForm.sourceNowOps || 0) },
             { code: 'CNS_OPERATIONS', label: 'CNS Operations', assessedAmount: Number(qmfoForm.cnsOps || 0) },
+            { code: 'REFURBISHED_OPERATIONS', label: 'Refurbished Items Sales', assessedAmount: Number(qmfoForm.refurbishedOps || 0) },
         ].filter((c) => c.assessedAmount > 0);
 
         const arcVal = Number(qmfoForm.arcAmount || 0);
@@ -275,6 +291,7 @@ export default function AdminQmfManagement() {
                     b2bPercent: vendorRates.b2bPercent,
                     sourceNowPercent: vendorRates.sourceNowPercent,
                     cnsPercent: vendorRates.cnsPercent,
+                    refurbishedPercent: vendorRates.refurbishedPercent,
                 },
                 arcConfig: {
                     arcPercent: vendorRates.arcPercent,
@@ -349,7 +366,7 @@ export default function AdminQmfManagement() {
                                 <h2 className="font-semibold text-slate-900 flex items-center gap-2">
                                     <Plus className="w-4 h-4" /> Generate Consolidated QMFO
                                 </h2>
-                                <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+                                <div className="grid grid-cols-1 md:grid-cols-4 gap-3">
                                     <select
                                         value={qmfoForm.vendorId}
                                         onChange={(e) => setQmfoForm({ ...qmfoForm, vendorId: e.target.value })}
@@ -362,6 +379,14 @@ export default function AdminQmfManagement() {
                                                 {v.storeName || v.name} ({v.turnoverClassification?.category || 'UNCLASSIFIED'})
                                             </option>
                                         ))}
+                                    </select>
+                                    <select
+                                        value={qmfoForm.billingType}
+                                        onChange={(e) => setQmfoForm({ ...qmfoForm, billingType: e.target.value })}
+                                        className="px-3 py-2 border rounded-lg text-sm"
+                                    >
+                                        <option value="QMF_QUARTERLY">Quarterly QMF (QMFO)</option>
+                                        <option value="ARC_ANNUAL">Annual ARC (ARC_ANNUAL)</option>
                                     </select>
                                     <input
                                         type="text"
@@ -405,6 +430,10 @@ export default function AdminQmfManagement() {
                                         <input type="number" value={qmfoForm.cnsOps} onChange={(e) => setQmfoForm({ ...qmfoForm, cnsOps: e.target.value })} className="w-full px-2.5 py-1.5 border rounded" />
                                     </label>
                                     <label className="space-y-1">
+                                        <span>Refurbished Sales (₹)</span>
+                                        <input type="number" value={qmfoForm.refurbishedOps} onChange={(e) => setQmfoForm({ ...qmfoForm, refurbishedOps: e.target.value })} className="w-full px-2.5 py-1.5 border rounded" />
+                                    </label>
+                                    <label className="space-y-1">
                                         <span>ARC (≥ ₹5 Cr only)</span>
                                         <input type="number" value={qmfoForm.arcAmount} onChange={(e) => setQmfoForm({ ...qmfoForm, arcAmount: e.target.value })} className="w-full px-2.5 py-1.5 border rounded" />
                                     </label>
@@ -418,9 +447,16 @@ export default function AdminQmfManagement() {
                                 {qmfos.map((q) => (
                                     <div key={q._id} className="rounded-xl border border-slate-200 bg-white p-4 flex flex-wrap items-center justify-between gap-4">
                                         <div>
-                                            <div className="font-bold text-slate-900">{q.qmfoNumber} — {q.vendorStoreName}</div>
+                                            <div className="font-bold text-slate-900 flex flex-wrap items-center gap-2">
+                                                <span>{q.qmfoNumber} — {q.vendorStoreName}</span>
+                                                <span className="px-2 py-0.5 rounded text-[11px] font-semibold bg-slate-100 text-slate-700">
+                                                    {q.billingType === 'ARC_ANNUAL' ? 'Annual ARC' : 'Quarterly QMF'}
+                                                </span>
+                                            </div>
                                             <div className="text-xs text-slate-600">
                                                 Status: <strong>{q.status}</strong> · Collection: <strong>{q.collectionStatus}</strong> · Total: <strong>₹{Number(q.totalAmount).toLocaleString('en-IN')}</strong>
+                                                {q.effectiveConsolidatedPercent > 0 && ` · Effective Rate: ${q.effectiveConsolidatedPercent}%`}
+                                                {q.disputedAmount > 0 && ` · Disputed: ₹${Number(q.disputedAmount).toLocaleString('en-IN')} / Undisputed: ₹${Number(q.undisputedAmount || 0).toLocaleString('en-IN')}`}
                                                 {q.instalmentPlan?.optedIn && ` · Instalments: ${q.instalmentPlan.instalmentStatus}`}
                                             </div>
                                         </div>
@@ -476,6 +512,16 @@ export default function AdminQmfManagement() {
 
                             {selectedVendorId && (
                                 <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                                    {(vendorRestrictionInfo?.sellingRestricted || vendorRestrictionInfo?.flaggedForAdminReview) && (
+                                        <div className="md:col-span-2 p-4 rounded-lg bg-rose-50 border border-rose-200 text-rose-900 text-xs space-y-1">
+                                            <div className="font-bold">
+                                                {vendorRestrictionInfo.sellingRestricted ? 'Selling Access Paused' : 'Flagged for Admin Review'}
+                                            </div>
+                                            {vendorRestrictionInfo.sellingRestrictionReason && (
+                                                <div>{vendorRestrictionInfo.sellingRestrictionReason}</div>
+                                            )}
+                                        </div>
+                                    )}
                                     <div className="p-4 rounded-lg bg-slate-50 space-y-3">
                                         <div className="font-semibold text-slate-900">e-NACH Mandate: {vendorEnach?.status || 'NOT_STARTED'}</div>
                                         <div className="flex flex-wrap gap-2">
@@ -508,7 +554,7 @@ export default function AdminQmfManagement() {
                                     </div>
                                     <form onSubmit={handleSaveVendorRates} className="md:col-span-2 p-4 rounded-lg bg-slate-50 space-y-3">
                                         <div className="flex items-center justify-between">
-                                            <div className="font-semibold text-slate-900">Vendor-Specific QMF (6 Components %) & Annual ARC %</div>
+                                            <div className="font-semibold text-slate-900">Vendor-Specific QMF (7 Components %) & Annual ARC %</div>
                                             <button type="submit" className="px-3 py-1.5 rounded bg-indigo-600 text-white text-xs font-medium">
                                                 Save Vendor Rates
                                             </button>
@@ -521,6 +567,7 @@ export default function AdminQmfManagement() {
                                                 ['b2bPercent', 'B2B %'],
                                                 ['sourceNowPercent', 'SourceNow %'],
                                                 ['cnsPercent', 'CNS %'],
+                                                ['refurbishedPercent', 'Refurbished Sales %'],
                                                 ['arcPercent', 'Annual ARC %'],
                                             ].map(([k, lbl]) => (
                                                 <label key={k} className="space-y-1">
@@ -546,6 +593,48 @@ export default function AdminQmfManagement() {
                                                 </select>
                                             </label>
                                         </div>
+                                        {vendorSalesSummary && (
+                                            <div className="mt-3 pt-3 border-t border-slate-200 space-y-2 text-xs">
+                                                <div className="flex flex-wrap items-center justify-between gap-2">
+                                                    <span className="font-semibold text-slate-800">
+                                                        90-Day Sales Report & Component Calculation ({vendorSalesSummary.orderCount} orders, {vendorSalesSummary.reversedOrderCount} reversed/refunded)
+                                                    </span>
+                                                    <span className="font-bold text-indigo-700">
+                                                        Effective Consolidated QMF: {vendorSalesSummary.effectiveConsolidatedPercent}% · Total QMF: ₹{Number(vendorSalesSummary.totalAssessed || 0).toLocaleString('en-IN')}
+                                                    </span>
+                                                </div>
+                                                <div className="grid grid-cols-1 md:grid-cols-3 gap-2">
+                                                    {(vendorSalesSummary.components || []).map((c) => (
+                                                        <div key={c.code} className="p-2 rounded bg-white border border-slate-200">
+                                                            <div className="font-semibold text-slate-800">{c.label} ({c.ratePercent}%)</div>
+                                                            <div className="text-slate-600">
+                                                                Gross: ₹{Number(c.grossSalesAmount || 0).toLocaleString('en-IN')} · Adj: -₹{Number(c.refundsAdjustmentsAmount || 0).toLocaleString('en-IN')}
+                                                            </div>
+                                                            <div className="text-slate-900 font-medium">
+                                                                Net Base: ₹{Number(c.baseAmount || 0).toLocaleString('en-IN')} → Charge: ₹{Number(c.assessedAmount || 0).toLocaleString('en-IN')}
+                                                            </div>
+                                                        </div>
+                                                    ))}
+                                                </div>
+                                            </div>
+                                        )}
+                                        {(vendorRates.rateHistory?.length > 0 || vendorRates.arcRateHistory?.length > 0) && (
+                                            <div className="mt-3 pt-3 border-t border-slate-200 space-y-1 text-xs">
+                                                <div className="font-semibold text-slate-800">Rate Change History & Effective Dates</div>
+                                                <div className="max-h-32 overflow-y-auto space-y-1">
+                                                    {(vendorRates.rateHistory || []).slice().reverse().map((h, idx) => (
+                                                        <div key={idx} className="flex flex-wrap justify-between gap-2 text-slate-600 bg-white px-2 py-1 rounded border border-slate-100">
+                                                            <span>
+                                                                Platform {h.rates?.platformPercent ?? 0}% · Listing {h.rates?.listingPercent ?? 0}% · B2C {h.rates?.b2cPercent ?? 0}% · B2B {h.rates?.b2bPercent ?? 0}% · SourceNow {h.rates?.sourceNowPercent ?? 0}% · CNS {h.rates?.cnsPercent ?? 0}% · Refurbished {h.rates?.refurbishedPercent ?? 0}%
+                                                            </span>
+                                                            <span>
+                                                                Eff: {h.effectiveFrom ? new Date(h.effectiveFrom).toLocaleDateString('en-IN') : '—'} ({h.reason || 'Updated'})
+                                                            </span>
+                                                        </div>
+                                                    ))}
+                                                </div>
+                                            </div>
+                                        )}
                                     </form>
                                     <div className="md:col-span-2 p-4 rounded-lg bg-slate-50 space-y-2">
                                         <div className="font-semibold text-slate-900">Director Registry & Granular Permissions ({vendorDirectors.length})</div>
@@ -693,11 +782,34 @@ export default function AdminQmfManagement() {
             )}
 
             {/* Dispute Review Modal */}
-            {reviewModal && (
-                <div className="fixed inset-0 bg-black/50 flex items-center justify-center p-4 z-50">
-                    <form onSubmit={handleReviewSubmit} className="bg-white rounded-xl max-w-md w-full p-6 space-y-4">
-                        <h3 className="text-lg font-bold text-slate-900">Human Review — {reviewModal.qmfoNumber}</h3>
-                        <select
+            {reviewModal && (() => {
+                const latestDispute = reviewModal.disputes?.[reviewModal.disputes.length - 1];
+                return (
+                    <div className="fixed inset-0 bg-black/50 flex items-center justify-center p-4 z-50">
+                        <form onSubmit={handleReviewSubmit} className="bg-white rounded-xl max-w-lg w-full p-6 space-y-4 max-h-[85vh] overflow-y-auto">
+                            <h3 className="text-lg font-bold text-slate-900">Human Review — {reviewModal.qmfoNumber}</h3>
+                            {latestDispute && (
+                                <div className="rounded-lg bg-slate-50 border border-slate-200 p-3 text-xs space-y-1.5 text-slate-700">
+                                    <div><strong>Scope:</strong> {latestDispute.disputeScope || 'ENTIRE_BILL'} · <strong>Component:</strong> {latestDispute.disputedComponentCode || 'ALL'}</div>
+                                    {latestDispute.disputedTransactionRef && (
+                                        <div><strong>Transaction / Calculation Ref:</strong> {latestDispute.disputedTransactionRef}</div>
+                                    )}
+                                    <div><strong>Amount Disputed:</strong> ₹{Number(latestDispute.disputedAmount || 0).toLocaleString('en-IN')} (Total Bill: ₹{Number(reviewModal.totalAmount || 0).toLocaleString('en-IN')})</div>
+                                    <div><strong>Grounds:</strong> {latestDispute.grounds}</div>
+                                    {latestDispute.explanation && <div><strong>Explanation:</strong> {latestDispute.explanation}</div>}
+                                    {latestDispute.supportingDocuments?.length > 0 && (
+                                        <div className="flex flex-wrap gap-2 pt-1">
+                                            <strong>Evidence:</strong>
+                                            {latestDispute.supportingDocuments.map((doc, idx) => (
+                                                <a key={idx} href={doc.url} target="_blank" rel="noreferrer" className="text-indigo-600 underline">
+                                                    {doc.label || `Document ${idx + 1}`}
+                                                </a>
+                                            ))}
+                                        </div>
+                                    )}
+                                </div>
+                            )}
+                            <select
                             value={reviewForm.decision}
                             onChange={(e) => setReviewForm({ ...reviewForm, decision: e.target.value })}
                             className="w-full px-3 py-2 border rounded-lg text-sm"
@@ -732,7 +844,8 @@ export default function AdminQmfManagement() {
                         </div>
                     </form>
                 </div>
-            )}
+                );
+            })()}
         </div>
     );
 }

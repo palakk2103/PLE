@@ -1,6 +1,7 @@
 import crypto from 'crypto';
 import Qmfo from '../models/Qmfo.model.js';
 import Vendor from '../models/Vendor.model.js';
+import Order from '../models/Order.model.js';
 import VendorDirectorRecord from '../models/VendorDirectorRecord.model.js';
 import ApiError from '../utils/ApiError.js';
 import { sendEmail } from './email.service.js';
@@ -53,6 +54,7 @@ const COMPONENT_RATE_FIELD_MAP = {
     B2B_OPERATIONS: { field: 'b2bPercent', label: 'B2B Operations' },
     SOURCENOW_OPERATIONS: { field: 'sourceNowPercent', label: 'SourceNow Operations' },
     CNS_OPERATIONS: { field: 'cnsPercent', label: 'CNS Operations' },
+    REFURBISHED_OPERATIONS: { field: 'refurbishedPercent', label: 'Refurbished Items Sales' },
 };
 
 /**
@@ -307,7 +309,13 @@ export const submitQmfoDispute = async ({ vendorId, userId, userRole, qmfoId, pa
             email: principal.email,
         },
         principalNotifiedAt: notifiedAt,
+        disputeScope: ['ENTIRE_BILL', 'COMPONENT', 'TRANSACTION_OR_CALCULATION'].includes(payload.disputeScope)
+            ? payload.disputeScope
+            : payload.disputedComponentCode && payload.disputedComponentCode !== 'ALL'
+                ? 'COMPONENT'
+                : 'ENTIRE_BILL',
         disputedComponentCode: payload.disputedComponentCode || 'ALL',
+        disputedTransactionRef: String(payload.disputedTransactionRef || '').trim(),
         disputedAmount,
         grounds,
         explanation: String(payload.explanation || '').trim(),
@@ -356,9 +364,9 @@ export const submitQmfoDispute = async ({ vendorId, userId, userRole, qmfoId, pa
 };
 
 /**
- * Phase 4: Human review decision by PLE Admin.
+ * Phase 4: Human review decision by PLE Admin or Accounts Team.
  */
-export const reviewQmfoDisputeByAdmin = async (adminId, qmfoId, payload) => {
+export const reviewQmfoDisputeByAdmin = async (adminId, qmfoId, payload, reviewerRole = 'admin') => {
     const qmfo = await Qmfo.findById(qmfoId);
     if (!qmfo) throw new ApiError(404, 'QMFO not found.');
     if (!['DISPUTED_UNDER_REVIEW', 'ADDITIONAL_INFO_REQUIRED'].includes(qmfo.status)) {
@@ -381,6 +389,7 @@ export const reviewQmfoDisputeByAdmin = async (adminId, qmfoId, payload) => {
     const prevStatus = qmfo.status;
     latestDispute.status = mapping.disputeStatus;
     latestDispute.reviewerId = adminId;
+    latestDispute.reviewerRole = reviewerRole || 'admin';
     latestDispute.reviewedAt = new Date();
     latestDispute.decisionRationale = String(payload.decisionRationale || '').trim();
 
@@ -413,12 +422,13 @@ export const reviewQmfoDisputeByAdmin = async (adminId, qmfoId, payload) => {
     pushAudit(qmfo, {
         action: `QMFO_DISPUTE_${payload.decision}`,
         actorId: adminId,
-        actorRole: 'admin',
+        actorRole: reviewerRole || 'admin',
         previousStatus: prevStatus,
         newStatus: qmfo.status,
         details: {
             decisionRationale: latestDispute.decisionRationale,
             adjustedTotalAmount: qmfo.totalAmount,
+            reviewerRole: reviewerRole || 'admin',
         },
     });
     await qmfo.save();
@@ -641,4 +651,80 @@ export const processEnachCollectionForQmfo = async ({
     });
     await qmfo.save();
     return qmfo.toObject();
+};
+
+/**
+ * Aggregates a vendor's actual sales reports (gross, refunds/cancellations/returns, net)
+ * and computes component-wise QMF charges + effective consolidated % using the vendor's 6 rates.
+ */
+export const getVendorQmfSalesSummary = async (vendorId, { startDate = null, endDate = null } = {}) => {
+    const vendor = await Vendor.findById(vendorId)
+        .select('storeName businessName qmfRateConfig arcRateConfig turnoverClassification')
+        .lean();
+    if (!vendor) throw new ApiError(404, 'Vendor not found.');
+
+    const now = new Date();
+    const from = startDate ? new Date(startDate) : new Date(now.getTime() - 90 * 24 * 60 * 60 * 1000);
+    const to = endDate ? new Date(endDate) : now;
+
+    const orders = await Order.find({
+        vendorId: vendor._id,
+        createdAt: { $gte: from, $lte: to },
+    })
+        .select('total status paymentStatus isB2BOrder orderSource orderType returnStatus refundAmount items.productId createdAt')
+        .populate('items.productId', 'isRefurbished')
+        .lean();
+
+    const buckets = {
+        PLATFORM_OPERATIONS: { gross: 0, refunds: 0 },
+        LISTING_OPERATIONS: { gross: 0, refunds: 0 },
+        B2C_OPERATIONS: { gross: 0, refunds: 0 },
+        B2B_OPERATIONS: { gross: 0, refunds: 0 },
+        SOURCENOW_OPERATIONS: { gross: 0, refunds: 0 },
+        CNS_OPERATIONS: { gross: 0, refunds: 0 },
+        REFURBISHED_OPERATIONS: { gross: 0, refunds: 0 },
+    };
+
+    let orderCount = 0;
+    let reversedOrderCount = 0;
+
+    for (const o of orders) {
+        const amt = Math.max(0, Number(o.total || 0));
+        orderCount += 1;
+        const isReversed = ['cancelled', 'returned', 'refunded'].includes(String(o.status || '').toLowerCase());
+        const partialRefund = Math.min(amt, Math.max(0, Number(o.refundAmount || 0)));
+        const refundAmt = isReversed ? amt : partialRefund;
+        if (isReversed || partialRefund > 0) reversedOrderCount += 1;
+
+        const src = String(o.orderSource || '').toLowerCase();
+        const hasRefurbishedItem = Array.isArray(o.items) && o.items.some((it) => it?.productId?.isRefurbished);
+        let code = 'B2C_OPERATIONS';
+        if (hasRefurbishedItem || src.includes('refurbished')) code = 'REFURBISHED_OPERATIONS';
+        else if (src.includes('sourcenow') || src.includes('rfq')) code = 'SOURCENOW_OPERATIONS';
+        else if (src.includes('cns') || src.includes('chat')) code = 'CNS_OPERATIONS';
+        else if (o.isB2BOrder || o.orderType === 'b2b') code = 'B2B_OPERATIONS';
+
+        buckets[code].gross += amt;
+        buckets[code].refunds += refundAmt;
+        buckets.PLATFORM_OPERATIONS.gross += amt;
+        buckets.PLATFORM_OPERATIONS.refunds += refundAmt;
+        buckets.LISTING_OPERATIONS.gross += amt;
+        buckets.LISTING_OPERATIONS.refunds += refundAmt;
+    }
+
+    const salesBreakdown = Object.entries(buckets).map(([code, vals]) => ({
+        code,
+        grossSalesAmount: round2(vals.gross),
+        refundsAdjustmentsAmount: round2(vals.refunds),
+    }));
+
+    const calculated = calculateVendorQmfBreakdown({ vendor, salesBreakdown });
+    return {
+        vendorId: vendor._id,
+        storeName: vendor.storeName,
+        period: { from, to },
+        orderCount,
+        reversedOrderCount,
+        ...calculated,
+    };
 };

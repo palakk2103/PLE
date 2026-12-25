@@ -35,6 +35,11 @@ const DEFAULT_COMPONENTS = [
         label: 'CNS Operations',
         scopeDescription: 'Negotiation activity conducted through PLE built-in Chat Negotiation System.',
     },
+    {
+        code: 'REFURBISHED_OPERATIONS',
+        label: 'Refurbished Items Sales',
+        scopeDescription: 'Applicable sales generated from refurbished items.',
+    },
 ];
 
 const DEFAULT_PENDING_APPROVALS = [

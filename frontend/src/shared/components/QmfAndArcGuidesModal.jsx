@@ -10,8 +10,8 @@ const GUIDE_CONTENT = {
                 body: 'QMF is not one universal fixed percentage across all vendors. The Super Admin / authorised Admin sets each vendor’s applicable component percentages based on sales performance and business volume (for example, Vendor A at 1%, Vendor B at 2%).',
             },
             {
-                heading: '2. Six Configurable Components',
-                body: 'Platform %, Listing %, B2C %, B2B %, SourceNow %, and CNS % are each calculated separately against their own applicable sales base and combined into one Consolidated QMFO.',
+                heading: '2. Seven Configurable Components',
+                body: 'Platform %, Listing %, B2C %, B2B %, SourceNow %, CNS %, and Refurbished Items Sales % are each calculated separately against their own applicable sales base and combined into one Consolidated QMFO.',
             },
             {
                 heading: '3. Seven-Calendar-Day Dispute Window',
@@ -28,7 +28,7 @@ const GUIDE_CONTENT = {
         sections: [
             {
                 heading: '1. Component-Wise Sales Base Mapping',
-                body: '• Platform % → General platform operational sales base\n• Listing % → Catalogue/listing-attributed sales\n• B2C % → Applicable B2C order sales\n• B2B % → Applicable B2B order sales\n• SourceNow % → SourceNow RFQs, Multi-RFQs & sourcing sales\n• CNS % → Chat Negotiation System (CNS) closed sales',
+                body: '• Platform % → General platform operational sales base\n• Listing % → Catalogue/listing-attributed sales\n• B2C % → Applicable B2C order sales\n• B2B % → Applicable B2B order sales\n• SourceNow % → SourceNow RFQs, Multi-RFQs & sourcing sales\n• CNS % → Chat Negotiation System (CNS) closed sales\n• Refurbished Items Sales % → Applicable sales generated from refurbished items',
             },
             {
                 heading: '2. Refunds, Returns & Cancellations',
@@ -43,7 +43,7 @@ const GUIDE_CONTENT = {
                 body: 'Within 7 calendar days of QMFO generation, open the QMFO card, click "Raise Dispute / Submit Appeal", select a verified Principal from your registry, specify the disputed amount/component and grounds, attach supporting evidence, and submit.',
             },
         ],
-        adminExtra: 'Admin Controls: Authorised Admin personnel can configure all 6 component percentages per vendor, inspect effective consolidated %, review sales reports, and inspect full rate-change audit logs.',
+        adminExtra: 'Admin Controls: Authorised Admin personnel can configure all 7 component percentages per vendor, inspect effective consolidated %, review sales reports, and inspect full rate-change audit logs.',
     },
     arc_policy: {
         title: 'ARC Policy (Annual Running Cost)',

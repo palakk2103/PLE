@@ -344,7 +344,7 @@ const vendorSchema = new mongoose.Schema(
             default: null,
         },
 
-        // Vendor-specific QMF 6-Component Percentages & Audit History
+        // Vendor-specific QMF 7-Component Percentages & Audit History
         qmfRateConfig: {
             platformPercent: { type: Number, default: 0, min: 0, max: 100 },
             listingPercent: { type: Number, default: 0, min: 0, max: 100 },
@@ -352,6 +352,7 @@ const vendorSchema = new mongoose.Schema(
             b2bPercent: { type: Number, default: 0, min: 0, max: 100 },
             sourceNowPercent: { type: Number, default: 0, min: 0, max: 100 },
             cnsPercent: { type: Number, default: 0, min: 0, max: 100 },
+            refurbishedPercent: { type: Number, default: 0, min: 0, max: 100 },
             effectiveFrom: { type: Date, default: null },
             updatedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'Admin', default: null },
             rateHistory: [
