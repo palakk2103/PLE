@@ -554,6 +554,8 @@ router.post('/qmf/orders/:qmfoId/issue', ...adminAuth, qmfoAdminController.issue
 router.post('/qmf/orders/:qmfoId/cancel', ...adminAuth, qmfoAdminController.cancelQmfoAdmin);
 router.post('/qmf/orders/:qmfoId/review-dispute', ...adminAuth, qmfoAdminController.reviewQmfoDisputeAdmin);
 router.post('/qmf/orders/:qmfoId/collect', ...adminAuth, qmfoAdminController.triggerQmfoCollectionAdmin);
+router.post('/qmf/orders/:qmfoId/slab-relief', ...adminAuth, qmfoAdminController.applySlabReliefAdmin);
+router.post('/qmf/orders/:qmfoId/slab-relief/review', ...adminAuth, qmfoAdminController.reviewSlabReliefAdmin);
 
 export default router;
 

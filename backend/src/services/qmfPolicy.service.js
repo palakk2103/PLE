@@ -151,6 +151,9 @@ export const updateActivePolicy = async (adminId, updates = {}) => {
     if (typeof updates.enforceEnachSellingGate === 'boolean') {
         config.enforceEnachSellingGate = updates.enforceEnachSellingGate;
     }
+    if (typeof updates.allowSelfSlabReliefApproval === 'boolean') {
+        config.allowSelfSlabReliefApproval = updates.allowSelfSlabReliefApproval;
+    }
     if (updates.taxRatePercent !== undefined) {
         const t = Number(updates.taxRatePercent);
         if (Number.isNaN(t) || t < 0 || t > 100) {

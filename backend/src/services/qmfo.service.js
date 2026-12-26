@@ -106,6 +106,7 @@ export const calculateSlabBasedQmf = ({
     policy,
     channelSales = {},
     previousAdjustmentsAmount = 0,
+    manualBaseQmfPercent = null,
 }) => {
     const netOf = (ch) => {
         if (typeof ch === 'number') return Math.max(0, round2(ch));
@@ -121,7 +122,9 @@ export const calculateSlabBasedQmf = ({
     const netOther = netOf(channelSales.other);
 
     const totalEligibleSales = round2(netB2c + netB2b + netCns + netSourceNow + netOther);
-    const slab = resolveBaseQmfSlab(totalEligibleSales, policy?.baseQmfSlabs);
+    const slab = manualBaseQmfPercent !== null && manualBaseQmfPercent !== undefined && manualBaseQmfPercent !== ''
+        ? { ratePercent: Math.max(0, Math.min(100, Number(manualBaseQmfPercent))), label: `Manual ${Number(manualBaseQmfPercent)}%` }
+        : resolveBaseQmfSlab(totalEligibleSales, policy?.baseQmfSlabs);
     const baseQmfSlabRatePercent = Number(slab.ratePercent || 0);
     const baseQmfAmount = round2((totalEligibleSales * baseQmfSlabRatePercent) / 100);
 
@@ -221,6 +224,7 @@ export const createQmfoByAdmin = async (adminId, payload) => {
                 policy,
                 channelSales: payload.channelSales,
                 previousAdjustmentsAmount: payload.previousAdjustmentsAmount || 0,
+                manualBaseQmfPercent: payload.manualBaseQmfPercent,
             });
             components = slabCalc.components;
             effectiveConsolidatedPercent = slabCalc.effectiveConsolidatedPercent;
@@ -314,6 +318,10 @@ export const createQmfoByAdmin = async (adminId, payload) => {
             costAreas: Array.isArray(arcInput.costAreas) ? arcInput.costAreas : [],
         },
         ...slabFields,
+        slabRelief: {
+            status: 'NONE',
+            originalBaseQmfAmount: slabFields.baseQmfAmount || 0,
+        },
         subtotalAmount,
         taxRatePercent,
         taxAmount,
@@ -347,15 +355,22 @@ export const issueDraftQmfo = async (adminId, qmfoId) => {
     const qmfo = await Qmfo.findById(qmfoId);
     if (!qmfo) throw new ApiError(404, 'QMFO not found.');
     if (qmfo.status !== 'DRAFT') throw new ApiError(400, 'Only DRAFT QMFOs can be issued.');
+    if (qmfo.slabRelief?.status === 'PENDING_RELIEF_APPROVAL') {
+        throw new ApiError(400, 'Cannot issue QMFO while a Manual Slab Relief request is pending approval.');
+    }
 
     const policy = await getOrCreateActivePolicy();
     const noticeDays = Number(policy.disputeWindowConfig?.noticePeriodDays || 7);
     const now = new Date();
+    const acceptanceDeadline = new Date(now.getTime() + 4 * 24 * 60 * 60 * 1000);
 
     const prev = qmfo.status;
     qmfo.generatedAt = now;
     qmfo.noticeWindowStartsAt = now;
     qmfo.noticeWindowEndsAt = new Date(now.getTime() + noticeDays * 24 * 60 * 60 * 1000);
+    if (qmfo.billingType === 'QMF_QUARTERLY') {
+        qmfo.instalmentAcceptanceDeadline = acceptanceDeadline;
+    }
     qmfo.status = 'AWAITING_COLLECTION';
 
     pushAudit(qmfo, {
@@ -364,6 +379,195 @@ export const issueDraftQmfo = async (adminId, qmfoId) => {
         actorRole: 'admin',
         previousStatus: prev,
         newStatus: qmfo.status,
+    });
+    await qmfo.save();
+    return qmfo.toObject();
+};
+
+/**
+ * Manual Slab Relief Entry (Stage 3):
+ * Records manually entered relief figures without any automatic slab/percentage/amount derivation.
+ * Preserves the original Base QMF and marks the relief request PENDING_RELIEF_APPROVAL.
+ */
+export const applyManualSlabRelief = async ({ adminId, actorRole = 'admin', qmfoId, payload }) => {
+    const qmfo = await Qmfo.findById(qmfoId);
+    if (!qmfo) throw new ApiError(404, 'QMFO not found.');
+    if (qmfo.billingType !== 'QMF_QUARTERLY') {
+        throw new ApiError(400, 'Manual Slab Relief applies exclusively to Quarterly Base QMF.');
+    }
+    if (qmfo.status !== 'DRAFT') {
+        throw new ApiError(400, 'Manual Slab Relief can only be applied before the QMFO is issued/billed.');
+    }
+    if (qmfo.slabRelief?.status === 'RELIEF_APPROVED') {
+        throw new ApiError(400, 'Approved and billed slab relief cannot be silently edited.');
+    }
+
+    const reqNum = (val, label) => {
+        if (val === undefined || val === null || val === '') {
+            throw new ApiError(400, `${label} is required.`);
+        }
+        const n = Number(val);
+        if (Number.isNaN(n) || n < 0) {
+            throw new ApiError(400, `${label} must be a valid non-negative number.`);
+        }
+        return round2(n);
+    };
+
+    const reliefSlabSalesLimit = reqNum(payload.reliefSlabSalesLimit, 'Relief slab sales limit');
+    const reliefSlabPercent = reqNum(payload.reliefSlabPercent, 'Relief slab percentage');
+    if (reliefSlabPercent > 100) throw new ApiError(400, 'Relief slab percentage cannot exceed 100%.');
+    const reliefBaseAmount = reqNum(payload.reliefBaseAmount, 'Relief base amount');
+    const additionalReliefAmount = reqNum(payload.additionalReliefAmount, 'Additional relief amount');
+    const revisedBaseQmfAmount = reqNum(payload.revisedBaseQmfAmount, 'Revised Base QMF');
+    const reliefReason = String(payload.reliefReason || '').trim();
+    if (!reliefReason) throw new ApiError(400, 'Relief reason is required.');
+
+    const baseComp = (qmfo.components || []).find((c) => c.code === 'BASE_QMF');
+    const originalBaseQmfAmount = round2(
+        qmfo.slabRelief?.originalBaseQmfAmount > 0
+            ? qmfo.slabRelief.originalBaseQmfAmount
+            : (qmfo.baseQmfAmount || baseComp?.assessedAmount || 0)
+    );
+    const differenceAmount = round2(originalBaseQmfAmount - revisedBaseQmfAmount);
+    const now = new Date();
+
+    const prevHistory = qmfo.slabRelief?.history || [];
+    qmfo.slabRelief = {
+        status: 'PENDING_RELIEF_APPROVAL',
+        originalBaseQmfAmount,
+        reliefSlabSalesLimit,
+        reliefSlabPercent,
+        reliefBaseAmount,
+        additionalReliefAmount,
+        revisedBaseQmfAmount,
+        differenceAmount,
+        reliefReason,
+        supportingReferenceUrl: String(payload.supportingReferenceUrl || '').trim(),
+        supportingReferenceLabel: String(payload.supportingReferenceLabel || '').trim(),
+        submittedBy: adminId,
+        submittedByRole: actorRole,
+        submittedAt: now,
+        reviewedBy: null,
+        reviewedByRole: '',
+        reviewedAt: null,
+        reviewRemarks: '',
+        history: [
+            ...prevHistory,
+            {
+                action: 'SLAB_RELIEF_SUBMITTED',
+                actorId: adminId,
+                actorRole,
+                status: 'PENDING_RELIEF_APPROVAL',
+                details: {
+                    originalBaseQmfAmount,
+                    reliefSlabSalesLimit,
+                    reliefSlabPercent,
+                    reliefBaseAmount,
+                    additionalReliefAmount,
+                    revisedBaseQmfAmount,
+                    differenceAmount,
+                    reliefReason,
+                },
+                timestamp: now,
+            },
+        ],
+    };
+
+    pushAudit(qmfo, {
+        action: 'QMFO_SLAB_RELIEF_SUBMITTED',
+        actorId: adminId,
+        actorRole,
+        previousStatus: qmfo.status,
+        newStatus: qmfo.status,
+        details: {
+            originalBaseQmfAmount,
+            revisedBaseQmfAmount,
+            differenceAmount,
+            reliefReason,
+        },
+    });
+    await qmfo.save();
+    return qmfo.toObject();
+};
+
+/**
+ * Manual Slab Relief Approval / Rejection (Stage 4):
+ * Only approved revised Base QMF is used for QMFO billing; CNS & SourceNow remain untouched.
+ */
+export const reviewManualSlabRelief = async ({ adminId, actorRole = 'admin', qmfoId, payload }) => {
+    const qmfo = await Qmfo.findById(qmfoId);
+    if (!qmfo) throw new ApiError(404, 'QMFO not found.');
+    if (qmfo.slabRelief?.status !== 'PENDING_RELIEF_APPROVAL') {
+        throw new ApiError(400, 'No pending slab relief request found on this QMFO.');
+    }
+
+    const policy = await getOrCreateActivePolicy();
+    if (!policy.allowSelfSlabReliefApproval && String(qmfo.slabRelief.submittedBy) === String(adminId)) {
+        throw new ApiError(403, 'Employees cannot approve their own slab relief entry.');
+    }
+
+    const decision = String(payload.decision || '').toUpperCase();
+    if (!['APPROVE', 'REJECT'].includes(decision)) {
+        throw new ApiError(400, 'Decision must be APPROVE or REJECT.');
+    }
+
+    const now = new Date();
+    const reviewRemarks = String(payload.reviewRemarks || '').trim();
+    qmfo.slabRelief.reviewedBy = adminId;
+    qmfo.slabRelief.reviewedByRole = actorRole;
+    qmfo.slabRelief.reviewedAt = now;
+    qmfo.slabRelief.reviewRemarks = reviewRemarks;
+
+    if (decision === 'APPROVE') {
+        qmfo.slabRelief.status = 'RELIEF_APPROVED';
+        const revisedBase = round2(qmfo.slabRelief.revisedBaseQmfAmount);
+        qmfo.baseQmfAmount = revisedBase;
+
+        const baseComp = (qmfo.components || []).find((c) => c.code === 'BASE_QMF');
+        if (baseComp) {
+            baseComp.assessedAmount = revisedBase;
+            baseComp.notes = `Manual Slab Relief approved (Original: ₹${Number(qmfo.slabRelief.originalBaseQmfAmount).toFixed(2)}, Revised: ₹${revisedBase.toFixed(2)})`;
+        }
+
+        // CNS, SourceNow, ARC, and Previous Adjustments remain unchanged
+        const componentsTotal = (qmfo.components || []).reduce((sum, c) => sum + Number(c.assessedAmount || 0), 0);
+        const arcAmount = qmfo.arcDetails?.applicable ? Number(qmfo.arcDetails.assessedAmount || 0) : 0;
+        const prevAdj = Number(qmfo.previousAdjustmentsAmount || 0);
+        const subtotalAmount = Math.max(0, round2(componentsTotal + arcAmount + prevAdj));
+        const taxAmount = round2((subtotalAmount * Number(qmfo.taxRatePercent ?? 18)) / 100);
+        const totalAmount = round2(subtotalAmount + taxAmount);
+
+        qmfo.subtotalAmount = subtotalAmount;
+        qmfo.taxAmount = taxAmount;
+        qmfo.originalTotalAmount = totalAmount;
+        qmfo.totalAmount = totalAmount;
+        qmfo.undisputedAmount = totalAmount;
+        qmfo.effectiveConsolidatedPercent = qmfo.totalEligibleSales > 0 ? round2((subtotalAmount / qmfo.totalEligibleSales) * 100) : 0;
+    } else {
+        qmfo.slabRelief.status = 'RELIEF_REJECTED';
+    }
+
+    qmfo.slabRelief.history.push({
+        action: decision === 'APPROVE' ? 'SLAB_RELIEF_APPROVED' : 'SLAB_RELIEF_REJECTED',
+        actorId: adminId,
+        actorRole,
+        status: qmfo.slabRelief.status,
+        details: { reviewRemarks, totalAmount: qmfo.totalAmount },
+        timestamp: now,
+    });
+
+    pushAudit(qmfo, {
+        action: decision === 'APPROVE' ? 'QMFO_SLAB_RELIEF_APPROVED' : 'QMFO_SLAB_RELIEF_REJECTED',
+        actorId: adminId,
+        actorRole,
+        previousStatus: qmfo.status,
+        newStatus: qmfo.status,
+        details: {
+            originalBaseQmfAmount: qmfo.slabRelief.originalBaseQmfAmount,
+            revisedBaseQmfAmount: qmfo.slabRelief.revisedBaseQmfAmount,
+            totalAmount: qmfo.totalAmount,
+            reviewRemarks,
+        },
     });
     await qmfo.save();
     return qmfo.toObject();

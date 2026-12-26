@@ -64,3 +64,7 @@ export const reviewAdminQmfoDispute = (qmfoId, payload) =>
     api.post(`/admin/qmf/orders/${qmfoId}/review-dispute`, payload);
 export const triggerAdminQmfoCollection = (qmfoId, payload = {}) =>
     api.post(`/admin/qmf/orders/${qmfoId}/collect`, payload);
+export const applyAdminSlabRelief = (qmfoId, payload) =>
+    api.post(`/admin/qmf/orders/${qmfoId}/slab-relief`, payload);
+export const reviewAdminSlabRelief = (qmfoId, payload) =>
+    api.post(`/admin/qmf/orders/${qmfoId}/slab-relief/review`, payload);

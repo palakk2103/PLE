@@ -35,6 +35,7 @@ const qmfPolicyConfigSchema = new mongoose.Schema(
         version: { type: Number, default: 1 },
         isFinalApproved: { type: Boolean, default: false },
         enforceEnachSellingGate: { type: Boolean, default: true },
+        allowSelfSlabReliefApproval: { type: Boolean, default: false },
         taxRatePercent: { type: Number, default: 18, min: 0, max: 100 },
         cnsFeePercent: { type: Number, default: 0.5, min: 0, max: 100 },
         sourceNowFeePercent: { type: Number, default: 0.9, min: 0, max: 100 },

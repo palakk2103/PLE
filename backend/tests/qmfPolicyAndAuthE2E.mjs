@@ -559,6 +559,78 @@ check(
     [r.data?.qmfo?.baseQmfAmount, r.data?.qmfo?.cnsFeeAmount, r.data?.qmfo?.sourceNowFeeAmount]
 );
 
+// 10. Manual Slab Relief Module (Stage 1 Draft -> Stage 3 Manual Entry -> Self-Approve Guard -> Stage 4 Approve -> Issue)
+r = await api(adminTok, 'POST', '/admin/qmf/orders', {
+    vendorId: stdVendor._id,
+    billingType: 'QMF_QUARTERLY',
+    billingPeriod: 'Q4 2027',
+    issueImmediately: false,
+    channelSales: {
+        b2c: 24445,
+        cns: 20000, // 0.50% = 100
+        sourceNow: 5556, // 0.90% = 50 (total eligible = 50,001 -> 1.50% = 750.02)
+    },
+});
+const reliefQmfoId = r.data?.qmfo?._id;
+check(
+    'Stage 1: Draft QMFO created with ₹50,001 sales -> Original Base QMF ₹750.02',
+    r.status === 201 && r.data.qmfo.status === 'DRAFT' && r.data.qmfo.baseQmfAmount === 750.02 && r.data.qmfo.cnsFeeAmount === 100 && r.data.qmfo.sourceNowFeeAmount === 50,
+    [r.data?.qmfo?.status, r.data?.qmfo?.baseQmfAmount, r.data?.qmfo?.cnsFeeAmount, r.data?.qmfo?.sourceNowFeeAmount]
+);
+
+r = await api(adminTok, 'POST', `/admin/qmf/orders/${reliefQmfoId}/slab-relief`, {
+    reliefSlabSalesLimit: 50000,
+    reliefSlabPercent: 1,
+    reliefBaseAmount: 500,
+    additionalReliefAmount: 1,
+    revisedBaseQmfAmount: 501,
+    reliefReason: 'Borderline ₹1 slab jump relief',
+});
+check(
+    'Stage 3: Manual Slab Relief submitted -> PENDING_RELIEF_APPROVAL, difference ₹249.02, original preserved',
+    r.status === 200 &&
+        r.data.qmfo.slabRelief?.status === 'PENDING_RELIEF_APPROVAL' &&
+        r.data.qmfo.slabRelief?.differenceAmount === 249.02 &&
+        r.data.qmfo.baseQmfAmount === 750.02,
+    [r.data?.qmfo?.slabRelief?.status, r.data?.qmfo?.slabRelief?.differenceAmount, r.data?.qmfo?.baseQmfAmount]
+);
+
+r = await api(adminTok, 'POST', `/admin/qmf/orders/${reliefQmfoId}/slab-relief/review`, { decision: 'APPROVE' });
+check('Self-approval of own slab relief entry blocked (403)', r.status === 403, [r.status, r.message]);
+
+r = await api(adminTok, 'POST', `/admin/qmf/orders/${reliefQmfoId}/issue`, {});
+check('Issuing DRAFT QMFO blocked while slab relief is pending approval (400)', r.status === 400, [r.status, r.message]);
+
+r = await api(acctTok, 'POST', `/admin/qmf/orders/${reliefQmfoId}/slab-relief/review`, {
+    decision: 'APPROVE',
+    reviewRemarks: 'Approved by Accounts Team',
+});
+check(
+    'Stage 4: Approver approves relief -> Revised Base ₹501 + CNS ₹100 + SourceNow ₹50 = ₹651 (+ 18% Tax ₹117.18 = ₹768.18)',
+    r.status === 200 &&
+        r.data.qmfo.slabRelief?.status === 'RELIEF_APPROVED' &&
+        r.data.qmfo.slabRelief?.originalBaseQmfAmount === 750.02 &&
+        r.data.qmfo.baseQmfAmount === 501 &&
+        r.data.qmfo.cnsFeeAmount === 100 &&
+        r.data.qmfo.sourceNowFeeAmount === 50 &&
+        r.data.qmfo.subtotalAmount === 651 &&
+        r.data.qmfo.totalAmount === 768.18,
+    [r.data?.qmfo?.subtotalAmount, r.data?.qmfo?.totalAmount]
+);
+
+r = await api(adminTok, 'POST', `/admin/qmf/orders/${reliefQmfoId}/slab-relief`, {
+    reliefSlabSalesLimit: 50000,
+    reliefSlabPercent: 1,
+    reliefBaseAmount: 400,
+    additionalReliefAmount: 0,
+    revisedBaseQmfAmount: 400,
+    reliefReason: 'Silent edit attempt',
+});
+check('Silent edit after RELIEF_APPROVED blocked (400)', r.status === 400, [r.status, r.message]);
+
+r = await api(adminTok, 'POST', `/admin/qmf/orders/${reliefQmfoId}/issue`, {});
+check('Approved relief QMFO issues cleanly -> AWAITING_COLLECTION', r.status === 200 && r.data.qmfo.status === 'AWAITING_COLLECTION', r.data?.qmfo?.status);
+
 console.log(`\nSummary: ${pass} passed, ${fail} failed`);
 await mongoose.disconnect();
 server.close();

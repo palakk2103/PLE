@@ -17,9 +17,12 @@ import {
     triggerMonthlyTurnoverReview,
     getAdminQmfos,
     generateAdminQmfo,
+    issueAdminQmfo,
     cancelAdminQmfo,
     reviewAdminQmfoDispute,
     triggerAdminQmfoCollection,
+    applyAdminSlabRelief,
+    reviewAdminSlabRelief,
 } from '../../../../shared/services/qmfService';
 
 const TABS = [
@@ -64,9 +67,25 @@ export default function AdminQmfManagement() {
         b2bSales: '1500000',
         cnsSales: '1000000',
         sourceNowSales: '500000',
+        manualBaseQmfPercent: '',
         previousAdjustmentsAmount: '0',
         arcAmount: '0',
+        saveAsDraft: true,
     });
+
+    const [reliefModal, setReliefModal] = useState(null);
+    const [reliefForm, setReliefForm] = useState({
+        reliefSlabSalesLimit: '',
+        reliefSlabPercent: '',
+        reliefBaseAmount: '',
+        additionalReliefAmount: '',
+        revisedBaseQmfAmount: '',
+        reliefReason: '',
+        supportingReferenceLabel: '',
+        supportingReferenceUrl: '',
+    });
+    const [reviewReliefModal, setReviewReliefModal] = useState(null);
+    const [reviewReliefRemarks, setReviewReliefRemarks] = useState('');
 
     const [reviewModal, setReviewModal] = useState(null);
     const [reviewForm, setReviewForm] = useState({
@@ -148,6 +167,7 @@ export default function AdminQmfManagement() {
                 billingType: qmfoForm.billingType,
                 billingPeriod: qmfoForm.billingPeriod,
                 billingDescription: qmfoForm.billingDescription,
+                issueImmediately: !qmfoForm.saveAsDraft,
                 ...(qmfoForm.billingType === 'QMF_QUARTERLY'
                     ? {
                         channelSales: {
@@ -156,15 +176,62 @@ export default function AdminQmfManagement() {
                             cns: Number(qmfoForm.cnsSales || 0),
                             sourceNow: Number(qmfoForm.sourceNowSales || 0),
                         },
+                        ...(qmfoForm.manualBaseQmfPercent !== '' ? { manualBaseQmfPercent: Number(qmfoForm.manualBaseQmfPercent) } : {}),
                         previousAdjustmentsAmount: Number(qmfoForm.previousAdjustmentsAmount || 0),
                     }
                     : {}),
                 arcDetails: arcVal > 0 ? { applicable: true, assessedAmount: arcVal } : { applicable: false, assessedAmount: 0 },
             });
-            toast.success('Consolidated QMFO generated & 7-calendar-day notice window started.');
+            toast.success(qmfoForm.saveAsDraft ? 'Normal QMF calculation saved as Draft for Accounting review.' : 'Consolidated QMFO generated & 7-calendar-day notice window started.');
             await loadAll();
         } catch (err) {
             toast.error(err?.response?.data?.message || 'Failed to generate QMFO.');
+        }
+    };
+
+    const handleIssueQmfo = async (qmfoId) => {
+        try {
+            await issueAdminQmfo(qmfoId);
+            toast.success('QMFO issued & 7-calendar-day window started.');
+            await loadAll();
+        } catch (err) {
+            toast.error(err?.response?.data?.message || 'Failed to issue QMFO.');
+        }
+    };
+
+    const handleApplySlabRelief = async (e) => {
+        e.preventDefault();
+        try {
+            await applyAdminSlabRelief(reliefModal._id, {
+                reliefSlabSalesLimit: Number(reliefForm.reliefSlabSalesLimit),
+                reliefSlabPercent: Number(reliefForm.reliefSlabPercent),
+                reliefBaseAmount: Number(reliefForm.reliefBaseAmount),
+                additionalReliefAmount: Number(reliefForm.additionalReliefAmount),
+                revisedBaseQmfAmount: Number(reliefForm.revisedBaseQmfAmount),
+                reliefReason: reliefForm.reliefReason,
+                supportingReferenceLabel: reliefForm.supportingReferenceLabel,
+                supportingReferenceUrl: reliefForm.supportingReferenceUrl,
+            });
+            toast.success('Manual Slab Relief submitted for approval.');
+            setReliefModal(null);
+            await loadAll();
+        } catch (err) {
+            toast.error(err?.response?.data?.message || 'Failed to submit slab relief.');
+        }
+    };
+
+    const handleReviewSlabRelief = async (decision) => {
+        try {
+            await reviewAdminSlabRelief(reviewReliefModal._id, {
+                decision,
+                reviewRemarks: reviewReliefRemarks,
+            });
+            toast.success(decision === 'APPROVE' ? 'Slab Relief approved and applied to QMFO.' : 'Slab Relief rejected; original QMF retained.');
+            setReviewReliefModal(null);
+            setReviewReliefRemarks('');
+            await loadAll();
+        } catch (err) {
+            toast.error(err?.response?.data?.message || 'Failed to review slab relief.');
         }
     };
 
@@ -424,6 +491,10 @@ export default function AdminQmfManagement() {
                                         <input type="number" value={qmfoForm.sourceNowSales} onChange={(e) => setQmfoForm({ ...qmfoForm, sourceNowSales: e.target.value })} className="w-full px-2.5 py-1.5 border rounded" />
                                     </label>
                                     <label className="space-y-1">
+                                        <span>Manual Base QMF % (Optional)</span>
+                                        <input type="number" step="0.01" placeholder="Auto slab if blank" value={qmfoForm.manualBaseQmfPercent} onChange={(e) => setQmfoForm({ ...qmfoForm, manualBaseQmfPercent: e.target.value })} className="w-full px-2.5 py-1.5 border rounded" />
+                                    </label>
+                                    <label className="space-y-1">
                                         <span>Previous Adjustments / Credits (₹)</span>
                                         <input type="number" value={qmfoForm.previousAdjustmentsAmount} onChange={(e) => setQmfoForm({ ...qmfoForm, previousAdjustmentsAmount: e.target.value })} className="w-full px-2.5 py-1.5 border rounded" />
                                     </label>
@@ -432,9 +503,19 @@ export default function AdminQmfManagement() {
                                         <input type="number" value={qmfoForm.arcAmount} onChange={(e) => setQmfoForm({ ...qmfoForm, arcAmount: e.target.value })} className="w-full px-2.5 py-1.5 border rounded" />
                                     </label>
                                 </div>
-                                <button type="submit" className="px-4 py-2 rounded-lg bg-slate-900 text-white text-sm font-medium hover:bg-slate-800">
-                                    Generate & Issue QMFO (Starts 7-Day Window)
-                                </button>
+                                <div className="flex flex-wrap items-center justify-between gap-3">
+                                    <label className="inline-flex items-center gap-2 text-xs text-slate-700 cursor-pointer">
+                                        <input
+                                            type="checkbox"
+                                            checked={qmfoForm.saveAsDraft}
+                                            onChange={(e) => setQmfoForm({ ...qmfoForm, saveAsDraft: e.target.checked })}
+                                        />
+                                        <span>Save as Draft first (for Accounting Review / Manual Slab Relief)</span>
+                                    </label>
+                                    <button type="submit" className="px-4 py-2 rounded-lg bg-slate-900 text-white text-sm font-medium hover:bg-slate-800">
+                                        {qmfoForm.saveAsDraft ? 'Save Normal QMF Calculation (Draft)' : 'Generate & Issue QMFO (Starts 7-Day Window)'}
+                                    </button>
+                                </div>
                             </form>
 
                             <div className="space-y-3">
@@ -446,6 +527,17 @@ export default function AdminQmfManagement() {
                                                 <span className="px-2 py-0.5 rounded text-[11px] font-semibold bg-slate-100 text-slate-700">
                                                     {q.billingType === 'ARC_ANNUAL' ? 'Annual ARC' : 'Quarterly QMF'}
                                                 </span>
+                                                {q.slabRelief?.status && q.slabRelief.status !== 'NONE' && (
+                                                    <span className={`px-2 py-0.5 rounded text-[11px] font-semibold ${
+                                                        q.slabRelief.status === 'RELIEF_APPROVED'
+                                                            ? 'bg-emerald-100 text-emerald-800'
+                                                            : q.slabRelief.status === 'PENDING_RELIEF_APPROVAL'
+                                                                ? 'bg-amber-100 text-amber-800'
+                                                                : 'bg-rose-100 text-rose-800'
+                                                    }`}>
+                                                        {q.slabRelief.status.replace(/_/g, ' ')}
+                                                    </span>
+                                                )}
                                             </div>
                                             <div className="text-xs text-slate-600">
                                                 Status: <strong>{q.status}</strong> · Collection: <strong>{q.collectionStatus}</strong>
@@ -455,8 +547,52 @@ export default function AdminQmfManagement() {
                                                 {q.disputedAmount > 0 && ` · Disputed: ₹${Number(q.disputedAmount).toLocaleString('en-IN')} / Undisputed: ₹${Number(q.undisputedAmount || 0).toLocaleString('en-IN')}`}
                                                 {q.instalmentPlan?.optedIn && ` · Instalments: ${q.instalmentPlan.instalmentStatus}`}
                                             </div>
+                                            {q.slabRelief?.status && q.slabRelief.status !== 'NONE' && (
+                                                <div className="text-xs text-indigo-800 mt-0.5">
+                                                    Original Base QMF: ₹{Number(q.slabRelief.originalBaseQmfAmount || 0).toLocaleString('en-IN')} · Revised Base QMF: ₹{Number(q.slabRelief.revisedBaseQmfAmount || 0).toLocaleString('en-IN')} · Difference: ₹{Number(q.slabRelief.differenceAmount || 0).toLocaleString('en-IN')}
+                                                </div>
+                                            )}
                                         </div>
                                         <div className="flex flex-wrap gap-2">
+                                            {q.status === 'DRAFT' && q.billingType === 'QMF_QUARTERLY' && q.slabRelief?.status !== 'RELIEF_APPROVED' && (
+                                                <button
+                                                    onClick={() => {
+                                                        setReliefModal(q);
+                                                        setReliefForm({
+                                                            reliefSlabSalesLimit: '',
+                                                            reliefSlabPercent: '',
+                                                            reliefBaseAmount: '',
+                                                            additionalReliefAmount: '',
+                                                            revisedBaseQmfAmount: '',
+                                                            reliefReason: '',
+                                                            supportingReferenceLabel: '',
+                                                            supportingReferenceUrl: '',
+                                                        });
+                                                    }}
+                                                    className="px-3 py-1.5 rounded-lg bg-amber-600 text-white text-xs font-medium"
+                                                >
+                                                    Apply Slab Relief
+                                                </button>
+                                            )}
+                                            {q.slabRelief?.status === 'PENDING_RELIEF_APPROVAL' && (
+                                                <button
+                                                    onClick={() => {
+                                                        setReviewReliefModal(q);
+                                                        setReviewReliefRemarks('');
+                                                    }}
+                                                    className="px-3 py-1.5 rounded-lg bg-indigo-600 text-white text-xs font-medium"
+                                                >
+                                                    Review Slab Relief
+                                                </button>
+                                            )}
+                                            {q.status === 'DRAFT' && q.slabRelief?.status !== 'PENDING_RELIEF_APPROVAL' && (
+                                                <button
+                                                    onClick={() => handleIssueQmfo(q._id)}
+                                                    className="px-3 py-1.5 rounded-lg bg-slate-900 text-white text-xs font-medium"
+                                                >
+                                                    Issue QMFO
+                                                </button>
+                                            )}
                                             {['DISPUTED_UNDER_REVIEW', 'ADDITIONAL_INFO_REQUIRED'].includes(q.status) && (
                                                 <button
                                                     onClick={() => {
@@ -908,6 +1044,109 @@ export default function AdminQmfManagement() {
                 </div>
                 );
             })()}
+
+            {/* Apply Manual Slab Relief Modal */}
+            {reliefModal && (() => {
+                const origBase = Number(
+                    reliefModal.slabRelief?.originalBaseQmfAmount > 0
+                        ? reliefModal.slabRelief.originalBaseQmfAmount
+                        : (reliefModal.baseQmfAmount || 0)
+                );
+                const revisedVal = reliefForm.revisedBaseQmfAmount !== '' ? Number(reliefForm.revisedBaseQmfAmount) : null;
+                const diff = revisedVal !== null && !Number.isNaN(revisedVal) ? Math.round((origBase - revisedVal) * 100) / 100 : null;
+                return (
+                    <div className="fixed inset-0 bg-black/50 flex items-center justify-center p-4 z-50">
+                        <form onSubmit={handleApplySlabRelief} className="bg-white rounded-xl max-w-lg w-full p-6 space-y-3 max-h-[90vh] overflow-y-auto">
+                            <h3 className="text-lg font-bold text-slate-900">Apply Manual Slab Relief — {reliefModal.qmfoNumber}</h3>
+                            <p className="text-xs text-slate-600">
+                                Enter all relief values manually. CNS (₹{Number(reliefModal.cnsFeeAmount || 0).toLocaleString('en-IN')}) and SourceNow (₹{Number(reliefModal.sourceNowFeeAmount || 0).toLocaleString('en-IN')}) fees remain unchanged.
+                            </p>
+                            <div className="grid grid-cols-2 gap-2.5 text-xs">
+                                <label className="space-y-1">
+                                    <span>Relief slab sales limit (₹)</span>
+                                    <input type="number" step="0.01" min="0" required value={reliefForm.reliefSlabSalesLimit} onChange={(e) => setReliefForm({ ...reliefForm, reliefSlabSalesLimit: e.target.value })} className="w-full px-2.5 py-1.5 border rounded" />
+                                </label>
+                                <label className="space-y-1">
+                                    <span>Relief slab percentage (%)</span>
+                                    <input type="number" step="0.01" min="0" max="100" required value={reliefForm.reliefSlabPercent} onChange={(e) => setReliefForm({ ...reliefForm, reliefSlabPercent: e.target.value })} className="w-full px-2.5 py-1.5 border rounded" />
+                                </label>
+                                <label className="space-y-1">
+                                    <span>Relief base amount (₹)</span>
+                                    <input type="number" step="0.01" min="0" required value={reliefForm.reliefBaseAmount} onChange={(e) => setReliefForm({ ...reliefForm, reliefBaseAmount: e.target.value })} className="w-full px-2.5 py-1.5 border rounded" />
+                                </label>
+                                <label className="space-y-1">
+                                    <span>Additional relief amount (₹)</span>
+                                    <input type="number" step="0.01" min="0" required value={reliefForm.additionalReliefAmount} onChange={(e) => setReliefForm({ ...reliefForm, additionalReliefAmount: e.target.value })} className="w-full px-2.5 py-1.5 border rounded" />
+                                </label>
+                                <label className="col-span-2 space-y-1">
+                                    <span>Revised Base QMF (₹)</span>
+                                    <input type="number" step="0.01" min="0" required value={reliefForm.revisedBaseQmfAmount} onChange={(e) => setReliefForm({ ...reliefForm, revisedBaseQmfAmount: e.target.value })} className="w-full px-2.5 py-1.5 border rounded font-semibold" />
+                                </label>
+                            </div>
+                            <div className="rounded-lg bg-indigo-50 border border-indigo-200 p-3 text-xs space-y-1 text-indigo-950">
+                                <div className="flex justify-between"><span>Original Base QMF:</span><strong>₹{origBase.toLocaleString('en-IN')}</strong></div>
+                                <div className="flex justify-between"><span>Revised Base QMF:</span><strong>{revisedVal !== null ? `₹${revisedVal.toLocaleString('en-IN')}` : '—'}</strong></div>
+                                <div className="flex justify-between border-t border-indigo-200 pt-1"><span>Difference:</span><strong>{diff !== null ? `₹${diff.toLocaleString('en-IN')}` : '—'}</strong></div>
+                            </div>
+                            <textarea
+                                placeholder="Relief reason (mandatory)"
+                                value={reliefForm.reliefReason}
+                                onChange={(e) => setReliefForm({ ...reliefForm, reliefReason: e.target.value })}
+                                className="w-full px-3 py-2 border rounded-lg text-sm"
+                                rows={2}
+                                required
+                            />
+                            <div className="grid grid-cols-2 gap-2 text-xs">
+                                <input type="text" placeholder="Supporting reference label (optional)" value={reliefForm.supportingReferenceLabel} onChange={(e) => setReliefForm({ ...reliefForm, supportingReferenceLabel: e.target.value })} className="px-2.5 py-1.5 border rounded" />
+                                <input type="text" placeholder="Supporting document URL (optional)" value={reliefForm.supportingReferenceUrl} onChange={(e) => setReliefForm({ ...reliefForm, supportingReferenceUrl: e.target.value })} className="px-2.5 py-1.5 border rounded" />
+                            </div>
+                            <div className="flex justify-end gap-2 pt-2">
+                                <button type="button" onClick={() => setReliefModal(null)} className="px-4 py-2 text-sm rounded-lg border">Cancel</button>
+                                <button type="submit" className="px-4 py-2 text-sm rounded-lg bg-amber-600 text-white font-medium">Submit for Relief Approval</button>
+                            </div>
+                        </form>
+                    </div>
+                );
+            })()}
+
+            {/* Review Manual Slab Relief Modal */}
+            {reviewReliefModal && (
+                <div className="fixed inset-0 bg-black/50 flex items-center justify-center p-4 z-50">
+                    <div className="bg-white rounded-xl max-w-lg w-full p-6 space-y-4 max-h-[90vh] overflow-y-auto">
+                        <h3 className="text-lg font-bold text-slate-900">Review Slab Relief — {reviewReliefModal.qmfoNumber}</h3>
+                        <div className="rounded-lg bg-slate-50 border border-slate-200 p-3 text-xs space-y-1.5 text-slate-800">
+                            <div><strong>Original Base QMF:</strong> ₹{Number(reviewReliefModal.slabRelief?.originalBaseQmfAmount || 0).toLocaleString('en-IN')}</div>
+                            <div><strong>Relief Slab Sales Limit:</strong> ₹{Number(reviewReliefModal.slabRelief?.reliefSlabSalesLimit || 0).toLocaleString('en-IN')} · <strong>Relief %:</strong> {reviewReliefModal.slabRelief?.reliefSlabPercent}%</div>
+                            <div><strong>Relief Base Amount:</strong> ₹{Number(reviewReliefModal.slabRelief?.reliefBaseAmount || 0).toLocaleString('en-IN')} · <strong>Additional Amount:</strong> ₹{Number(reviewReliefModal.slabRelief?.additionalReliefAmount || 0).toLocaleString('en-IN')}</div>
+                            <div className="text-indigo-900 font-semibold">
+                                Revised Base QMF: ₹{Number(reviewReliefModal.slabRelief?.revisedBaseQmfAmount || 0).toLocaleString('en-IN')} (Difference: ₹{Number(reviewReliefModal.slabRelief?.differenceAmount || 0).toLocaleString('en-IN')})
+                            </div>
+                            <div><strong>CNS Fee (unchanged):</strong> ₹{Number(reviewReliefModal.cnsFeeAmount || 0).toLocaleString('en-IN')} · <strong>SourceNow Fee (unchanged):</strong> ₹{Number(reviewReliefModal.sourceNowFeeAmount || 0).toLocaleString('en-IN')}</div>
+                            <div><strong>Relief Reason:</strong> {reviewReliefModal.slabRelief?.reliefReason}</div>
+                            {reviewReliefModal.slabRelief?.supportingReferenceUrl && (
+                                <div>
+                                    <strong>Supporting Reference:</strong>{' '}
+                                    <a href={reviewReliefModal.slabRelief.supportingReferenceUrl} target="_blank" rel="noreferrer" className="text-indigo-600 underline">
+                                        {reviewReliefModal.slabRelief.supportingReferenceLabel || 'View Document'}
+                                    </a>
+                                </div>
+                            )}
+                        </div>
+                        <textarea
+                            placeholder="Approval / Rejection remarks (optional)"
+                            value={reviewReliefRemarks}
+                            onChange={(e) => setReviewReliefRemarks(e.target.value)}
+                            className="w-full px-3 py-2 border rounded-lg text-sm"
+                            rows={2}
+                        />
+                        <div className="flex justify-end gap-2">
+                            <button type="button" onClick={() => setReviewReliefModal(null)} className="px-4 py-2 text-sm rounded-lg border">Cancel</button>
+                            <button type="button" onClick={() => handleReviewSlabRelief('REJECT')} className="px-4 py-2 text-sm rounded-lg bg-rose-600 text-white font-medium">Reject (Keep Original)</button>
+                            <button type="button" onClick={() => handleReviewSlabRelief('APPROVE')} className="px-4 py-2 text-sm rounded-lg bg-emerald-600 text-white font-medium">Approve Relief</button>
+                        </div>
+                    </div>
+                </div>
+            )}
         </div>
     );
 }

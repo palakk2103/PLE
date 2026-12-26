@@ -8,6 +8,8 @@ import {
     cancelQmfoByAdmin,
     reviewQmfoDisputeByAdmin,
     processEnachCollectionForQmfo,
+    applyManualSlabRelief,
+    reviewManualSlabRelief,
 } from '../../../services/qmfo.service.js';
 
 export const listAllQmfosAdmin = asyncHandler(async (req, res) => {
@@ -55,4 +57,24 @@ export const triggerQmfoCollectionAdmin = asyncHandler(async (req, res) => {
         bypassNoticeWindowForTest: Boolean(req.body.bypassNoticeWindowForTest),
     });
     return res.status(200).json(new ApiResponse(200, { qmfo }, 'e-NACH collection processed.'));
+});
+
+export const applySlabReliefAdmin = asyncHandler(async (req, res) => {
+    const qmfo = await applyManualSlabRelief({
+        adminId: req.user.id,
+        actorRole: req.user.role,
+        qmfoId: req.params.qmfoId,
+        payload: req.body,
+    });
+    return res.status(200).json(new ApiResponse(200, { qmfo }, 'Manual slab relief submitted for approval.'));
+});
+
+export const reviewSlabReliefAdmin = asyncHandler(async (req, res) => {
+    const qmfo = await reviewManualSlabRelief({
+        adminId: req.user.id,
+        actorRole: req.user.role,
+        qmfoId: req.params.qmfoId,
+        payload: req.body,
+    });
+    return res.status(200).json(new ApiResponse(200, { qmfo }, 'Manual slab relief decision recorded.'));
 });
