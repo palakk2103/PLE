@@ -331,6 +331,8 @@ export const createQmfoByAdmin = async (adminId, payload) => {
         disputedAmount: 0,
         undisputedAmount: totalAmount,
         generatedBy: adminId,
+        generatedByEmployeeId: String(payload.generatedByEmployeeId || adminId),
+        generatedByDepartment: String(payload.generatedByDepartment || 'Admin'),
         generatedAt: issueNow ? now : null,
         noticeWindowStartsAt: issueNow ? now : null,
         noticeWindowEndsAt: issueNow ? noticeEndsAt : null,
@@ -740,8 +742,23 @@ export const reviewQmfoDisputeByAdmin = async (adminId, qmfoId, payload, reviewe
     if (['ACCEPTED', 'PARTIALLY_ACCEPTED'].includes(payload.decision) && payload.adjustedTotalAmount !== undefined) {
         const adjusted = round2(payload.adjustedTotalAmount);
         if (adjusted < 0) throw new ApiError(400, 'Adjusted total amount cannot be negative.');
+        const prevTotal = round2(qmfo.totalAmount || 0);
         latestDispute.adjustedTotalAmount = adjusted;
         qmfo.totalAmount = adjusted;
+        qmfo.undisputedAmount = adjusted;
+        qmfo.disputedAmount = 0;
+
+        // Keep subtotalAmount and taxAmount consistent with the adjusted total
+        const taxRate = Number(qmfo.taxRatePercent ?? 18);
+        if (taxRate > 0 && qmfo.taxAmount > 0) {
+            const adjSub = round2(adjusted / (1 + taxRate / 100));
+            qmfo.subtotalAmount = adjSub;
+            qmfo.taxAmount = round2(adjusted - adjSub);
+        } else {
+            qmfo.subtotalAmount = adjusted;
+            qmfo.taxAmount = 0;
+        }
+        qmfo.previousAdjustmentsAmount = round2(adjusted - prevTotal);
 
         if (qmfo.instalmentPlan?.optedIn) {
             qmfo.instalmentPlan.totalPayable = adjusted;

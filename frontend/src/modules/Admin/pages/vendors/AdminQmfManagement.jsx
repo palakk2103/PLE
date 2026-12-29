@@ -35,6 +35,7 @@ import {
     createAdminArcCarryForwardEntry,
     searchAdminAuthorisationRegistry,
     updateAdminRepresentativeStatus,
+    getAdminVendorQmfCoverage,
 } from '../../../../shared/services/qmfService';
 
 const TABS = [
@@ -134,23 +135,37 @@ export default function AdminQmfManagement() {
         correctionReason: '',
     });
     const [autoReliefPreview, setAutoReliefPreview] = useState(null);
+    const [coverageData, setCoverageData] = useState(null);
+    const [coveragePeriod, setCoveragePeriod] = useState('');
+    const [coverageFilter, setCoverageFilter] = useState('ALL');
+
+    const loadCoverage = async (period = coveragePeriod) => {
+        try {
+            const res = await getAdminVendorQmfCoverage(period ? { billingPeriod: period } : {});
+            setCoverageData(res?.data || null);
+        } catch {
+            // ignore
+        }
+    };
 
     const loadAll = async () => {
         setLoading(true);
         try {
-            const [pRes, qRes, vRes, payRes, arcRes, baRes] = await Promise.all([
+            const [pRes, qRes, vRes, payRes, arcRes, baRes, covRes] = await Promise.all([
                 getAdminQmfPolicy(),
                 getAdminQmfos(),
                 getAdminVendors({ limit: 50 }),
                 getAdminQmfPayments().catch(() => ({ data: { payments: [] } })),
                 getAdminArcCarryForwardLedger().catch(() => ({ data: { entries: [] } })),
                 searchAdminAuthorisationRegistry().catch(() => ({ data: { records: [] } })),
+                getAdminVendorQmfCoverage(coveragePeriod ? { billingPeriod: coveragePeriod } : {}).catch(() => ({ data: null })),
             ]);
             setPolicy(pRes?.data || null);
             setQmfos(qRes?.data?.qmfos || []);
             setPayments(payRes?.data?.payments || []);
             setArcLedger(arcRes?.data?.entries || []);
             setBaRegistry(baRes?.data?.records || []);
+            setCoverageData(covRes?.data || null);
             const vList = vRes?.data?.vendors || vRes?.data || [];
             setVendors(Array.isArray(vList) ? vList : []);
             if (Array.isArray(vList) && vList.length > 0 && !qmfoForm.vendorId) {
@@ -849,6 +864,102 @@ export default function AdminQmfManagement() {
                                 </div>
                             </form>
 
+                            {/* Vendor QMF Sent vs Not Sent Tracker */}
+                            {coverageData && (
+                                <div className="rounded-xl border border-slate-200 bg-white p-5 space-y-3">
+                                    <div className="flex flex-wrap items-center justify-between gap-2">
+                                        <div>
+                                            <h3 className="font-semibold text-slate-900 text-sm">
+                                                Vendor QMF Status List (Sent vs Not Sent)
+                                            </h3>
+                                            <p className="text-xs text-slate-500">
+                                                Total Approved: <strong>{coverageData.summary?.totalVendors || 0}</strong> ·
+                                                QMF Sent: <strong className="text-emerald-700">{coverageData.summary?.sentCount || 0}</strong> ·
+                                                Not Sent: <strong className="text-rose-700">{coverageData.summary?.notSentCount || 0}</strong>
+                                            </p>
+                                        </div>
+                                        <div className="flex flex-wrap items-center gap-2 text-xs">
+                                            <input
+                                                type="text"
+                                                placeholder="Filter Period (e.g. Q4 2026)"
+                                                value={coveragePeriod}
+                                                onChange={(e) => setCoveragePeriod(e.target.value)}
+                                                className="px-2.5 py-1.5 border rounded-lg"
+                                            />
+                                            <button
+                                                type="button"
+                                                onClick={() => loadCoverage(coveragePeriod)}
+                                                className="px-3 py-1.5 rounded-lg bg-slate-900 text-white font-semibold"
+                                            >
+                                                Filter
+                                            </button>
+                                            <select
+                                                value={coverageFilter}
+                                                onChange={(e) => setCoverageFilter(e.target.value)}
+                                                className="px-2.5 py-1.5 border rounded-lg bg-white"
+                                            >
+                                                <option value="ALL">All Vendors</option>
+                                                <option value="SENT">QMF Sent Only</option>
+                                                <option value="NOT_SENT">QMF Not Sent Only</option>
+                                            </select>
+                                        </div>
+                                    </div>
+                                    <div className="max-h-64 overflow-y-auto overflow-x-auto border rounded-lg">
+                                        <table className="w-full text-xs text-left border-collapse">
+                                            <thead className="bg-slate-50 text-slate-600 sticky top-0">
+                                                <tr className="border-b">
+                                                    <th className="p-2">Vendor</th>
+                                                    <th className="p-2">Category</th>
+                                                    <th className="p-2">QMF Status</th>
+                                                    <th className="p-2">QMFO # / Period</th>
+                                                    <th className="p-2">Amount</th>
+                                                    <th className="p-2">Generated By (Employee ID)</th>
+                                                    <th className="p-2">Action</th>
+                                                </tr>
+                                            </thead>
+                                            <tbody>
+                                                {(coverageData.vendors || [])
+                                                    .filter((row) =>
+                                                        coverageFilter === 'ALL'
+                                                            ? true
+                                                            : coverageFilter === 'SENT'
+                                                                ? row.qmfSent
+                                                                : !row.qmfSent
+                                                    )
+                                                    .map((row) => (
+                                                        <tr key={row.vendorId} className="border-b">
+                                                            <td className="p-2 font-medium">{row.storeName}</td>
+                                                            <td className="p-2">{row.turnoverCategory}</td>
+                                                            <td className="p-2">
+                                                                <span className={`px-2 py-0.5 rounded-full font-semibold ${row.qmfSent ? 'bg-emerald-100 text-emerald-800' : 'bg-rose-100 text-rose-800'}`}>
+                                                                    {row.qmfSent ? 'SENT' : 'NOT SENT'}
+                                                                </span>
+                                                            </td>
+                                                            <td className="p-2">{row.qmfoNumber ? `${row.qmfoNumber} (${row.billingPeriod})` : '—'}</td>
+                                                            <td className="p-2">{row.qmfSent ? `₹${Number(row.totalAmount || 0).toLocaleString('en-IN')}` : '—'}</td>
+                                                            <td className="p-2">{row.generatedByEmployeeId ? `${row.generatedByEmployeeId} (${row.generatedByDepartment || 'Admin'})` : '—'}</td>
+                                                            <td className="p-2">
+                                                                {!row.qmfSent && (
+                                                                    <button
+                                                                        type="button"
+                                                                        onClick={() => {
+                                                                            setDynForm((f) => ({ ...f, vendorId: row.vendorId }));
+                                                                            handleLoadDynamicDashboard(row.vendorId);
+                                                                        }}
+                                                                        className="px-2 py-1 rounded bg-indigo-600 text-white font-semibold"
+                                                                    >
+                                                                        Select to Generate
+                                                                    </button>
+                                                                )}
+                                                            </td>
+                                                        </tr>
+                                                    ))}
+                                            </tbody>
+                                        </table>
+                                    </div>
+                                </div>
+                            )}
+
                             <div className="space-y-3">
                                 {qmfos.map((q) => (
                                     <div key={q._id} className="rounded-xl border border-slate-200 bg-white p-4 flex flex-wrap items-center justify-between gap-4">
@@ -857,6 +968,9 @@ export default function AdminQmfManagement() {
                                                 <span>{q.qmfoNumber} — {q.vendorStoreName}</span>
                                                 <span className="px-2 py-0.5 rounded text-[11px] font-semibold bg-slate-100 text-slate-700">
                                                     {q.billingType === 'ARC_ANNUAL' ? 'Annual ARC' : 'Quarterly QMF'}
+                                                </span>
+                                                <span className="px-2 py-0.5 rounded text-[11px] font-semibold bg-indigo-50 text-indigo-800">
+                                                    By: {q.generatedByEmployeeId || 'ADMIN'} ({q.generatedByDepartment || 'Admin'})
                                                 </span>
                                                 {q.slabRelief?.status && q.slabRelief.status !== 'NONE' && (
                                                     <span className={`px-2 py-0.5 rounded text-[11px] font-semibold ${

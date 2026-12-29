@@ -1354,9 +1354,9 @@ export default function VendorQmfPortal() {
                                 onChange={(e) => setDisputeForm({ ...disputeForm, disputeScope: e.target.value })}
                                 className="w-full px-3 py-2 border rounded-lg text-sm"
                             >
-                                <option value="ENTIRE_BILL">Dispute Entire Bill</option>
-                                <option value="COMPONENT">Dispute Individual Component</option>
-                                <option value="TRANSACTION_OR_CALCULATION">Dispute Specific Calculation / Transaction</option>
+                                <option value="ENTIRE_BILL">Dispute Entire Bill (Full QMFO)</option>
+                                <option value="COMPONENT">Dispute Individual Component (e.g. Base QMF / CNS / SourceNow)</option>
+                                <option value="TRANSACTION_OR_CALCULATION">Dispute Specific Order / Calculation Line</option>
                             </select>
                             <select
                                 value={disputeForm.disputedComponentCode}
@@ -1371,6 +1371,9 @@ export default function VendorQmfPortal() {
                                 ))}
                             </select>
                         </div>
+                        <p className="text-[11px] text-slate-500">
+                            Scope Guide: Choose <strong>Entire Bill</strong> to dispute the full QMFO, <strong>Individual Component</strong> for a specific fee (Base QMF, CNS, or SourceNow), or <strong>Specific Order / Calculation Line</strong> to enter an Order/Transaction ID.
+                        </p>
                         {disputeForm.disputeScope === 'TRANSACTION_OR_CALCULATION' && (
                             <input
                                 type="text"

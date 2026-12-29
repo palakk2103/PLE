@@ -110,3 +110,5 @@ export const searchAdminAuthorisationRegistry = (params = {}) =>
     api.get('/admin/qmf/authorisation-registry', { params });
 export const updateAdminRepresentativeStatus = (vendorId, recordId, payload) =>
     api.patch(`/admin/qmf/vendors/${vendorId}/directors/${recordId}/status`, payload);
+export const getAdminVendorQmfCoverage = (params = {}) =>
+    api.get('/admin/qmf/vendor-coverage', { params });

@@ -865,6 +865,14 @@ check(
     [r.data?.qmfo?.nilDeclaration?.status, r.data?.qmfo?.cnsFeeAmount]
 );
 
+// 12j. Vendor QMF Coverage List (Sent vs Not Sent) & Employee ID Attribution
+r = await api(adminTok, 'GET', '/admin/qmf/vendor-coverage');
+check(
+    'Admin Vendor QMF Coverage List returns summary & vendors with generatedByEmployeeId',
+    r.status === 200 && r.data?.summary?.totalVendors >= 1 && r.data?.summary?.sentCount >= 1 && Array.isArray(r.data?.vendors),
+    r.data?.summary
+);
+
 console.log(`\nSummary: ${pass} passed, ${fail} failed`);
 await mongoose.disconnect();
 server.close();

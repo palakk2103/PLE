@@ -550,6 +550,7 @@ router.patch('/qmf/vendors/:vendorId/directors/:recordId/status', ...adminAuth, 
 // ─── Consolidated QMFO Billing, Dispute Review & Collection (Phases 3-5) ────
 import * as qmfoAdminController from '../controllers/qmfoAdmin.controller.js';
 router.get('/qmf/orders', ...adminAuth, qmfoAdminController.listAllQmfosAdmin);
+router.get('/qmf/vendor-coverage', ...adminAuth, qmfoAdminController.getVendorQmfCoverageListAdmin);
 router.post('/qmf/orders', ...adminAuth, qmfoAdminController.generateQmfoAdmin);
 router.post('/qmf/orders/dynamic', ...adminAuth, qmfoAdminController.generateDynamicQmfoAdmin);
 router.get('/qmf/vendors/:vendorId/dynamic-dashboard', ...adminAuth, qmfoAdminController.getVendorDynamicBillingDashboardAdmin);

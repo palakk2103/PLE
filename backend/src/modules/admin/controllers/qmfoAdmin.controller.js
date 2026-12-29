@@ -2,6 +2,7 @@ import asyncHandler from '../../../utils/asyncHandler.js';
 import ApiResponse from '../../../utils/ApiResponse.js';
 import ApiError from '../../../utils/ApiError.js';
 import Qmfo from '../../../models/Qmfo.model.js';
+import Vendor from '../../../models/Vendor.model.js';
 import {
     createQmfoByAdmin,
     issueDraftQmfo,
@@ -41,7 +42,11 @@ export const getQmfoDetailAdmin = asyncHandler(async (req, res) => {
 });
 
 export const generateQmfoAdmin = asyncHandler(async (req, res) => {
-    const qmfo = await createQmfoByAdmin(req.user.id, req.body);
+    const qmfo = await createQmfoByAdmin(req.user.id, {
+        ...req.body,
+        generatedByEmployeeId: req.user.employeeId || req.user.identityId || String(req.user.id),
+        generatedByDepartment: req.user.role === 'account_team' ? 'Accounts' : 'Admin',
+    });
     return res.status(201).json(new ApiResponse(201, { qmfo }, 'QMFO created.'));
 });
 
@@ -185,4 +190,63 @@ export const createArcCarryForwardEntryAdmin = asyncHandler(async (req, res) => 
         adminId: req.user.id,
     });
     return res.status(201).json(new ApiResponse(201, { entry }, 'ARC carry-forward entry created.'));
+});
+
+export const getVendorQmfCoverageListAdmin = asyncHandler(async (req, res) => {
+    const billingPeriod = String(req.query.billingPeriod || '').trim();
+    const vendors = await Vendor.find({ status: 'approved' })
+        .select('storeName businessName name email turnoverClassification.category')
+        .sort({ storeName: 1 })
+        .lean();
+
+    const qmfoFilter = { status: { $nin: ['CANCELLED', 'MUTED', 'SUPERSEDED'] } };
+    if (billingPeriod) {
+        qmfoFilter.billingPeriod = new RegExp(`^${billingPeriod.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`, 'i');
+    }
+    const qmfos = await Qmfo.find(qmfoFilter)
+        .select('vendorId qmfoNumber billingPeriod status totalAmount generatedByEmployeeId generatedByDepartment generatedAt createdAt')
+        .sort({ createdAt: -1 })
+        .lean();
+
+    const latestByVendor = new Map();
+    for (const q of qmfos) {
+        const key = String(q.vendorId);
+        if (!latestByVendor.has(key)) latestByVendor.set(key, q);
+    }
+
+    const rows = vendors.map((v) => {
+        const q = latestByVendor.get(String(v._id)) || null;
+        const qmfSent = Boolean(q && q.status !== 'DRAFT');
+        return {
+            vendorId: v._id,
+            storeName: v.storeName || v.name,
+            legalName: v.businessName || v.name,
+            email: v.email,
+            turnoverCategory: v.turnoverClassification?.category || 'UNCLASSIFIED',
+            qmfSent,
+            qmfoId: q?._id || null,
+            qmfoNumber: q?.qmfoNumber || '',
+            billingPeriod: q?.billingPeriod || billingPeriod || '',
+            qmfoStatus: q?.status || 'NOT_GENERATED',
+            totalAmount: q?.totalAmount ?? 0,
+            generatedByEmployeeId: q?.generatedByEmployeeId || '',
+            generatedByDepartment: q?.generatedByDepartment || '',
+            generatedAt: q?.generatedAt || q?.createdAt || null,
+        };
+    });
+
+    const sentCount = rows.filter((r) => r.qmfSent).length;
+    const notSentCount = rows.length - sentCount;
+
+    return res.status(200).json(
+        new ApiResponse(
+            200,
+            {
+                billingPeriod: billingPeriod || 'ALL',
+                summary: { totalVendors: rows.length, sentCount, notSentCount },
+                vendors: rows,
+            },
+            'Vendor QMF coverage list loaded.'
+        )
+    );
 });
