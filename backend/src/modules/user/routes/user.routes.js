@@ -215,5 +215,14 @@ router.get('/support/tickets/:id', ...customerAuth, requireEmployeePermission('s
 router.post('/support/tickets/:id/messages', ...customerAuth, requireEmployeePermission('supportDesk'), userSupportController.addTicketReply);
 router.get('/support/ticket-types', userSupportController.getPublicTicketTypes);
 
+// ─── QARPS (B2B Buyer Assessment Register, Returns, Embedded Disputes) ──────
+import * as qarpsController from '../../shared/controllers/qarps.controller.js';
+router.get('/qarps/orders/:orderId', ...customerAuth, qarpsController.getOrActivateOrderQarps);
+router.post('/qarps/orders/:orderId/returns', ...customerAuth, qarpsController.submitReturnRequestHandler);
+router.post('/qarps/orders/:orderId/disputes', ...customerAuth, qarpsController.openDisputeHandler);
+router.post('/qarps/orders/:orderId/disputes/:disputeId/messages', ...customerAuth, qarpsController.postDisputeMessageHandler);
+router.post('/qarps/orders/:orderId/disputes/:disputeId/nudge', ...customerAuth, qarpsController.issueNudgeHandler);
+router.post('/qarps/orders/:orderId/disputes/:disputeId/pay', ...customerAuth, qarpsController.payDisputeChargesHandler);
+
 export default router;
 

@@ -18,6 +18,7 @@ import { formatPrice } from '../../../../shared/utils/helpers';
 import Badge from '../../../../shared/components/Badge';
 import AnimatedSelect from '../../../Admin/components/AnimatedSelect';
 import InvoiceModal from '../../../../shared/components/InvoiceModal';
+import QarpsOrderPanel from '../../../../shared/components/QarpsOrderPanel';
 import api from '../../../../shared/utils/api';
 import toast from 'react-hot-toast';
 import { paymentOf } from '../../utils/paymentInfo';
@@ -542,6 +543,8 @@ const OrderDetail = () => {
                     </AnimatePresence>
                 </div>
             </div>
+
+            <QarpsOrderPanel order={order} role="vendor" />
 
             <InvoiceModal
                 isOpen={isInvoiceModalOpen}

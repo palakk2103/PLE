@@ -12,6 +12,7 @@ import { useVendorAuthStore } from '../../modules/Vendor/store/vendorAuthStore';
 import { getVendorOrderById, updateVendorOrderStatus, createShiprocketShipment } from '../../modules/Vendor/services/vendorService';
 import { downloadAndShare } from '../../services/files';
 import { vendorIdsOf, vendorItemOf, orderTypeOf, paymentOf } from './orderHelpers';
+import { QarpsOrderPanel } from './QarpsOrderPanel';
 
 const STATUS_OPTIONS = [
   { value: 'pending', label: 'Pending' },
@@ -252,6 +253,8 @@ export function VendorOrderDetail() {
           ) : null}
         </View>
       ) : null}
+
+      <QarpsOrderPanel order={order} />
     </VendorShell>
   );
 }

@@ -570,5 +570,20 @@ router.post('/qmf/payments/:paymentId/reconcile', ...adminAuth, qmfoAdminControl
 router.get('/qmf/arc/carry-forward', ...adminAuth, qmfoAdminController.listArcCarryForwardLedgerAdmin);
 router.post('/qmf/arc/carry-forward', ...adminAuth, qmfoAdminController.createArcCarryForwardEntryAdmin);
 
+// ─── QARPS Admin Oversight, Policy, Personnel Colour Pill & Billing ─────────
+import * as qarpsController from '../../shared/controllers/qarps.controller.js';
+router.get('/qarps/policy', ...adminAuth, qarpsController.getQarpsPolicyHandler);
+router.put('/qarps/policy', ...superAdminAuth, qarpsController.updateQarpsPolicyHandler);
+router.get('/qarps/disputes', ...adminAuth, qarpsController.listAdminQarpsDisputesHandler);
+router.get('/qarps/orders/:orderId', ...adminAuth, qarpsController.getOrActivateOrderQarps);
+router.post('/qarps/orders/:orderId/returns/:requestId/approve-replacement', ...adminAuth, qarpsController.approveReplacementHandler);
+router.post('/qarps/orders/:orderId/disputes/:disputeId/assign-personnel', ...adminAuth, qarpsController.assignPersonnelHandler);
+router.post('/qarps/orders/:orderId/disputes/:disputeId/messages', ...adminAuth, qarpsController.postDisputeMessageHandler);
+router.post('/qarps/orders/:orderId/disputes/:disputeId/nudge', ...adminAuth, qarpsController.issueNudgeHandler);
+router.post('/qarps/orders/:orderId/disputes/:disputeId/accrue-billing', ...adminAuth, qarpsController.accrueBillingHandler);
+router.post('/qarps/orders/:orderId/disputes/:disputeId/close', ...adminAuth, qarpsController.closeDisputeHandler);
+router.post('/qarps/orders/:orderId/evaluate-deadlines', ...adminAuth, qarpsController.evaluateDeadlinesHandler);
+router.post('/qarps/orders/:orderId/returns/:requestId/financial-adjustment', ...adminAuth, qarpsController.recordFinancialAdjustmentHandler);
+
 export default router;
 

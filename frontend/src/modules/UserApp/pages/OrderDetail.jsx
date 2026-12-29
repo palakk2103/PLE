@@ -5,6 +5,7 @@ import { FiPackage, FiTruck, FiMapPin, FiCreditCard, FiRotateCw, FiArrowLeft, Fi
 import { motion } from 'framer-motion';
 import MobileLayout from "../components/Layout/MobileLayout";
 import InvoiceModal from '../../../shared/components/InvoiceModal';
+import QarpsOrderPanel from '../../../shared/components/QarpsOrderPanel';
 import { useOrderStore } from '../../../shared/store/orderStore';
 import { useCartStore } from '../../../shared/store/useStore';
 import { formatPrice } from '../../../shared/utils/helpers';
@@ -754,6 +755,10 @@ const MobileOrderDetail = () => {
               </motion.div>
             </motion.div>
           )}
+
+        <div className="px-4 pb-6">
+          <QarpsOrderPanel order={order} role="buyer" />
+        </div>
 
         <InvoiceModal
           isOpen={isInvoiceModalOpen}

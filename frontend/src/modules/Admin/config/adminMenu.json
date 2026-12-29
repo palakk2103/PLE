@@ -104,6 +104,10 @@
         "route": "/ple-ops-desk/vendors/qmf-management"
       },
       {
+        "title": "QARPS B2B Returns & Disputes",
+        "route": "/ple-ops-desk/orders/qarps-disputes"
+      },
+      {
         "title": "In-House Product Approval",
         "route": "/ple-ops-desk/vendors/product-approvals"
       },

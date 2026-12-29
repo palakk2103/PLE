@@ -343,6 +343,23 @@ router.post('/qmf/orders/:qmfoId/counteroffer/respond', ...strictVendorAuth, qmf
 router.get('/qmf/payments', ...strictVendorAuth, qmfoController.listMyQmfPayments);
 router.post('/qmf/payments', ...strictVendorAuth, qmfoController.recordMyQmfPayment);
 
+// ─── QARPS (B2B Quantitative Assessment, Return & Packing System) ───────────
+import * as qarpsController from '../../shared/controllers/qarps.controller.js';
+router.get('/qarps/orders/:orderId', ...strictVendorAuth, qarpsController.getOrActivateOrderQarps);
+router.post('/qarps/orders/:orderId/declare-codes', ...strictVendorAuth, qarpsController.declareCodesHandler);
+router.post('/qarps/orders/:orderId/pack-item', ...strictVendorAuth, qarpsController.confirmItemPackedHandler);
+router.post('/qarps/orders/:orderId/pack-crate-bulk', ...strictVendorAuth, qarpsController.confirmCrateBulkPackedHandler);
+router.post('/qarps/orders/:orderId/report-missing', ...strictVendorAuth, qarpsController.reportItemMissingHandler);
+router.post('/qarps/orders/:orderId/complete-packing', ...strictVendorAuth, qarpsController.completePackingHandler);
+router.patch('/qarps/orders/:orderId/shipping1', ...strictVendorAuth, qarpsController.updateShipping1Handler);
+router.post('/qarps/orders/:orderId/returns/:requestId/approve-replacement', ...strictVendorAuth, qarpsController.approveReplacementHandler);
+router.post('/qarps/orders/:orderId/returns/:requestId/physical-receipt', ...strictVendorAuth, qarpsController.recordReturnReceiptHandler);
+router.post('/qarps/orders/:orderId/returns/:requestId/objection', ...strictVendorAuth, qarpsController.submitSellerObjectionHandler);
+router.post('/qarps/orders/:orderId/disputes', ...strictVendorAuth, qarpsController.openDisputeHandler);
+router.post('/qarps/orders/:orderId/disputes/:disputeId/messages', ...strictVendorAuth, qarpsController.postDisputeMessageHandler);
+router.post('/qarps/orders/:orderId/disputes/:disputeId/nudge', ...strictVendorAuth, qarpsController.issueNudgeHandler);
+router.post('/qarps/orders/:orderId/disputes/:disputeId/pay', ...strictVendorAuth, qarpsController.payDisputeChargesHandler);
+
 // QMF Turnover Classification & Linked-Director Authorisation Controls (Phase 1)
 router.get('/qmf/turnover', ...strictVendorAuth, qmfDirectorController.getTurnoverClassification);
 router.put('/qmf/turnover', ...strictVendorAuth, qmfDirectorController.declareTurnoverClassification);

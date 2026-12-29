@@ -786,8 +786,7 @@ export default function AdminQmfManagement() {
                                         onChange={(e) => setQmfoForm({ ...qmfoForm, billingType: e.target.value })}
                                         className="px-3 py-2 border rounded-lg text-sm"
                                     >
-                                        <option value="QMF_QUARTERLY">Quarterly QMF (QMFO)</option>
-                                        <option value="ARC_ANNUAL">Annual ARC (ARC_ANNUAL)</option>
+                                        <option value="QMF_QUARTERLY">Quarterly QMF (QMFO — includes Q4 ARC)</option>
                                     </select>
                                     <input
                                         type="text"
