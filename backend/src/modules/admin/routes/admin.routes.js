@@ -544,11 +544,16 @@ router.get('/qmf/vendors/:vendorId/rates', ...adminAuth, qmfPolicyController.get
 router.put('/qmf/vendors/:vendorId/rates', ...superAdminAuth, qmfPolicyController.updateVendorQmfRatesAdmin);
 router.get('/qmf/vendors/:vendorId/sales-summary', ...adminAuth, qmfPolicyController.getVendorQmfSalesSummaryAdmin);
 router.post('/qmf/turnover/run-monthly-review', ...adminAuth, qmfPolicyController.triggerMonthlyTurnoverReviewAdmin);
+router.get('/qmf/authorisation-registry', ...adminAuth, qmfPolicyController.searchAuthorisationRegistryAdmin);
+router.patch('/qmf/vendors/:vendorId/directors/:recordId/status', ...adminAuth, qmfPolicyController.updateRepresentativeStatusAdminHandler);
 
 // ─── Consolidated QMFO Billing, Dispute Review & Collection (Phases 3-5) ────
 import * as qmfoAdminController from '../controllers/qmfoAdmin.controller.js';
 router.get('/qmf/orders', ...adminAuth, qmfoAdminController.listAllQmfosAdmin);
 router.post('/qmf/orders', ...adminAuth, qmfoAdminController.generateQmfoAdmin);
+router.post('/qmf/orders/dynamic', ...adminAuth, qmfoAdminController.generateDynamicQmfoAdmin);
+router.get('/qmf/vendors/:vendorId/dynamic-dashboard', ...adminAuth, qmfoAdminController.getVendorDynamicBillingDashboardAdmin);
+router.post('/qmf/auto-slab-relief-preview', ...adminAuth, qmfoAdminController.previewAutoSlabReliefAdmin);
 router.get('/qmf/orders/:qmfoId', ...adminAuth, qmfoAdminController.getQmfoDetailAdmin);
 router.post('/qmf/orders/:qmfoId/issue', ...adminAuth, qmfoAdminController.issueQmfoAdmin);
 router.post('/qmf/orders/:qmfoId/cancel', ...adminAuth, qmfoAdminController.cancelQmfoAdmin);
@@ -556,6 +561,14 @@ router.post('/qmf/orders/:qmfoId/review-dispute', ...adminAuth, qmfoAdminControl
 router.post('/qmf/orders/:qmfoId/collect', ...adminAuth, qmfoAdminController.triggerQmfoCollectionAdmin);
 router.post('/qmf/orders/:qmfoId/slab-relief', ...adminAuth, qmfoAdminController.applySlabReliefAdmin);
 router.post('/qmf/orders/:qmfoId/slab-relief/review', ...adminAuth, qmfoAdminController.reviewSlabReliefAdmin);
+router.post('/qmf/orders/:qmfoId/nil-declaration/review', ...adminAuth, qmfoAdminController.reviewNilDeclarationAdmin);
+router.post('/qmf/orders/:qmfoId/emi/review', ...adminAuth, qmfoAdminController.reviewEmiApplicationAdmin);
+router.post('/qmf/orders/:qmfoId/appeal/review', ...adminAuth, qmfoAdminController.reviewBillAppealAdmin);
+router.get('/qmf/payments', ...adminAuth, qmfoAdminController.listQmfPaymentsAdmin);
+router.post('/qmf/payments', ...adminAuth, qmfoAdminController.recordQmfPaymentAdmin);
+router.post('/qmf/payments/:paymentId/reconcile', ...adminAuth, qmfoAdminController.reconcileQmfPaymentAdmin);
+router.get('/qmf/arc/carry-forward', ...adminAuth, qmfoAdminController.listArcCarryForwardLedgerAdmin);
+router.post('/qmf/arc/carry-forward', ...adminAuth, qmfoAdminController.createArcCarryForwardEntryAdmin);
 
 export default router;
 

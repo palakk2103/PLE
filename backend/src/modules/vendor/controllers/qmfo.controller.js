@@ -7,6 +7,17 @@ import {
     submitQmfoDispute,
     optInZeroInterestInstalments,
 } from '../../../services/qmfo.service.js';
+import {
+    getVendorDynamicBillingDashboard,
+    acceptQmfoByVendor,
+    submitNilQmfDeclaration,
+    applyForEmiByVendor,
+    acceptApprovedEmiByVendor,
+    submitBillAppeal,
+    respondToCounterofferByVendor,
+    recordQmfPayment,
+    listQmfPayments,
+} from '../../../services/qmfExtended.service.js';
 
 export const listMyQmfos = asyncHandler(async (req, res) => {
     const filter = { vendorId: req.user.id, status: { $ne: 'DRAFT' } };
@@ -118,4 +129,96 @@ export const downloadMyQmfoPdf = asyncHandler(async (req, res) => {
     }
 
     doc.end();
+});
+
+export const getMyDynamicBillingDashboard = asyncHandler(async (req, res) => {
+    const data = await getVendorDynamicBillingDashboard(req.user.id, req.query);
+    return res.status(200).json(new ApiResponse(200, data, 'Vendor dynamic sales dashboard loaded.'));
+});
+
+export const acceptMyQmfo = asyncHandler(async (req, res) => {
+    const qmfo = await acceptQmfoByVendor({
+        vendorId: req.user.id,
+        userId: req.user.id,
+        qmfoId: req.params.qmfoId,
+        representativeRecordId: req.body.representativeRecordId,
+    });
+    return res.status(200).json(new ApiResponse(200, { qmfo }, 'QMFO accepted by authorised representative.'));
+});
+
+export const submitMyNilQmfDeclaration = asyncHandler(async (req, res) => {
+    const qmfo = await submitNilQmfDeclaration({
+        vendorId: req.user.id,
+        userId: req.user.id,
+        qmfoId: req.params.qmfoId,
+        representativeRecordId: req.body.representativeRecordId,
+    });
+    return res.status(200).json(new ApiResponse(200, { qmfo }, 'NIL QMF declaration submitted.'));
+});
+
+export const applyMyQmfoEmi = asyncHandler(async (req, res) => {
+    const qmfo = await applyForEmiByVendor({
+        vendorId: req.user.id,
+        userId: req.user.id,
+        qmfoId: req.params.qmfoId,
+        durationMonths: req.body.durationMonths,
+        termSheetScrolledToBottom: Boolean(req.body.termSheetScrolledToBottom),
+        acceptTerms: Boolean(req.body.acceptTerms),
+        representativeRecordId: req.body.representativeRecordId,
+    });
+    return res.status(200).json(new ApiResponse(200, { qmfo }, 'EMI application submitted for PLE Accounts approval.'));
+});
+
+export const acceptMyApprovedEmi = asyncHandler(async (req, res) => {
+    const qmfo = await acceptApprovedEmiByVendor({
+        vendorId: req.user.id,
+        userId: req.user.id,
+        qmfoId: req.params.qmfoId,
+        representativeRecordId: req.body.representativeRecordId,
+    });
+    return res.status(200).json(new ApiResponse(200, { qmfo }, 'Approved EMI agreement accepted.'));
+});
+
+export const submitMyBillAppeal = asyncHandler(async (req, res) => {
+    const qmfo = await submitBillAppeal({
+        vendorId: req.user.id,
+        userId: req.user.id,
+        qmfoId: req.params.qmfoId,
+        requestedReductionAmount: req.body.requestedReductionAmount,
+        reason: req.body.reason,
+        representativeRecordId: req.body.representativeRecordId,
+    });
+    return res.status(200).json(new ApiResponse(200, { qmfo }, 'Bill appeal submitted. Original QMFO remains active.'));
+});
+
+export const respondToMyCounteroffer = asyncHandler(async (req, res) => {
+    const result = await respondToCounterofferByVendor({
+        vendorId: req.user.id,
+        userId: req.user.id,
+        qmfoId: req.params.qmfoId,
+        accept: Boolean(req.body.accept),
+        representativeRecordId: req.body.representativeRecordId,
+    });
+    return res.status(200).json(new ApiResponse(200, result, 'Counteroffer response recorded.'));
+});
+
+export const listMyQmfPayments = asyncHandler(async (req, res) => {
+    const payments = await listQmfPayments({ vendorId: req.user.id, qmfoId: req.query.qmfoId });
+    return res.status(200).json(new ApiResponse(200, { payments }, 'QMF payment history loaded.'));
+});
+
+export const recordMyQmfPayment = asyncHandler(async (req, res) => {
+    const result = await recordQmfPayment({
+        vendorId: req.user.id,
+        userId: req.user.id,
+        qmfoId: req.body.qmfoId,
+        instalmentNumber: req.body.instalmentNumber,
+        amount: req.body.amount,
+        paymentMethod: req.body.paymentMethod,
+        providerRef: req.body.providerRef,
+        status: req.body.status,
+        failureReason: req.body.failureReason,
+        representativeRecordId: req.body.representativeRecordId,
+    });
+    return res.status(201).json(new ApiResponse(201, result, 'QMF payment recorded.'));
 });

@@ -8,11 +8,12 @@ const vendorDirectorRecordSchema = new mongoose.Schema(
             required: true,
             index: true,
         },
+        mxBaId: { type: String, trim: true, uppercase: true, unique: true, sparse: true, index: true },
         fullName: { type: String, required: true, trim: true, maxlength: 150 },
         designation: { type: String, required: true, trim: true, maxlength: 100 },
         roleType: {
             type: String,
-            enum: ['DIRECTOR', 'PARTNER', 'DESIGNATED_PARTNER', 'PROPRIETOR', 'AUTHORISED_REPRESENTATIVE'],
+            enum: ['DIRECTOR', 'PARTNER', 'DESIGNATED_PARTNER', 'PROPRIETOR', 'PROMOTER', 'FINANCIAL_AUTHORISED_PERSON', 'AUTHORISED_REPRESENTATIVE'],
             default: 'DIRECTOR',
         },
         email: { type: String, required: true, lowercase: true, trim: true, index: true },
@@ -21,7 +22,7 @@ const vendorDirectorRecordSchema = new mongoose.Schema(
         profitSharingRatio: { type: Number, min: 0, max: 100, default: null }, // For Partnership Firms (total 100%)
         status: {
             type: String,
-            enum: ['PENDING_OTP', 'ACTIVE', 'SUPERSEDED', 'FORMER'],
+            enum: ['PENDING_OTP', 'PENDING_VERIFICATION', 'ACTIVE', 'SUSPENDED', 'REVOKED', 'SUPERSEDED', 'FORMER'],
             default: 'PENDING_OTP',
             index: true,
         },
@@ -51,6 +52,12 @@ const vendorDirectorRecordSchema = new mongoose.Schema(
         effectiveDate: { type: Date, default: null },
         deactivatedAt: { type: Date, default: null },
         deactivatedBy: { type: mongoose.Schema.Types.ObjectId, default: null },
+        suspendedAt: { type: Date, default: null },
+        suspendedBy: { type: mongoose.Schema.Types.ObjectId, default: null },
+        suspensionReason: { type: String, trim: true, default: '' },
+        revokedAt: { type: Date, default: null },
+        revokedBy: { type: mongoose.Schema.Types.ObjectId, default: null },
+        revocationReason: { type: String, trim: true, default: '' },
 
         // Email OTP verification (Section 9)
         otpHash: { type: String, select: false },
@@ -72,13 +79,19 @@ const vendorDirectorRecordSchema = new mongoose.Schema(
             },
         ],
 
-        // Granular permissions (Section 13)
+        // Granular permissions (Section 13 & Board of Authorisation)
         permissions: {
             canAddDirector: { type: Boolean, default: false },
             canReplaceDirector: { type: Boolean, default: false },
             canRaiseDispute: { type: Boolean, default: true },
             canApproveInternalChanges: { type: Boolean, default: false },
             canViewHistoricalRecords: { type: Boolean, default: true },
+            canAcceptQmfo: { type: Boolean, default: true },
+            canApplyEmi: { type: Boolean, default: true },
+            canAcceptEmiAgreement: { type: Boolean, default: true },
+            canAcceptCounteroffer: { type: Boolean, default: true },
+            canManageEnach: { type: Boolean, default: true },
+            canAuthorisePayment: { type: Boolean, default: true },
         },
     },
     { timestamps: true }

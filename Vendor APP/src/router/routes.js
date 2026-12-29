@@ -86,6 +86,7 @@ export const ROUTES = [
   { name: 'VendorProfile', path: '/vendor/profile', vendor: true, web: 'Vendor/pages/settings/ProfileSettings' },
   { name: 'VendorDocuments', path: '/vendor/documents', vendor: true, web: 'Vendor/pages/Documents' },
   { name: 'VendorLegalDocuments', path: '/vendor/legal-documents', vendor: true, web: 'Vendor/pages/VendorLegalDocuments' },
+  { name: 'VendorQmfPortal', path: '/vendor/qmf-billing', aliases: ['/vendor/qmf-enach'], vendor: true, web: 'Vendor/pages/VendorQmfPortal' },
   { name: 'VendorLanguageSettings', path: '/vendor/language-settings', vendor: true, web: 'Vendor/pages/LanguageSettings' },
 
   /* ── consumer RFQs, B2B enquiries, direct RFQs ── */

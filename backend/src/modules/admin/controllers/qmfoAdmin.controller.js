@@ -11,6 +11,20 @@ import {
     applyManualSlabRelief,
     reviewManualSlabRelief,
 } from '../../../services/qmfo.service.js';
+import {
+    getVendorDynamicBillingDashboard,
+    computeAutoSlabTransitionRelief,
+    generateDynamicQmfo,
+    reviewNilQmfDeclaration,
+    reviewEmiApplicationByAdmin,
+    reviewBillAppealByAdmin,
+    recordQmfPayment,
+    listQmfPayments,
+    reconcileQmfPayment,
+    createArcCarryForwardEntry,
+    listArcCarryForwardLedger,
+} from '../../../services/qmfExtended.service.js';
+import { getOrCreateActivePolicy } from '../../../services/qmfPolicy.service.js';
 
 export const listAllQmfosAdmin = asyncHandler(async (req, res) => {
     const filter = {};
@@ -77,4 +91,98 @@ export const reviewSlabReliefAdmin = asyncHandler(async (req, res) => {
         payload: req.body,
     });
     return res.status(200).json(new ApiResponse(200, { qmfo }, 'Manual slab relief decision recorded.'));
+});
+
+export const getVendorDynamicBillingDashboardAdmin = asyncHandler(async (req, res) => {
+    const data = await getVendorDynamicBillingDashboard(req.params.vendorId, req.query);
+    return res.status(200).json(new ApiResponse(200, data, 'Dynamic billing dashboard loaded.'));
+});
+
+export const previewAutoSlabReliefAdmin = asyncHandler(async (req, res) => {
+    const policy = await getOrCreateActivePolicy();
+    const preview = computeAutoSlabTransitionRelief({
+        eligibleSales: req.body?.eligibleSales,
+        slabs: policy.baseQmfSlabs,
+    });
+    return res.status(200).json(new ApiResponse(200, preview, 'Auto slab transition relief preview calculated.'));
+});
+
+export const generateDynamicQmfoAdmin = asyncHandler(async (req, res) => {
+    const qmfo = await generateDynamicQmfo({
+        adminId: req.user.id,
+        actorRole: req.user.role,
+        employeeId: req.user.employeeId || req.user.identityId || String(req.user.id),
+        department: req.user.role === 'account_team' ? 'Accounts' : 'Admin',
+        payload: req.body,
+    });
+    return res.status(201).json(new ApiResponse(201, { qmfo }, 'Dynamic QMFO generated.'));
+});
+
+export const reviewNilDeclarationAdmin = asyncHandler(async (req, res) => {
+    const qmfo = await reviewNilQmfDeclaration({
+        adminId: req.user.id,
+        actorRole: req.user.role,
+        qmfoId: req.params.qmfoId,
+        imposeCnsCharge: Boolean(req.body.imposeCnsCharge),
+        imposeSourceNowCharge: Boolean(req.body.imposeSourceNowCharge),
+        overrideReason: req.body.overrideReason,
+    });
+    return res.status(200).json(new ApiResponse(200, { qmfo }, 'NIL QMF declaration reviewed.'));
+});
+
+export const reviewEmiApplicationAdmin = asyncHandler(async (req, res) => {
+    const qmfo = await reviewEmiApplicationByAdmin({
+        adminId: req.user.id,
+        actorRole: req.user.role,
+        qmfoId: req.params.qmfoId,
+        decision: req.body.decision,
+        reviewRemarks: req.body.reviewRemarks,
+    });
+    return res.status(200).json(new ApiResponse(200, { qmfo }, 'EMI application decision recorded.'));
+});
+
+export const reviewBillAppealAdmin = asyncHandler(async (req, res) => {
+    const result = await reviewBillAppealByAdmin({
+        adminId: req.user.id,
+        actorRole: req.user.role,
+        qmfoId: req.params.qmfoId,
+        action: req.body.action,
+        counterofferAmount: req.body.counterofferAmount,
+        decisionRationale: req.body.decisionRationale,
+    });
+    return res.status(200).json(new ApiResponse(200, result, 'Bill appeal reviewed.'));
+});
+
+export const listQmfPaymentsAdmin = asyncHandler(async (req, res) => {
+    const payments = await listQmfPayments(req.query);
+    return res.status(200).json(new ApiResponse(200, { payments }, 'QMF payments loaded.'));
+});
+
+export const recordQmfPaymentAdmin = asyncHandler(async (req, res) => {
+    const result = await recordQmfPayment({
+        ...req.body,
+        userId: req.user.id,
+    });
+    return res.status(201).json(new ApiResponse(201, result, 'QMF payment recorded.'));
+});
+
+export const reconcileQmfPaymentAdmin = asyncHandler(async (req, res) => {
+    const payment = await reconcileQmfPayment({
+        paymentId: req.params.paymentId,
+        adminId: req.user.id,
+    });
+    return res.status(200).json(new ApiResponse(200, { payment }, 'QMF payment reconciled.'));
+});
+
+export const listArcCarryForwardLedgerAdmin = asyncHandler(async (req, res) => {
+    const entries = await listArcCarryForwardLedger({ vendorId: req.query.vendorId });
+    return res.status(200).json(new ApiResponse(200, { entries }, 'ARC carry-forward ledger loaded.'));
+});
+
+export const createArcCarryForwardEntryAdmin = asyncHandler(async (req, res) => {
+    const entry = await createArcCarryForwardEntry({
+        ...req.body,
+        adminId: req.user.id,
+    });
+    return res.status(201).json(new ApiResponse(201, { entry }, 'ARC carry-forward entry created.'));
 });

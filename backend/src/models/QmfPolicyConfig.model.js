@@ -39,6 +39,8 @@ const qmfPolicyConfigSchema = new mongoose.Schema(
         taxRatePercent: { type: Number, default: 18, min: 0, max: 100 },
         cnsFeePercent: { type: Number, default: 0.5, min: 0, max: 100 },
         sourceNowFeePercent: { type: Number, default: 0.9, min: 0, max: 100 },
+        nilQmfThresholdInr: { type: Number, default: 10500, min: 0 },
+        emiDurationsMonths: { type: [Number], default: [3, 6] },
         baseQmfSlabs: {
             type: [
                 {

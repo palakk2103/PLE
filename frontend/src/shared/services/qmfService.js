@@ -68,3 +68,45 @@ export const applyAdminSlabRelief = (qmfoId, payload) =>
     api.post(`/admin/qmf/orders/${qmfoId}/slab-relief`, payload);
 export const reviewAdminSlabRelief = (qmfoId, payload) =>
     api.post(`/admin/qmf/orders/${qmfoId}/slab-relief/review`, payload);
+
+// ─── v2 Extended Vendor QMF / EMI / Appeals / NIL / Payments / MX-BA ──────────
+export const getMyDynamicBillingDashboard = (params = {}) => api.get('/vendor/qmf/sales-dashboard', { params });
+export const acceptMyQmfo = (qmfoId, representativeRecordId) =>
+    api.post(`/vendor/qmf/orders/${qmfoId}/accept`, { representativeRecordId });
+export const submitMyNilQmfDeclaration = (qmfoId, representativeRecordId) =>
+    api.post(`/vendor/qmf/orders/${qmfoId}/nil-declaration`, { representativeRecordId });
+export const applyMyQmfoEmi = (qmfoId, payload) =>
+    api.post(`/vendor/qmf/orders/${qmfoId}/emi/apply`, payload);
+export const acceptMyApprovedEmi = (qmfoId, representativeRecordId) =>
+    api.post(`/vendor/qmf/orders/${qmfoId}/emi/accept`, { representativeRecordId });
+export const submitMyBillAppeal = (qmfoId, payload) =>
+    api.post(`/vendor/qmf/orders/${qmfoId}/appeal`, payload);
+export const respondToMyCounteroffer = (qmfoId, payload) =>
+    api.post(`/vendor/qmf/orders/${qmfoId}/counteroffer/respond`, payload);
+export const getMyQmfPayments = (params = {}) => api.get('/vendor/qmf/payments', { params });
+export const recordMyQmfPayment = (payload) => api.post('/vendor/qmf/payments', payload);
+
+// ─── v2 Extended Admin QMF / Dynamic Billing / EMI / Appeals / ARC / BA / Payments ─
+export const getAdminVendorDynamicDashboard = (vendorId, params = {}) =>
+    api.get(`/admin/qmf/vendors/${vendorId}/dynamic-dashboard`, { params });
+export const previewAdminAutoSlabRelief = (eligibleSales) =>
+    api.post('/admin/qmf/auto-slab-relief-preview', { eligibleSales });
+export const generateAdminDynamicQmfo = (payload) => api.post('/admin/qmf/orders/dynamic', payload);
+export const reviewAdminNilDeclaration = (qmfoId, payload) =>
+    api.post(`/admin/qmf/orders/${qmfoId}/nil-declaration/review`, payload);
+export const reviewAdminEmiApplication = (qmfoId, payload) =>
+    api.post(`/admin/qmf/orders/${qmfoId}/emi/review`, payload);
+export const reviewAdminBillAppeal = (qmfoId, payload) =>
+    api.post(`/admin/qmf/orders/${qmfoId}/appeal/review`, payload);
+export const getAdminQmfPayments = (params = {}) => api.get('/admin/qmf/payments', { params });
+export const recordAdminQmfPayment = (payload) => api.post('/admin/qmf/payments', payload);
+export const reconcileAdminQmfPayment = (paymentId) =>
+    api.post(`/admin/qmf/payments/${paymentId}/reconcile`, {});
+export const getAdminArcCarryForwardLedger = (params = {}) =>
+    api.get('/admin/qmf/arc/carry-forward', { params });
+export const createAdminArcCarryForwardEntry = (payload) =>
+    api.post('/admin/qmf/arc/carry-forward', payload);
+export const searchAdminAuthorisationRegistry = (params = {}) =>
+    api.get('/admin/qmf/authorisation-registry', { params });
+export const updateAdminRepresentativeStatus = (vendorId, recordId, payload) =>
+    api.patch(`/admin/qmf/vendors/${vendorId}/directors/${recordId}/status`, payload);

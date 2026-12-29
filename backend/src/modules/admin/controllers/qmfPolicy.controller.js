@@ -9,7 +9,13 @@ import {
     classifyTurnoverBand,
     runMonthlyTurnoverClassificationReview,
 } from '../../../services/qmfPolicy.service.js';
-import { listDirectors, getDirectorAuditLog, updateDirectorPermissions } from '../../../services/vendorDirector.service.js';
+import {
+    listDirectors,
+    getDirectorAuditLog,
+    updateDirectorPermissions,
+    searchAuthorisationRegistry,
+    updateRepresentativeStatusAdmin,
+} from '../../../services/vendorDirector.service.js';
 import { getVendorMandate, updateMandateStatus } from '../../../services/vendorEnach.service.js';
 import { getVendorQmfSalesSummary } from '../../../services/qmfo.service.js';
 
@@ -219,4 +225,21 @@ export const triggerMonthlyTurnoverReviewAdmin = asyncHandler(async (req, res) =
         overrideMonthlySalesInr: req.body?.overrideMonthlySalesInr,
     });
     return res.status(200).json(new ApiResponse(200, { results }, 'Monthly turnover classification review completed.'));
+});
+
+export const searchAuthorisationRegistryAdmin = asyncHandler(async (req, res) => {
+    const records = await searchAuthorisationRegistry(req.query);
+    return res.status(200).json(new ApiResponse(200, { records }, 'Authorisation registry loaded.'));
+});
+
+export const updateRepresentativeStatusAdminHandler = asyncHandler(async (req, res) => {
+    const record = await updateRepresentativeStatusAdmin({
+        vendorId: req.params.vendorId,
+        recordId: req.params.recordId,
+        status: req.body.status,
+        reason: req.body.reason,
+        actingUserId: req.user.id,
+        ipAddress: req.ip || '',
+    });
+    return res.status(200).json(new ApiResponse(200, { record }, 'Representative authorisation status updated.'));
 });

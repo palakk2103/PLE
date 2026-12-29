@@ -1,9 +1,32 @@
 import crypto from 'crypto';
 import VendorDirectorRecord from '../models/VendorDirectorRecord.model.js';
 import VendorAuthorisationAudit from '../models/VendorAuthorisationAudit.model.js';
+import Settings from '../models/Settings.model.js';
 import ApiError from '../utils/ApiError.js';
 import { sendEmail } from './email.service.js';
 import { getMinActiveDirectorsForVendor } from './qmfPolicy.service.js';
+
+export const generateNextMxBaId = async () => {
+    const doc = await Settings.findOneAndUpdate(
+        { key: 'mxBaIdSequence' },
+        { $inc: { value: 1 } },
+        { upsert: true, new: true }
+    );
+    const seq = Number(doc?.value || 1);
+    return `MX-BA-${String(seq).padStart(7, '0')}`;
+};
+
+const ensureMxBaIdsForVendor = async (vendorId) => {
+    const missing = await VendorDirectorRecord.find({
+        vendorId,
+        status: 'ACTIVE',
+        $or: [{ mxBaId: null }, { mxBaId: '' }, { mxBaId: { $exists: false } }],
+    });
+    for (const rec of missing) {
+        rec.mxBaId = await generateNextMxBaId();
+        await rec.save();
+    }
+};
 
 const OTP_EXPIRY_MINUTES = 15;
 const MAX_OTP_ATTEMPTS = 5;
@@ -143,6 +166,9 @@ export const syncInitialRegistryFromKyc = async (vendor) => {
     });
 
     if (uniqueSeeds.length > 0) {
+        for (const s of uniqueSeeds) {
+            s.mxBaId = await generateNextMxBaId();
+        }
         await VendorDirectorRecord.insertMany(uniqueSeeds);
         await logAudit({
             vendorId: vendor._id,
@@ -154,6 +180,7 @@ export const syncInitialRegistryFromKyc = async (vendor) => {
 
 export const listDirectors = async (vendor, { includeInactive = true } = {}) => {
     await syncInitialRegistryFromKyc(vendor);
+    await ensureMxBaIdsForVendor(vendor._id);
     const filter = { vendorId: vendor._id };
     if (!includeInactive) filter.status = 'ACTIVE';
     return VendorDirectorRecord.find(filter)
@@ -163,13 +190,14 @@ export const listDirectors = async (vendor, { includeInactive = true } = {}) => 
 
 export const listVerifiedPrincipalsForDispute = async (vendor) => {
     await syncInitialRegistryFromKyc(vendor);
+    await ensureMxBaIdsForVendor(vendor._id);
     return VendorDirectorRecord.find({
         vendorId: vendor._id,
         status: 'ACTIVE',
         emailVerifiedAt: { $ne: null },
-        roleType: { $in: ['DIRECTOR', 'PARTNER', 'DESIGNATED_PARTNER', 'PROPRIETOR'] },
+        roleType: { $in: ['DIRECTOR', 'PARTNER', 'DESIGNATED_PARTNER', 'PROPRIETOR', 'PROMOTER', 'FINANCIAL_AUTHORISED_PERSON'] },
     })
-        .select('fullName designation roleType email phone emailVerifiedAt')
+        .select('mxBaId fullName designation roleType email phone emailVerifiedAt permissions status')
         .sort({ createdAt: 1 })
         .lean();
 };
@@ -324,6 +352,9 @@ export const verifyDirectorOtp = async ({ vendor, recordId, otp, actingUserId, i
 
     record.status = 'ACTIVE';
     record.emailVerifiedAt = new Date();
+    if (!record.mxBaId) {
+        record.mxBaId = await generateNextMxBaId();
+    }
     record.otpHash = undefined;
     record.otpExpiresAt = undefined;
     record.otpAttempts = 0;
@@ -562,6 +593,12 @@ export const updateDirectorPermissions = async ({ vendorId, recordId, permission
         'canRaiseDispute',
         'canApproveInternalChanges',
         'canViewHistoricalRecords',
+        'canAcceptQmfo',
+        'canApplyEmi',
+        'canAcceptEmiAgreement',
+        'canAcceptCounteroffer',
+        'canManageEnach',
+        'canAuthorisePayment',
     ];
     for (const key of allowedKeys) {
         if (typeof permissions[key] === 'boolean') {
@@ -580,5 +617,134 @@ export const updateDirectorPermissions = async ({ vendorId, recordId, permission
         ipAddress,
     });
 
+    return record.toObject();
+};
+
+/**
+ * Validates & records an authorised representative (MX-BA-XXXXXXX) for any financial action.
+ */
+export const requireAuthorisedRepresentative = async ({
+    vendor,
+    representativeRecordId,
+    permissionKey,
+    action,
+    transactionRef = '',
+    actualUserId,
+    actualUserRole = 'vendor',
+}) => {
+    await syncInitialRegistryFromKyc(vendor);
+    await ensureMxBaIdsForVendor(vendor._id);
+
+    if (!representativeRecordId) {
+        throw new ApiError(400, 'Selecting an authorised business representative (MX-BA ID) is mandatory.');
+    }
+
+    const rep = await VendorDirectorRecord.findOne({
+        _id: representativeRecordId,
+        vendorId: vendor._id,
+        status: 'ACTIVE',
+        emailVerifiedAt: { $ne: null },
+    });
+    if (!rep) {
+        throw new ApiError(403, 'Selected representative must be ACTIVE and verified in the Board of Authorisation.');
+    }
+    if (permissionKey && rep.permissions?.[permissionKey] === false) {
+        throw new ApiError(403, `Representative ${rep.mxBaId || rep.fullName} does not have permission (${permissionKey}).`);
+    }
+    if (!rep.mxBaId) {
+        rep.mxBaId = await generateNextMxBaId();
+        await rep.save();
+    }
+
+    const vendorName = vendor.storeName || vendor.businessName || vendor.name || 'Vendor';
+    const attributionMessage = `${vendorName} has performed ${action} through its authorised representative, ${rep.fullName} (${rep.designation}), ${rep.mxBaId}.`;
+
+    await logAudit({
+        vendorId: vendor._id,
+        actingUserId: actualUserId,
+        actingRecordId: rep._id,
+        actingRole: actualUserRole,
+        targetRecordId: rep._id,
+        action: `BA_${action}`,
+        details: {
+            mxBaId: rep.mxBaId,
+            representativeName: rep.fullName,
+            designation: rep.designation,
+            transactionRef,
+            permissionKey,
+            attributionMessage,
+        },
+    });
+
+    return {
+        recordId: rep._id,
+        mxBaId: rep.mxBaId,
+        fullName: rep.fullName,
+        designation: rep.designation,
+        roleType: rep.roleType,
+        email: rep.email,
+        attributionMessage,
+    };
+};
+
+export const searchAuthorisationRegistry = async ({ vendorId = null, mxBaId = '', status = '' } = {}) => {
+    const filter = {};
+    if (vendorId) filter.vendorId = vendorId;
+    if (mxBaId) filter.mxBaId = new RegExp(String(mxBaId).trim(), 'i');
+    if (status) filter.status = status;
+
+    return VendorDirectorRecord.find(filter)
+        .populate('vendorId', 'storeName businessName name email businessType')
+        .sort({ createdAt: -1 })
+        .limit(100)
+        .lean();
+};
+
+export const updateRepresentativeStatusAdmin = async ({
+    vendorId,
+    recordId,
+    status,
+    reason = '',
+    adminId,
+    ipAddress = '',
+}) => {
+    const allowed = ['ACTIVE', 'SUSPENDED', 'REVOKED'];
+    if (!allowed.includes(status)) {
+        throw new ApiError(400, `Status must be one of: ${allowed.join(', ')}`);
+    }
+    const record = await VendorDirectorRecord.findOne({ _id: recordId, vendorId });
+    if (!record) throw new ApiError(404, 'Representative record not found.');
+
+    const prevStatus = record.status;
+    record.status = status;
+    const now = new Date();
+
+    if (status === 'ACTIVE') {
+        record.emailVerifiedAt = record.emailVerifiedAt || now;
+        record.corporateVerificationStatus = 'VERIFIED';
+        if (!record.mxBaId) record.mxBaId = await generateNextMxBaId();
+    } else if (status === 'SUSPENDED') {
+        record.suspendedAt = now;
+        record.suspendedBy = adminId;
+        record.suspensionReason = String(reason || '').trim();
+    } else if (status === 'REVOKED') {
+        record.revokedAt = now;
+        record.revokedBy = adminId;
+        record.revocationReason = String(reason || '').trim();
+        Object.keys(record.permissions?.toObject?.() || record.permissions || {}).forEach((k) => {
+            if (k !== 'canViewHistoricalRecords') record.permissions[k] = false;
+        });
+    }
+
+    await record.save();
+    await logAudit({
+        vendorId,
+        actingUserId: adminId,
+        actingRole: 'admin',
+        targetRecordId: record._id,
+        action: `REPRESENTATIVE_STATUS_${status}`,
+        details: { prevStatus, status, mxBaId: record.mxBaId, reason },
+        ipAddress,
+    });
     return record.toObject();
 };

@@ -44,17 +44,51 @@ const notifyVendorMandateStatus = async ({ vendor, status, reason, mandateNotice
 };
 
 export const getVendorMandate = async (vendorId) => {
-    let mandate = await VendorEnachMandate.findOne({ vendorId }).lean();
-    if (!mandate) {
-        mandate = {
-            vendorId,
-            status: 'NOT_STARTED',
-            provider: 'CONFIGURED_PROVIDER',
-            mandateReference: '',
-            statusHistory: [],
-        };
+    const [existingMandate, vendor] = await Promise.all([
+        VendorEnachMandate.findOne({ vendorId }).lean(),
+        Vendor.findById(vendorId)
+            .select('bankAccounts bankDetails turnoverClassification')
+            .lean(),
+    ]);
+
+    const autoMandateLimitInr = getMandateLimitForVendor(vendor);
+    const uploadedBankAccounts = [];
+    if (Array.isArray(vendor?.bankAccounts) && vendor.bankAccounts.length > 0) {
+        vendor.bankAccounts.forEach((acc) => {
+            uploadedBankAccounts.push({
+                _id: acc._id,
+                bankName: acc.bankName || '',
+                accountNumberLast4: String(acc.accountNumber || '').slice(-4),
+                ifscCode: String(acc.ifscCode || '').toUpperCase(),
+                verificationStatus: acc.verificationStatus || 'pending',
+                isPreferred: Boolean(acc.isPreferred),
+            });
+        });
+    } else if (vendor?.bankDetails?.accountNumber) {
+        uploadedBankAccounts.push({
+            _id: 'primary',
+            bankName: vendor.bankDetails.bankName || '',
+            accountNumberLast4: String(vendor.bankDetails.accountNumber || '').slice(-4),
+            ifscCode: String(vendor.bankDetails.ifscCode || '').toUpperCase(),
+            verificationStatus: 'uploaded',
+            isPreferred: true,
+        });
     }
-    return mandate;
+
+    const mandate = existingMandate || {
+        vendorId,
+        status: 'NOT_STARTED',
+        provider: 'CONFIGURED_PROVIDER',
+        mandateReference: '',
+        maxAmountLimitInr: autoMandateLimitInr,
+        statusHistory: [],
+    };
+
+    return {
+        ...mandate,
+        autoMandateLimitInr,
+        uploadedBankAccounts,
+    };
 };
 
 export const initiateMandateSetup = async (vendor, payload = {}) => {
@@ -68,9 +102,33 @@ export const initiateMandateSetup = async (vendor, payload = {}) => {
     }
 
     const mandateLimitInr = getMandateLimitForVendor(vendor);
+    const uploadedList = Array.isArray(vendor.bankAccounts) && vendor.bankAccounts.length > 0
+        ? vendor.bankAccounts
+        : (vendor.bankDetails?.accountNumber ? [vendor.bankDetails] : []);
+
+    const submittedLast4 = String(payload.accountNumberLast4 || '').trim().slice(-4);
+    const submittedIfsc = String(payload.ifscCode || '').trim().toUpperCase();
+
+    if (uploadedList.length > 0 && (submittedLast4 || submittedIfsc)) {
+        const matched = uploadedList.find((acc) => {
+            const accLast4 = String(acc.accountNumber || '').slice(-4);
+            const accIfsc = String(acc.ifscCode || '').trim().toUpperCase();
+            const last4Ok = !submittedLast4 || !accLast4 || accLast4 === submittedLast4;
+            const ifscOk = !submittedIfsc || !accIfsc || accIfsc === submittedIfsc;
+            return last4Ok && ifscOk;
+        });
+        if (!matched) {
+            throw new ApiError(
+                400,
+                'e-NACH bank details must match the bank account uploaded on your vendor profile.'
+            );
+        }
+    }
+
     const verifiedBank = (vendor.bankAccounts || []).find((a) => a.isPreferred && a.verificationStatus === 'approved')
         || (vendor.bankAccounts || []).find((a) => a.verificationStatus === 'approved')
-        || (vendor.bankAccounts || []).find((a) => a.isPreferred);
+        || (vendor.bankAccounts || []).find((a) => a.isPreferred)
+        || uploadedList[0];
 
     mandate.provider = String(payload.provider || 'RAZORPAY').trim();
     mandate.mandateReference = reference;

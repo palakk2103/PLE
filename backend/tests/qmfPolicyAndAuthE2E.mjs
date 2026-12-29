@@ -631,6 +631,240 @@ check('Silent edit after RELIEF_APPROVED blocked (400)', r.status === 400, [r.st
 r = await api(adminTok, 'POST', `/admin/qmf/orders/${reliefQmfoId}/issue`, {});
 check('Approved relief QMFO issues cleanly -> AWAITING_COLLECTION', r.status === 200 && r.data.qmfo.status === 'AWAITING_COLLECTION', r.data?.qmfo?.status);
 
+// 11. e-NACH bank details must match uploaded bank account when bankAccounts exist
+await Vendor.updateOne(
+    { _id: stdVendor._id },
+    {
+        $set: {
+            bankAccounts: [
+                {
+                    bankName: 'SBI',
+                    accountNumber: '123456789999',
+                    ifscCode: 'SBIN0001234',
+                    accountHolderName: 'Std Electronics',
+                    verificationStatus: 'approved',
+                    isPreferred: true,
+                },
+            ],
+        },
+    }
+);
+r = await api(stdTok, 'POST', '/vendor/enach/mandate/setup', {
+    bankName: 'HDFC',
+    accountNumberLast4: '1111',
+    ifscCode: 'HDFC0009999',
+});
+check('e-NACH setup rejects mismatched bank details against uploaded bank account (400)', r.status === 400, [r.status, r.message]);
+
+r = await api(stdTok, 'POST', '/vendor/enach/mandate/setup', {
+    bankName: 'SBI',
+    accountNumberLast4: '9999',
+    ifscCode: 'SBIN0001234',
+});
+check('e-NACH setup succeeds when bank details match uploaded bank account (200)', r.status === 200 && r.data.mandate.accountNumberLast4 === '9999', r.status);
+
+// 12. v2 QMF Billing & Financial Management E2E Suite
+// 12a. MX-BA-XXXXXXX generation & Authorisation Registry
+r = await api(adminTok, 'GET', '/admin/qmf/authorisation-registry');
+const activeBaRec = (r.data?.records || []).find((rec) => rec.vendorId?._id === String(stdVendor._id) || String(rec.vendorId) === String(stdVendor._id));
+check(
+    'Verified representative has auto-generated MX-BA-XXXXXXX ID in Authorisation Registry',
+    r.status === 200 && Boolean(activeBaRec?.mxBaId?.startsWith('MX-BA-')),
+    activeBaRec?.mxBaId
+);
+
+// 12b. Pending Earnings separation & Dynamic Billing Dashboard
+r = await api(stdTok, 'GET', '/vendor/qmf/sales-dashboard');
+check(
+    'Vendor dynamic sales dashboard returns salesBreakdown & policyRates',
+    r.status === 200 && r.data?.salesBreakdown && r.data?.policyRates?.cnsFeePercent === 0.5 && r.data?.policyRates?.sourceNowFeePercent === 0.9,
+    r.data?.policyRates
+);
+
+// 12c. Auto Slab Transition Relief Preview (₹50,100 -> ₹501.50, saving ₹250)
+r = await api(adminTok, 'POST', '/admin/qmf/auto-slab-relief-preview', { eligibleSales: 50100 });
+check(
+    'Auto Slab Transition Relief preview: ₹50,100 -> ₹501.50 (saves ₹250)',
+    r.status === 200 && r.data?.standardQmf === 751.5 && r.data?.reliefAdjustedQmf === 501.5 && r.data?.savings === 250,
+    r.data
+);
+
+// 12d. Dynamic QMFO Generation + Q4 ARC (0.969%) + 50% Carry-Forward Ledger
+await Vendor.collection.updateOne(
+    { _id: stdVendor._id },
+    { $set: { createdAt: new Date(Date.now() - 400 * 24 * 60 * 60 * 1000) } }
+);
+r = await api(adminTok, 'POST', '/admin/qmf/arc/carry-forward', {
+    vendorId: stdVendor._id,
+    originalFinancialYear: '2025-26',
+    missedQuarter: 'Q1',
+    carriedForwardSalesAmount: 10000000,
+    weightingPercent: 50,
+});
+check(
+    'ARC Carry-Forward Ledger records 50% weighted sales (₹1 Cr * 50% = ₹50L)',
+    r.status === 201 && r.data?.entry?.weightedSalesAmount === 5000000,
+    r.data?.entry?.weightedSalesAmount
+);
+
+r = await api(acctTok, 'POST', '/admin/qmf/orders/dynamic', {
+    vendorId: stdVendor._id,
+    billingPeriod: 'Q4 2028',
+    quarterlyEligibleSales: 50100,
+    mainQmfPercent: 1.5,
+    cnsEligibleSales: 10000,
+    sourceNowEligibleSales: 10000,
+    annualEligibleSales: 60000000,
+    isQ4: true,
+    applyAutoSlabRelief: true,
+    slabReliefReason: 'Q4 transition relief',
+});
+const dynQmfoId = r.data?.qmfo?._id;
+check(
+    'Dynamic Q4 QMFO applies Auto Slab Relief (₹501.50) + CNS (₹50) + SourceNow (₹90) + Q4 ARC 0.969% on ₹6.5Cr',
+    r.status === 201 &&
+        r.data?.qmfo?.baseQmfAmount === 501.5 &&
+        r.data?.qmfo?.cnsFeeAmount === 50 &&
+        r.data?.qmfo?.sourceNowFeeAmount === 90 &&
+        r.data?.qmfo?.arcDetails?.applicable === true &&
+        r.data?.qmfo?.arcDetails?.carryForwardApplied === true,
+    [r.data?.qmfo?.baseQmfAmount, r.data?.qmfo?.arcDetails]
+);
+
+// 12e. Mandatory MX-BA selection for QMFO Acceptance
+r = await api(stdTok, 'POST', `/vendor/qmf/orders/${dynQmfoId}/accept`, {});
+check('QMFO acceptance blocked without MX-BA representativeRecordId (400)', r.status === 400, r.status);
+
+r = await api(stdTok, 'POST', `/vendor/qmf/orders/${dynQmfoId}/accept`, { representativeRecordId: activeBaRec._id });
+check(
+    'QMFO acceptance succeeds with MX-BA representative & records attribution',
+    r.status === 200 && r.data?.qmfo?.vendorAcceptedRepresentative?.mxBaId === activeBaRec.mxBaId,
+    r.data?.qmfo?.vendorAcceptedRepresentative
+);
+
+// 12f. Bill Appeal -> Counteroffer (Original stays ACTIVE) -> Vendor Accepts Counteroffer -> Original MUTED, Revised ACTIVE
+r = await api(stdTok, 'POST', `/vendor/qmf/orders/${dynQmfoId}/appeal`, {
+    requestedReductionAmount: 100,
+    reason: 'Requesting minor QMF adjustment',
+    representativeRecordId: activeBaRec._id,
+});
+const latestAppeal = r.data?.qmfo?.disputes?.[r.data.qmfo.disputes.length - 1];
+check(
+    'Bill appeal submitted with MX-BA & Original QMFO stays AWAITING_COLLECTION',
+    r.status === 200 && r.data?.qmfo?.status === 'AWAITING_COLLECTION' && latestAppeal?.requestedReductionAmount === 100,
+    [r.status, r.message, r.data?.qmfo?.status, latestAppeal?.requestedReductionAmount]
+);
+
+const counterAmt = Number((r.data.qmfo.totalAmount - 50).toFixed(2));
+r = await api(acctTok, 'POST', `/admin/qmf/orders/${dynQmfoId}/appeal/review`, {
+    action: 'COUNTEROFFER',
+    counterofferAmount: counterAmt,
+    decisionRationale: 'Partial reduction offered',
+});
+const counterQmfo = r.data?.originalQmfo || r.data?.qmfo || r.data;
+const counterDispute = counterQmfo?.disputes?.[counterQmfo.disputes.length - 1];
+check(
+    'PLE Counteroffer issued -> Original QMFO STILL ACTIVE (Original Bill Protection)',
+    r.status === 200 && counterQmfo?.status === 'AWAITING_COLLECTION' && counterQmfo?.isMuted === false && counterDispute?.counterofferStatus === 'AWAITING_VENDOR',
+    [counterQmfo?.status, counterQmfo?.isMuted, counterDispute?.counterofferStatus]
+);
+
+r = await api(stdTok, 'POST', `/vendor/qmf/orders/${dynQmfoId}/counteroffer/respond`, {
+    accept: true,
+    representativeRecordId: activeBaRec._id,
+});
+const revisedQmfoId = r.data?.revisedQmfo?._id;
+check(
+    'Vendor accepts counteroffer -> Original QMFO MUTED & Revised QMFO v2 ACTIVE',
+    r.status === 200 && r.data?.originalQmfo?.status === 'MUTED' && r.data?.originalQmfo?.isMuted === true && r.data?.revisedQmfo?.status === 'AWAITING_COLLECTION' && r.data?.revisedQmfo?.version === 2,
+    [r.data?.originalQmfo?.status, r.data?.revisedQmfo?.status, r.data?.revisedQmfo?.version]
+);
+
+// 12g. 4-Step EMI Workflow on Revised QMFO (Apply with scrolled term sheet -> Admin Approve -> Vendor Final Accept)
+r = await api(stdTok, 'POST', `/vendor/qmf/orders/${revisedQmfoId}/emi/apply`, {
+    durationMonths: 3,
+    termSheetScrolledToBottom: false,
+    acceptTerms: true,
+    representativeRecordId: activeBaRec._id,
+});
+check('EMI application blocked if term sheet not scrolled to bottom (400)', r.status === 400, r.status);
+
+r = await api(stdTok, 'POST', `/vendor/qmf/orders/${revisedQmfoId}/emi/apply`, {
+    durationMonths: 3,
+    termSheetScrolledToBottom: true,
+    acceptTerms: true,
+    representativeRecordId: activeBaRec._id,
+});
+check(
+    '4-Step EMI Step 1: Application submitted -> APPLIED',
+    r.status === 200 && r.data?.qmfo?.instalmentPlan?.emiApplication?.status === 'APPLIED',
+    r.data?.qmfo?.instalmentPlan?.emiApplication?.status
+);
+
+r = await api(acctTok, 'POST', `/admin/qmf/orders/${revisedQmfoId}/emi/review`, {
+    decision: 'APPROVE',
+    reviewRemarks: 'Approved by Accounts',
+});
+check(
+    '4-Step EMI Step 2: Internal Approval -> APPROVED',
+    r.status === 200 && r.data?.qmfo?.instalmentPlan?.emiApplication?.status === 'APPROVED',
+    r.data?.qmfo?.instalmentPlan?.emiApplication?.status
+);
+
+r = await api(stdTok, 'POST', `/vendor/qmf/orders/${revisedQmfoId}/emi/accept`, {
+    representativeRecordId: activeBaRec._id,
+});
+check(
+    '4-Step EMI Step 3: Final Vendor Acceptance -> ACTIVE schedule with 3 instalments',
+    r.status === 200 && r.data?.qmfo?.instalmentPlan?.optedIn === true && r.data?.qmfo?.instalmentPlan?.schedule?.length === 3,
+    r.data?.qmfo?.instalmentPlan?.schedule?.length
+);
+
+// 12h. 1-to-1 Payment Recording & Admin Reconciliation
+const firstEmiAmt = r.data.qmfo.instalmentPlan.schedule[0].amount;
+r = await api(stdTok, 'POST', '/vendor/qmf/payments', {
+    qmfoId: revisedQmfoId,
+    instalmentNumber: 1,
+    amount: firstEmiAmt,
+    paymentMethod: 'UPI',
+    providerRef: 'UTR-EMI-001',
+    representativeRecordId: activeBaRec._id,
+});
+const paymentObj = r.data?.payment || r.data;
+const paymentId = paymentObj?._id;
+check(
+    '1-to-1 EMI Payment recorded & instalment #1 marked PAID',
+    r.status === 201 && paymentObj?.liabilityType === 'EMI_INSTALMENT' && paymentObj?.authorisedRepresentative?.mxBaId === activeBaRec.mxBaId,
+    paymentObj?.receiptNumber
+);
+
+r = await api(acctTok, 'POST', `/admin/qmf/payments/${paymentId}/reconcile`, {});
+check('Admin reconciles QMF payment -> RECONCILED', r.status === 200 && r.data?.payment?.status === 'RECONCILED', r.data?.payment?.status);
+
+// 12i. NIL QMF Declaration (<= ₹10,500) + Discretionary CNS Override
+r = await api(adminTok, 'POST', '/admin/qmf/orders/dynamic', {
+    vendorId: stdVendor._id,
+    billingPeriod: 'Q1 2029',
+    quarterlyEligibleSales: 9000,
+    mainQmfPercent: 0,
+    cnsEligibleSales: 4000,
+    sourceNowEligibleSales: 2000,
+});
+const nilQmfoId = r.data?.qmfo?._id;
+r = await api(stdTok, 'POST', `/vendor/qmf/orders/${nilQmfoId}/nil-declaration`, { representativeRecordId: activeBaRec._id });
+check('NIL QMF Declaration submitted for <= ₹10,500 sales -> totalAmount 0', r.status === 200 && r.data?.qmfo?.nilDeclaration?.declared === true && r.data?.qmfo?.totalAmount === 0, r.data?.qmfo?.totalAmount);
+
+r = await api(acctTok, 'POST', `/admin/qmf/orders/${nilQmfoId}/nil-declaration/review`, {
+    imposeCnsCharge: true,
+    imposeSourceNowCharge: false,
+    overrideReason: 'High CNS ticket usage during quarter',
+});
+check(
+    'Accounts discretionary override imposes CNS charge (₹20 + GST) despite NIL declaration',
+    r.status === 200 && r.data?.qmfo?.nilDeclaration?.status === 'CHARGES_IMPOSED' && r.data?.qmfo?.cnsFeeAmount === 20,
+    [r.data?.qmfo?.nilDeclaration?.status, r.data?.qmfo?.cnsFeeAmount]
+);
+
 console.log(`\nSummary: ${pass} passed, ${fail} failed`);
 await mongoose.disconnect();
 server.close();

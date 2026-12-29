@@ -23,21 +23,7 @@ const vendorAuthorisationAuditSchema = new mongoose.Schema(
         action: {
             type: String,
             required: true,
-            enum: [
-                'INITIAL_REGISTRY_SEEDED',
-                'ADD_LINKED_DIRECTOR_INITIATED',
-                'DIRECTOR_OTP_VERIFIED',
-                'DIRECTOR_OTP_FAILED',
-                'REPLACE_DIRECTOR_INITIATED',
-                'REPLACE_DIRECTOR_COMPLETED',
-                'DIRECTOR_DEACTIVATED',
-                'DIRECTOR_PERMISSIONS_UPDATED',
-                'TURNOVER_DECLARED',
-                'TURNOVER_VERIFIED_OR_RECLASSIFIED',
-                'VENDOR_RATES_UPDATED',
-                'MONTHLY_TURNOVER_REVIEW',
-                'SELLING_RESTRICTION_UPDATED',
-            ],
+            index: true,
         },
         outcome: {
             type: String,

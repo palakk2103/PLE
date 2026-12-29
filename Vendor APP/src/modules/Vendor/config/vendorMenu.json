@@ -154,6 +154,11 @@
         "children": []
     },
     {
+        "title": "QMF & e-NACH",
+        "route": "/vendor/qmf-billing",
+        "children": []
+    },
+    {
         "title":  "Earnings",
         "route":  "/vendor/earnings",
         "children":  [

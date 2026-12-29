@@ -26,6 +26,7 @@ import {
 import { motion } from "framer-motion";
 import { useVendorStore } from "../../store/vendorStore";
 import { getAllOrders, getVendorCommissions, getVendorDocuments, updateVendorDocumentStatus, verifyVendorBusiness, rejectVendorBusiness, toggleVendorActive, rejectVendorApplicationAppeal } from "../../services/adminService";
+import { getAdminVendorDynamicDashboard, getAdminQmfos } from "../../../../shared/services/qmfService";
 import Badge from "../../../../shared/components/Badge";
 import DataTable from "../../components/DataTable";
 import { formatPrice } from "../../../../shared/utils/helpers";
@@ -61,7 +62,23 @@ const VendorDetail = () => {
   const [showRejectAppealModal, setShowRejectAppealModal] = useState(false);
   const [rejectAppealRemarks, setRejectAppealRemarks] = useState("");
   const [isRejectingAppeal, setIsRejectingAppeal] = useState(false);
+  const [billingSystem, setBillingSystem] = useState({ loading: false, dashboard: null, qmfos: [] });
   const isSameVendorId = (a, b) => String(a) === String(b);
+
+  useEffect(() => {
+    if (activeTab !== "settings" || !id) return;
+    setBillingSystem((prev) => ({ ...prev, loading: true }));
+    Promise.all([
+      getAdminVendorDynamicDashboard(id).catch(() => ({ data: null })),
+      getAdminQmfos({ vendorId: id }).catch(() => ({ data: { qmfos: [] } })),
+    ]).then(([dashRes, qRes]) => {
+      setBillingSystem({
+        loading: false,
+        dashboard: dashRes?.data || null,
+        qmfos: qRes?.data?.qmfos || [],
+      });
+    });
+  }, [activeTab, id]);
 
   const handleVerifyBusiness = async () => {
     try {
@@ -1430,6 +1447,106 @@ const VendorDetail = () => {
                     {isRefurbishedEnabled ? "Refurbished Selling Enabled" : "Refurbished Selling Disabled"}
                   </span>
                 </div>
+              </div>
+
+              <hr className="border-gray-200" />
+
+              {/* Billing System Section */}
+              <div className="space-y-4">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <h2 className="text-lg font-bold text-gray-800">Billing System</h2>
+                    <p className="text-xs text-gray-500">
+                      QMF Configuration, Turnover Classification, CNS/SourceNow/ARC Rates, Pending Earnings & Previous Billing Records (Accounts & Admin Team).
+                    </p>
+                  </div>
+                  <button
+                    onClick={() => navigate("/ple-ops-desk/vendors/qmf-management")}
+                    className="px-3 py-1.5 bg-slate-900 text-white text-xs font-semibold rounded-lg hover:bg-slate-800"
+                  >
+                    Open Dynamic Billing Console
+                  </button>
+                </div>
+
+                {billingSystem.loading ? (
+                  <p className="text-sm text-gray-500">Loading Billing System...</p>
+                ) : (
+                  <div className="space-y-4">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 text-sm">
+                      <div className="p-3 rounded-lg border border-gray-200 bg-gray-50">
+                        <div className="text-xs text-gray-500">Current Turnover Classification</div>
+                        <div className="font-bold text-gray-900">{vendor?.turnoverClassification?.category || "UNCLASSIFIED"}</div>
+                      </div>
+                      <div className="p-3 rounded-lg border border-gray-200 bg-gray-50">
+                        <div className="text-xs text-gray-500">Applicable QMF Slab</div>
+                        <div className="font-bold text-gray-900">
+                          {billingSystem.dashboard?.suggestedSlab?.label || "Exempt"} ({billingSystem.dashboard?.suggestedSlab?.ratePercent ?? 0}%)
+                        </div>
+                      </div>
+                      <div className="p-3 rounded-lg border border-gray-200 bg-gray-50">
+                        <div className="text-xs text-gray-500">QMF Configuration (Completed vs Pending)</div>
+                        <div className="font-bold text-gray-900">
+                          Eligible: ₹{Number(billingSystem.dashboard?.salesBreakdown?.completedEligibleSales || 0).toLocaleString("en-IN")} · Pending: ₹{Number(billingSystem.dashboard?.salesBreakdown?.pendingEarnings || 0).toLocaleString("en-IN")}
+                        </div>
+                      </div>
+                      <div className="p-3 rounded-lg border border-gray-200 bg-gray-50">
+                        <div className="text-xs text-gray-500">CNS Usage Charge</div>
+                        <div className="font-bold text-gray-900">
+                          {billingSystem.dashboard?.policyRates?.cnsFeePercent ?? 0.5}% (Eligible: ₹{Number(billingSystem.dashboard?.salesBreakdown?.cnsEligibleSales || 0).toLocaleString("en-IN")})
+                        </div>
+                      </div>
+                      <div className="p-3 rounded-lg border border-gray-200 bg-gray-50">
+                        <div className="text-xs text-gray-500">SourceNow Usage Charge</div>
+                        <div className="font-bold text-gray-900">
+                          {billingSystem.dashboard?.policyRates?.sourceNowFeePercent ?? 0.9}% (Eligible: ₹{Number(billingSystem.dashboard?.salesBreakdown?.sourceNowEligibleSales || 0).toLocaleString("en-IN")})
+                        </div>
+                      </div>
+                      <div className="p-3 rounded-lg border border-gray-200 bg-gray-50">
+                        <div className="text-xs text-gray-500">ARC Eligibility & Rate</div>
+                        <div className="font-bold text-gray-900">
+                          {billingSystem.dashboard?.arcEligibility?.eligible ? "ELIGIBLE" : "Not Eligible"} · {billingSystem.dashboard?.policyRates?.arcRatePercent ?? 0.969}%
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+                      <div className="p-3 rounded-lg border border-gray-200">
+                        <h3 className="text-sm font-bold text-gray-800 mb-2">Previous Billing Records (QMFOs)</h3>
+                        {billingSystem.qmfos.length === 0 ? (
+                          <p className="text-xs text-gray-500">No QMFO billing records yet.</p>
+                        ) : (
+                          <div className="space-y-1.5 text-xs">
+                            {billingSystem.qmfos.slice(0, 5).map((q) => (
+                              <div key={q._id} className="flex justify-between border-b border-gray-100 pb-1">
+                                <span><strong>{q.qmfoNumber}</strong> ({q.billingPeriod}) · {q.status}</span>
+                                <span className="font-semibold">₹{Number(q.totalAmount).toLocaleString("en-IN")}</span>
+                              </div>
+                            ))}
+                          </div>
+                        )}
+                      </div>
+                      <div className="p-3 rounded-lg border border-gray-200">
+                        <h3 className="text-sm font-bold text-gray-800 mb-2">Billing Configuration History</h3>
+                        {(vendor?.qmfRateConfig?.rateHistory || []).length === 0 && (vendor?.turnoverClassification?.history || []).length === 0 ? (
+                          <p className="text-xs text-gray-500">No configuration changes recorded yet.</p>
+                        ) : (
+                          <div className="space-y-1.5 text-xs">
+                            {(vendor?.turnoverClassification?.history || []).slice(-3).map((h, idx) => (
+                              <div key={`th-${idx}`} className="border-b border-gray-100 pb-1">
+                                Turnover: {h.previousCategory || "NONE"} → <strong>{h.newCategory}</strong> ({h.reason})
+                              </div>
+                            ))}
+                            {(vendor?.qmfRateConfig?.rateHistory || []).slice(-3).map((h, idx) => (
+                              <div key={`rh-${idx}`} className="border-b border-gray-100 pb-1">
+                                Rate Update: {new Date(h.changedAt).toLocaleDateString()} — {h.reason}
+                              </div>
+                            ))}
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+                )}
               </div>
             </div>
           )}

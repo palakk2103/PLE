@@ -23,12 +23,31 @@ import {
     triggerAdminQmfoCollection,
     applyAdminSlabRelief,
     reviewAdminSlabRelief,
+    getAdminVendorDynamicDashboard,
+    previewAdminAutoSlabRelief,
+    generateAdminDynamicQmfo,
+    reviewAdminNilDeclaration,
+    reviewAdminEmiApplication,
+    reviewAdminBillAppeal,
+    getAdminQmfPayments,
+    reconcileAdminQmfPayment,
+    getAdminArcCarryForwardLedger,
+    createAdminArcCarryForwardEntry,
+    searchAdminAuthorisationRegistry,
+    updateAdminRepresentativeStatus,
 } from '../../../../shared/services/qmfService';
 
 const TABS = [
-    { id: 'qmfos', label: 'QMFO Billing & Dispute Review', icon: FileText },
-    { id: 'vendors', label: 'Vendor e-NACH, Turnover & Directors', icon: ShieldCheck },
-    { id: 'policy', label: 'Policy Config & Section 15', icon: Settings },
+    { id: 'qmfos', label: '1. QMFO & Dynamic Billing', icon: FileText },
+    { id: 'emi', label: '2. EMI Management', icon: RefreshCw },
+    { id: 'appeals', label: '3. Appeals & Negotiations', icon: FileText },
+    { id: 'arc', label: '4. ARC & Carry-Forward', icon: ShieldCheck },
+    { id: 'slab-relief', label: '5. Slab Transition Relief', icon: Settings },
+    { id: 'vendors', label: '6-7. e-NACH & Turnover', icon: ShieldCheck },
+    { id: 'payments', label: '8. Payment Management', icon: FileText },
+    { id: 'ba-registry', label: '9. MX-BA Registry', icon: ShieldCheck },
+    { id: 'audit', label: '10. Financial Audit', icon: FileText },
+    { id: 'policy', label: 'Policy Config', icon: Settings },
 ];
 
 export default function AdminQmfManagement() {
@@ -94,26 +113,205 @@ export default function AdminQmfManagement() {
         adjustedTotalAmount: '',
     });
 
+    // v2 Extended States
+    const [payments, setPayments] = useState([]);
+    const [arcLedger, setArcLedger] = useState([]);
+    const [arcForm, setArcForm] = useState({ vendorId: '', originalFinancialYear: '2025-26', missedQuarter: 'Q1', carriedForwardSalesAmount: '', weightingPercent: '50', notes: '' });
+    const [baRegistry, setBaRegistry] = useState([]);
+    const [baSearch, setBaSearch] = useState({ mxBaId: '', vendorId: '', status: '' });
+    const [dynDash, setDynDash] = useState(null);
+    const [dynForm, setDynForm] = useState({
+        vendorId: '',
+        billingPeriod: 'Q4 2026',
+        quarterlyEligibleSales: '',
+        mainQmfPercent: '',
+        cnsEligibleSales: '',
+        sourceNowEligibleSales: '',
+        annualEligibleSales: '',
+        isQ4: false,
+        applyAutoSlabRelief: false,
+        slabReliefReason: '',
+        correctionReason: '',
+    });
+    const [autoReliefPreview, setAutoReliefPreview] = useState(null);
+
     const loadAll = async () => {
         setLoading(true);
         try {
-            const [pRes, qRes, vRes] = await Promise.all([
+            const [pRes, qRes, vRes, payRes, arcRes, baRes] = await Promise.all([
                 getAdminQmfPolicy(),
                 getAdminQmfos(),
                 getAdminVendors({ limit: 50 }),
+                getAdminQmfPayments().catch(() => ({ data: { payments: [] } })),
+                getAdminArcCarryForwardLedger().catch(() => ({ data: { entries: [] } })),
+                searchAdminAuthorisationRegistry().catch(() => ({ data: { records: [] } })),
             ]);
             setPolicy(pRes?.data || null);
             setQmfos(qRes?.data?.qmfos || []);
+            setPayments(payRes?.data?.payments || []);
+            setArcLedger(arcRes?.data?.entries || []);
+            setBaRegistry(baRes?.data?.records || []);
             const vList = vRes?.data?.vendors || vRes?.data || [];
             setVendors(Array.isArray(vList) ? vList : []);
             if (Array.isArray(vList) && vList.length > 0 && !qmfoForm.vendorId) {
                 setQmfoForm((f) => ({ ...f, vendorId: vList[0]._id }));
+                setDynForm((f) => ({ ...f, vendorId: vList[0]._id }));
+                setArcForm((f) => ({ ...f, vendorId: vList[0]._id }));
                 setSelectedVendorId(vList[0]._id);
             }
         } catch (err) {
             toast.error(err?.response?.data?.message || 'Failed to load QMF admin data.');
         } finally {
             setLoading(false);
+        }
+    };
+
+    const handleLoadDynamicDashboard = async (vendorIdToLoad) => {
+        const targetId = vendorIdToLoad || dynForm.vendorId || selectedVendorId;
+        if (!targetId) return;
+        try {
+            const res = await getAdminVendorDynamicDashboard(targetId);
+            const d = res?.data;
+            setDynDash(d);
+            setDynForm((f) => ({
+                ...f,
+                vendorId: targetId,
+                quarterlyEligibleSales: String(d?.salesBreakdown?.completedEligibleSales ?? 0),
+                mainQmfPercent: String(d?.suggestedSlab?.ratePercent ?? 0),
+                cnsEligibleSales: String(d?.salesBreakdown?.cnsEligibleSales ?? 0),
+                sourceNowEligibleSales: String(d?.salesBreakdown?.sourceNowEligibleSales ?? 0),
+                annualEligibleSales: String(d?.salesBreakdown?.annualEligibleSales ?? 0),
+            }));
+            setAutoReliefPreview(null);
+            toast.success('Dynamic sales & pending earnings fetched.');
+        } catch (err) {
+            toast.error(err?.response?.data?.message || 'Failed to fetch dynamic dashboard.');
+        }
+    };
+
+    const handlePreviewAutoSlabRelief = async () => {
+        try {
+            const res = await previewAdminAutoSlabRelief(Number(dynForm.quarterlyEligibleSales || 0));
+            setAutoReliefPreview(res?.data || null);
+            setDynForm((f) => ({ ...f, applyAutoSlabRelief: true }));
+        } catch (err) {
+            toast.error(err?.response?.data?.message || 'Failed to preview slab relief.');
+        }
+    };
+
+    const handleGenerateDynamicQmfo = async (e) => {
+        e.preventDefault();
+        try {
+            await generateAdminDynamicQmfo({
+                vendorId: dynForm.vendorId,
+                billingPeriod: dynForm.billingPeriod,
+                quarterlyEligibleSales: Number(dynForm.quarterlyEligibleSales || 0),
+                mainQmfPercent: Number(dynForm.mainQmfPercent || 0),
+                cnsEligibleSales: Number(dynForm.cnsEligibleSales || 0),
+                sourceNowEligibleSales: Number(dynForm.sourceNowEligibleSales || 0),
+                annualEligibleSales: Number(dynForm.annualEligibleSales || 0),
+                isQ4: Boolean(dynForm.isQ4),
+                applyAutoSlabRelief: Boolean(dynForm.applyAutoSlabRelief),
+                slabReliefReason: dynForm.slabReliefReason,
+                correctionReason: dynForm.correctionReason,
+            });
+            toast.success('Dynamic QMFO generated and published to Vendor Portal!');
+            await loadAll();
+        } catch (err) {
+            toast.error(err?.response?.data?.message || 'Failed to generate dynamic QMFO.');
+        }
+    };
+
+    const handleReviewNilDeclaration = async (qmfoId, imposeCns, imposeSourceNow) => {
+        const overrideReason = (imposeCns || imposeSourceNow)
+            ? window.prompt('Mandatory reason for imposing CNS/SourceNow charges despite NIL QMF declaration:')
+            : 'NIL QMF Exemption approved';
+        if ((imposeCns || imposeSourceNow) && !overrideReason) return;
+        try {
+            await reviewAdminNilDeclaration(qmfoId, {
+                imposeCnsCharge: imposeCns,
+                imposeSourceNowCharge: imposeSourceNow,
+                overrideReason,
+            });
+            toast.success('NIL QMF declaration reviewed.');
+            await loadAll();
+        } catch (err) {
+            toast.error(err?.response?.data?.message || 'Failed to review NIL declaration.');
+        }
+    };
+
+    const handleReviewEmiApp = async (qmfoId, decision) => {
+        const reviewRemarks = window.prompt(`Remarks for ${decision} EMI application:`) || '';
+        try {
+            await reviewAdminEmiApplication(qmfoId, { decision, reviewRemarks });
+            toast.success(`EMI application ${decision.toLowerCase()}.`);
+            await loadAll();
+        } catch (err) {
+            toast.error(err?.response?.data?.message || 'Failed to review EMI application.');
+        }
+    };
+
+    const handleReviewBillAppeal = async (qmfoId, action) => {
+        let counterofferAmount;
+        if (action === 'COUNTEROFFER') {
+            const val = window.prompt('Enter PLE Counteroffer Payable Amount (₹):');
+            if (!val) return;
+            counterofferAmount = Number(val);
+        }
+        const decisionRationale = window.prompt('Decision rationale:') || `Appeal ${action}`;
+        try {
+            await reviewAdminBillAppeal(qmfoId, { action, counterofferAmount, decisionRationale });
+            toast.success(`Appeal ${action} recorded.`);
+            await loadAll();
+        } catch (err) {
+            toast.error(err?.response?.data?.message || 'Failed to review appeal.');
+        }
+    };
+
+    const handleReconcilePayment = async (paymentId) => {
+        try {
+            await reconcileAdminQmfPayment(paymentId);
+            toast.success('Payment reconciled.');
+            await loadAll();
+        } catch (err) {
+            toast.error(err?.response?.data?.message || 'Failed to reconcile payment.');
+        }
+    };
+
+    const handleCreateArcCarryForward = async (e) => {
+        e.preventDefault();
+        try {
+            await createAdminArcCarryForwardEntry({
+                ...arcForm,
+                carriedForwardSalesAmount: Number(arcForm.carriedForwardSalesAmount || 0),
+                weightingPercent: Number(arcForm.weightingPercent || 50),
+            });
+            toast.success('ARC Carry-Forward Ledger entry created.');
+            setArcForm((f) => ({ ...f, carriedForwardSalesAmount: '', notes: '' }));
+            await loadAll();
+        } catch (err) {
+            toast.error(err?.response?.data?.message || 'Failed to create ARC carry-forward entry.');
+        }
+    };
+
+    const handleSearchBaRegistry = async (e) => {
+        e?.preventDefault?.();
+        try {
+            const res = await searchAdminAuthorisationRegistry(baSearch);
+            setBaRegistry(res?.data?.records || []);
+        } catch (err) {
+            toast.error(err?.response?.data?.message || 'Failed to search MX-BA registry.');
+        }
+    };
+
+    const handleUpdateBaStatus = async (record, status) => {
+        const reason = window.prompt(`Reason to mark ${record.mxBaId || record.fullName} as ${status}:`) || '';
+        try {
+            await updateAdminRepresentativeStatus(record.vendorId?._id || record.vendorId, record._id, { status, reason });
+            toast.success(`Representative marked ${status}.`);
+            await handleSearchBaRegistry();
+        } catch (err) {
+            toast.error(err?.response?.data?.message || 'Failed to update representative status.');
         }
     };
 
@@ -431,6 +629,140 @@ export default function AdminQmfManagement() {
                     {/* TAB 1: QMFO Billing & Dispute Review */}
                     {activeTab === 'qmfos' && (
                         <div className="space-y-6">
+                            {/* Dynamic Billing Engine (v2) */}
+                            <form onSubmit={handleGenerateDynamicQmfo} className="rounded-xl border border-indigo-200 bg-indigo-50/40 p-5 space-y-4">
+                                <div className="flex flex-wrap items-center justify-between gap-2">
+                                    <div>
+                                        <h2 className="font-semibold text-slate-900">Dynamic Calculation & Bill Generation Engine</h2>
+                                        <p className="text-xs text-slate-600">
+                                            Auto-fetches completed eligible sales (excluding Pending Earnings), locks CNS (0.5%) / SourceNow (0.9%) / ARC (0.969%), and supports Auto Slab Transition Relief.
+                                        </p>
+                                    </div>
+                                    <button
+                                        type="button"
+                                        onClick={() => handleLoadDynamicDashboard(dynForm.vendorId)}
+                                        className="px-3 py-1.5 rounded-lg bg-indigo-600 text-white text-xs font-medium hover:bg-indigo-700"
+                                    >
+                                        Fetch Vendor Sales & Pending Earnings
+                                    </button>
+                                </div>
+                                {dynDash?.salesBreakdown && (
+                                    <div className="grid grid-cols-2 sm:grid-cols-6 gap-2 text-xs">
+                                        <div className="bg-white p-2 rounded border">Completed: <strong>₹{Number(dynDash.salesBreakdown.completedEligibleSales || 0).toLocaleString('en-IN')}</strong></div>
+                                        <div className="bg-white p-2 rounded border">Pending Earnings: <strong>₹{Number(dynDash.salesBreakdown.pendingEarnings || 0).toLocaleString('en-IN')}</strong></div>
+                                        <div className="bg-white p-2 rounded border">Return (7d): <strong>₹{Number(dynDash.salesBreakdown.salesUnderReturnPeriod || 0).toLocaleString('en-IN')}</strong></div>
+                                        <div className="bg-white p-2 rounded border">Packing: <strong>₹{Number(dynDash.salesBreakdown.packingOrders || 0).toLocaleString('en-IN')}</strong></div>
+                                        <div className="bg-white p-2 rounded border">Transit: <strong>₹{Number(dynDash.salesBreakdown.ordersInTransit || 0).toLocaleString('en-IN')}</strong></div>
+                                        <div className="bg-white p-2 rounded border">Suggested Slab: <strong>{dynDash.suggestedSlab?.ratePercent ?? 0}%</strong></div>
+                                    </div>
+                                )}
+                                <div className="grid grid-cols-1 md:grid-cols-4 gap-3 text-xs">
+                                    <select
+                                        value={dynForm.vendorId}
+                                        onChange={(e) => setDynForm({ ...dynForm, vendorId: e.target.value })}
+                                        className="px-3 py-2 border rounded-lg bg-white"
+                                        required
+                                    >
+                                        <option value="">Select Vendor</option>
+                                        {vendors.map((v) => (
+                                            <option key={v._id} value={v._id}>{v.storeName} ({v.legalName})</option>
+                                        ))}
+                                    </select>
+                                    <input
+                                        type="text"
+                                        placeholder="Billing Period (e.g. Q4 2026)"
+                                        value={dynForm.billingPeriod}
+                                        onChange={(e) => setDynForm({ ...dynForm, billingPeriod: e.target.value })}
+                                        className="px-3 py-2 border rounded-lg bg-white"
+                                        required
+                                    />
+                                    <input
+                                        type="number"
+                                        step="0.01"
+                                        placeholder="Quarterly Eligible Sales (₹)"
+                                        value={dynForm.quarterlyEligibleSales}
+                                        onChange={(e) => setDynForm({ ...dynForm, quarterlyEligibleSales: e.target.value })}
+                                        className="px-3 py-2 border rounded-lg bg-white"
+                                        required
+                                    />
+                                    <input
+                                        type="number"
+                                        step="0.01"
+                                        placeholder="Main QMF % (Editable)"
+                                        value={dynForm.mainQmfPercent}
+                                        onChange={(e) => setDynForm({ ...dynForm, mainQmfPercent: e.target.value })}
+                                        className="px-3 py-2 border rounded-lg bg-white"
+                                        required
+                                    />
+                                    <input
+                                        type="number"
+                                        step="0.01"
+                                        placeholder="CNS Eligible Sales (₹) @ 0.5% locked"
+                                        value={dynForm.cnsEligibleSales}
+                                        onChange={(e) => setDynForm({ ...dynForm, cnsEligibleSales: e.target.value })}
+                                        className="px-3 py-2 border rounded-lg bg-white"
+                                    />
+                                    <input
+                                        type="number"
+                                        step="0.01"
+                                        placeholder="SourceNow Sales (₹) @ 0.9% locked"
+                                        value={dynForm.sourceNowEligibleSales}
+                                        onChange={(e) => setDynForm({ ...dynForm, sourceNowEligibleSales: e.target.value })}
+                                        className="px-3 py-2 border rounded-lg bg-white"
+                                    />
+                                    <input
+                                        type="number"
+                                        step="0.01"
+                                        placeholder="Annual Eligible Sales (₹) for Q4 ARC (0.969%)"
+                                        value={dynForm.annualEligibleSales}
+                                        onChange={(e) => setDynForm({ ...dynForm, annualEligibleSales: e.target.value })}
+                                        className="px-3 py-2 border rounded-lg bg-white"
+                                    />
+                                    <label className="flex items-center gap-2 px-3 py-2 bg-white border rounded-lg">
+                                        <input
+                                            type="checkbox"
+                                            checked={dynForm.isQ4}
+                                            onChange={(e) => setDynForm({ ...dynForm, isQ4: e.target.checked })}
+                                        />
+                                        Q4 Billing (Include ARC 0.969%)
+                                    </label>
+                                    <input
+                                        type="text"
+                                        placeholder="Sales Correction Reason (if edited)"
+                                        value={dynForm.correctionReason}
+                                        onChange={(e) => setDynForm({ ...dynForm, correctionReason: e.target.value })}
+                                        className="px-3 py-2 border rounded-lg bg-white md:col-span-2"
+                                    />
+                                    <input
+                                        type="text"
+                                        placeholder="Slab Transition Relief Reason"
+                                        value={dynForm.slabReliefReason}
+                                        onChange={(e) => setDynForm({ ...dynForm, slabReliefReason: e.target.value })}
+                                        className="px-3 py-2 border rounded-lg bg-white md:col-span-2"
+                                    />
+                                </div>
+                                {autoReliefPreview && (
+                                    <div className="p-3 rounded-lg bg-emerald-50 border border-emerald-200 text-xs text-emerald-950">
+                                        <strong>Auto Slab Transition Relief Preview:</strong> Standard Main QMF ₹{autoReliefPreview.standardQmf} → Relief-Adjusted ₹{autoReliefPreview.reliefAdjustedQmf} (Savings: ₹{autoReliefPreview.savings ?? autoReliefPreview.savingsAmount ?? 0})
+                                    </div>
+                                )}
+                                <div className="flex flex-wrap gap-2">
+                                    <button
+                                        type="button"
+                                        onClick={handlePreviewAutoSlabRelief}
+                                        className="px-3 py-2 rounded-lg border border-indigo-600 text-indigo-700 text-xs font-semibold hover:bg-indigo-50"
+                                    >
+                                        Apply Slab Transition Relief (Auto Preview)
+                                    </button>
+                                    <button
+                                        type="submit"
+                                        className="px-4 py-2 rounded-lg bg-slate-900 text-white text-xs font-semibold hover:bg-slate-800"
+                                    >
+                                        Generate Dynamic QMFO
+                                    </button>
+                                </div>
+                            </form>
+
                             <form onSubmit={handleGenerateQmfo} className="rounded-xl border border-slate-200 bg-white p-5 space-y-4">
                                 <h2 className="font-semibold text-slate-900 flex items-center gap-2">
                                     <Plus className="w-4 h-4" /> Generate Consolidated QMFO
@@ -973,6 +1305,293 @@ export default function AdminQmfManagement() {
                                         </div>
                                     ))}
                                 </div>
+                            </div>
+                        </div>
+                    )}
+
+                    {/* TAB 2: EMI Management */}
+                    {activeTab === 'emi' && (
+                        <div className="rounded-xl border border-slate-200 bg-white p-6 space-y-4">
+                            <h2 className="text-lg font-semibold text-slate-900">2. EMI Applications & Instalment Management</h2>
+                            {qmfos.filter((q) => q.instalmentPlan?.optedIn || (q.instalmentPlan?.emiApplication?.status && q.instalmentPlan.emiApplication.status !== 'NOT_APPLIED')).length === 0 ? (
+                                <p className="text-sm text-slate-500">No EMI applications or active EMI schedules.</p>
+                            ) : (
+                                qmfos
+                                    .filter((q) => q.instalmentPlan?.optedIn || (q.instalmentPlan?.emiApplication?.status && q.instalmentPlan.emiApplication.status !== 'NOT_APPLIED'))
+                                    .map((q) => {
+                                        const app = q.instalmentPlan?.emiApplication;
+                                        return (
+                                            <div key={q._id} className="border rounded-lg p-4 space-y-2 text-sm">
+                                                <div className="flex flex-wrap justify-between gap-2">
+                                                    <div>
+                                                        <strong>{q.qmfoNumber}</strong> · {q.vendorStoreName} · ₹{Number(q.totalAmount).toLocaleString('en-IN')}
+                                                        {app?.representativeSnapshot?.mxBaId && (
+                                                            <span className="text-xs text-indigo-700 ml-2">
+                                                                ({app.representativeSnapshot.fullName} · {app.representativeSnapshot.mxBaId})
+                                                            </span>
+                                                        )}
+                                                    </div>
+                                                    <span className="px-2 py-0.5 rounded bg-slate-100 text-xs font-semibold">
+                                                        {app?.status || q.instalmentPlan?.instalmentStatus}
+                                                    </span>
+                                                </div>
+                                                {app?.status === 'PENDING_APPROVAL' && (
+                                                    <div className="flex gap-2">
+                                                        <button
+                                                            onClick={() => handleReviewEmiApp(q._id, 'APPROVE')}
+                                                            className="px-3 py-1 rounded bg-emerald-600 text-white text-xs font-semibold"
+                                                        >
+                                                            Approve EMI Application
+                                                        </button>
+                                                        <button
+                                                            onClick={() => handleReviewEmiApp(q._id, 'REJECT')}
+                                                            className="px-3 py-1 rounded bg-rose-600 text-white text-xs font-semibold"
+                                                        >
+                                                            Reject EMI Application
+                                                        </button>
+                                                    </div>
+                                                )}
+                                            </div>
+                                        );
+                                    })
+                            )}
+                        </div>
+                    )}
+
+                    {/* TAB 3: Appeals & Negotiations */}
+                    {activeTab === 'appeals' && (
+                        <div className="rounded-xl border border-slate-200 bg-white p-6 space-y-4">
+                            <h2 className="text-lg font-semibold text-slate-900">3. Bill Appeals, Counteroffers & NIL QMF Reviews</h2>
+                            {qmfos.filter((q) => q.disputeDetails?.requestedReductionAmount > 0 || q.nilDeclaration?.declared || q.isMuted).length === 0 ? (
+                                <p className="text-sm text-slate-500">No bill appeals or NIL QMF declarations yet.</p>
+                            ) : (
+                                qmfos
+                                    .filter((q) => q.disputeDetails?.requestedReductionAmount > 0 || q.nilDeclaration?.declared || q.isMuted)
+                                    .map((q) => (
+                                        <div key={q._id} className="border rounded-lg p-4 space-y-2 text-sm">
+                                            <div className="flex flex-wrap justify-between gap-2">
+                                                <div>
+                                                    <strong>{q.qmfoNumber}</strong> (v{q.version || 1}) · {q.vendorStoreName} · Status: <strong>{q.status}</strong>
+                                                </div>
+                                                <span>₹{Number(q.totalAmount).toLocaleString('en-IN')}</span>
+                                            </div>
+                                            {q.disputeDetails?.requestedReductionAmount > 0 && (
+                                                <div className="bg-amber-50 p-3 rounded border border-amber-200 text-xs space-y-2">
+                                                    <div>
+                                                        Requested Reduction: <strong>₹{Number(q.disputeDetails.requestedReductionAmount).toLocaleString('en-IN')}</strong> ·
+                                                        Proposed Payable: <strong>₹{Number(q.disputeDetails.proposedPayableAmount).toLocaleString('en-IN')}</strong> ·
+                                                        Counteroffer Status: <strong>{q.disputeDetails.counterofferStatus}</strong>
+                                                    </div>
+                                                    {q.disputeDetails.counterofferStatus === 'NONE' && !q.isMuted && (
+                                                        <div className="flex flex-wrap gap-2">
+                                                            <button onClick={() => handleReviewBillAppeal(q._id, 'ACCEPT_PROPOSAL')} className="px-3 py-1 rounded bg-emerald-600 text-white font-semibold">Accept Vendor Proposal</button>
+                                                            <button onClick={() => handleReviewBillAppeal(q._id, 'COUNTEROFFER')} className="px-3 py-1 rounded bg-indigo-600 text-white font-semibold">Make Counteroffer</button>
+                                                            <button onClick={() => handleReviewBillAppeal(q._id, 'REJECT')} className="px-3 py-1 rounded bg-rose-600 text-white font-semibold">Reject Appeal</button>
+                                                        </div>
+                                                    )}
+                                                </div>
+                                            )}
+                                            {q.nilDeclaration?.declared && (
+                                                <div className="bg-slate-50 p-3 rounded border text-xs space-y-2">
+                                                    <div>NIL QMF Declaration: <strong>{q.nilDeclaration.status}</strong></div>
+                                                    {q.nilDeclaration.status === 'PENDING' && (
+                                                        <div className="flex flex-wrap gap-2">
+                                                            <button onClick={() => handleReviewNilDeclaration(q._id, false, false)} className="px-3 py-1 rounded bg-emerald-600 text-white font-semibold">Approve Full NIL Exemption</button>
+                                                            <button onClick={() => handleReviewNilDeclaration(q._id, true, false)} className="px-3 py-1 rounded bg-amber-600 text-white font-semibold">Override: Impose CNS</button>
+                                                            <button onClick={() => handleReviewNilDeclaration(q._id, true, true)} className="px-3 py-1 rounded bg-rose-600 text-white font-semibold">Override: Impose CNS + SourceNow</button>
+                                                        </div>
+                                                    )}
+                                                </div>
+                                            )}
+                                        </div>
+                                    ))
+                            )}
+                        </div>
+                    )}
+
+                    {/* TAB 4: ARC & Carry-Forward Ledger */}
+                    {activeTab === 'arc' && (
+                        <div className="rounded-xl border border-slate-200 bg-white p-6 space-y-5">
+                            <div>
+                                <h2 className="text-lg font-semibold text-slate-900">4. ARC Management (0.969%) & Carry-Forward Ledger</h2>
+                                <p className="text-xs text-slate-600">50% weighting for incomplete initial-year quarters; ARC is incorporated into Q4 QMFO and is non-negotiable.</p>
+                            </div>
+                            <form onSubmit={handleCreateArcCarryForward} className="grid grid-cols-1 md:grid-cols-6 gap-2 text-xs bg-slate-50 p-4 rounded-lg border">
+                                <select value={arcForm.vendorId} onChange={(e) => setArcForm({ ...arcForm, vendorId: e.target.value })} className="px-2 py-1.5 border rounded bg-white" required>
+                                    <option value="">Vendor</option>
+                                    {vendors.map((v) => <option key={v._id} value={v._id}>{v.storeName}</option>)}
+                                </select>
+                                <input type="text" placeholder="Original FY (e.g. 2025-26)" value={arcForm.originalFinancialYear} onChange={(e) => setArcForm({ ...arcForm, originalFinancialYear: e.target.value })} className="px-2 py-1.5 border rounded bg-white" required />
+                                <select value={arcForm.missedQuarter} onChange={(e) => setArcForm({ ...arcForm, missedQuarter: e.target.value })} className="px-2 py-1.5 border rounded bg-white">
+                                    <option value="Q1">Q1</option>
+                                    <option value="Q2">Q2</option>
+                                    <option value="Q3">Q3</option>
+                                    <option value="Q4">Q4</option>
+                                </select>
+                                <input type="number" step="0.01" placeholder="Carried Sales (₹)" value={arcForm.carriedForwardSalesAmount} onChange={(e) => setArcForm({ ...arcForm, carriedForwardSalesAmount: e.target.value })} className="px-2 py-1.5 border rounded bg-white" required />
+                                <input type="number" step="1" placeholder="Weight %" value={arcForm.weightingPercent} onChange={(e) => setArcForm({ ...arcForm, weightingPercent: e.target.value })} className="px-2 py-1.5 border rounded bg-white" required />
+                                <button type="submit" className="px-3 py-1.5 rounded bg-slate-900 text-white font-semibold">Add Carry-Forward</button>
+                            </form>
+                            <div className="overflow-x-auto">
+                                <table className="w-full text-xs text-left border-collapse">
+                                    <thead>
+                                        <tr className="border-b bg-slate-50 text-slate-600">
+                                            <th className="p-2">Vendor</th>
+                                            <th className="p-2">Original FY / Quarter</th>
+                                            <th className="p-2">Carried Sales</th>
+                                            <th className="p-2">Weight %</th>
+                                            <th className="p-2">Weighted Sales</th>
+                                            <th className="p-2">Status</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        {arcLedger.map((entry) => (
+                                            <tr key={entry._id} className="border-b">
+                                                <td className="p-2">{entry.vendorId?.storeName || String(entry.vendorId)}</td>
+                                                <td className="p-2">{entry.originalFinancialYear} · {entry.missedQuarter}</td>
+                                                <td className="p-2">₹{Number(entry.carriedForwardSalesAmount).toLocaleString('en-IN')}</td>
+                                                <td className="p-2">{entry.weightingPercent}%</td>
+                                                <td className="p-2 font-bold">₹{Number(entry.weightedSalesAmount).toLocaleString('en-IN')}</td>
+                                                <td className="p-2">{entry.status}</td>
+                                            </tr>
+                                        ))}
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+                    )}
+
+                    {/* TAB 5: Slab Transition Relief */}
+                    {activeTab === 'slab-relief' && (
+                        <div className="rounded-xl border border-slate-200 bg-white p-6 space-y-4">
+                            <h2 className="text-lg font-semibold text-slate-900">5. Slab Transition Relief & Adjustment Audit</h2>
+                            {qmfos.filter((q) => q.manualSlabRelief?.status && q.manualSlabRelief.status !== 'NONE').length === 0 ? (
+                                <p className="text-sm text-slate-500">No slab transition relief entries yet. Use Dynamic Billing or QMFO list to apply relief.</p>
+                            ) : (
+                                qmfos
+                                    .filter((q) => q.manualSlabRelief?.status && q.manualSlabRelief.status !== 'NONE')
+                                    .map((q) => (
+                                        <div key={q._id} className="border rounded-lg p-4 text-xs space-y-1">
+                                            <div className="font-bold text-sm">{q.qmfoNumber} · {q.vendorStoreName} · {q.manualSlabRelief.status}</div>
+                                            <div>
+                                                Original Base QMF: ₹{Number(q.manualSlabRelief.originalBaseQmfAmount).toLocaleString('en-IN')} →
+                                                Revised Base QMF: ₹{Number(q.manualSlabRelief.revisedBaseQmfAmount).toLocaleString('en-IN')} (Savings: ₹{Number(q.manualSlabRelief.differenceAmount).toLocaleString('en-IN')})
+                                            </div>
+                                            <div className="text-slate-600">Reason: {q.manualSlabRelief.reliefReason}</div>
+                                        </div>
+                                    ))
+                            )}
+                        </div>
+                    )}
+
+                    {/* TAB 8: Payment Management */}
+                    {activeTab === 'payments' && (
+                        <div className="rounded-xl border border-slate-200 bg-white p-6 space-y-4">
+                            <h2 className="text-lg font-semibold text-slate-900">8. Payment Management & Reconciliation (1-to-1 Liability)</h2>
+                            <div className="overflow-x-auto">
+                                <table className="w-full text-xs text-left border-collapse">
+                                    <thead>
+                                        <tr className="border-b bg-slate-50 text-slate-600">
+                                            <th className="p-2">Receipt</th>
+                                            <th className="p-2">Vendor / QMFO</th>
+                                            <th className="p-2">Liability</th>
+                                            <th className="p-2">Amount</th>
+                                            <th className="p-2">Representative (MX-BA)</th>
+                                            <th className="p-2">Status</th>
+                                            <th className="p-2">Action</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        {payments.map((p) => (
+                                            <tr key={p._id} className="border-b">
+                                                <td className="p-2 font-semibold">{p.receiptNumber}</td>
+                                                <td className="p-2">{p.vendorId?.storeName || '—'} · {p.qmfoId?.qmfoNumber || '—'}</td>
+                                                <td className="p-2">{p.liabilityType}{p.instalmentNumber ? ` #${p.instalmentNumber}` : ''}</td>
+                                                <td className="p-2 font-bold">₹{Number(p.amount).toLocaleString('en-IN')}</td>
+                                                <td className="p-2">{p.representativeSnapshot?.fullName || '—'} ({p.representativeSnapshot?.mxBaId || '—'})</td>
+                                                <td className="p-2">{p.status}</td>
+                                                <td className="p-2">
+                                                    {p.status === 'PAID' && (
+                                                        <button onClick={() => handleReconcilePayment(p._id)} className="px-2 py-1 rounded bg-emerald-600 text-white font-semibold">
+                                                            Reconcile
+                                                        </button>
+                                                    )}
+                                                </td>
+                                            </tr>
+                                        ))}
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+                    )}
+
+                    {/* TAB 9: MX-BA Director & Financial Authorisation Registry */}
+                    {activeTab === 'ba-registry' && (
+                        <div className="rounded-xl border border-slate-200 bg-white p-6 space-y-4">
+                            <h2 className="text-lg font-semibold text-slate-900">9. Director & Financial Authorisation Registry (MX-BA-XXXXXXX)</h2>
+                            <form onSubmit={handleSearchBaRegistry} className="flex flex-wrap gap-2 text-xs">
+                                <input type="text" placeholder="Search MX-BA ID (e.g. MX-BA-0000001)" value={baSearch.mxBaId} onChange={(e) => setBaSearch({ ...baSearch, mxBaId: e.target.value })} className="px-3 py-2 border rounded-lg" />
+                                <input type="text" placeholder="Vendor ID" value={baSearch.vendorId} onChange={(e) => setBaSearch({ ...baSearch, vendorId: e.target.value })} className="px-3 py-2 border rounded-lg" />
+                                <select value={baSearch.status} onChange={(e) => setBaSearch({ ...baSearch, status: e.target.value })} className="px-3 py-2 border rounded-lg bg-white">
+                                    <option value="">All Statuses</option>
+                                    <option value="ACTIVE">ACTIVE</option>
+                                    <option value="PENDING_VERIFICATION">PENDING_VERIFICATION</option>
+                                    <option value="SUSPENDED">SUSPENDED</option>
+                                    <option value="REVOKED">REVOKED</option>
+                                </select>
+                                <button type="submit" className="px-4 py-2 rounded-lg bg-slate-900 text-white font-semibold">Search Registry</button>
+                            </form>
+                            <div className="overflow-x-auto">
+                                <table className="w-full text-xs text-left border-collapse">
+                                    <thead>
+                                        <tr className="border-b bg-slate-50 text-slate-600">
+                                            <th className="p-2">MX-BA ID</th>
+                                            <th className="p-2">Name / Designation</th>
+                                            <th className="p-2">Vendor</th>
+                                            <th className="p-2">Status</th>
+                                            <th className="p-2">Actions</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        {baRegistry.map((r) => (
+                                            <tr key={r._id} className="border-b">
+                                                <td className="p-2 font-bold text-indigo-700">{r.mxBaId || 'PENDING'}</td>
+                                                <td className="p-2">{r.fullName} ({r.designation})</td>
+                                                <td className="p-2">{r.vendorId?.storeName || String(r.vendorId)}</td>
+                                                <td className="p-2 font-semibold">{r.status}</td>
+                                                <td className="p-2 flex flex-wrap gap-1">
+                                                    <button onClick={() => handleUpdateBaStatus(r, 'ACTIVE')} className="px-2 py-1 rounded bg-emerald-600 text-white">Activate</button>
+                                                    <button onClick={() => handleUpdateBaStatus(r, 'SUSPENDED')} className="px-2 py-1 rounded bg-amber-600 text-white">Suspend</button>
+                                                    <button onClick={() => handleUpdateBaStatus(r, 'REVOKED')} className="px-2 py-1 rounded bg-rose-600 text-white">Revoke</button>
+                                                </td>
+                                            </tr>
+                                        ))}
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+                    )}
+
+                    {/* TAB 10: Financial Audit */}
+                    {activeTab === 'audit' && (
+                        <div className="rounded-xl border border-slate-200 bg-white p-6 space-y-4">
+                            <h2 className="text-lg font-semibold text-slate-900">10. Financial Audit & Employee Attribution Trail</h2>
+                            <div className="space-y-2">
+                                {qmfos.map((q) => (
+                                    <div key={q._id} className="border rounded-lg p-3 text-xs space-y-1">
+                                        <div className="font-bold">{q.qmfoNumber} · {q.vendorStoreName} · Generated By: {q.generatedByEmployeeId || 'ADMIN'} ({q.generatedByDepartment || 'Admin'})</div>
+                                        {(q.correctionHistory || []).map((c, i) => (
+                                            <div key={i} className="text-amber-800">
+                                                Correction [{c.field}]: ₹{c.originalValue} → ₹{c.correctedValue} by {c.employeeId} ({c.department}) — {c.reason}
+                                            </div>
+                                        ))}
+                                        {(q.auditLog || []).slice(-3).map((a, i) => (
+                                            <div key={i} className="text-slate-600">
+                                                {new Date(a.at).toLocaleString()} · <strong>{a.action}</strong> — {a.details}
+                                            </div>
+                                        ))}
+                                    </div>
+                                ))}
                             </div>
                         </div>
                     )}

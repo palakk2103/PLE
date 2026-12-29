@@ -329,10 +329,19 @@ router.post('/enach/webhook', enachController.razorpayEnachWebhook);
 
 // Consolidated QMFO, 7-Day Dispute Window & 3-Month Zero-Interest Instalments (Phases 3-5)
 router.get('/qmf/orders', ...strictVendorAuth, qmfoController.listMyQmfos);
+router.get('/qmf/sales-dashboard', ...strictVendorAuth, qmfoController.getMyDynamicBillingDashboard);
 router.get('/qmf/orders/:qmfoId', ...strictVendorAuth, qmfoController.getMyQmfoDetail);
 router.get('/qmf/orders/:qmfoId/pdf', ...strictVendorAuth, qmfoController.downloadMyQmfoPdf);
+router.post('/qmf/orders/:qmfoId/accept', ...strictVendorAuth, qmfoController.acceptMyQmfo);
+router.post('/qmf/orders/:qmfoId/nil-declaration', ...strictVendorAuth, qmfoController.submitMyNilQmfDeclaration);
 router.post('/qmf/orders/:qmfoId/dispute', ...strictVendorAuth, qmfoController.raiseQmfoDispute);
 router.post('/qmf/orders/:qmfoId/instalments/opt-in', ...strictVendorAuth, qmfoController.acceptZeroInterestInstalments);
+router.post('/qmf/orders/:qmfoId/emi/apply', ...strictVendorAuth, qmfoController.applyMyQmfoEmi);
+router.post('/qmf/orders/:qmfoId/emi/accept', ...strictVendorAuth, qmfoController.acceptMyApprovedEmi);
+router.post('/qmf/orders/:qmfoId/appeal', ...strictVendorAuth, qmfoController.submitMyBillAppeal);
+router.post('/qmf/orders/:qmfoId/counteroffer/respond', ...strictVendorAuth, qmfoController.respondToMyCounteroffer);
+router.get('/qmf/payments', ...strictVendorAuth, qmfoController.listMyQmfPayments);
+router.post('/qmf/payments', ...strictVendorAuth, qmfoController.recordMyQmfPayment);
 
 // QMF Turnover Classification & Linked-Director Authorisation Controls (Phase 1)
 router.get('/qmf/turnover', ...strictVendorAuth, qmfDirectorController.getTurnoverClassification);
