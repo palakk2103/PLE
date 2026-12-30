@@ -108,6 +108,10 @@
         "route": "/ple-ops-desk/orders/qarps-disputes"
       },
       {
+        "title": "Product Listing Console",
+        "route": "/ple-ops-desk/products/listing-console"
+      },
+      {
         "title": "In-House Product Approval",
         "route": "/ple-ops-desk/vendors/product-approvals"
       },

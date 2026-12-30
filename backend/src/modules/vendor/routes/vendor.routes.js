@@ -360,6 +360,20 @@ router.post('/qarps/orders/:orderId/disputes/:disputeId/messages', ...strictVend
 router.post('/qarps/orders/:orderId/disputes/:disputeId/nudge', ...strictVendorAuth, qarpsController.issueNudgeHandler);
 router.post('/qarps/orders/:orderId/disputes/:disputeId/pay', ...strictVendorAuth, qarpsController.payDisputeChargesHandler);
 
+// ─── Unified 9-Step Product Listing System (Catalogue -> Child SKU -> Offer) ──
+import * as listingController from '../../shared/controllers/productListing.controller.js';
+router.get('/listings/master-data', ...strictVendorAuth, listingController.getListingMasterDataHandler);
+router.get('/listings/catalogue/search', ...strictVendorAuth, listingController.searchCatalogueHandler);
+router.post('/listings/catalogue', ...strictVendorAuth, listingController.createCatalogueProductHandler);
+router.post('/listings/catalogue/:catalogueProductId/skus', ...strictVendorAuth, listingController.createChildSkuHandler);
+router.get('/listings/allotments', ...strictVendorAuth, listingController.listMyAllotmentsHandler);
+router.post('/listings/allotments', ...strictVendorAuth, listingController.requestAllotmentHandler);
+router.get('/listings/offers', ...strictVendorAuth, listingController.listMyListingsHandler);
+router.post('/listings/offers/draft', ...strictVendorAuth, listingController.saveListingDraftHandler);
+router.put('/listings/offers/:offerId/draft', ...strictVendorAuth, listingController.saveListingDraftHandler);
+router.post('/listings/offers/:offerId/submit', ...strictVendorAuth, listingController.submitListingHandler);
+router.get('/listings/revisions', ...strictVendorAuth, listingController.getMyListingRevisionsHandler);
+
 // QMF Turnover Classification & Linked-Director Authorisation Controls (Phase 1)
 router.get('/qmf/turnover', ...strictVendorAuth, qmfDirectorController.getTurnoverClassification);
 router.put('/qmf/turnover', ...strictVendorAuth, qmfDirectorController.declareTurnoverClassification);

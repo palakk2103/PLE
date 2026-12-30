@@ -586,5 +586,14 @@ router.post('/qarps/orders/:orderId/disputes/:disputeId/close', ...adminAuth, qa
 router.post('/qarps/orders/:orderId/evaluate-deadlines', ...adminAuth, qarpsController.evaluateDeadlinesHandler);
 router.post('/qarps/orders/:orderId/returns/:requestId/financial-adjustment', ...adminAuth, qarpsController.recordFinancialAdjustmentHandler);
 
+// ─── Unified Product Listing Management (Catalogue, SKUs, BAS/CAS, LOA) ────
+import * as listingController from '../../shared/controllers/productListing.controller.js';
+router.get('/listings/dashboard', ...adminAuth, listingController.getAdminListingDashboardHandler);
+router.post('/listings/catalogue', ...adminAuth, listingController.createCatalogueProductHandler);
+router.post('/listings/allotments/:allotmentId/review', ...adminAuth, listingController.reviewAllotmentAdminHandler);
+router.post('/listings/allotments/:allotmentId/loas/:loaDocId/verify', ...adminAuth, listingController.verifyLoaDocumentAdminHandler);
+router.post('/listings/offers/:offerId/review', ...adminAuth, listingController.reviewListingAdminHandler);
+router.post('/listings/migrate-products', ...superAdminAuth, listingController.runListingMigrationAdminHandler);
+
 export default router;
 
