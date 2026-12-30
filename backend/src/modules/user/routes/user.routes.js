@@ -224,5 +224,11 @@ router.post('/qarps/orders/:orderId/disputes/:disputeId/messages', ...customerAu
 router.post('/qarps/orders/:orderId/disputes/:disputeId/nudge', ...customerAuth, qarpsController.issueNudgeHandler);
 router.post('/qarps/orders/:orderId/disputes/:disputeId/pay', ...customerAuth, qarpsController.payDisputeChargesHandler);
 
+// ─── Dedicated B2C Return, Refund & Replacement System ──────────────────────
+import * as b2cReturnController from '../../shared/controllers/b2cReturn.controller.js';
+router.get('/b2c-returns', ...customerAuth, b2cReturnController.listCustomerB2cReturnsHandler);
+router.get('/b2c-returns/orders/:orderId/eligibility', ...customerAuth, b2cReturnController.getCustomerOrderReturnEligibilityHandler);
+router.post('/b2c-returns/orders/:orderId', ...customerAuth, b2cReturnController.submitB2cReturnRequestHandler);
+
 export default router;
 

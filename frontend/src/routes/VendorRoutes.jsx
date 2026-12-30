@@ -25,6 +25,7 @@ const VendorAllOrders = lazy(() => import("../modules/Vendor/pages/orders/AllOrd
 const VendorBulkOrders = lazy(() => import("../modules/Vendor/pages/orders/BulkOrders"));
 const VendorOrderTracking = lazy(() => import("../modules/Vendor/pages/orders/OrderTracking"));
 const VendorOrderDetail = lazy(() => import("../modules/Vendor/pages/orders/OrderDetail"));
+const B2cReturnsAndEvidence = lazy(() => import("../modules/Vendor/pages/orders/B2cReturnsAndEvidence"));
 const VendorAnalytics = lazy(() => import("../modules/Vendor/pages/Analytics"));
 const VendorEarnings = lazy(() => import("../modules/Vendor/pages/Earnings"));
 const VendorSettings = lazy(() => import("../modules/Vendor/pages/Settings"));
@@ -127,6 +128,7 @@ export default function VendorRoutes() {
         <Route path="orders/all-orders" element={<VendorAllOrders />} />
         <Route path="orders/bulk-orders" element={<VendorBulkOrders />} />
         <Route path="orders/order-tracking" element={<VendorOrderTracking />} />
+        <Route path="b2c-returns" element={<B2cReturnsAndEvidence />} />
         <Route path="orders/:id" element={<VendorOrderDetail />} />
         <Route path="analytics" element={<VendorAnalytics />} />
         <Route path="reports" element={<VendorReports />} />

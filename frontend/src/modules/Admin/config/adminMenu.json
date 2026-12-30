@@ -108,6 +108,10 @@
         "route": "/ple-ops-desk/orders/qarps-disputes"
       },
       {
+        "title": "B2C Return & Refund Console",
+        "route": "/ple-ops-desk/orders/b2c-returns"
+      },
+      {
         "title": "Product Listing Console",
         "route": "/ple-ops-desk/products/listing-console"
       },

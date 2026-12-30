@@ -68,6 +68,13 @@ const startServer = async () => {
     const { startQmfoCollectionScheduler } = await import('./services/qmfoCollectionCron.service.js');
     startQmfoCollectionScheduler();
 
+    // Process B2C Return 12h/32h server-side timers (every 15 minutes)
+    const { processExpiredB2cReturnTimers } = await import('./services/b2cReturn.service.js');
+    processExpiredB2cReturnTimers().catch((e) => console.error('[B2cReturnTimer] Initial run failed:', e?.message));
+    setInterval(() => {
+      processExpiredB2cReturnTimers().catch((e) => console.error('[B2cReturnTimer] Run failed:', e?.message));
+    }, 15 * 60 * 1000);
+
     const server = http.createServer(app);
     initSocket(server);
 

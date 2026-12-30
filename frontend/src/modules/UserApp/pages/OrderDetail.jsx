@@ -6,6 +6,7 @@ import { motion } from 'framer-motion';
 import MobileLayout from "../components/Layout/MobileLayout";
 import InvoiceModal from '../../../shared/components/InvoiceModal';
 import QarpsOrderPanel from '../../../shared/components/QarpsOrderPanel';
+import B2cReturnSection from '../components/B2cReturnSection';
 import { useOrderStore } from '../../../shared/store/orderStore';
 import { useCartStore } from '../../../shared/store/useStore';
 import { formatPrice } from '../../../shared/utils/helpers';
@@ -756,8 +757,9 @@ const MobileOrderDetail = () => {
             </motion.div>
           )}
 
-        <div className="px-4 pb-6">
+        <div className="px-4 pb-6 space-y-4">
           <QarpsOrderPanel order={order} role="buyer" />
+          <B2cReturnSection order={order} />
         </div>
 
         <InvoiceModal

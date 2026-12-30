@@ -603,5 +603,14 @@ router.patch('/bas-cas/brands/:brandId', ...adminAuth, basCasController.updateCe
 router.patch('/bas-cas/categories/:categoryId', ...adminAuth, basCasController.updateCentralCategoryAdminHandler);
 router.post('/bas-cas/preload-masters', ...adminAuth, basCasController.preloadBasCasMastersAdminHandler);
 
+// ─── Dedicated B2C Return, Refund & Replacement System ──────────────────────
+import * as b2cReturnController from '../../shared/controllers/b2cReturn.controller.js';
+router.get('/b2c-returns', ...adminAuth, b2cReturnController.listAdminB2cReturnsHandler);
+router.post('/b2c-returns/:requestId/initial-assessment', ...adminAuth, b2cReturnController.submitPleInitialAssessmentHandler);
+router.post('/b2c-returns/:requestId/shipment-receipt', ...adminAuth, b2cReturnController.recordAdminReturnShipmentReceiptHandler);
+router.post('/b2c-returns/:requestId/internal-determination', ...adminAuth, b2cReturnController.submitPleInternalDeterminationHandler);
+router.patch('/b2c-returns/policy', ...adminAuth, b2cReturnController.updateB2cReturnPolicyHandler);
+router.post('/b2c-returns/process-timers', ...adminAuth, b2cReturnController.runB2cReturnTimersHandler);
+
 export default router;
 

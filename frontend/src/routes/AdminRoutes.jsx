@@ -50,6 +50,7 @@ const VendorKycRetention = lazy(() => import("../modules/Admin/pages/vendors/Ven
 const VendorDetail = lazy(() => import("../modules/Admin/pages/vendors/VendorDetail"));
 const AdminQmfManagement = lazy(() => import("../modules/Admin/pages/vendors/AdminQmfManagement"));
 const AdminQarpsDashboard = lazy(() => import("../modules/Admin/pages/orders/AdminQarpsDashboard"));
+const AdminB2cReturnsDashboard = lazy(() => import("../modules/Admin/pages/orders/AdminB2cReturnsDashboard"));
 const AdminListingConsole = lazy(() => import("../modules/Admin/pages/products/AdminListingConsole"));
 const AdminBrandCategoryManagement = lazy(() => import("../modules/Admin/pages/products/AdminBrandCategoryManagement"));
 const CommissionRates = lazy(() => import("../modules/Admin/pages/vendors/CommissionRates"));
@@ -235,6 +236,7 @@ export default function AdminRoutes() {
         <Route path="vendors/kyc-retention" element={<VendorKycRetention />} />
         <Route path="vendors/qmf-management" element={<AdminQmfManagement />} />
         <Route path="orders/qarps-disputes" element={<AdminQarpsDashboard />} />
+        <Route path="orders/b2c-returns" element={<AdminB2cReturnsDashboard />} />
         <Route path="products/listing-console" element={<AdminListingConsole />} />
         <Route path="products/brand-category-management" element={<AdminBrandCategoryManagement />} />
         <Route path="vendors/commission-rates" element={<CommissionRates />} />

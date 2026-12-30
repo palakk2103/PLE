@@ -360,6 +360,13 @@ router.post('/qarps/orders/:orderId/disputes/:disputeId/messages', ...strictVend
 router.post('/qarps/orders/:orderId/disputes/:disputeId/nudge', ...strictVendorAuth, qarpsController.issueNudgeHandler);
 router.post('/qarps/orders/:orderId/disputes/:disputeId/pay', ...strictVendorAuth, qarpsController.payDisputeChargesHandler);
 
+// ─── Dedicated B2C Return, Refund & Replacement System ──────────────────────
+import * as b2cReturnController from '../../shared/controllers/b2cReturn.controller.js';
+router.post('/b2c-returns/orders/:orderId/pre-dispatch-evidence', ...strictVendorAuth, b2cReturnController.uploadPreDispatchEvidenceHandler);
+router.get('/b2c-returns', ...strictVendorAuth, b2cReturnController.listSellerB2cReturnsHandler);
+router.post('/b2c-returns/:requestId/confirm-receipt', ...strictVendorAuth, b2cReturnController.confirmSellerReturnReceiptHandler);
+router.post('/b2c-returns/:requestId/dispute', ...strictVendorAuth, b2cReturnController.submitSellerDisputeHandler);
+
 // ─── Unified 9-Step Product Listing System (Catalogue -> Child SKU -> Offer) ──
 import * as listingController from '../../shared/controllers/productListing.controller.js';
 router.get('/listings/master-data', ...strictVendorAuth, listingController.getListingMasterDataHandler);

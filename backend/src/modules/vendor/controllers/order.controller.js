@@ -13,6 +13,7 @@ import mongoose from 'mongoose';
 import { createNotification } from '../../../services/notification.service.js';
 import { createShipment } from '../../delivery/deliveryManager.js';
 import { isCashOnDelivery, isSplitOrder, shipmentReference, vendorShipmentAmount } from '../../delivery/vendorShipment.js';
+import { assertAndLockPreDispatchEvidenceForOrder } from '../../../services/b2cReturn.service.js';
 import { resolvePickupLocation } from '../../delivery/vendorPickup.js';
 import DeliveryShipment from '../../../models/DeliveryShipment.model.js';
 import { handleOrderStatusTransition } from '../../../services/orderStatus.service.js';
@@ -144,6 +145,13 @@ export const updateOrderStatus = asyncHandler(async (req, res) => {
     const allowedNextStatuses = transitionMap[currentStatus] || [];
     if (!allowedNextStatuses.includes(status)) {
         throw new ApiError(409, `Cannot move order from ${currentStatus} to ${status}.`);
+    }
+
+    if (status === 'shipped' && order.orderType !== 'b2b') {
+        await assertAndLockPreDispatchEvidenceForOrder({
+            orderId: order._id,
+            sellerId: req.user?.id || req.user?._id,
+        });
     }
 
     // Update vendor items status

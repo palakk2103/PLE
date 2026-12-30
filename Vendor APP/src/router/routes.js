@@ -60,6 +60,7 @@ export const ROUTES = [
   { name: 'VendorBulkOrders', path: '/vendor/orders/bulk-orders', vendor: true, web: 'Vendor/pages/orders/BulkOrders' },
   { name: 'VendorOrderTracking', path: '/vendor/orders/order-tracking', vendor: true, web: 'Vendor/pages/orders/OrderTracking' },
   { name: 'VendorOrderDetail', path: '/vendor/orders/:id', vendor: true, web: 'Vendor/pages/orders/OrderDetail' },
+  { name: 'VendorB2cReturns', path: '/vendor/b2c-returns', vendor: true, web: 'Vendor/pages/orders/B2cReturnsAndEvidence' },
   { name: 'VendorReturnRequests', path: '/vendor/return-requests', vendor: true, web: 'Vendor/pages/ReturnRequests' },
   { name: 'VendorReturnRequestDetail', path: '/vendor/return-requests/:id', vendor: true, web: 'Vendor/pages/returns/ReturnRequestDetail' },
   { name: 'VendorShippingManagement', path: '/vendor/shipping-management', aliases: ['/vendor/delivery-settings'], vendor: true, web: 'Vendor/pages/ShippingManagement' },

@@ -40,6 +40,7 @@ export const SCREENS = {
   /* orders */
   VendorAllOrders: () => require('../vendor/orders/AllOrders').VendorAllOrders,
   VendorOrderDetail: () => require('../vendor/orders/OrderDetail').VendorOrderDetail,
+  VendorB2cReturns: () => require('../vendor/orders/B2cReturnsAndEvidence').B2cReturnsAndEvidence,
   VendorOrderTracking: () => require('../vendor/orders/OrderTracking').VendorOrderTracking,
   VendorBulkOrders: () => require('../vendor/orders/BulkOrders').VendorBulkOrders,
   VendorReturnRequests: () => require('../vendor/returns/ReturnRequests').VendorReturnRequests,

@@ -63,6 +63,11 @@
     },
 
     {
+        "title": "B2C Returns & ZIP Evidence",
+        "route": "/vendor/b2c-returns",
+        "children": []
+    },
+    {
         "title":  "Return Requests",
         "route":  "/vendor/return-requests",
         "children":  [
