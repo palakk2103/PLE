@@ -15,6 +15,7 @@ import {
   reviewBasCasApplication,
   updateCentralBrand,
   updateCentralCategory,
+  preloadBasCasMasters,
 } from '../../../../shared/services/basCasService';
 
 const TABS = [
@@ -34,12 +35,13 @@ const AdminBrandCategoryManagement = () => {
   const [auditLogs, setAuditLogs] = useState([]);
   const [remarksByApp, setRemarksByApp] = useState({});
   const [loaOverrideByApp, setLoaOverrideByApp] = useState({});
+  const [preloading, setPreloading] = useState(false);
 
   const loadManagementData = async () => {
     setLoading(true);
     try {
       const res = await getAdminBasCasManagement();
-      const data = res?.data?.data || {};
+      const data = res?.data?.data || res?.data || {};
       setApplications(data.applications || []);
       setBrands(data.brands || []);
       setCategories(data.categories || []);
@@ -94,6 +96,22 @@ const AdminBrandCategoryManagement = () => {
     }
   };
 
+  const handlePreloadMasters = async () => {
+    setPreloading(true);
+    try {
+      const res = await preloadBasCasMasters();
+      const s = res?.data?.data || res?.data || {};
+      toast.success(
+        `Synced Masters: +${s.categoriesCreated || 0} categories (${s.categoriesExisting || 0} existing), +${s.brandsCreated || 0} LOA brands (${s.brandsExisting || 0} existing)`
+      );
+      await loadManagementData();
+    } catch (err) {
+      toast.error(err?.response?.data?.message || 'Failed to preload CAS & LOA masters');
+    } finally {
+      setPreloading(false);
+    }
+  };
+
   const basApps = applications.filter((a) => a.applicationType === 'BAS');
   const casApps = applications.filter((a) => a.applicationType === 'CAS');
 
@@ -106,14 +124,24 @@ const AdminBrandCategoryManagement = () => {
             Review BAS & CAS applications, manage the PLE Central Brand & Category Registries, and inspect audit trails.
           </p>
         </div>
-        <button
-          type="button"
-          onClick={loadManagementData}
-          className="inline-flex items-center gap-2 px-3 py-2 text-sm font-medium rounded-lg border border-slate-300 text-slate-700 hover:bg-slate-50"
-        >
-          <FiRefreshCw className="w-4 h-4" />
-          Refresh
-        </button>
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={handlePreloadMasters}
+            disabled={preloading}
+            className="inline-flex items-center gap-2 px-3.5 py-2 text-sm font-semibold rounded-lg bg-indigo-600 text-white hover:bg-indigo-700 disabled:opacity-50"
+          >
+            {preloading ? 'Syncing Masters...' : 'Load Preloaded CAS & LOA Masters'}
+          </button>
+          <button
+            type="button"
+            onClick={loadManagementData}
+            className="inline-flex items-center gap-2 px-3 py-2 text-sm font-medium rounded-lg border border-slate-300 text-slate-700 hover:bg-slate-50"
+          >
+            <FiRefreshCw className="w-4 h-4" />
+            Refresh
+          </button>
+        </div>
       </div>
 
       {/* 5 Tabs */}
@@ -404,7 +432,10 @@ const AdminBrandCategoryManagement = () => {
                 <tbody className="divide-y divide-slate-200">
                   {categories.map((cat) => (
                     <tr key={cat._id}>
-                      <td className="px-4 py-3 font-semibold text-slate-900">{cat.name}</td>
+                      <td className="px-4 py-3 font-semibold text-slate-900">
+                        {'— '.repeat(Math.max(0, (cat.categoryLevel || 1) - 1))}
+                        {cat.name}
+                      </td>
                       <td className="px-4 py-3 text-slate-600">{cat.parentId?.name || 'Top-Level'}</td>
                       <td className="px-4 py-3">{cat.categoryLevel || 1}</td>
                       <td className="px-4 py-3">{cat.gstApplicable === false ? 'No' : 'Yes'}</td>

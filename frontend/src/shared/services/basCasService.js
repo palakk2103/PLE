@@ -29,3 +29,5 @@ export const updateCentralBrand = (brandId, payload) =>
     api.patch(`/admin/bas-cas/brands/${brandId}`, payload);
 export const updateCentralCategory = (categoryId, payload) =>
     api.patch(`/admin/bas-cas/categories/${categoryId}`, payload);
+export const preloadBasCasMasters = () =>
+    api.post('/admin/bas-cas/preload-masters', {});

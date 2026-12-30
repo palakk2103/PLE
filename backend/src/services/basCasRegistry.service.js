@@ -6,6 +6,7 @@ import VendorAllotmentRecord from '../models/VendorAllotmentRecord.model.js';
 import RegistryAuditLog from '../models/RegistryAuditLog.model.js';
 import Notification from '../models/Notification.model.js';
 import ApiError from '../utils/ApiError.js';
+import { PRELOADED_CAS_TREE, PRELOADED_LOA_BRANDS } from '../data/preloadedBasCasMasters.js';
 
 export const normaliseRegistryName = (name) =>
     String(name || '')
@@ -560,4 +561,121 @@ export const updateCentralCategoryAdmin = async ({ adminId, categoryId, gstAppli
         newValue: { gstApplicable: category.gstApplicable, isActive: category.isActive },
     });
     return category.toObject();
+};
+
+const ensurePreloadedCategory = async ({ name, parentId = null, categoryLevel = 1, adminId = null }) => {
+    const cleanName = String(name || '').normalize('NFKC').trim().replace(/\s+/g, ' ');
+    const norm = normaliseRegistryName(cleanName);
+    const escaped = norm.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    let existing = await Category.findOne({
+        parentId: parentId || null,
+        $or: [{ normalisedName: norm }, { name: new RegExp(`^${escaped}$`, 'i') }],
+    });
+    if (existing) {
+        let changed = false;
+        if (!existing.normalisedName) { existing.normalisedName = norm; changed = true; }
+        if (!existing.categoryLevel || existing.categoryLevel !== categoryLevel) { existing.categoryLevel = categoryLevel; changed = true; }
+        if (!existing.sharedUrl && existing.slug) { existing.sharedUrl = `/categories/${existing.slug}`; changed = true; }
+        if (existing.status !== 'approved') { existing.status = 'approved'; changed = true; }
+        if (changed) await existing.save();
+        return { doc: existing, created: false };
+    }
+    const slug = await uniqueCategorySlug(cleanName);
+    const createdDoc = await Category.create({
+        name: cleanName,
+        normalisedName: norm,
+        slug,
+        parentId: parentId || null,
+        categoryLevel,
+        gstApplicable: true,
+        sharedUrl: `/categories/${slug}`,
+        status: 'approved',
+        isActive: true,
+        reviewedBy: adminId || undefined,
+        reviewedAt: new Date(),
+    });
+    return { doc: createdDoc, created: true };
+};
+
+/**
+ * Idempotent Preload of PLE CAS Category Hierarchy & LOA-Required Brand Registry
+ */
+export const seedPreloadedBasCasMasters = async ({ adminId = null } = {}) => {
+    let categoriesCreated = 0;
+    let categoriesExisting = 0;
+    let brandsCreated = 0;
+    let brandsExisting = 0;
+
+    for (const l1 of PRELOADED_CAS_TREE) {
+        const resL1 = await ensurePreloadedCategory({ name: l1.name, parentId: null, categoryLevel: 1, adminId });
+        if (resL1.created) categoriesCreated++; else categoriesExisting++;
+
+        for (const l2 of l1.children || []) {
+            const resL2 = await ensurePreloadedCategory({
+                name: l2.name,
+                parentId: resL1.doc._id,
+                categoryLevel: 2,
+                adminId,
+            });
+            if (resL2.created) categoriesCreated++; else categoriesExisting++;
+
+            for (const l3Name of l2.children || []) {
+                const resL3 = await ensurePreloadedCategory({
+                    name: l3Name,
+                    parentId: resL2.doc._id,
+                    categoryLevel: 3,
+                    adminId,
+                });
+                if (resL3.created) categoriesCreated++; else categoriesExisting++;
+            }
+        }
+    }
+
+    for (const b of PRELOADED_LOA_BRANDS) {
+        const cleanName = String(b.name || '').normalize('NFKC').trim().replace(/\s+/g, ' ');
+        const norm = normaliseRegistryName(cleanName);
+        const escaped = norm.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+        const existing = await Brand.findOne({
+            $or: [{ normalisedName: norm }, { name: new RegExp(`^${escaped}$`, 'i') }],
+        });
+        if (existing) {
+            let changed = false;
+            if (!existing.normalisedName) { existing.normalisedName = norm; changed = true; }
+            if (!existing.loaRequired) { existing.loaRequired = true; changed = true; }
+            if (!existing.sharedUrl && existing.slug) { existing.sharedUrl = `/brands/${existing.slug}`; changed = true; }
+            if (!existing.countryOfOrigin && b.countryOfOrigin) { existing.countryOfOrigin = b.countryOfOrigin; changed = true; }
+            if (existing.status !== 'approved') { existing.status = 'approved'; changed = true; }
+            if (changed) await existing.save();
+            brandsExisting++;
+        } else {
+            const slug = await uniqueBrandSlug(cleanName);
+            await Brand.create({
+                name: cleanName,
+                normalisedName: norm,
+                slug,
+                countryOfOrigin: b.countryOfOrigin || 'India',
+                loaRequired: true,
+                sharedUrl: `/brands/${slug}`,
+                status: 'approved',
+                isActive: true,
+                reviewedBy: adminId || undefined,
+                reviewedAt: new Date(),
+            });
+            brandsCreated++;
+        }
+    }
+
+    if (adminId) {
+        await logRegistryAudit({
+            entityType: 'CATEGORY_REGISTRY',
+            entityId: adminId,
+            action: 'PRELOADED_MASTERS_SEEDED',
+            actorId: adminId,
+            actorRole: 'admin',
+            newValue: { categoriesCreated, categoriesExisting, brandsCreated, brandsExisting },
+            remarks: 'Preloaded PLE CAS Category Hierarchy and LOA-Required Brand Registry',
+        });
+    }
+
+    return { categoriesCreated, categoriesExisting, brandsCreated, brandsExisting };
 };

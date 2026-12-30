@@ -23,7 +23,8 @@ const SharedRegistryPage = ({ type }) => {
             ? await getPublicSharedBrand(slug)
             : await getPublicSharedCategory(slug);
         if (!active) return;
-        const item = type === 'BRAND' ? res?.data?.data?.brand : res?.data?.data?.category;
+        const payload = res?.data?.data || res?.data || {};
+        const item = type === 'BRAND' ? payload.brand : payload.category;
         setRecord(item || null);
       } catch (err) {
         if (!active) return;

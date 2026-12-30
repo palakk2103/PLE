@@ -86,8 +86,10 @@ const BrandCategoryApplications = () => {
         getMyBasCasApplications(),
         getApprovedParentCategories(),
       ]);
-      setApplications(appsRes?.data?.data?.applications || []);
-      setParentCategories(catsRes?.data?.data?.categories || []);
+      const appsData = appsRes?.data?.data || appsRes?.data || {};
+      const catsData = catsRes?.data?.data || catsRes?.data || {};
+      setApplications(appsData.applications || []);
+      setParentCategories(catsData.categories || []);
     } catch (err) {
       toast.error(err?.response?.data?.message || 'Failed to load BAS/CAS applications');
     } finally {
@@ -108,9 +110,10 @@ const BrandCategoryApplications = () => {
     setCheckingBrand(true);
     try {
       const res = await checkBrandDuplicate(trimmed);
-      const existing = res?.data?.data?.existingBrand || null;
-      setDuplicateBrand(res?.data?.data?.exists ? existing : null);
-      return res?.data?.data?.exists ? existing : null;
+      const checkData = res?.data?.data || res?.data || {};
+      const existing = checkData.existingBrand || null;
+      setDuplicateBrand(checkData.exists ? existing : null);
+      return checkData.exists ? existing : null;
     } catch {
       setDuplicateBrand(null);
       return null;
@@ -360,7 +363,16 @@ const BrandCategoryApplications = () => {
                 <div className="mt-2 flex flex-wrap items-center gap-3">
                   <span className="text-xs font-medium text-red-900">
                     Registered Brand: <strong>{duplicateBrand.name}</strong> ({duplicateBrand.countryOfOrigin || 'N/A'})
+                    {duplicateBrand.loaRequired ? ' • Per-Vendor LOA Required (Pass/Cancel)' : ''}
                   </span>
+                  {duplicateBrand.loaRequired && (
+                    <Link
+                      to="/vendor/products/add-product"
+                      className="inline-flex items-center gap-1 text-xs font-semibold text-emerald-700 hover:underline"
+                    >
+                      Upload your own LOA in Add Product → Step 2
+                    </Link>
+                  )}
                   {duplicateBrand.sharedUrl && (
                     <Link
                       to={duplicateBrand.sharedUrl}
@@ -533,6 +545,7 @@ const BrandCategoryApplications = () => {
                 <option value="">Select approved parent category...</option>
                 {parentCategories.map((cat) => (
                   <option key={cat._id} value={cat._id}>
+                    {'— '.repeat(Math.max(0, (cat.categoryLevel || 1) - 1))}
                     {cat.name} (Level {cat.categoryLevel || 1})
                   </option>
                 ))}

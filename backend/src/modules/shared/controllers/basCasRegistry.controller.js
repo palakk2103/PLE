@@ -14,6 +14,7 @@ import {
     getAdminBasCasManagementData,
     updateCentralBrandAdmin,
     updateCentralCategoryAdmin,
+    seedPreloadedBasCasMasters,
 } from '../../../services/basCasRegistry.service.js';
 
 export const checkBrandDuplicateHandler = asyncHandler(async (req, res) => {
@@ -100,4 +101,9 @@ export const updateCentralBrandAdminHandler = asyncHandler(async (req, res) => {
 export const updateCentralCategoryAdminHandler = asyncHandler(async (req, res) => {
     const category = await updateCentralCategoryAdmin({ adminId: req.user.id, categoryId: req.params.categoryId, ...req.body });
     return res.status(200).json(new ApiResponse(200, { category }, 'Central category registry updated.'));
+});
+
+export const preloadBasCasMastersAdminHandler = asyncHandler(async (req, res) => {
+    const summary = await seedPreloadedBasCasMasters({ adminId: req.user.id });
+    return res.status(200).json(new ApiResponse(200, summary, 'Preloaded CAS categories and LOA-required brands synced.'));
 });

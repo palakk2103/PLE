@@ -14,6 +14,7 @@ import {
   getSharedBrandBySlug,
   getSharedCategoryBySlug,
   getAdminBasCasManagementData,
+  seedPreloadedBasCasMasters,
 } from '../src/services/basCasRegistry.service.js';
 
 let passed = 0;
@@ -267,6 +268,24 @@ try {
       mgmt.brands.length >= 1 &&
       mgmt.categories.length >= 2 &&
       auditCount >= 6
+  );
+
+  // 9. Preloaded CAS Category Hierarchy & LOA-Required Brand Registry (Idempotent)
+  const seedRun1 = await seedPreloadedBasCasMasters({ adminId });
+  const seedRun2 = await seedPreloadedBasCasMasters({ adminId });
+  const appleBrand = await Brand.findOne({ normalisedName: 'apple' }).lean();
+  const gpuLevel3 = await Category.findOne({ normalisedName: 'graphics cards (gpu)', categoryLevel: 3 }).lean();
+  check(
+    'Preloaded CAS & LOA seed creates 3-level categories and LOA-required brands',
+    seedRun1.categoriesCreated > 100 &&
+      seedRun1.brandsCreated >= 55 &&
+      appleBrand?.loaRequired === true &&
+      appleBrand?.sharedUrl === '/brands/apple' &&
+      gpuLevel3?.categoryLevel === 3
+  );
+  check(
+    'Preloaded CAS & LOA seed is idempotent on repeat runs (0 duplicates created)',
+    seedRun2.categoriesCreated === 0 && seedRun2.brandsCreated === 0
   );
 
   console.log(`\nSummary: ${passed} passed, ${failed} failed`);

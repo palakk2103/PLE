@@ -39,8 +39,10 @@ export function BrandCategoryApplications() {
         api.get('/vendor/bas-cas/applications'),
         api.get('/vendor/bas-cas/parent-categories'),
       ]);
-      setApplications(appsRes?.data?.data?.applications || []);
-      setParentCategories(catsRes?.data?.data?.categories || []);
+      const appsData = appsRes?.data?.data || appsRes?.data || {};
+      const catsData = catsRes?.data?.data || catsRes?.data || {};
+      setApplications(appsData.applications || []);
+      setParentCategories(catsData.categories || []);
     } catch (err) {
       toast.error(err?.response?.data?.message || 'Failed to load BAS/CAS applications');
     } finally {
@@ -56,7 +58,8 @@ export function BrandCategoryApplications() {
     if (!brandName.trim()) return;
     try {
       const res = await api.get('/vendor/bas-cas/check-brand', { params: { name: brandName.trim() } });
-      setDuplicateBrand(res?.data?.data?.exists ? res?.data?.data?.existingBrand : null);
+      const checkData = res?.data?.data || res?.data || {};
+      setDuplicateBrand(checkData.exists ? checkData.existingBrand : null);
     } catch {
       setDuplicateBrand(null);
     }
@@ -179,6 +182,7 @@ export function BrandCategoryApplications() {
                 <Text className="text-xs font-bold text-red-900">Brand Already Exists</Text>
                 <Text className="text-xs text-red-800 mt-1">
                   This brand is already registered in the PLE Central Brand Registry ({duplicateBrand.sharedUrl}).
+                  {duplicateBrand.loaRequired ? ' Per-vendor LOA is required — upload your own LOA in Add Product → Step 2.' : ''}
                 </Text>
               </View>
             )}
@@ -259,7 +263,7 @@ export function BrandCategoryApplications() {
                       className={`px-3 py-1.5 rounded-full border ${parentCategoryId === cat._id ? 'bg-emerald-600 border-emerald-600' : 'border-slate-300'}`}
                     >
                       <Text className={`text-xs ${parentCategoryId === cat._id ? 'text-white font-semibold' : 'text-slate-700'}`}>
-                        {cat.name}
+                        {cat.name} (L{cat.categoryLevel || 1})
                       </Text>
                     </Pressable>
                   ))}

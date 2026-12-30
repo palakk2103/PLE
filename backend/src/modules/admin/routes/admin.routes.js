@@ -601,6 +601,7 @@ router.get('/bas-cas/management', ...adminAuth, basCasController.getAdminBasCasM
 router.post('/bas-cas/applications/:applicationId/review', ...adminAuth, basCasController.reviewBasCasApplicationAdminHandler);
 router.patch('/bas-cas/brands/:brandId', ...adminAuth, basCasController.updateCentralBrandAdminHandler);
 router.patch('/bas-cas/categories/:categoryId', ...adminAuth, basCasController.updateCentralCategoryAdminHandler);
+router.post('/bas-cas/preload-masters', ...adminAuth, basCasController.preloadBasCasMastersAdminHandler);
 
 export default router;
 
