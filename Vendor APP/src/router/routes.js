@@ -48,6 +48,7 @@ export const ROUTES = [
   { name: 'VendorAddProduct', path: '/vendor/products/add-product', vendor: true, web: 'Vendor/pages/products/AddProduct' },
   { name: 'VendorBulkProducts', path: '/vendor/products/bulk-upload', vendor: true, web: 'Vendor/pages/products/BulkProducts' },
   { name: 'VendorProductForm', path: '/vendor/products/:id', vendor: true, web: 'Vendor/pages/products/ProductForm' },
+  { name: 'VendorBrandCategoryApplications', path: '/vendor/brand-category-applications', vendor: true, web: 'Vendor/pages/products/BrandCategoryApplications' },
   { name: 'VendorStockManagement', path: '/vendor/stock-management', vendor: true, web: 'Vendor/pages/StockManagement' },
   { name: 'VendorProductReviews', path: '/vendor/product-reviews', vendor: true, web: 'Vendor/pages/ProductReviews' },
   { name: 'VendorInventoryReports', path: '/vendor/inventory-reports', vendor: true, web: 'Vendor/pages/InventoryReports' },

@@ -1180,6 +1180,10 @@ router.post('/testimonials', reviewLimiter, uploadSingle('avatar'), asyncHandler
     res.status(201).json(new ApiResponse(201, { ticketNumber }, 'Thank you. Your review is pending approval.'));
 }));
 
+// ─── Central Brand & Category Registry Shared URLs (No Private LOAs) ────────
+import * as basCasController from '../modules/shared/controllers/basCasRegistry.controller.js';
+router.get('/registry/brands/:slug', basCasController.getSharedBrandHandler);
+router.get('/registry/categories/:slug', basCasController.getSharedCategoryHandler);
 
 export default router;
 

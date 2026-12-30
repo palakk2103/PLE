@@ -3,7 +3,21 @@ import mongoose from 'mongoose';
 const brandSchema = new mongoose.Schema(
     {
         name: { type: String, required: true, trim: true },
+        normalisedName: { type: String, trim: true, index: true },
         slug: { type: String, required: true, unique: true },
+        countryOfOrigin: { type: String, trim: true, default: '' },
+        loaRequired: { type: Boolean, default: true },
+        sharedUrl: { type: String, trim: true, default: '' },
+        createdByApplicationId: { type: mongoose.Schema.Types.ObjectId, ref: 'BasCasApplication', default: null },
+        modificationHistory: [
+            {
+                field: String,
+                previousValue: mongoose.Schema.Types.Mixed,
+                newValue: mongoose.Schema.Types.Mixed,
+                modifiedBy: mongoose.Schema.Types.ObjectId,
+                modifiedAt: { type: Date, default: Date.now },
+            },
+        ],
         logo: { type: String },
         description: { type: String },
         website: { type: String, trim: true },

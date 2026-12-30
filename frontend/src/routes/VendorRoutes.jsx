@@ -17,6 +17,7 @@ const VendorProducts = lazy(() => import("../modules/Vendor/pages/Products"));
 const VendorManageProducts = lazy(() => import("../modules/Vendor/pages/products/ManageProducts"));
 const VendorAddProduct = lazy(() => import("../modules/Vendor/pages/products/AddProduct"));
 const VendorListingWizard = lazy(() => import("../modules/Vendor/pages/products/VendorListingWizard"));
+const BrandCategoryApplications = lazy(() => import("../modules/Vendor/pages/products/BrandCategoryApplications"));
 const VendorBulkProducts = lazy(() => import("../modules/Vendor/pages/products/BulkProducts"));
 const VendorProductForm = lazy(() => import("../modules/Vendor/pages/products/ProductForm"));
 const VendorOrders = lazy(() => import("../modules/Vendor/pages/Orders"));
@@ -119,6 +120,7 @@ export default function VendorRoutes() {
         <Route path="products/manage-products" element={<VendorManageProducts />} />
         <Route path="products/add-product" element={<VendorListingWizard />} />
         <Route path="products/legacy-add" element={<VendorAddProduct />} />
+        <Route path="brand-category-applications" element={<BrandCategoryApplications />} />
         <Route path="products/bulk-upload" element={<VendorBulkProducts />} />
         <Route path="products/:id" element={<VendorProductForm />} />
         <Route path="orders" element={<VendorOrders />} />

@@ -325,7 +325,15 @@ export default function VendorListingWizard() {
                                 {/* STEP 2 */}
                                 {step === 2 && (
                                     <div className="space-y-4">
-                                        <h2 className="text-base font-bold">Step 2: Brand & Category Allotment (BAS / CAS)</h2>
+                                        <div className="flex flex-wrap items-center justify-between gap-2">
+                                            <h2 className="text-base font-bold">Step 2: Brand & Category Allotment (BAS / CAS)</h2>
+                                            <a
+                                                href="/vendor/brand-category-applications"
+                                                className="text-xs font-semibold text-indigo-600 hover:underline"
+                                            >
+                                                Need to register a new Brand or Category in Central Registry? Open Brand &amp; Category Applications →
+                                            </a>
+                                        </div>
                                         <form onSubmit={handleRequestAllotment} className="grid grid-cols-1 sm:grid-cols-3 gap-3 bg-slate-50 p-4 rounded-lg border">
                                             <select value={allotForm.allotmentType} onChange={(e) => setAllotForm({ ...allotForm, allotmentType: e.target.value })} className="px-3 py-2 border rounded bg-white">
                                                 <option value="BAS_BRAND">BAS — Brand Allotment</option>

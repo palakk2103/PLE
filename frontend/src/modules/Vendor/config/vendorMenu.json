@@ -32,6 +32,11 @@
                      ]
     },
     {
+        "title": "Brand & Category Applications",
+        "route": "/vendor/brand-category-applications",
+        "children": []
+    },
+    {
         "title":  "Orders",
         "route":  "/vendor/orders",
         "children":  [

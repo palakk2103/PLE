@@ -595,5 +595,12 @@ router.post('/listings/allotments/:allotmentId/loas/:loaDocId/verify', ...adminA
 router.post('/listings/offers/:offerId/review', ...adminAuth, listingController.reviewListingAdminHandler);
 router.post('/listings/migrate-products', ...superAdminAuth, listingController.runListingMigrationAdminHandler);
 
+// ─── Admin Brand & Category Management (BAS/CAS & Central Registries) ────────
+import * as basCasController from '../../shared/controllers/basCasRegistry.controller.js';
+router.get('/bas-cas/management', ...adminAuth, basCasController.getAdminBasCasManagementHandler);
+router.post('/bas-cas/applications/:applicationId/review', ...adminAuth, basCasController.reviewBasCasApplicationAdminHandler);
+router.patch('/bas-cas/brands/:brandId', ...adminAuth, basCasController.updateCentralBrandAdminHandler);
+router.patch('/bas-cas/categories/:categoryId', ...adminAuth, basCasController.updateCentralCategoryAdminHandler);
+
 export default router;
 

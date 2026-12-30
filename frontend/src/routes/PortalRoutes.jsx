@@ -77,6 +77,7 @@ const AboutUs = lazy(() => import("../modules/UserApp/pages/AboutUs"));
 const Returns = lazy(() => import("../modules/UserApp/pages/Returns"));
 const ReturnRequestForm = lazy(() => import("../modules/UserApp/pages/ReturnRequestForm"));
 const ReturnDetail = lazy(() => import("../modules/UserApp/pages/ReturnDetail"));
+const SharedRegistryPage = lazy(() => import("../modules/UserApp/pages/SharedRegistryPage"));
 
 // Sub-routes modules
 import AdminRoutes from "./AdminRoutes";
@@ -744,6 +745,10 @@ export default function PortalRoutes() {
           </RouteWrapper>
         }
       />
+
+      {/* Central Brand & Category Registry Shared URLs */}
+      <Route path="/brands/:slug" element={<RouteWrapper><SharedRegistryPage type="BRAND" /></RouteWrapper>} />
+      <Route path="/categories/:slug" element={<RouteWrapper><SharedRegistryPage type="CATEGORY" /></RouteWrapper>} />
 
       {/* Portal fallback for unknown routes redirects to selection */}
       <Route path="*" element={<Navigate to="/" replace />} />

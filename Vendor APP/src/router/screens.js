@@ -28,6 +28,7 @@ export const SCREENS = {
   /* products */
   VendorManageProducts: () => require('../vendor/products/ManageProducts').VendorManageProducts,
   VendorAddProduct: () => require('../vendor/products/ListingWizard').VendorListingWizard,
+  VendorBrandCategoryApplications: () => require('../vendor/products/BrandCategoryApplications').BrandCategoryApplications,
   VendorProductForm: () => require('../vendor/products/ProductEditor').VendorProductForm,
   VendorStockManagement: () => require('../vendor/products/StockManagement').VendorStockManagement,
   VendorInventoryReports: () => require('../vendor/products/InventoryReports').VendorInventoryReports,

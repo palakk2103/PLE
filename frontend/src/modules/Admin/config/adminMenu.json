@@ -112,6 +112,10 @@
         "route": "/ple-ops-desk/products/listing-console"
       },
       {
+        "title": "Brand & Category Management",
+        "route": "/ple-ops-desk/products/brand-category-management"
+      },
+      {
         "title": "In-House Product Approval",
         "route": "/ple-ops-desk/vendors/product-approvals"
       },

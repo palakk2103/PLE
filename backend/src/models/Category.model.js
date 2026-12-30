@@ -3,7 +3,12 @@ import mongoose from 'mongoose';
 const categorySchema = new mongoose.Schema(
     {
         name: { type: String, required: true, trim: true },
+        normalisedName: { type: String, trim: true, index: true },
         slug: { type: String, required: true, unique: true },
+        categoryLevel: { type: Number, default: 1 },
+        gstApplicable: { type: Boolean, default: true },
+        sharedUrl: { type: String, trim: true, default: '' },
+        createdByApplicationId: { type: mongoose.Schema.Types.ObjectId, ref: 'BasCasApplication', default: null },
         description: { type: String, trim: true, default: '' },
         image: { type: String },
         icon: { type: String, default: 'Package' },

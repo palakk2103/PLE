@@ -374,6 +374,16 @@ router.put('/listings/offers/:offerId/draft', ...strictVendorAuth, listingContro
 router.post('/listings/offers/:offerId/submit', ...strictVendorAuth, listingController.submitListingHandler);
 router.get('/listings/revisions', ...strictVendorAuth, listingController.getMyListingRevisionsHandler);
 
+// ─── Unified BAS & CAS Brand/Category Applications ──────────────────────────
+import * as basCasController from '../../shared/controllers/basCasRegistry.controller.js';
+router.get('/bas-cas/check-brand', ...strictVendorAuth, basCasController.checkBrandDuplicateHandler);
+router.get('/bas-cas/parent-categories', ...strictVendorAuth, basCasController.getApprovedParentCategoriesHandler);
+router.get('/bas-cas/applications', ...strictVendorAuth, basCasController.listMyBasCasApplicationsHandler);
+router.post('/bas-cas/applications/bas', ...strictVendorAuth, basCasController.submitBasApplicationHandler);
+router.post('/bas-cas/applications/cas', ...strictVendorAuth, basCasController.submitCasApplicationHandler);
+router.post('/bas-cas/applications/:applicationId/withdraw', ...strictVendorAuth, basCasController.withdrawBasCasApplicationHandler);
+router.post('/bas-cas/applications/:applicationId/loa', ...strictVendorAuth, basCasController.uploadMissingLoaHandler);
+
 // QMF Turnover Classification & Linked-Director Authorisation Controls (Phase 1)
 router.get('/qmf/turnover', ...strictVendorAuth, qmfDirectorController.getTurnoverClassification);
 router.put('/qmf/turnover', ...strictVendorAuth, qmfDirectorController.declareTurnoverClassification);
