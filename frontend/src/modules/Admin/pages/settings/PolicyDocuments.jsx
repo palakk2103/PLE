@@ -1,11 +1,11 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
-import { FiExternalLink, FiFileText, FiRotateCcw, FiSave } from "react-icons/fi";
+import { FiExternalLink, FiFileText, FiPlus, FiRotateCcw, FiSave, FiTrash2, FiX } from "react-icons/fi";
 import toast from "react-hot-toast";
 import api from "../../../../shared/utils/api";
 import defaults from "../../data/policyDefaults.json";
 
-const GROUPS = [
+const BASE_GROUPS = [
   {
     label: "Retail customers",
     items: [
@@ -29,6 +29,15 @@ const GROUPS = [
     ],
   },
   {
+    label: "Vendors",
+    items: [
+      { slug: "vendor-terms", name: "Vendor Terms & Conditions", view: "/legal/policy/vendor-terms" },
+      { slug: "vendor-onboarding", name: "Vendor Onboarding & KYC Policy", view: "/legal/policy/vendor-onboarding" },
+      { slug: "vendor-qmf-billing", name: "Vendor QMF & Billing Policy", view: "/legal/policy/vendor-qmf-billing" },
+      { slug: "vendor-return-payout", name: "Vendor Return & Payout Policy", view: "/legal/policy/vendor-return-payout" },
+    ],
+  },
+  {
     label: "Everyone",
     items: [
       { slug: "execution-acceptance", name: "Execution & Acceptance", view: "/execution-acceptance-policy" },
@@ -38,38 +47,88 @@ const GROUPS = [
   },
 ];
 
-const ALL = GROUPS.flatMap((g) => g.items);
+const BUILT_IN_ITEMS = BASE_GROUPS.flatMap((g) => g.items);
+
+const VENDOR_FALLBACK_DEFAULTS = {
+  "vendor-terms": {
+    title: "Vendor Terms & Conditions",
+    body: "## Overview\nVendor Terms & Conditions governing sellers on Peoples League of Electronics Private Limited.",
+  },
+  "vendor-onboarding": {
+    title: "Vendor Onboarding & KYC Policy",
+    body: "## Overview\nRequirements for vendor registration, GST verification, BAS/CAS brand & category authorization, and Board of Authorisation (MX-BA) onboarding.",
+  },
+  "vendor-qmf-billing": {
+    title: "Vendor QMF & Billing Policy",
+    body: "## Overview\nQuarterly Maintenance Fee (QMF), CNS & SourceNow usage fees, ARC, e-NACH mandate, and instalment terms for vendors.",
+  },
+  "vendor-return-payout": {
+    title: "Vendor Return & Payout Policy",
+    body: "## Overview\nB2C & B2B return handling, pre-dispatch evidence, 32-hour dispute window, and vendor payout settlement policy.",
+  },
+};
 
 const PolicyDocuments = () => {
-  const [saved, setSaved] = useState(null); // slug -> { edited, title, body, updatedAt }
+  const [saved, setSaved] = useState(null); // slug -> { edited, isCustom, group, title, body, updatedAt }
   const [loadError, setLoadError] = useState("");
-  const [slug, setSlug] = useState(ALL[0].slug);
+  const [slug, setSlug] = useState(BUILT_IN_ITEMS[0].slug);
   const [title, setTitle] = useState("");
   const [body, setBody] = useState("");
   const [busy, setBusy] = useState(false);
 
+  // Add Policy modal state
+  const [showAddModal, setShowAddModal] = useState(false);
+  const [newTitle, setNewTitle] = useState("");
+  const [newGroup, setNewGroup] = useState("Vendors");
+  const [newSlug, setNewSlug] = useState("");
+  const [newBody, setNewBody] = useState("");
+  const [creating, setCreating] = useState(false);
+
   useEffect(() => {
     api.get("/admin/policy-documents")
       .then((res) => {
-        const list = res?.data ?? res;
+        const list = res?.data ?? res ?? [];
         setSaved(Object.fromEntries(list.map((d) => [d.slug, d])));
       })
       .catch((e) => setLoadError(e?.message || "Could not load the policies."));
   }, []);
 
+  const groups = useMemo(() => {
+    if (!saved) return BASE_GROUPS;
+    const customDocs = Object.values(saved).filter((d) => d?.isCustom);
+    return BASE_GROUPS.map((g) => ({
+      ...g,
+      items: [
+        ...g.items,
+        ...customDocs
+          .filter((c) => (c.group || "Vendors") === g.label)
+          .map((c) => ({
+            slug: c.slug,
+            name: c.title || c.slug,
+            view: `/legal/policy/${c.slug}`,
+            isCustom: true,
+          })),
+      ],
+    }));
+  }, [saved]);
+
+  const allItems = useMemo(() => groups.flatMap((g) => g.items), [groups]);
+
   const published = useMemo(() => {
     const doc = saved?.[slug];
-    return doc?.edited ? { title: doc.title, body: doc.body } : defaults[slug];
+    if (doc?.edited) return { title: doc.title, body: doc.body };
+    return defaults[slug] || VENDOR_FALLBACK_DEFAULTS[slug] || { title: "", body: "" };
   }, [saved, slug]);
 
   useEffect(() => {
-    setTitle(published.title);
-    setBody(published.body);
+    setTitle(published.title || "");
+    setBody(published.body || "");
   }, [published]);
 
-  const dirty = title !== published.title || body !== published.body;
-  const current = ALL.find((d) => d.slug === slug);
+  const dirty = title !== (published.title || "") || body !== (published.body || "");
+  const current = allItems.find((d) => d.slug === slug) || allItems[0];
   const edited = Boolean(saved?.[slug]?.edited);
+  const isCustom = Boolean(saved?.[slug]?.isCustom || current?.isCustom);
 
   const select = (next) => {
     if (next === slug) return;
@@ -82,10 +141,14 @@ const PolicyDocuments = () => {
     if (!body.trim()) return toast.error("Please enter the policy text.");
     setBusy(true);
     try {
-      const res = await api.put(`/admin/policy-documents/${slug}`, { title, body });
+      const res = await api.put(`/admin/policy-documents/${slug}`, {
+        title,
+        body,
+        ...(saved?.[slug]?.group ? { group: saved[slug].group } : {}),
+      });
       const doc = res?.data ?? res;
       setSaved((all) => ({ ...all, [slug]: doc }));
-      toast.success("Published. Customers will see the new text.");
+      toast.success("Published. Users and vendors will see the new text.");
     } catch {
       /* the API client shows the error */
     } finally {
@@ -94,16 +157,55 @@ const PolicyDocuments = () => {
   };
 
   const restore = async () => {
-    if (!window.confirm(`Remove your version of "${current.name}" and show the original text again?`)) return;
+    const promptMsg = isCustom
+      ? `Delete custom policy "${current.name}" permanently?`
+      : `Remove your version of "${current.name}" and show the original text again?`;
+    if (!window.confirm(promptMsg)) return;
     setBusy(true);
     try {
       await api.delete(`/admin/policy-documents/${slug}`);
-      setSaved((all) => ({ ...all, [slug]: { slug, edited: false } }));
-      toast.success("Original text restored.");
+      if (isCustom) {
+        setSaved((all) => {
+          const next = { ...all };
+          delete next[slug];
+          return next;
+        });
+        setSlug(BUILT_IN_ITEMS[0].slug);
+        toast.success("Custom policy deleted.");
+      } else {
+        setSaved((all) => ({ ...all, [slug]: { slug, edited: false, isCustom: false } }));
+        toast.success("Original text restored.");
+      }
     } catch {
       /* the API client shows the error */
     } finally {
       setBusy(false);
+    }
+  };
+
+  const handleCreatePolicy = async (e) => {
+    e.preventDefault();
+    if (!newTitle.trim()) return toast.error("Please enter the policy title.");
+    setCreating(true);
+    try {
+      const res = await api.post("/admin/policy-documents", {
+        title: newTitle.trim(),
+        group: newGroup,
+        slug: newSlug.trim(),
+        body: newBody,
+      });
+      const created = res?.data ?? res;
+      setSaved((all) => ({ ...all, [created.slug]: created }));
+      setSlug(created.slug);
+      setShowAddModal(false);
+      setNewTitle("");
+      setNewSlug("");
+      setNewBody("");
+      toast.success(`Policy "${created.title}" added under ${created.group}.`);
+    } catch {
+      /* the API client shows the error */
+    } finally {
+      setCreating(false);
     }
   };
 
@@ -112,16 +214,107 @@ const PolicyDocuments = () => {
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl sm:text-3xl font-bold text-gray-800 mb-2">Policies</h1>
-        <p className="text-sm sm:text-base text-gray-600">
-          Change the policy text shown on the website and in the customer app.
-        </p>
+      <div className="flex flex-wrap items-center justify-between gap-4">
+        <div>
+          <h1 className="text-2xl sm:text-3xl font-bold text-gray-800 mb-1">Policies</h1>
+          <p className="text-sm sm:text-base text-gray-600">
+            Manage retail, business, vendor, and custom policies shown on the website and apps.
+          </p>
+        </div>
+        <button
+          type="button"
+          onClick={() => setShowAddModal(true)}
+          data-testid="add-policy-btn"
+          className="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg bg-[#7B0A0A] text-white text-sm font-semibold hover:bg-[#5e0808]"
+        >
+          <FiPlus /> Add Policy
+        </button>
       </div>
+
+      {showAddModal && (
+        <form
+          onSubmit={handleCreatePolicy}
+          className="bg-white rounded-xl border border-gray-200 p-5 space-y-4 shadow-sm"
+          data-testid="add-policy-form"
+        >
+          <div className="flex items-center justify-between">
+            <h2 className="text-base font-bold text-gray-800">Add New Policy</h2>
+            <button
+              type="button"
+              onClick={() => setShowAddModal(false)}
+              className="text-gray-400 hover:text-gray-600"
+            >
+              <FiX className="w-5 h-5" />
+            </button>
+          </div>
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+            <label className="block">
+              <span className="block text-xs font-semibold text-gray-700 mb-1">Policy Title *</span>
+              <input
+                value={newTitle}
+                onChange={(e) => setNewTitle(e.target.value)}
+                placeholder="e.g. Vendor SLA Policy"
+                className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm"
+                required
+              />
+            </label>
+            <label className="block">
+              <span className="block text-xs font-semibold text-gray-700 mb-1">Section / Group *</span>
+              <select
+                value={newGroup}
+                onChange={(e) => setNewGroup(e.target.value)}
+                className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm bg-white"
+              >
+                <option value="Vendors">Vendors</option>
+                <option value="Retail customers">Retail customers</option>
+                <option value="Business customers">Business customers</option>
+                <option value="Everyone">Everyone</option>
+              </select>
+            </label>
+            <label className="block">
+              <span className="block text-xs font-semibold text-gray-700 mb-1">URL Slug (optional)</span>
+              <input
+                value={newSlug}
+                onChange={(e) => setNewSlug(e.target.value)}
+                placeholder="auto-generated-from-title"
+                className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm"
+              />
+            </label>
+          </div>
+          <label className="block">
+            <span className="block text-xs font-semibold text-gray-700 mb-1">
+              Initial Policy Text (optional — you can fill or edit this later)
+            </span>
+            <textarea
+              value={newBody}
+              onChange={(e) => setNewBody(e.target.value)}
+              rows={4}
+              placeholder="## Overview&#10;Enter policy details or leave blank to fill later..."
+              className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm"
+            />
+          </label>
+          <div className="flex justify-end gap-2">
+            <button
+              type="button"
+              onClick={() => setShowAddModal(false)}
+              className="px-4 py-2 rounded-lg border border-gray-300 text-sm font-semibold text-gray-700"
+            >
+              Cancel
+            </button>
+            <button
+              type="submit"
+              disabled={creating}
+              className="px-4 py-2 rounded-lg bg-[#7B0A0A] text-white text-sm font-semibold disabled:opacity-50"
+            >
+              {creating ? "Creating..." : "Create Policy"}
+            </button>
+          </div>
+        </form>
+      )}
 
       <div className="grid grid-cols-1 lg:grid-cols-[280px_1fr] gap-6 items-start">
         <nav className="bg-white rounded-xl border border-gray-200 p-3 space-y-4">
-          {GROUPS.map((group) => (
+          {groups.map((group) => (
             <div key={group.label}>
               <p className="px-2 mb-1 text-[11px] font-bold uppercase tracking-wider text-gray-400">{group.label}</p>
               {group.items.map((item) => (
@@ -135,10 +328,10 @@ const PolicyDocuments = () => {
                     item.slug === slug ? "bg-[#7B0A0A] text-white" : "text-gray-700 hover:bg-gray-100"
                   }`}
                 >
-                  <span>{item.name}</span>
+                  <span className="truncate">{item.name}</span>
                   {saved[item.slug]?.edited && (
-                    <span className={`text-[10px] font-bold px-1.5 py-0.5 rounded-full ${item.slug === slug ? "bg-white/20" : "bg-green-100 text-green-700"}`}>
-                      Edited
+                    <span className={`text-[10px] font-bold px-1.5 py-0.5 rounded-full shrink-0 ${item.slug === slug ? "bg-white/20" : "bg-green-100 text-green-700"}`}>
+                      {saved[item.slug]?.isCustom ? "Custom" : "Edited"}
                     </span>
                   )}
                 </button>
@@ -151,15 +344,15 @@ const PolicyDocuments = () => {
           <div className="flex items-center justify-between gap-3 flex-wrap">
             <div>
               <h2 className="text-lg font-bold text-gray-800 flex items-center gap-2">
-                <FiFileText className="text-[#7B0A0A]" /> {current.name}
+                <FiFileText className="text-[#7B0A0A]" /> {current?.name || title}
               </h2>
               <p className="text-xs text-gray-500 mt-1" data-testid="policy-status">
                 {edited
-                  ? `Your version, published on ${new Date(saved[slug].updatedAt).toLocaleString("en-IN")}`
-                  : "Original text (not edited yet)"}
+                  ? `Published on ${new Date(saved[slug].updatedAt).toLocaleString("en-IN")}`
+                  : "Original / starter text (not edited yet)"}
               </p>
             </div>
-            <Link to={current.view} target="_blank" rel="noopener noreferrer" className="flex items-center gap-1.5 text-sm font-semibold text-[#7B0A0A] hover:underline">
+            <Link to={current?.view || `/legal/policy/${slug}`} target="_blank" rel="noopener noreferrer" className="flex items-center gap-1.5 text-sm font-semibold text-[#7B0A0A] hover:underline">
               View on website <FiExternalLink />
             </Link>
           </div>
@@ -202,7 +395,7 @@ const PolicyDocuments = () => {
               <button
                 type="button"
                 disabled={busy}
-                onClick={() => { setTitle(published.title); setBody(published.body); }}
+                onClick={() => { setTitle(published.title || ""); setBody(published.body || ""); }}
                 className="px-4 py-2 rounded-lg border border-gray-300 text-sm font-semibold text-gray-700"
               >
                 Discard changes
@@ -216,7 +409,7 @@ const PolicyDocuments = () => {
                 data-testid="policy-restore"
                 className="flex items-center gap-2 px-4 py-2 rounded-lg border border-gray-300 text-sm font-semibold text-gray-700 sm:ml-auto"
               >
-                <FiRotateCcw /> Restore original
+                {isCustom ? <><FiTrash2 /> Delete policy</> : <><FiRotateCcw /> Restore original</>}
               </button>
             )}
           </div>

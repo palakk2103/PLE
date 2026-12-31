@@ -613,6 +613,14 @@ export default function PortalRoutes() {
         }
       />
       <Route
+        path="/legal/policy/:slug"
+        element={
+          <RouteWrapper>
+            <EditablePolicy><LegalPage /></EditablePolicy>
+          </RouteWrapper>
+        }
+      />
+      <Route
         path="/legal/:type"
         element={
           <RouteWrapper>

@@ -347,6 +347,7 @@ router.post('/settings/email/test', ...superAdminAuth, settingsController.testEm
 router.get('/settings/:key', ...superAdminAuth, settingsController.getSettings);
 router.put('/settings/:key', ...superAdminAuth, settingsController.updateSettings);
 router.get('/policy-documents', ...superAdminAuth, policyController.listPolicies);
+router.post('/policy-documents', ...superAdminAuth, policyController.createPolicy);
 router.put('/policy-documents/:slug', ...superAdminAuth, policyController.savePolicy);
 router.delete('/policy-documents/:slug', ...superAdminAuth, policyController.resetPolicy);
 

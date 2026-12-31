@@ -43,13 +43,14 @@ const LEGAL_TYPES = ["terms", "privacy", "user-agreement", "trademark", "cookie"
  * as it is. `slug` is the retail document, `b2bSlug` the one business users get at the same URL.
  */
 const EditablePolicy = ({ slug, b2bSlug, children }) => {
-  const { type } = useParams();
+  const { type, slug: routeSlug } = useParams();
   const { isBusiness } = useBusinessBuyer();
   const user = useAuthStore((state) => state.user);
   const b2bUserRole = useB2bStore((state) => state.userRole);
   const isB2BUser = isBusiness || user?.role === "b2bAdmin" || user?.role === "b2bEmployee" || user?.isEmployee || b2bUserRole === "business_buyer";
 
   let resolved = isB2BUser && b2bSlug ? b2bSlug : slug;
+  if (!resolved && routeSlug) resolved = routeSlug;
   if (!resolved && !b2bSlug && LEGAL_TYPES.includes(type)) resolved = type;
 
   const { loading, doc } = usePublishedPolicy(resolved);
