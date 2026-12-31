@@ -164,6 +164,11 @@
         "children": []
     },
     {
+        "title": "Payouts & Settlements",
+        "route": "/vendor/payouts",
+        "children": []
+    },
+    {
         "title":  "Earnings",
         "route":  "/vendor/earnings",
         "children":  [

@@ -116,6 +116,7 @@ const RefundReports = lazy(() => import("../modules/Admin/pages/finance/RefundRe
 const AdminFinanceOverview = lazy(() => import("../modules/Admin/pages/finance/AdminFinanceOverview"));
 const AdminVendorWithdrawals = lazy(() => import("../modules/Admin/pages/finance/AdminVendorWithdrawals"));
 const AdminSettlements = lazy(() => import("../modules/Admin/pages/finance/AdminSettlements"));
+const AdminPayoutManagement = lazy(() => import("../modules/Admin/pages/finance/AdminPayoutManagement"));
 const AdminFinanceTransactions = lazy(() => import("../modules/Admin/pages/finance/AdminFinanceTransactions"));
 const PolicyDocuments = lazy(() => import("../modules/Admin/pages/settings/PolicyDocuments"));
 const GeneralSettings = lazy(() => import("../modules/Admin/pages/settings/GeneralSettings"));
@@ -323,6 +324,7 @@ export default function AdminRoutes() {
         <Route path="finance/overview" element={<AdminFinanceOverview />} />
         <Route path="finance/vendor-withdrawals" element={<AdminVendorWithdrawals />} />
         <Route path="finance/settlements" element={<AdminSettlements />} />
+        <Route path="finance/vendor-payouts" element={<AdminPayoutManagement />} />
         <Route path="finance/transactions" element={<AdminFinanceTransactions />} />
         <Route path="finance/revenue-overview" element={<RevenueOverview />} />
         <Route path="finance/profit-loss" element={<ProfitLoss />} />

@@ -613,5 +613,18 @@ router.post('/b2c-returns/:requestId/internal-determination', ...adminAuth, b2cR
 router.patch('/b2c-returns/policy', ...adminAuth, b2cReturnController.updateB2cReturnPolicyHandler);
 router.post('/b2c-returns/process-timers', ...adminAuth, b2cReturnController.runB2cReturnTimersHandler);
 
+// ─── Vendor Payout & Settlement Management (7-Day + 72-Hour IST) ───────────
+import * as vendorPayoutController from '../../shared/controllers/vendorPayout.controller.js';
+router.get('/vendor-payouts', ...adminAuth, vendorPayoutController.getAdminPayoutsHandler);
+router.post('/vendor-payouts/process-lifecycle', ...adminAuth, vendorPayoutController.runPayoutLifecycleAdminHandler);
+router.post('/vendor-payouts/:payoutId/initiate', ...adminAuth, vendorPayoutController.initiatePayoutAdminHandler);
+router.post('/vendor-payouts/:payoutId/confirm-settled', ...adminAuth, vendorPayoutController.confirmPayoutSettledAdminHandler);
+router.post('/vendor-payouts/:payoutId/fail', ...adminAuth, vendorPayoutController.markPayoutFailedAdminHandler);
+router.post('/vendor-payouts/:payoutId/retry', ...adminAuth, vendorPayoutController.retryPayoutAdminHandler);
+router.post('/vendor-payouts/:payoutId/hold', ...adminAuth, vendorPayoutController.holdPayoutAdminHandler);
+router.post('/vendor-payouts/:payoutId/release-hold', ...adminAuth, vendorPayoutController.releasePayoutHoldAdminHandler);
+router.post('/vendor-payouts/:payoutId/adjust', ...adminAuth, vendorPayoutController.adjustPayoutAdminHandler);
+router.post('/vendor-payouts/orders/:orderId/partial-adjust', ...adminAuth, vendorPayoutController.partialRefundDisputeAdminHandler);
+
 export default router;
 

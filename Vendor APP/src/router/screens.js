@@ -24,6 +24,7 @@ export const SCREENS = {
   VendorOrders: () => require('../vendor/orders/OrdersHub').VendorOrders,
   VendorEarnings: () => require('../vendor/earnings/Earnings').VendorEarnings,
   VendorEarningsSection: () => require('../vendor/earnings/Earnings').VendorEarnings,
+  VendorPayouts: () => require('../vendor/finance/VendorPayoutsDashboard').VendorPayoutsDashboard,
 
   /* products */
   VendorManageProducts: () => require('../vendor/products/ManageProducts').VendorManageProducts,

@@ -28,6 +28,7 @@ const VendorOrderDetail = lazy(() => import("../modules/Vendor/pages/orders/Orde
 const B2cReturnsAndEvidence = lazy(() => import("../modules/Vendor/pages/orders/B2cReturnsAndEvidence"));
 const VendorAnalytics = lazy(() => import("../modules/Vendor/pages/Analytics"));
 const VendorEarnings = lazy(() => import("../modules/Vendor/pages/Earnings"));
+const VendorPayoutsDashboard = lazy(() => import("../modules/Vendor/pages/finance/VendorPayoutsDashboard"));
 const VendorSettings = lazy(() => import("../modules/Vendor/pages/Settings"));
 const VendorProfileSettings = lazy(() => import("../modules/Vendor/pages/settings/ProfileSettings"));
 const VendorStockManagement = lazy(() => import("../modules/Vendor/pages/StockManagement"));
@@ -140,6 +141,7 @@ export default function VendorRoutes() {
         <Route path="earnings/settlements" element={<VendorEarnings defaultTab="settlements" />} />
         <Route path="earnings/commission-history" element={<VendorEarnings defaultTab="commission" />} />
         <Route path="earnings/settlement-history" element={<VendorEarnings defaultTab="settlements" />} />
+        <Route path="payouts" element={<VendorPayoutsDashboard />} />
         <Route path="stock-management" element={<VendorStockManagement />} />
         <Route path="wallet-history" element={<VendorWalletHistory />} />
         <Route path="chat" element={<VendorChat />} />

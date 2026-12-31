@@ -69,6 +69,7 @@ export const ROUTES = [
 
   /* ── money and numbers ── */
   { name: 'VendorEarningsSection', path: '/vendor/earnings/:section', vendor: true, web: 'Vendor/pages/Earnings' },
+  { name: 'VendorPayouts', path: '/vendor/payouts', vendor: true, web: 'Vendor/pages/finance/VendorPayoutsDashboard' },
   { name: 'VendorWalletHistory', path: '/vendor/wallet-history', vendor: true, web: 'Vendor/pages/WalletHistory' },
   { name: 'VendorAnalytics', path: '/vendor/analytics', vendor: true, web: 'Vendor/pages/Analytics' },
   { name: 'VendorSalesReport', path: '/vendor/sales-report', vendor: true, web: 'Vendor/pages/salesReport/VendorSalesReport' },

@@ -367,6 +367,10 @@ router.get('/b2c-returns', ...strictVendorAuth, b2cReturnController.listSellerB2
 router.post('/b2c-returns/:requestId/confirm-receipt', ...strictVendorAuth, b2cReturnController.confirmSellerReturnReceiptHandler);
 router.post('/b2c-returns/:requestId/dispute', ...strictVendorAuth, b2cReturnController.submitSellerDisputeHandler);
 
+// ─── Vendor Payout & Settlement System (7-Day + 72-Hour Automated) ─────────
+import * as vendorPayoutController from '../../shared/controllers/vendorPayout.controller.js';
+router.get('/payouts', ...strictVendorAuth, vendorPayoutController.getVendorPayoutsHandler);
+
 // ─── Unified 9-Step Product Listing System (Catalogue -> Child SKU -> Offer) ──
 import * as listingController from '../../shared/controllers/productListing.controller.js';
 router.get('/listings/master-data', ...strictVendorAuth, listingController.getListingMasterDataHandler);

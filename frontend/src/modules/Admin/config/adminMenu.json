@@ -400,6 +400,10 @@
         "route": "/ple-ops-desk/finance/settlements"
       },
       {
+        "title": "Vendor Payouts (72h)",
+        "route": "/ple-ops-desk/finance/vendor-payouts"
+      },
+      {
         "title": "Transactions",
         "route": "/ple-ops-desk/finance/transactions"
       },

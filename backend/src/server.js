@@ -75,6 +75,13 @@ const startServer = async () => {
       processExpiredB2cReturnTimers().catch((e) => console.error('[B2cReturnTimer] Run failed:', e?.message));
     }, 15 * 60 * 1000);
 
+    // Process 7-day + 72-hour Vendor Payout & Settlement lifecycle (every 15 minutes)
+    const { processVendorPayoutLifecycle } = await import('./services/vendorPayout.service.js');
+    processVendorPayoutLifecycle().catch((e) => console.error('[VendorPayout] Initial run failed:', e?.message));
+    setInterval(() => {
+      processVendorPayoutLifecycle().catch((e) => console.error('[VendorPayout] Run failed:', e?.message));
+    }, 15 * 60 * 1000);
+
     const server = http.createServer(app);
     initSocket(server);
 

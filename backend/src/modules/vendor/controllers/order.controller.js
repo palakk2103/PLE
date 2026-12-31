@@ -14,6 +14,7 @@ import { createNotification } from '../../../services/notification.service.js';
 import { createShipment } from '../../delivery/deliveryManager.js';
 import { isCashOnDelivery, isSplitOrder, shipmentReference, vendorShipmentAmount } from '../../delivery/vendorShipment.js';
 import { assertAndLockPreDispatchEvidenceForOrder } from '../../../services/b2cReturn.service.js';
+import { createOrSyncPayoutForDeliveredOrder } from '../../../services/vendorPayout.service.js';
 import { resolvePickupLocation } from '../../delivery/vendorPickup.js';
 import DeliveryShipment from '../../../models/DeliveryShipment.model.js';
 import { handleOrderStatusTransition } from '../../../services/orderStatus.service.js';
@@ -177,6 +178,10 @@ export const updateOrderStatus = asyncHandler(async (req, res) => {
         if (order.isModified()) await order.save();
     } else {
         await order.save();
+    }
+
+    if (nextDerivedStatus === 'delivered') {
+        createOrSyncPayoutForDeliveredOrder(order.toObject ? order.toObject() : order).catch(() => {});
     }
 
     const notificationTasks = [];
