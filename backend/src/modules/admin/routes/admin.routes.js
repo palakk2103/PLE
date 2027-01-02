@@ -615,16 +615,17 @@ router.post('/b2c-returns/process-timers', ...adminAuth, b2cReturnController.run
 
 // ─── Vendor Payout & Settlement Management (7-Day + 72-Hour IST) ───────────
 import * as vendorPayoutController from '../../shared/controllers/vendorPayout.controller.js';
-router.get('/vendor-payouts', ...adminAuth, vendorPayoutController.getAdminPayoutsHandler);
-router.post('/vendor-payouts/process-lifecycle', ...adminAuth, vendorPayoutController.runPayoutLifecycleAdminHandler);
-router.post('/vendor-payouts/:payoutId/initiate', ...adminAuth, vendorPayoutController.initiatePayoutAdminHandler);
-router.post('/vendor-payouts/:payoutId/confirm-settled', ...adminAuth, vendorPayoutController.confirmPayoutSettledAdminHandler);
-router.post('/vendor-payouts/:payoutId/fail', ...adminAuth, vendorPayoutController.markPayoutFailedAdminHandler);
-router.post('/vendor-payouts/:payoutId/retry', ...adminAuth, vendorPayoutController.retryPayoutAdminHandler);
-router.post('/vendor-payouts/:payoutId/hold', ...adminAuth, vendorPayoutController.holdPayoutAdminHandler);
-router.post('/vendor-payouts/:payoutId/release-hold', ...adminAuth, vendorPayoutController.releasePayoutHoldAdminHandler);
-router.post('/vendor-payouts/:payoutId/adjust', ...adminAuth, vendorPayoutController.adjustPayoutAdminHandler);
-router.post('/vendor-payouts/orders/:orderId/partial-adjust', ...adminAuth, vendorPayoutController.partialRefundDisputeAdminHandler);
+const payoutAuth = [...adminAuth, vendorPayoutController.requirePayoutAccess];
+router.get('/vendor-payouts', ...payoutAuth, vendorPayoutController.getAdminPayoutsHandler);
+router.post('/vendor-payouts/process-lifecycle', ...payoutAuth, vendorPayoutController.runPayoutLifecycleAdminHandler);
+router.post('/vendor-payouts/:payoutId/initiate', ...payoutAuth, vendorPayoutController.initiatePayoutAdminHandler);
+router.post('/vendor-payouts/:payoutId/confirm-settled', ...payoutAuth, vendorPayoutController.confirmPayoutSettledAdminHandler);
+router.post('/vendor-payouts/:payoutId/fail', ...payoutAuth, vendorPayoutController.markPayoutFailedAdminHandler);
+router.post('/vendor-payouts/:payoutId/retry', ...payoutAuth, vendorPayoutController.retryPayoutAdminHandler);
+router.post('/vendor-payouts/:payoutId/hold', ...payoutAuth, vendorPayoutController.holdPayoutAdminHandler);
+router.post('/vendor-payouts/:payoutId/release-hold', ...payoutAuth, vendorPayoutController.releasePayoutHoldAdminHandler);
+router.post('/vendor-payouts/:payoutId/adjust', ...payoutAuth, vendorPayoutController.adjustPayoutAdminHandler);
+router.post('/vendor-payouts/orders/:orderId/partial-adjust', ...payoutAuth, vendorPayoutController.partialRefundDisputeAdminHandler);
 
 export default router;
 

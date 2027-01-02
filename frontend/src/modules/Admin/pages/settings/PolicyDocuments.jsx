@@ -34,6 +34,7 @@ const BASE_GROUPS = [
       { slug: "vendor-terms", name: "Vendor Terms & Conditions", view: "/legal/policy/vendor-terms" },
       { slug: "vendor-onboarding", name: "Vendor Onboarding & KYC Policy", view: "/legal/policy/vendor-onboarding" },
       { slug: "vendor-qmf-billing", name: "Vendor QMF & Billing Policy", view: "/legal/policy/vendor-qmf-billing" },
+      { slug: "vendor-payout", name: "Vendor Payout Policy", view: "/legal/policy/vendor-payout" },
       { slug: "vendor-return-payout", name: "Vendor Return & Payout Policy", view: "/legal/policy/vendor-return-payout" },
     ],
   },
@@ -61,6 +62,10 @@ const VENDOR_FALLBACK_DEFAULTS = {
   "vendor-qmf-billing": {
     title: "Vendor QMF & Billing Policy",
     body: "## Overview\nQuarterly Maintenance Fee (QMF), CNS & SourceNow usage fees, ARC, e-NACH mandate, and instalment terms for vendors.",
+  },
+  "vendor-payout": {
+    title: "Vendor Payout Policy",
+    body: "## When PLE processes your payout\nThe delivery date is day one of the seven-calendar-day buyer return and refund period. It ends at the end of day seven in IST. PLE must process eligible amounts within the following 72 hours. For delivery on 1 January, the return window ends on 7 January and the processing deadline is the end of 10 January. No payout request is needed.\n\n## Your settlement\nThe breakdown shows gross value, recorded gateway charges, contractual deductions, refunds, holds and net payable. QMF is not deducted from individual payouts unless separately authorised under the applicable billing and collection framework. An approved refund reduces the relevant amount. Undisputed eligible amounts remain payable.\n\n## Confirming payment\nPLE initiation and provider processing are separate from bank credit. Paid means the credit was confirmed or reconciled. You can track the deadline, reasons for holds and settlement history in Payouts & Settlements.",
   },
   "vendor-return-payout": {
     title: "Vendor Return & Payout Policy",

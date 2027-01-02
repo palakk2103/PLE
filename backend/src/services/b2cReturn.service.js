@@ -1,3 +1,4 @@
+import { recordedDeliveryTime, returnWindowEnd } from '../utils/returnWindow.js';
 import crypto from 'crypto';
 import Order from '../models/Order.model.js';
 import Product from '../models/Product.model.js';
@@ -7,9 +8,16 @@ import B2cReturnPolicyConfig from '../models/B2cReturnPolicyConfig.model.js';
 import Notification from '../models/Notification.model.js';
 import ApiError from '../utils/ApiError.js';
 
-const DAY_MS = 24 * 60 * 60 * 1000;
+async function syncReturnPayout(orderId) {
+  try {
+    const { syncOrderPayoutReturns } = await import('./vendorPayout.service.js');
+    await syncOrderPayoutReturns(orderId);
+  } catch (err) {
+    console.warn('[B2cReturn] Payout sync deferred to lifecycle', err.message);
+  }
+}
+
 const HOUR_MS = 60 * 60 * 1000;
-const IST_OFFSET_MS = 330 * 60 * 1000;
 
 const genId = (prefix) => `${prefix}-${crypto.randomBytes(4).toString('hex').toUpperCase()}`;
 
@@ -206,7 +214,7 @@ export const getCustomerOrderReturnEligibility = async ({ orderId, customerId })
   }
 
   const policy = await getB2cReturnPolicy();
-  const actualDeliveryDate = order.deliveredAt || (order.status === 'delivered' ? order.updatedAt : null);
+  const actualDeliveryDate = recordedDeliveryTime(order);
   const existingRequests = await B2cReturnRequest.find({ orderId: order._id }).lean();
 
   if (!actualDeliveryDate || order.status !== 'delivered') {
@@ -220,19 +228,7 @@ export const getCustomerOrderReturnEligibility = async ({ orderId, customerId })
     };
   }
 
-  const deliveredMs = new Date(actualDeliveryDate).getTime();
-  // 7 calendar days from actual delivery date (IST calendar day boundary)
-  const istDelivered = new Date(deliveredMs + IST_OFFSET_MS);
-  const endOfIstDay = Date.UTC(
-    istDelivered.getUTCFullYear(),
-    istDelivered.getUTCMonth(),
-    istDelivered.getUTCDate() + Number(policy.returnWindowDays || 7),
-    23,
-    59,
-    59,
-    999
-  );
-  const returnDeadline = new Date(endOfIstDay - IST_OFFSET_MS);
+  const returnDeadline = returnWindowEnd(actualDeliveryDate, policy.returnWindowDays || 7);
   const withinWindow = Date.now() <= returnDeadline.getTime();
 
   const productIds = (order.items || []).map((i) => i.productId).filter(Boolean);
@@ -310,23 +306,13 @@ export const submitB2cReturnRequest = async ({
     throw new ApiError(400, 'B2B orders must use QARPS.');
   }
 
-  const actualDeliveryDate = order.deliveredAt || (order.status === 'delivered' ? order.updatedAt : null);
+  const actualDeliveryDate = recordedDeliveryTime(order);
   if (!actualDeliveryDate || order.status !== 'delivered') {
     throw new ApiError(400, 'Return requests are only permitted after actual delivery.');
   }
 
   const policy = await getB2cReturnPolicy();
-  const istDelivered = new Date(new Date(actualDeliveryDate).getTime() + IST_OFFSET_MS);
-  const endOfIstDay = Date.UTC(
-    istDelivered.getUTCFullYear(),
-    istDelivered.getUTCMonth(),
-    istDelivered.getUTCDate() + Number(policy.returnWindowDays || 7),
-    23,
-    59,
-    59,
-    999
-  );
-  const returnDeadline = new Date(endOfIstDay - IST_OFFSET_MS);
+  const returnDeadline = returnWindowEnd(actualDeliveryDate, policy.returnWindowDays || 7);
   if (now.getTime() > returnDeadline.getTime()) {
     throw new ApiError(400, 'The 7-calendar-day return window has expired.');
   }
@@ -415,6 +401,7 @@ export const submitB2cReturnRequest = async ({
     pleAssessmentDeadline,
   });
   await doc.save();
+  await syncReturnPayout(doc.orderId);
 
   await Promise.all([
     safeNotify({
@@ -488,6 +475,7 @@ export const submitPleInitialAssessment = async ({
     evidenceReviewed,
   });
   await doc.save();
+  await syncReturnPayout(doc.orderId);
 
   await Promise.all([
     safeNotify({
@@ -755,6 +743,8 @@ export const submitPleInternalDetermination = async ({
 
   await doc.save();
 
+  await syncReturnPayout(doc.orderId);
+
   await Promise.all([
     safeNotify({
       recipientId: doc.customerId,
@@ -806,6 +796,7 @@ export const processExpiredB2cReturnTimers = async (now = new Date()) => {
       nextStatus: doc.finalStatus,
     });
     await doc.save();
+    await syncReturnPayout(doc.orderId);
     expiredDisputeCount++;
 
     await Promise.all([

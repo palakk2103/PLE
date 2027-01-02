@@ -41,6 +41,11 @@ const server = await MongoMemoryServer.create();
 await mongoose.connect(server.getUri(), { dbName: 'policies_e2e' });
 
 try {
+  const policy = await call(getPublicPolicy, { params: { slug: 'vendor-payout' } });
+  check('Separate Vendor Payout Policy contains IST cutoff and confirmation rules',
+    policy.status === 200 && policy.body.data.group === 'Vendors' &&
+    ['72 hours', '10 January', 'IST', 'QMF', 'confirmed'].every(term => JSON.stringify(policy.body.data.sections).includes(term)));
+
   // 1. Built-in list includes vendor-* policies
   const list1 = await call(listPolicies, {});
   const slugs1 = (list1.body.data || []).map((d) => d.slug);

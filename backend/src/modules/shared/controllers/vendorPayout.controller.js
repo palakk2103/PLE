@@ -1,3 +1,5 @@
+import Admin from '../../../models/Admin.model.js';
+import ApiError from '../../../utils/ApiError.js';
 import asyncHandler from '../../../utils/asyncHandler.js';
 import ApiResponse from '../../../utils/ApiResponse.js';
 import {
@@ -13,6 +15,15 @@ import {
   adjustVendorPayoutAdmin,
   applyPartialRefundOrDisputeToPayout,
 } from '../../../services/vendorPayout.service.js';
+
+export const requirePayoutAccess = asyncHandler(async (req, res, next) => {
+  const actor = await Admin.findById(req.user.id).select('role payoutManager status isActive').lean();
+  if (!actor || actor.isActive === false || actor.status === 'inactive' ||
+      !(['admin', 'superadmin'].includes(actor.role) || (actor.role === 'account_team' && actor.payoutManager))) {
+    throw new ApiError(403, 'Vendor payout management permission required.');
+  }
+  next();
+});
 
 export const getVendorPayoutsHandler = asyncHandler(async (req, res) => {
   const data = await getVendorPayoutDashboard(req.user.id);
@@ -44,6 +55,7 @@ export const confirmPayoutSettledAdminHandler = asyncHandler(async (req, res) =>
     adminId: req.user.id,
     settledAmount: req.body?.settledAmount,
     bankSettlementRef: req.body?.bankSettlementRef,
+    creditVerified: req.body?.creditVerified,
   });
   return res.status(200).json(new ApiResponse(200, { payout }, 'Payout settlement confirmed.'));
 });
@@ -100,7 +112,12 @@ export const partialRefundDisputeAdminHandler = asyncHandler(async (req, res) =>
     orderId: req.params.orderId,
     actorId: req.user.id,
     actorRole: 'admin',
-    ...req.body,
+    vendorId: req.body?.vendorId,
+    productId: req.body?.productId,
+    orderItemId: req.body?.orderItemId,
+    holdAmount: req.body?.holdAmount,
+    refundAmount: req.body?.refundAmount,
+    reason: req.body?.reason,
   });
   return res.status(200).json(new ApiResponse(200, { payout }, 'Partial refund/dispute applied to payout.'));
 });

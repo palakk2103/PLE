@@ -1,3 +1,4 @@
+import { recordedDeliveryTime, returnWindowEnd } from '../../../utils/returnWindow.js';
 import { companyPoForPurchase } from '../../../services/companyPoOrder.service.js';
 import { isB2BRole, resolveB2BUnitPrice } from '../../../utils/b2bPricing.js';
 import { ensurePurchaseOrdersForOrder } from '../../../services/directPurchasePo.service.js';
@@ -1278,6 +1279,11 @@ export const createReturnRequest = asyncHandler(async (req, res) => {
         throw new ApiError(400, 'Return can only be requested for delivered orders.');
     }
 
+    const delivery = recordedDeliveryTime(order);
+    if (delivery && Date.now() > returnWindowEnd(delivery).getTime()) {
+        throw new ApiError(400, 'The seven-calendar-day return period has expired.');
+    }
+
     const requestedVendorId = String(req.body.vendorId || '').trim();
     const orderItems = Array.isArray(order.items) ? order.items : [];
     const orderVendorIds = [...new Set(orderItems.map((item) => String(item?.vendorId || '')).filter(Boolean))];
@@ -1455,6 +1461,13 @@ export const createReturnRequest = asyncHandler(async (req, res) => {
         });
     } finally {
         await session.endSession();
+    }
+
+    try {
+        const { syncOrderPayoutReturns } = await import('../../../services/vendorPayout.service.js');
+        await syncOrderPayoutReturns(request.orderId);
+    } catch (err) {
+        console.warn('[Return] Payout sync deferred to lifecycle', err.message);
     }
 
     const admins = await Admin.find({ isActive: true }).select('_id').lean();

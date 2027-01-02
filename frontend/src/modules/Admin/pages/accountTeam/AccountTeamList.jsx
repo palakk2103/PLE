@@ -187,6 +187,7 @@ const AccountTeamListContent = () => {
     if (!m) return;
     setEditMember(m);
     setEditForm({
+      payoutManager: Boolean(m.payoutManager),
       name: getSafeString(m.name),
       phone: getSafeString(m.phone),
       department: getSafeString(m.department),
@@ -592,6 +593,13 @@ const AccountTeamListContent = () => {
                 />
               </div>
 
+              {editMember?.role === 'account_team' && (
+                <label className="flex items-center gap-2 text-sm">
+                  <input type="checkbox" checked={!!editForm.payoutManager}
+                    onChange={(e) => setEditForm((prev) => ({ ...prev, payoutManager: e.target.checked }))} />
+                  Manage vendor payouts and settlements
+                </label>
+              )}
               <div>
                 <label className="block text-xs font-semibold text-gray-700 dark:text-gray-300 mb-1">Department</label>
                 <input

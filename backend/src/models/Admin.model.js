@@ -9,6 +9,7 @@ const adminSchema = new mongoose.Schema(
         role: { type: String, enum: ['admin', 'superadmin', 'account_team'], default: 'admin' },
         avatar: { type: String },
         // Lets an account team member review company POs (admins and super admins always can).
+        payoutManager: { type: Boolean, default: false },
         poReviewer: { type: Boolean, default: false },
         // Authorised signatory for PLE's own Internal POs (§13.3), granted by a super admin.
         // approvalLimit null = no limit recorded (unlimited delegated authority).

@@ -218,6 +218,12 @@ export const handleOrderStatusTransition = async (order, nextStatus, options = {
             console.error(`[OrderStatus] Failed to record delivered earnings for order ${orderId}:`, walletErr.message);
         }
         try {
+            const { createOrSyncPayoutForDeliveredOrder } = await import('./vendorPayout.service.js');
+            await createOrSyncPayoutForDeliveredOrder(order);
+        } catch (payoutErr) {
+            console.error(`[OrderStatus] Failed to create vendor payout record for order ${orderId}:`, payoutErr.message);
+        }
+        try {
             if (order.paymentPlan) {
                 const { completeSourceNowOnDelivery } = await import('./sourceNowPayment.service.js');
                 await completeSourceNowOnDelivery(order);

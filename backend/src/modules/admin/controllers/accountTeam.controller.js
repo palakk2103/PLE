@@ -287,6 +287,9 @@ export const updateMember = asyncHandler(async (req, res) => {
     if (!member) throw new ApiError(404, 'Team member not found.');
     assertCanManage(req.user, member);
 
+    if (member.role === 'account_team' && typeof req.body.payoutManager === 'boolean') {
+        member.payoutManager = req.body.payoutManager;
+    }
     if (name) member.name = name.trim();
     if (phone !== undefined) member.phone = phone.trim();
     if (department) member.department = department.trim();
@@ -309,6 +312,7 @@ export const updateMember = asyncHandler(async (req, res) => {
             identityId: member.identityId,
             name: member.name,
             department: member.department,
+            payoutManager: member.payoutManager,
             designation: member.designation
         }
     });

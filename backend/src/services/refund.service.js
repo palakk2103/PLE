@@ -511,6 +511,14 @@ export const processReturnRequestRefund = async (returnRequest, options = {}) =>
     };
     await returnRequest.save();
 
+    // Sync approved refund adjustment to VendorOrderPayout (item-level isolation)
+    try {
+        const { syncOrderPayoutReturns } = await import('./vendorPayout.service.js');
+        await syncOrderPayoutReturns(order._id);
+    } catch (payoutErr) {
+        console.warn(`[RefundService] Payout refund adjustment skipped for order ${order._id}: ${payoutErr.message}`);
+    }
+
     // Notify Customer
     if (userId) {
         await createNotification({
