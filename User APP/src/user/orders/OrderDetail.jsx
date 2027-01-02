@@ -18,6 +18,7 @@ import api from '../../shared/utils/api';
 import { openRazorpayCheckout } from '../../services/payments';
 import { downloadAndShare } from '../../services/files';
 import { CompanyPoOrderStatus } from './OrderParts';
+import { BuyerQarpsPanel } from '../b2b/BuyerQarpsPanel';
 
 const Card = ({ children, className = '' }) => (
   <View className={`bg-white dark:bg-zinc-900 rounded-2xl p-4 border border-gray-100 dark:border-zinc-800 ${className}`}>{children}</View>
@@ -318,6 +319,7 @@ export function OrderDetail() {
           <Pressable onPress={() => navigate(`/track-order/${order.id}`)} className="py-3 rounded-xl border-2 border-[#7B0A0A] flex-row items-center justify-center gap-2"><Truck size={18} color="#7B0A0A" /><Text className="font-semibold text-[#7B0A0A]">Track Order</Text></Pressable>
           ) : null}
         </View>
+        <BuyerQarpsPanel order={order} />
       </ScrollView>
     </Screen>
   );

@@ -12,6 +12,7 @@ import { formatPrice } from '../../shared/utils/helpers';
 import { printHtml, escapeHtml as e } from '../../services/print';
 import { B2BShell, CompanyLogo } from './B2BShell';
 import { Card, Empty, Pager, shareCsv } from './purchaseUi';
+import { BuyerQarpsPanel } from './BuyerQarpsPanel';
 
 const PAGE = 10;
 const DEFAULT_TERMS = 'This Order Confirmation represents a binding sourcing contract between the B2B Entity and the Vendor. Delivery timeline commitments, quality tolerances, and dispute resolution parameters default to terms agreed upon inside the RFQ selection sheet.';
@@ -201,6 +202,25 @@ export function PurchaseOrders() {
                 <Text className="mt-1 text-xs font-medium text-amber-900">{s.terms?.termsConditions || DEFAULT_TERMS}</Text>
               </View>
             </View>
+            {s.orderId ? (
+              <BuyerQarpsPanel
+                order={{
+                  _id: typeof s.orderId === 'object' ? s.orderId._id : s.orderId,
+                  orderType: 'b2b',
+                  companyId: s.companyId,
+                  rfqId: s.rfqId,
+                  multiRfqId: s.multiRfqId,
+                  productRequestId: s.productRequestId,
+                }}
+              />
+            ) : (
+              <View className="rounded-2xl border border-slate-200 bg-slate-50 p-4 gap-1">
+                <Text className="text-xs font-bold text-slate-800">QARPS (Quality Assurance, Returns &amp; Disputes)</Text>
+                <Text className="text-[11px] text-slate-600">
+                  QARPS tracking and return/dispute controls become available once this Purchase Order is linked to a fulfillment order.
+                </Text>
+              </View>
+            )}
           </View>
         ) : null}
       </BottomSheet>

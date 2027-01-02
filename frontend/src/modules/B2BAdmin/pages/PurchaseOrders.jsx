@@ -22,6 +22,7 @@ import api from '../../../shared/utils/api';
 import toast from 'react-hot-toast';
 import CompanyLogo from '../components/CompanyLogo';
 import { useB2BAdminStore } from '../store/b2bAdminStore';
+import QarpsOrderPanel from '../../../shared/components/QarpsOrderPanel';
 
 const PurchaseOrders = () => {
   const { adminProfile } = useB2BAdminStore();
@@ -495,6 +496,30 @@ const PurchaseOrders = () => {
                       {selectedPo.terms?.termsConditions || 'This Order Confirmation represents a binding sourcing contract between the B2B Entity and the Vendor. Delivery timeline commitments, quality tolerances, and dispute resolution parameters default to terms agreed upon inside the RFQ selection sheet.'}
                     </p>
                   </div>
+                </div>
+
+                {/* QARPS Quality Assurance, Returns & Disputes Panel */}
+                <div className="border-t border-gray-150 pt-6 print:hidden space-y-2">
+                  {selectedPo.orderId ? (
+                    <QarpsOrderPanel
+                      order={{
+                        _id: typeof selectedPo.orderId === 'object' ? selectedPo.orderId._id : selectedPo.orderId,
+                        orderType: 'b2b',
+                        companyId: selectedPo.companyId,
+                        rfqId: selectedPo.rfqId,
+                        multiRfqId: selectedPo.multiRfqId,
+                        productRequestId: selectedPo.productRequestId,
+                      }}
+                      role="buyer"
+                    />
+                  ) : (
+                    <div className="rounded-2xl border border-slate-200 bg-slate-50 p-4 text-xs text-slate-600">
+                      <p className="font-bold text-slate-800">QARPS (Quality Assurance, Returns &amp; Disputes)</p>
+                      <p className="mt-1">
+                        QARPS tracking and return/dispute controls become available once this Purchase Order is linked to a fulfillment order.
+                      </p>
+                    </div>
+                  )}
                 </div>
 
               </div>
