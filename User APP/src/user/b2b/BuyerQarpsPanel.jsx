@@ -29,11 +29,14 @@ export function BuyerQarpsPanel({ order }) {
 
   const [qarps, setQarps] = useState(null);
   const [loading, setLoading] = useState(false);
+  const [loadError, setLoadError] = useState('');
+  const [returnEligibility, setReturnEligibility] = useState(null);
 
   // Buyer Return / Replacement form
   const [affectedCodesText, setAffectedCodesText] = useState('');
   const [reasonDetails, setReasonDetails] = useState('');
   const [requestType, setRequestType] = useState('RETURN');
+  const [evidenceZipUrl, setEvidenceZipUrl] = useState('');
 
   // Embedded Dispute form
   const [disputeReason, setDisputeReason] = useState('');
@@ -43,11 +46,16 @@ export function BuyerQarpsPanel({ order }) {
   const loadQarps = async () => {
     if (!orderId || !isB2B) return;
     setLoading(true);
+    setLoadError('');
+    setQarps(null);
+    setReturnEligibility(null);
     try {
       const res = await api.get(`/user/qarps/orders/${orderId}`);
       setQarps(res?.data?.qarps || null);
-    } catch {
-      // Silently ignore if order is not eligible
+      if (!res?.data?.qarps) throw new Error('QARPS data is unavailable for this order.');
+      setReturnEligibility(res.data.returnEligibility || null);
+    } catch (err) {
+      setLoadError(err?.response?.data?.message || err.message || 'Could not load QARPS. Please retry.');
     } finally {
       setLoading(false);
     }
@@ -60,24 +68,29 @@ export function BuyerQarpsPanel({ order }) {
   if (!isB2B) return null;
 
   const handleSubmitReturn = async () => {
-    const affectedCodes = affectedCodesText
+    let affectedCodes = affectedCodesText
       .split(',')
       .map((s) => s.trim())
       .filter(Boolean);
+    if (!affectedCodes.length) affectedCodes = (qarps?.items || []).map(item => item.assessmentCode);
+    if (!returnEligibility?.canRequest) return toast.error(returnEligibility?.message || 'Return eligibility could not be loaded.');
+    if (!evidenceZipUrl.trim()) return toast.error('Provide the ZIP video evidence URL for this damage or defect claim.');
     if (!reasonDetails.trim()) {
       return toast.error('Please enter return/replacement reason details.');
     }
     try {
       const res = await api.post(`/user/qarps/orders/${orderId}/returns`, {
-        scope: affectedCodes.length > 0 ? 'ITEM' : 'WHOLE_ORDER',
+        scope: affectedCodesText.trim() ? 'ITEM' : 'WHOLE_ORDER',
         affectedCodes,
         reasonCategory: 'DAMAGED_DEFECTIVE',
         reasonDetails: reasonDetails.trim(),
+        evidenceZipUrl: evidenceZipUrl.trim(),
         requestType,
       });
       setQarps(res?.data?.qarps);
       setAffectedCodesText('');
       setReasonDetails('');
+      setEvidenceZipUrl('');
       toast.success(`${requestType === 'REPLACEMENT' ? 'Replacement' : 'Return'} request submitted.`);
     } catch (err) {
       toast.error(err?.response?.data?.message || 'Failed to submit return request.');
@@ -140,6 +153,18 @@ export function BuyerQarpsPanel({ order }) {
     }
   };
 
+  if (!qarps) return (
+    <View className="bg-white rounded-2xl p-4 border border-indigo-200 gap-3 mt-3">
+      <Text className="text-sm font-bold text-gray-900">QARPS — Returns &amp; Disputes</Text>
+      <Text accessibilityRole={loadError ? 'alert' : 'text'} className="text-xs text-slate-700">
+        {loadError || 'Loading QARPS and return eligibility…'}
+      </Text>
+      {loadError && <Pressable onPress={loadQarps} className="p-2 rounded border border-slate-300">
+        <Text className="text-xs text-indigo-700">Retry QARPS</Text>
+      </Pressable>}
+    </View>
+  );
+
   return (
     <View className="bg-white dark:bg-zinc-900 rounded-2xl p-4 border border-indigo-200 gap-3 mt-3">
       <View className="flex-row justify-between items-center">
@@ -188,6 +213,14 @@ export function BuyerQarpsPanel({ order }) {
         <Text className="text-xs font-bold text-gray-900 dark:text-white">
           Submit Return / Replacement
         </Text>
+        <Text className="text-xs text-slate-700">
+          {returnEligibility?.message || 'Return eligibility could not be loaded. Refresh QARPS to check availability.'}
+        </Text>
+        {returnEligibility?.deadlineAt && <Text className="text-xs text-slate-600">
+          Return deadline: {new Intl.DateTimeFormat('en-IN', {dateStyle:'medium',timeStyle:'short',timeZone:'Asia/Kolkata'})
+            .format(new Date(returnEligibility.deadlineAt))} IST
+        </Text>}
+        {returnEligibility?.canRequest && <>
         <View className="flex-row gap-2">
           {['RETURN', 'REPLACEMENT'].map((t) => (
             <Pressable
@@ -216,6 +249,13 @@ export function BuyerQarpsPanel({ order }) {
           className="border border-gray-200 rounded-lg px-3 py-2 text-xs bg-white"
         />
         <TextInput
+          placeholder="Evidence ZIP File URL"
+          value={evidenceZipUrl}
+          onChangeText={setEvidenceZipUrl}
+          autoCapitalize="none"
+          className="border border-gray-200 rounded-lg px-3 py-2 text-xs bg-white"
+        />
+        <TextInput
           placeholder="Describe damage / defect / issue..."
           value={reasonDetails}
           onChangeText={setReasonDetails}
@@ -229,6 +269,7 @@ export function BuyerQarpsPanel({ order }) {
             Submit {requestType === 'REPLACEMENT' ? 'Replacement' : 'Return'} Request
           </Text>
         </Pressable>
+        </>}
       </View>
 
       {/* Embedded Disputes */}

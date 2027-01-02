@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { 
   FiFileText, 
@@ -31,6 +31,7 @@ const PurchaseOrders = () => {
   const [loading, setLoading] = useState(true);
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedPo, setSelectedPo] = useState(null);
+  const qarpsSectionRef = useRef(null);
 
   const [showPaymentModal, setShowPaymentModal] = useState(false);
   const [paymentMethod, setPaymentMethod] = useState('Card'); // 'Card' | 'UPI'
@@ -308,6 +309,10 @@ const PurchaseOrders = () => {
                   <FiFileText className="text-[#D71920]" /> Sourcing Purchase Agreement
                 </h3>
                 <div className="flex items-center gap-2">
+                  <button type="button" onClick={() => qarpsSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })}
+                    className="py-1.5 px-3 rounded-xl border border-indigo-200 text-indigo-800 text-xs font-bold print:hidden">
+                    Return / QARPS
+                  </button>
                   {selectedPo.paymentStatus !== 'Paid' && selectedPo.sourceType !== 'DirectPurchase' && (
                     <a href="/b2b-dashboard/rfq-payments" className="py-1.5 px-3 bg-[#7B0A0A] text-white rounded-xl text-xs font-bold">Pay now</a>
                   )}
@@ -319,6 +324,7 @@ const PurchaseOrders = () => {
                   </button>
                   <button
                     onClick={() => setSelectedPo(null)}
+                    aria-label="Close purchase agreement"
                     className="p-2 hover:bg-gray-150 rounded-xl text-gray-400 hover:text-gray-650"
                   >
                     <FiX className="w-5 h-5" strokeWidth={2.5} />
@@ -499,9 +505,10 @@ const PurchaseOrders = () => {
                 </div>
 
                 {/* QARPS Quality Assurance, Returns & Disputes Panel */}
-                <div className="border-t border-gray-150 pt-6 print:hidden space-y-2">
+                <div ref={qarpsSectionRef} className="border-t border-gray-150 pt-6 print:hidden space-y-2 scroll-mt-20">
                   {selectedPo.orderId ? (
                     <QarpsOrderPanel
+                      key={typeof selectedPo.orderId === 'object' ? selectedPo.orderId._id : selectedPo.orderId}
                       order={{
                         _id: typeof selectedPo.orderId === 'object' ? selectedPo.orderId._id : selectedPo.orderId,
                         orderType: 'b2b',

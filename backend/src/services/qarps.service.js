@@ -4,6 +4,7 @@ import Vendor from '../models/Vendor.model.js';
 import QarpsAssessment from '../models/QarpsAssessment.model.js';
 import QarpsPolicyConfig from '../models/QarpsPolicyConfig.model.js';
 import ApiError from '../utils/ApiError.js';
+import { recordedDeliveryTime, returnWindowEnd } from '../utils/returnWindow.js';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -81,11 +82,14 @@ export const activateQarpsForOrder = async (orderId, actorId = null, actorRole =
     }
 
     const existing = await QarpsAssessment.findOne({ orderId: order._id });
-    if (existing) return existing.toObject();
+    if (existing) {
+        await syncQarpsDeliveryFromOrder(order, actorId, actorRole);
+        return QarpsAssessment.findById(existing._id).lean();
+    }
 
     const vendorId =
         order.vendorItems?.[0]?.vendorId ||
-        order.items?.[0]?.vendorId ||
+        order.items?.[0]?.vendorId || order.vendorId ||
         null;
     if (!vendorId) {
         throw new ApiError(400, 'Cannot activate QARPS without a linked vendor.');
@@ -112,10 +116,47 @@ export const activateQarpsForOrder = async (orderId, actorId = null, actorRole =
         ],
     });
 
-    return qarps.toObject();
+    await syncQarpsDeliveryFromOrder(order, actorId, actorRole);
+    return QarpsAssessment.findById(qarps._id).lean();
+};
+
+// Repair existing workflows on read and sync new deliveries through the normal order flow.
+// Packing codes and physical verification are never fabricated for legacy orders.
+export const syncQarpsDeliveryFromOrder = async (orderOrId, actorId = null, actorRole = 'system') => {
+    const order = orderOrId && typeof orderOrId === 'object' && orderOrId.status
+        ? orderOrId : await Order.findById(orderOrId).lean();
+    if (!isEligibleB2BOrder(order) || order.status !== 'delivered') return null;
+    const deliveredAt = recordedDeliveryTime(order);
+    if (!deliveredAt || !Number.isFinite(new Date(deliveredAt).getTime())) return null;
+    const qarps = await QarpsAssessment.findOne({ orderId: order._id }).lean();
+    if (!qarps || qarps.shipping1?.deliveredAt) return qarps;
+    const status = ['RETURN_OR_DISPUTE_ACTIVE', 'SETTLED'].includes(qarps.status) ? qarps.status : 'DELIVERED';
+    return QarpsAssessment.findOneAndUpdate({ _id: qarps._id, 'shipping1.deliveredAt': null }, {
+        $set: {
+            status, 'shipping1.status': 'DELIVERED', 'shipping1.deliveredAt': deliveredAt,
+            'items.$[item].deliveryStatus': 'DELIVERED', 'items.$[item].deliveredAt': deliveredAt,
+        },
+        $push: { auditTrail: { eventType: 'ORDER_DELIVERY_SYNCED', actorId, actorRole,
+            timestamp: new Date(), details: { deliveredAt, orderNumber: order.orderId } } },
+    }, { new: true, arrayFilters: [{ 'item.packingStatus': 'PACKED', 'item.deliveredAt': null }] }).lean();
+};
+
+export const getQarpsReturnEligibility = (qarps, policy, now = new Date()) => {
+    const deliveredAt = qarps?.shipping1?.deliveredAt || null;
+    if (!deliveredAt) return { canRequest: false, reason: 'AWAITING_DELIVERY', deliveredAt: null, deadlineAt: null,
+        message: 'Return / replacement becomes available after delivery is confirmed.' };
+    const days = Number(policy.returnWindowDays || 7) + (policy.returnWindowStartsNextDay ? 1 : 0);
+    const deadlineAt = returnWindowEnd(deliveredAt, days);
+    if (now > deadlineAt) return { canRequest: false, reason: 'WINDOW_EXPIRED', deliveredAt, deadlineAt,
+        message: 'The return / replacement window has expired.' };
+    if (!qarps.items?.length) return { canRequest: false, reason: 'AWAITING_ASSESSMENT_CODES', deliveredAt, deadlineAt,
+        message: 'Delivery is recorded. The seller must provide the QARPS assessment codes before a return / replacement can be submitted.' };
+    return { canRequest: true, reason: 'ELIGIBLE', deliveredAt, deadlineAt,
+        message: 'This order is eligible for a return / replacement request.' };
 };
 
 export const getQarpsByOrderId = async (orderId) => {
+    await syncQarpsDeliveryFromOrder(orderId);
     const qarps = await QarpsAssessment.findOne({ orderId }).lean();
     return qarps;
 };
@@ -409,12 +450,12 @@ export const updateShipping1State = async ({
         qarps.status = 'DISPATCHED';
     }
     if (status === 'DELIVERED') {
-        qarps.shipping1.deliveredAt = deliveredAt ? new Date(deliveredAt) : now;
-        qarps.status = 'DELIVERED';
+        qarps.shipping1.deliveredAt ||= deliveredAt ? new Date(deliveredAt) : now;
+        if (!['RETURN_OR_DISPUTE_ACTIVE', 'SETTLED'].includes(qarps.status)) qarps.status = 'DELIVERED';
         for (const item of qarps.items) {
             if (item.packingStatus === 'PACKED') {
                 item.deliveryStatus = 'DELIVERED';
-                item.deliveredAt = qarps.shipping1.deliveredAt;
+                item.deliveredAt ||= qarps.shipping1.deliveredAt;
             }
         }
     }
@@ -439,6 +480,7 @@ export const submitBuyerReturnOrReplacement = async ({
     extractedFiles = [],
     requestType = 'RETURN',
 }) => {
+    await syncQarpsDeliveryFromOrder(orderId);
     const [qarps, policy] = await Promise.all([
         QarpsAssessment.findOne({ orderId }),
         getOrCreateQarpsPolicy(),
@@ -448,15 +490,17 @@ export const submitBuyerReturnOrReplacement = async ({
         throw new ApiError(400, 'Return or replacement can only be requested after delivery.');
     }
 
-    const deliveredMs = new Date(qarps.shipping1.deliveredAt).getTime();
-    const startOffsetDays = policy.returnWindowStartsNextDay ? 1 : 0;
-    const deadlineMs = deliveredMs + (Number(policy.returnWindowDays || 7) + startOffsetDays) * DAY_MS;
-    if (Date.now() > deadlineMs) {
+    const eligibility = getQarpsReturnEligibility(qarps, policy);
+    if (eligibility.reason === 'WINDOW_EXPIRED') {
         throw new ApiError(400, `The ${policy.returnWindowDays}-calendar-day return/replacement window has expired.`);
     }
 
     if (!Array.isArray(affectedCodes) || affectedCodes.length === 0) {
         throw new ApiError(400, 'Select at least one affected assessment code.');
+    }
+    const registeredCodes = new Set(qarps.items.map(item => item.assessmentCode));
+    if (affectedCodes.some(code => !registeredCodes.has(code))) {
+        throw new ApiError(400, 'Select assessment codes belonging to this order.');
     }
     if (['DAMAGED_DEFECTIVE', 'DUPLICATE_STICKERS', 'ID_MISMATCH', 'INCORRECT_ITEM'].includes(reasonCategory) && !evidenceZipUrl) {
         throw new ApiError(400, 'ZIP file with video evidence is required for damage, sticker, or mismatch claims.');

@@ -2,11 +2,16 @@ import asyncHandler from '../../../utils/asyncHandler.js';
 import ApiResponse from '../../../utils/ApiResponse.js';
 import ApiError from '../../../utils/ApiError.js';
 import QarpsAssessment from '../../../models/QarpsAssessment.model.js';
+import Order from '../../../models/Order.model.js';
+import User from '../../../models/User.model.js';
+import PurchaseOrder from '../../../models/PurchaseOrder.model.js';
+import mongoose from 'mongoose';
 import {
     getOrCreateQarpsPolicy,
     updateQarpsPolicy,
     activateQarpsForOrder,
     getQarpsByOrderId,
+    getQarpsReturnEligibility,
     declareAndGenerateCodes,
     confirmItemPacked,
     confirmCrateBulkPacked,
@@ -38,13 +43,35 @@ export const updateQarpsPolicyHandler = asyncHandler(async (req, res) => {
     return res.status(200).json(new ApiResponse(200, { policy }, 'QARPS policy updated.'));
 });
 
+const assertBuyerOrderAccess = async (req) => {
+    if (!['customer', 'b2bAdmin', 'b2bEmployee'].includes(req.user.role)) return;
+    if (!mongoose.isValidObjectId(req.params.orderId)) throw new ApiError(400, 'Invalid order ID.');
+    const order = await Order.findById(req.params.orderId).select('userId companyId').lean();
+    if (!order) throw new ApiError(404, 'Order not found.');
+    if (String(order.userId) === String(req.user.id)) return;
+    const buyer = await User.findById(req.user.id).select('companyId').lean();
+    if (order.companyId && buyer?.companyId && String(order.companyId) === String(buyer.companyId)) {
+        if (req.user.role === 'b2bAdmin') return;
+        if (req.user.role === 'b2bEmployee') {
+            // Match the existing Order Confirmations access rule for employee-created RFQs.
+            const pos = await PurchaseOrder.find({ orderId: req.params.orderId, companyId: buyer.companyId })
+                .populate('rfqId', 'createdByEmployeeId').lean();
+            if (pos.some(po => String(po.rfqId?.createdByEmployeeId) === String(req.user.id))) return;
+        }
+    }
+    throw new ApiError(403, 'This order is not available to this buyer.');
+};
+
 export const getOrActivateOrderQarps = asyncHandler(async (req, res) => {
+    await assertBuyerOrderAccess(req);
     const { orderId } = req.params;
     let qarps = await getQarpsByOrderId(orderId);
     if (!qarps) {
         qarps = await activateQarpsForOrder(orderId, req.user.id, req.user.role || 'system');
     }
-    return res.status(200).json(new ApiResponse(200, { qarps }, 'QARPS workflow loaded.'));
+    const policy = await getOrCreateQarpsPolicy();
+    const returnEligibility = getQarpsReturnEligibility(qarps, policy);
+    return res.status(200).json(new ApiResponse(200, { qarps, returnEligibility }, 'QARPS workflow loaded.'));
 });
 
 export const declareCodesHandler = asyncHandler(async (req, res) => {
@@ -117,6 +144,7 @@ export const updateShipping1Handler = asyncHandler(async (req, res) => {
 });
 
 export const submitReturnRequestHandler = asyncHandler(async (req, res) => {
+    await assertBuyerOrderAccess(req);
     const qarps = await submitBuyerReturnOrReplacement({
         orderId: req.params.orderId,
         buyerUserId: req.user.id,

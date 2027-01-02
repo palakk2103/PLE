@@ -1,0 +1,28 @@
+{
+  "passed": 21,
+  "checks": [
+    "Legacy delivered order initially has missing QARPS delivery",
+    "Normal order delivery automatically activates and synchronises QARPS",
+    "Seven calendar days expire at the end of day seven in IST",
+    "Backend closes eligibility immediately after the cutoff",
+    "Existing next-day policy setting remains effective",
+    "B2B buyer logs in through actual website and API",
+    "Other buyer cannot view this QARPS order",
+    "Other buyer cannot submit a return",
+    "Order Confirmations has a visible Return / QARPS shortcut and working return form",
+    "Opening an old order repairs missing QARPS delivery using original timestamp",
+    "Return request is saved with evidence and selected assessment code",
+    "Whole-order replacement submits all registered codes",
+    "Repeated reads preserve delivery date and append a single sync audit",
+    "Repeated delivery preserves original deadline and active returns",
+    "Backend rejects assessment codes outside the order",
+    "Paid and Completed labels do not unlock returns before delivery",
+    "Expired order clearly explains why returns are unavailable",
+    "Delivered legacy order without assessment codes shows a clear seller action",
+    "API failure is visible instead of a fake ACTIVATED state",
+    "Retry recovers against the real backend",
+    "No unhandled browser exceptions"
+  ],
+  "errors": [],
+  "success": true
+}

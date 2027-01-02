@@ -210,6 +210,12 @@ export const handleOrderStatusTransition = async (order, nextStatus, options = {
     // If transitioning to DELIVERED, record seller earnings (starts clearance on-hold period)
     if (normalizedNextStatus === ORDER_STATUSES.DELIVERED) {
         try {
+            const { activateQarpsForOrder, isEligibleB2BOrder } = await import('./qarps.service.js');
+            if (isEligibleB2BOrder(order)) await activateQarpsForOrder(order._id, updatedBy, updatedByRole);
+        } catch (qarpsErr) {
+            console.error(`[OrderStatus] QARPS delivery sync deferred for ${orderId}:`, qarpsErr.message);
+        }
+        try {
             // Orders paid by bank transfer (RFQ) may reach delivery without a commission record yet.
             // Outside any session: recordDeliveredEarnings reads Commission without one, so it must see this.
             await ensureOrderCommissions(order);

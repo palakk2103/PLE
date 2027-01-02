@@ -42,6 +42,8 @@ export default function QarpsOrderPanel({ order, role = 'vendor' }) {
 
     const [qarps, setQarps] = useState(null);
     const [loading, setLoading] = useState(false);
+    const [loadError, setLoadError] = useState('');
+    const [returnEligibility, setReturnEligibility] = useState(null);
 
     // Vendor declaration form
     const [totalPieces, setTotalPieces] = useState('');
@@ -73,11 +75,16 @@ export default function QarpsOrderPanel({ order, role = 'vendor' }) {
     const loadQarps = async () => {
         if (!orderId || !isB2B) return;
         setLoading(true);
+        setLoadError('');
+        setQarps(null);
+        setReturnEligibility(null);
         try {
             const res = role === 'vendor' ? await getVendorOrderQarps(orderId) : await getBuyerOrderQarps(orderId);
             setQarps(res?.data?.qarps || null);
-        } catch {
-            // Silently ignore if order is not eligible
+            if (!res?.data?.qarps) throw new Error('QARPS data is unavailable for this order.');
+            setReturnEligibility(res.data.returnEligibility || null);
+        } catch (err) {
+            setLoadError(err?.response?.data?.message || err.message || 'Could not load QARPS. Please retry.');
         } finally {
             setLoading(false);
         }
@@ -165,10 +172,13 @@ export default function QarpsOrderPanel({ order, role = 'vendor' }) {
 
     const handleBuyerReturn = async (e) => {
         e.preventDefault();
-        const affectedCodes = returnForm.affectedCodesText
+        let affectedCodes = returnForm.affectedCodesText
             .split(',')
             .map((s) => s.trim())
             .filter(Boolean);
+        if (returnForm.scope === 'WHOLE_ORDER' && !affectedCodes.length) {
+            affectedCodes = (qarps?.items || []).map(item => item.assessmentCode);
+        }
         try {
             const res = await submitBuyerQarpsReturn(orderId, {
                 ...returnForm,
@@ -237,6 +247,15 @@ export default function QarpsOrderPanel({ order, role = 'vendor' }) {
     };
 
     const bulkEligible = Boolean(qarps && qarps.declaredTotalCrates > 5 && qarps.declaredTotalPieces > 210);
+
+    if (!qarps) return (
+        <div className="mt-6 rounded-xl border border-indigo-200 bg-white p-5 space-y-3">
+            <h3 className="text-base font-bold text-slate-900">QARPS — Returns &amp; Disputes</h3>
+            {loadError ? <p role="alert" className="text-sm text-red-700">{loadError}</p>
+                : <p role="status" className="text-sm text-slate-600">Loading QARPS and return eligibility…</p>}
+            {loadError && <button type="button" onClick={loadQarps} className="px-3 py-2 rounded border text-sm">Retry QARPS</button>}
+        </div>
+    );
 
     return (
         <div className="mt-6 rounded-xl border border-indigo-200 bg-white p-5 space-y-5 shadow-sm">
@@ -364,7 +383,16 @@ export default function QarpsOrderPanel({ order, role = 'vendor' }) {
             )}
 
             {/* Buyer 7-Day Return / Replacement Form */}
-            {role === 'buyer' && qarps?.shipping1?.deliveredAt && (
+            {role === 'buyer' && (
+                <div className="border rounded-lg p-4 bg-slate-50 space-y-2 text-xs">
+                    <h4 className="font-bold text-slate-900">Return / Replacement</h4>
+                    <p role="status">{returnEligibility?.message || 'Return eligibility could not be loaded. Refresh QARPS to check availability.'}</p>
+                    {returnEligibility?.deadlineAt && <p>Return deadline: {new Intl.DateTimeFormat('en-IN', {
+                        dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Kolkata',
+                    }).format(new Date(returnEligibility.deadlineAt))} IST</p>}
+                </div>
+            )}
+            {role === 'buyer' && returnEligibility?.canRequest && (
                 <form onSubmit={handleBuyerReturn} className="border rounded-lg p-4 bg-slate-50 space-y-2 text-xs">
                     <div className="font-bold text-slate-900">7-Calendar-Day Return / Replacement Request (ZIP Video Evidence)</div>
                     <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
@@ -391,7 +419,7 @@ export default function QarpsOrderPanel({ order, role = 'vendor' }) {
                         value={returnForm.affectedCodesText}
                         onChange={(e) => setReturnForm({ ...returnForm, affectedCodesText: e.target.value })}
                         className="w-full px-2.5 py-1.5 border rounded bg-white"
-                        required
+                        required={returnForm.scope !== 'WHOLE_ORDER'}
                     />
                     <input
                         type="text"
